@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Aplicar",
   "userCenter.checkoutCodePlaceholder": "Código de referido",
   "userCenter.checkoutCodeApplied": "{percent} de descuento, pagar {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Código de referido aplicado",
   "userCenter.checkoutRemoveCode": "Quitar",
   "userCenter.checkoutCodeInvalid": "Código de referido no válido.",
   "userCenter.checkoutCodeExpired": "Este código ha caducado.",

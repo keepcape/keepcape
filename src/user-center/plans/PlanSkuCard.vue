@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import type { StoreDisplayPrice } from '@/payment/types'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -19,6 +20,7 @@ import {
   type PlanSku,
   type UserPlanTier,
 } from './planTypes'
+import { formatStoreMonthlyAverage } from './storeDisplayPrices'
 
 const props = defineProps<{
   sku: PlanSku
@@ -26,6 +28,7 @@ const props = defineProps<{
   tier: UserPlanTier
   canPay: boolean
   recommended?: boolean
+  storePrice?: StoreDisplayPrice
 }>()
 
 const emit = defineEmits<{
@@ -78,11 +81,18 @@ const periodLabel = computed(() => {
   return t(resolved.key, resolved.fallback)
 })
 
+const hasStorePrice = computed(() => Boolean(props.storePrice?.formattedPrice?.trim()))
+const priceLabel = computed(() =>
+  hasStorePrice.value ? props.storePrice!.formattedPrice.trim() : formatSkuPrice(props.sku),
+)
+
 const monthlyAverageLabel = computed(() => {
   if (!shouldShowSkuMonthlyAverage(props.sku, props.kind)) {
     return ''
   }
-  const price = formatSkuMonthlyAveragePrice(props.sku)
+  const price = hasStorePrice.value
+    ? formatStoreMonthlyAverage(props.sku, props.storePrice!, language.value)
+    : formatSkuMonthlyAveragePrice(props.sku)
   if (!price) {
     return ''
   }
@@ -90,7 +100,7 @@ const monthlyAverageLabel = computed(() => {
 })
 
 const marketPriceLabel = computed(() => {
-  if (!shouldShowSkuMarketPrice(props.sku)) {
+  if (hasStorePrice.value || !shouldShowSkuMarketPrice(props.sku)) {
     return ''
   }
   return formatSkuMarketPrice(props.sku)
@@ -155,7 +165,7 @@ const isDisabled = computed(
           class="text-2xl font-semibold tracking-tight"
           data-id="user-center-plan-sku-token-price"
         >
-          <span dir="ltr">{{ formatSkuPrice(sku) }}</span>
+          <span dir="ltr">{{ priceLabel }}</span>
         </p>
         <p class="mt-0.5 text-xs text-muted-foreground">
           /{{ periodLabel }}
@@ -167,7 +177,7 @@ const isDisabled = computed(
       class="mt-2 text-2xl font-semibold tracking-tight"
     >
       <span dir="ltr">
-        {{ formatSkuPrice(sku) }}
+        {{ priceLabel }}
         <span class="text-xs font-normal text-muted-foreground">/{{ periodLabel }}</span>
         <span
           v-if="marketPriceLabel"

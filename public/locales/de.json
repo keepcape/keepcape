@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Anwenden",
   "userCenter.checkoutCodePlaceholder": "Empfehlungscode",
   "userCenter.checkoutCodeApplied": "{percent} Rabatt, zahlen {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Empfehlungscode angewendet",
   "userCenter.checkoutRemoveCode": "Entfernen",
   "userCenter.checkoutCodeInvalid": "Ungültiger Empfehlungscode.",
   "userCenter.checkoutCodeExpired": "Dieser Code ist abgelaufen.",

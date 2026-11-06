@@ -16,7 +16,13 @@ import type { CloudDataSynchronizer, CloudSyncSettingsStore } from './cloud'
 import type { IAppWindow } from './window/IAppWindow'
 import type { ITextToSpeech } from './services/tts/ITextToSpeech'
 import type { AppConfigFile } from './config/appConfig'
-import type { PaymentCatalogProduct, PaymentPurchaseOptions } from './payment/types'
+import type {
+  PaymentCatalogProduct,
+  PaymentPlatformName,
+  PaymentPurchaseOptions,
+  StoreDisplayPrice,
+  StoreOfferQuote,
+} from './payment/types'
 import type { IUrlOpener } from './urlHandlers/IUrlOpener'
 
 export interface HostServices {
@@ -85,6 +91,11 @@ export interface HostContext extends HostServices {
     ) => Promise<unknown>
     cancel?: () => void
     restoreCompletedTransactions?: (products?: PaymentCatalogProduct[]) => Promise<boolean>
+    listStorePrices?: (
+      products: PaymentCatalogProduct[],
+      platform?: PaymentPlatformName,
+    ) => Promise<StoreDisplayPrice[]>
+    quoteStoreOfferPrice?: (quote: StoreOfferQuote) => Promise<StoreDisplayPrice | null>
     isNative?: boolean
   }
 }

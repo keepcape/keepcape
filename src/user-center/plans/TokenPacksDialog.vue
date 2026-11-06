@@ -5,6 +5,7 @@ import { AppModal } from '@/components/ui/overlay'
 import { useLocale } from '@/i18n'
 import { SMALL_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import PlanSkuCard from './PlanSkuCard.vue'
+import { storeDisplayPrices } from './storeDisplayPrices'
 import type { PlanSku, UserPlanTier } from './planTypes'
 
 withDefaults(
@@ -24,6 +25,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const storePriceFor = (planId?: string) => {
+  const id = planId?.trim()
+  return id ? storeDisplayPrices.value[id] : undefined
+}
 </script>
 
 <template>
@@ -77,6 +82,7 @@ const { t } = useLocale()
             kind="token"
             :tier="tier"
             :can-pay="canPay"
+            :store-price="storePriceFor(sku.planId)"
             @buy="emit('buy', $event)"
           />
         </div>

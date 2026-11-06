@@ -54,6 +54,46 @@ describe('PlanSkuCard', () => {
     wrapper.unmount()
   })
 
+  it('shows the store price without the database market price', () => {
+    const wrapper = mount(PlanSkuCard, {
+      attachTo: document.body,
+      props: {
+        sku: sku({ currentPrice: 18, marketPrice: 28, membershipType: 4 }),
+        kind: 'pro',
+        tier: 'none',
+        canPay: false,
+        storePrice: {
+          productId: 'pro-year',
+          formattedPrice: '$120.00',
+          amount: 120,
+          currencyCode: 'USD',
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('$120.00')
+    expect(wrapper.text()).not.toContain('¥18')
+    expect(wrapper.find('[data-id="user-center-plan-sku-market-price"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-plan-sku-monthly-average"]').text()).toContain('$10.00')
+    wrapper.unmount()
+  })
+
+  it('hides the monthly average when the store price has no numeric amount', () => {
+    const wrapper = mount(PlanSkuCard, {
+      attachTo: document.body,
+      props: {
+        sku: sku({ membershipType: 4, currentPrice: 108, marketPrice: 128 }),
+        kind: 'pro',
+        tier: 'none',
+        canPay: false,
+        storePrice: { productId: 'pro-year', formattedPrice: 'US$99' },
+      },
+    })
+    expect(wrapper.text()).toContain('US$99')
+    expect(wrapper.find('[data-id="user-center-plan-sku-market-price"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plan-sku-monthly-average"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('shows a strikethrough market price when it is higher than the current price', () => {
     const wrapper = mountCard('basic', sku({ currentPrice: 18, marketPrice: 28 }))
     expect(wrapper.get('[data-id="user-center-plan-sku-market-price"]').text()).toBe('¥28')

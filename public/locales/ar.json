@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "تطبيق",
   "userCenter.checkoutCodePlaceholder": "رمز الإحالة",
   "userCenter.checkoutCodeApplied": "خصم {percent}، الدفع {amount}",
+  "userCenter.checkoutCodeAppliedStore": "تم تطبيق رمز الإحالة",
   "userCenter.checkoutRemoveCode": "إزالة",
   "userCenter.checkoutCodeInvalid": "رمز إحالة غير صالح.",
   "userCenter.checkoutCodeExpired": "انتهت صلاحية هذا الرمز.",

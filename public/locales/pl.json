@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Zastosuj",
   "userCenter.checkoutCodePlaceholder": "Kod polecający",
   "userCenter.checkoutCodeApplied": "{percent} taniej, do zapłaty {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Kod polecający został zastosowany",
   "userCenter.checkoutRemoveCode": "Usuń",
   "userCenter.checkoutCodeInvalid": "Nieprawidłowy kod polecający.",
   "userCenter.checkoutCodeExpired": "Ten kod wygasł.",

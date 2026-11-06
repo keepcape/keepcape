@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Applica",
   "userCenter.checkoutCodePlaceholder": "Codice referral",
   "userCenter.checkoutCodeApplied": "{percent} di sconto, paghi {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Codice referral applicato",
   "userCenter.checkoutRemoveCode": "Rimuovi",
   "userCenter.checkoutCodeInvalid": "Codice referral non valido.",
   "userCenter.checkoutCodeExpired": "Questo codice è scaduto.",

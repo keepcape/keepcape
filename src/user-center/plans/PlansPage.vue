@@ -9,6 +9,7 @@ import { useHomeShellStore } from '@/stores'
 import { currentUser } from '@/user'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { resolvePlanRequestLanguage, searchVipPlans } from './fetchPlans'
+import { loadStoreDisplayPrices, storeDisplayPrices } from './storeDisplayPrices'
 import PlanSkuCard from './PlanSkuCard.vue'
 import PlanStatusCard from './PlanStatusCard.vue'
 import TokenPacksDialog from './TokenPacksDialog.vue'
@@ -77,6 +78,10 @@ const activePeriod = computed<PlanBillingPeriod>(() => {
 const visibleSkus = computed(() =>
   usePeriodTabs.value ? periodGroups.value[activePeriod.value] : membershipSkus.value,
 )
+const storePriceFor = (planId?: string) => {
+  const id = planId?.trim()
+  return id ? storeDisplayPrices.value[id] : undefined
+}
 
 const periodTabLabel = (period: PlanBillingPeriod) => {
   if (period === 'quarter') {
@@ -98,6 +103,7 @@ const load = async () => {
     }
     const catalog = await searchVipPlans(getHostContext().apiClient, resolvePlanRequestLanguage())
     skus.value = catalog.skus
+    await loadStoreDisplayPrices(catalog.skus)
   } catch {
     hasError.value = true
     skus.value = []
@@ -308,6 +314,7 @@ onMounted(async () => {
               :kind="resolveServiceKind(sku)"
               :tier="tier"
               :can-pay="checkout.available"
+              :store-price="storePriceFor(sku.planId)"
               :recommended="resolveServiceKind(sku) === 'pro'"
               @buy="onBuySku"
             />

@@ -94,6 +94,8 @@ export class ElectronAppHost extends AppHost {
         pay.purchase(platform as PaymentPlatformName, goodsId, skuId, options),
       cancel: () => pay.cancel(),
       restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+      listStorePrices: (products) => pay.listStorePrices(products),
+      quoteStoreOfferPrice: (quote) => pay.quoteStoreOfferPrice(quote),
       isNative: services.device.getOS(true) === 'macos',
     }
   }

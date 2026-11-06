@@ -922,6 +922,7 @@
   "userCenter.checkoutApplyCode": "应用",
   "userCenter.checkoutCodePlaceholder": "推荐码",
   "userCenter.checkoutCodeApplied": "优惠 {percent}，实付 {amount}",
+  "userCenter.checkoutCodeAppliedStore": "推广码已生效",
   "userCenter.checkoutRemoveCode": "移除",
   "userCenter.checkoutCodeInvalid": "推荐码无效",
   "userCenter.checkoutCodeExpired": "推荐码已过期",

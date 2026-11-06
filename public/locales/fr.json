@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Appliquer",
   "userCenter.checkoutCodePlaceholder": "Code de parrainage",
   "userCenter.checkoutCodeApplied": "{percent} de réduction, à payer {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Code de parrainage appliqué",
   "userCenter.checkoutRemoveCode": "Retirer",
   "userCenter.checkoutCodeInvalid": "Code de parrainage non valide.",
   "userCenter.checkoutCodeExpired": "Ce code a expiré.",

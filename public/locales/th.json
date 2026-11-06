@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "ใช้",
   "userCenter.checkoutCodePlaceholder": "รหัสแนะนำ",
   "userCenter.checkoutCodeApplied": "ลด {percent} จ่าย {amount}",
+  "userCenter.checkoutCodeAppliedStore": "ใช้รหัสแนะนำแล้ว",
   "userCenter.checkoutRemoveCode": "นำออก",
   "userCenter.checkoutCodeInvalid": "รหัสแนะนำไม่ถูกต้อง",
   "userCenter.checkoutCodeExpired": "รหัสนี้หมดอายุแล้ว",

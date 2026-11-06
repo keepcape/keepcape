@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Áp dụng",
   "userCenter.checkoutCodePlaceholder": "Mã giới thiệu",
   "userCenter.checkoutCodeApplied": "Giảm {percent}, thanh toán {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Đã áp dụng mã giới thiệu",
   "userCenter.checkoutRemoveCode": "Gỡ",
   "userCenter.checkoutCodeInvalid": "Mã giới thiệu không hợp lệ.",
   "userCenter.checkoutCodeExpired": "Mã này đã hết hạn.",

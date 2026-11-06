@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Aplicar",
   "userCenter.checkoutCodePlaceholder": "Código de indicação",
   "userCenter.checkoutCodeApplied": "{percent} de desconto, pagar {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Código de indicação aplicado",
   "userCenter.checkoutRemoveCode": "Remover",
   "userCenter.checkoutCodeInvalid": "Código de indicação inválido.",
   "userCenter.checkoutCodeExpired": "Este código expirou.",

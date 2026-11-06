@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Toepassen",
   "userCenter.checkoutCodePlaceholder": "Verwijzingscode",
   "userCenter.checkoutCodeApplied": "{percent} korting, betaal {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Verwijzingscode toegepast",
   "userCenter.checkoutRemoveCode": "Verwijderen",
   "userCenter.checkoutCodeInvalid": "Ongeldige verwijzingscode.",
   "userCenter.checkoutCodeExpired": "Deze code is verlopen.",

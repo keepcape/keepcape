@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "적용",
   "userCenter.checkoutCodePlaceholder": "추천 코드",
   "userCenter.checkoutCodeApplied": "{percent} 할인, 결제 {amount}",
+  "userCenter.checkoutCodeAppliedStore": "추천 코드가 적용되었습니다",
   "userCenter.checkoutRemoveCode": "제거",
   "userCenter.checkoutCodeInvalid": "추천 코드가 올바르지 않습니다.",
   "userCenter.checkoutCodeExpired": "이 코드는 만료되었습니다.",

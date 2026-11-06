@@ -30,6 +30,7 @@ export class ApiBridgeKeys {
     static readonly HttpAbortKey = "http:abort"
     static readonly CanMakePaymentsKey = "payment:canMakePayments"
     static readonly PurchaseProductKey = "payment:purchaseProduct"
+    static readonly GetStoreProductsKey = "payment:getProducts"
 
     /**苹果恢复购买 */
     static readonly RestoreCompletedTransactionsKey = "payment:restoreCompletedTransactions";

@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "適用",
   "userCenter.checkoutCodePlaceholder": "紹介コード",
   "userCenter.checkoutCodeApplied": "{percent} オフ、支払い {amount}",
+  "userCenter.checkoutCodeAppliedStore": "紹介コードを適用しました",
   "userCenter.checkoutRemoveCode": "削除",
   "userCenter.checkoutCodeInvalid": "紹介コードが無効です。",
   "userCenter.checkoutCodeExpired": "このコードは期限切れです。",

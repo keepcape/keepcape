@@ -915,6 +915,7 @@
   "userCenter.checkoutApplyCode": "套用",
   "userCenter.checkoutCodePlaceholder": "推薦碼",
   "userCenter.checkoutCodeApplied": "優惠 {percent}，實付 {amount}",
+  "userCenter.checkoutCodeAppliedStore": "推廣碼已生效",
   "userCenter.checkoutRemoveCode": "移除",
   "userCenter.checkoutCodeInvalid": "推薦碼無效",
   "userCenter.checkoutCodeExpired": "推薦碼已過期",

@@ -380,6 +380,46 @@ describe('ElectronPay', () => {
     expect(window.localStorage.getItem(APPLE_PREPARED_ORDER_KEY)).toBeNull()
   })
 
+  it('returns formatted App Store prices from the main process', async () => {
+    invoke.mockImplementation(async (channel: string) => {
+      if (channel === ApiBridgeKeys.GetStoreProductsKey) {
+        return [
+          {
+            productId: 'keepcape.pro.month',
+            formattedPrice: '$9.99',
+            amount: 9.99,
+            currencyCode: 'USD',
+          },
+          { productId: 'missing', formattedPrice: '  ' },
+        ]
+      }
+      return undefined
+    })
+    const payment = createPay()
+    await expect(
+      payment.listStorePrices([
+        { productId: 'keepcape.pro.month', buyType: 'subscription', useType: 'consumable' },
+      ]),
+    ).resolves.toEqual([
+      {
+        productId: 'keepcape.pro.month',
+        formattedPrice: '$9.99',
+        amount: 9.99,
+        currencyCode: 'USD',
+      },
+    ])
+    expect(invoke).toHaveBeenCalledWith(ApiBridgeKeys.GetStoreProductsKey, ['keepcape.pro.month'])
+    await expect(
+      payment.quoteStoreOfferPrice({
+        platform: 'applepay',
+        goodsId: '3',
+        skuId: 'sku-1',
+        promotionCode: 'SAVE',
+        productId: 'keepcape.pro.month',
+      }),
+    ).resolves.toBeNull()
+  })
+
   it('returns false when restore receives no verified transaction', async () => {
     vi.useFakeTimers()
     try {

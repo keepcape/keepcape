@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "लागू करें",
   "userCenter.checkoutCodePlaceholder": "रेफ़रल कोड",
   "userCenter.checkoutCodeApplied": "{percent} छूट, भुगतान {amount}",
+  "userCenter.checkoutCodeAppliedStore": "रेफ़रल कोड लागू हो गया",
   "userCenter.checkoutRemoveCode": "हटाएँ",
   "userCenter.checkoutCodeInvalid": "अमान्य रेफ़रल कोड।",
   "userCenter.checkoutCodeExpired": "इस कोड की अवधि समाप्त हो गई है।",

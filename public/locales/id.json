@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Terapkan",
   "userCenter.checkoutCodePlaceholder": "Kode referral",
   "userCenter.checkoutCodeApplied": "Diskon {percent}, bayar {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Kode referral diterapkan",
   "userCenter.checkoutRemoveCode": "Hapus",
   "userCenter.checkoutCodeInvalid": "Kode referral tidak valid.",
   "userCenter.checkoutCodeExpired": "Kode ini sudah kedaluwarsa.",

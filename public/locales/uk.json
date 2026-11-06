@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Застосувати",
   "userCenter.checkoutCodePlaceholder": "Реферальний код",
   "userCenter.checkoutCodeApplied": "Знижка {percent}, до сплати {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Промокод застосовано",
   "userCenter.checkoutRemoveCode": "Вилучити",
   "userCenter.checkoutCodeInvalid": "Недійсний реферальний код.",
   "userCenter.checkoutCodeExpired": "Строк дії цього коду закінчився.",

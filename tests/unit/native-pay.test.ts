@@ -803,6 +803,107 @@ describe('NativePay', () => {
     ).rejects.toThrow('missing apple appId')
     expect(openInExternalBrowser).not.toHaveBeenCalled()
   })
+
+  it('reads the formatted store price and reuses a quoted Google offer order', async () => {
+    const order = vi.fn(async () => undefined)
+    const offer = {
+      id: 'keepcape.pro.month@monthly@offer-1',
+      token: 'token-1',
+      pricingPhases: [{ price: '$7.99', priceMicros: 7_990_000, currency: 'USD' }],
+      order,
+    }
+    ;(globalThis as { CdvPurchase: unknown }).CdvPurchase = {
+      Platform: { APPLE_APPSTORE: 'ios-appstore', GOOGLE_PLAY: 'android-play' },
+      ProductType: {
+        PAID_SUBSCRIPTION: 'paid subscription',
+        NON_CONSUMABLE: 'non consumable',
+        CONSUMABLE: 'consumable',
+      },
+      store: {
+        isReady: false,
+        products: [],
+        verbosity: 0,
+        applicationUsername: '',
+        register: vi.fn(),
+        initialize: vi.fn(async () => undefined),
+        get: () => ({
+          pricing: { price: '$9.99', priceMicros: 9_990_000, currency: 'USD' },
+          offers: [offer],
+          getOffer: () => offer,
+        }),
+        findInLocalReceipts: () => undefined,
+        restorePurchases: async () => undefined,
+        when: () => {
+          const chain = {
+            updated: () => chain,
+            receiptUpdated: () => chain,
+            productUpdated: () => chain,
+            initiated: () => chain,
+            approved: () => chain,
+            pending: () => chain,
+            finished: () => chain,
+            verified: () => chain,
+            unverified: () => chain,
+            receiptsReady: () => chain,
+            receiptsVerified: () => chain,
+          }
+          return chain
+        },
+        error: () => undefined,
+      },
+    }
+    post.mockResolvedValue({
+      success: true,
+      data: {
+        orderId: '77',
+        googleOfferId: 'offer-1',
+        googleProductId: 'keepcape.pro.month',
+        googleBasePlanId: 'monthly',
+      },
+    })
+    const payment = createPay()
+    const products = [
+      {
+        productId: 'keepcape.pro.month',
+        buyType: 'subscription' as const,
+        useType: 'consumable' as const,
+      },
+    ]
+    await expect(payment.listStorePrices(products, 'googlepay')).resolves.toEqual([
+      {
+        productId: 'keepcape.pro.month',
+        formattedPrice: '$9.99',
+        amount: 9.99,
+        currencyCode: 'USD',
+      },
+    ])
+    await expect(
+      payment.quoteStoreOfferPrice({
+        platform: 'googlepay',
+        goodsId: '3',
+        skuId: 'sku-1',
+        promotionCode: 'SAVE',
+        productId: 'keepcape.pro.month',
+        products,
+      }),
+    ).resolves.toEqual({
+      productId: 'keepcape.pro.month',
+      formattedPrice: '$7.99',
+      amount: 7.99,
+      currencyCode: 'USD',
+    })
+    await payment.purchase('googlepay', '3', 'sku-1', {
+      productId: 'keepcape.pro.month',
+      buyType: 'subscription',
+      promotionCode: 'SAVE',
+      products,
+    })
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(order).toHaveBeenCalledWith({
+      applicationUsername: 'acc-1',
+      googlePlay: { accountId: 'acc-1', offerToken: 'token-1' },
+    })
+  })
 })
 
 const installStore = (options: {

@@ -922,6 +922,7 @@
   "userCenter.checkoutApplyCode": "Apply",
   "userCenter.checkoutCodePlaceholder": "Referral code",
   "userCenter.checkoutCodeApplied": "{percent} off, pay {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Referral code applied",
   "userCenter.checkoutRemoveCode": "Remove",
   "userCenter.checkoutCodeInvalid": "Invalid referral code.",
   "userCenter.checkoutCodeExpired": "This code has expired.",

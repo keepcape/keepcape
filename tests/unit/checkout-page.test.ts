@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CheckoutPage from '@/user-center/plans/CheckoutPage.vue'
 import { setHostContext } from '@/hostContext'
+import { resetStoreDisplayPrices } from '@/user-center/plans/storeDisplayPrices'
 import { useHomeShellStore } from '@/stores'
 import { useCheckoutStore } from '@/user-center/plans/useCheckout'
 import type { PlanSku } from '@/user-center/plans/planTypes'
@@ -51,6 +52,7 @@ describe('CheckoutPage', () => {
   afterEach(() => {
     document.body.replaceChildren()
     setHostContext(undefined as never)
+    resetStoreDisplayPrices()
     purchase.mockClear()
   })
 
@@ -164,6 +166,112 @@ describe('CheckoutPage', () => {
     expect(wrapper.get('[data-id="user-center-checkout-waiting"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
     vi.unstubAllGlobals()
+  })
+
+  it('shows the store price on Apple checkout and does not show the database discount', async () => {
+    const post = vi.fn(async () => ({
+      success: true,
+      data: { buyerDiscountRate: 0.2, payAmount: 1, originalAmount: 18 },
+    }))
+    const quoteStoreOfferPrice = vi.fn(async () => ({
+      productId: 'keepcape.pro.month',
+      formattedPrice: '$1.00',
+    }))
+    setHostContext({
+      payment: {
+        purchase,
+        isNative: true,
+        listStorePrices: async () => [
+          {
+            productId: 'keepcape.pro.month',
+            formattedPrice: '$9.99',
+            amount: 9.99,
+            currencyCode: 'USD',
+          },
+        ],
+        quoteStoreOfferPrice,
+      },
+      device: { getOS: () => 'ios' },
+      apiClient: { post },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper, checkout } = mountCheckout()
+    checkout.catalogSkus = [sku]
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('$9.99')
+    expect(wrapper.text()).not.toContain('¥18')
+    await wrapper.get('[data-id="user-center-checkout-have-code"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-code-input"]').setValue('SAVE')
+    await wrapper.get('[data-id="user-center-checkout-apply-code"]').trigger('click')
+    await flushPromises()
+    expect(quoteStoreOfferPrice).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('$9.99')
+    expect(wrapper.get('[data-id="user-center-checkout-code-applied"]').text()).toContain('Referral code applied')
+    expect(wrapper.text()).not.toContain('¥1.00')
+    expect(wrapper.find('[data-id="user-center-checkout-original-price"]').exists()).toBe(false)
+  })
+
+  it('shows the Google offer price and keeps the wallet discount on PayPal', async () => {
+    const post = vi.fn(async () => ({
+      success: true,
+      data: { buyerDiscountRate: 0.2, payAmount: 14.4, originalAmount: 18 },
+    }))
+    const quoteStoreOfferPrice = vi.fn(async () => ({
+      productId: 'keepcape.pro.month',
+      formattedPrice: '$7.99',
+      amount: 7.99,
+      currencyCode: 'USD',
+    }))
+    setHostContext({
+      payment: {
+        purchase,
+        isNative: true,
+        listStorePrices: async () => [
+          {
+            productId: 'keepcape.pro.month',
+            formattedPrice: '$9.99',
+            amount: 9.99,
+            currencyCode: 'USD',
+          },
+        ],
+        quoteStoreOfferPrice,
+      },
+      device: { getOS: () => 'android' },
+      apiClient: { post },
+      appConfig: { apiSettings: { appId: '15' } },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper, checkout } = mountCheckout()
+    checkout.catalogSkus = [sku]
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-have-code"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-code-input"]').setValue('SAVE')
+    await wrapper.get('[data-id="user-center-checkout-apply-code"]').trigger('click')
+    await flushPromises()
+    expect(quoteStoreOfferPrice).toHaveBeenCalled()
+    expect(wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('$7.99')
+    expect(wrapper.get('[data-id="user-center-checkout-original-price"]').text()).toContain('$9.99')
+    expect(wrapper.text()).not.toContain('¥14.40')
+    wrapper.unmount()
+
+    setHostContext({
+      payment: { purchase },
+      apiClient: { post },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const paypal = mountCheckout()
+    await flushPromises()
+    expect(paypal.wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('¥18')
+    await paypal.wrapper.get('[data-id="user-center-checkout-have-code"]').trigger('click')
+    await paypal.wrapper.get('[data-id="user-center-checkout-code-input"]').setValue('SAVE')
+    await paypal.wrapper.get('[data-id="user-center-checkout-apply-code"]').trigger('click')
+    await flushPromises()
+    expect(paypal.wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('¥14.40')
+    expect(paypal.wrapper.get('[data-id="user-center-checkout-original-price"]').text()).toContain('¥18')
+    paypal.wrapper.unmount()
   })
 
   it('hides Apple Pay branding and labels the button as subscribe or buy', async () => {

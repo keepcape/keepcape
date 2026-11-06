@@ -89,4 +89,18 @@ export class NodeApplePay {
     async restoreCompletedTransactions() {
         inAppPurchase.restoreCompletedTransactions();
     }
+
+    async getProducts(productIds: string[]) {
+        const ids = [...new Set(productIds.map((id) => id.trim()).filter(Boolean))]
+        if (!ids.length) {
+            return []
+        }
+        const products = await inAppPurchase.getProducts(ids)
+        return products.map((product) => ({
+            productId: product.productIdentifier,
+            formattedPrice: product.formattedPrice,
+            amount: typeof product.price === 'number' ? product.price : undefined,
+            currencyCode: product.currencyCode,
+        }))
+    }
 }

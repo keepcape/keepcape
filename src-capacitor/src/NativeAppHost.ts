@@ -164,6 +164,8 @@ export class NativeAppHost extends AppHost {
         pay.purchase(platform as PaymentPlatformName, goodsId, skuId, options),
       cancel: () => pay.cancel(),
       restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+      listStorePrices: (products, platform) => pay.listStorePrices(products, platform),
+      quoteStoreOfferPrice: (quote) => pay.quoteStoreOfferPrice(quote),
       isNative: true,
     }
   }

@@ -12,6 +12,8 @@ import type {
   PaymentPurchaseOptions,
   PayResult,
   PreparedOrder,
+  StoreDisplayPrice,
+  StoreOfferQuote,
 } from '@/payment/types'
 import { NativeConstants } from './NativeConstants'
 import { NativeUrlOpener } from './NativeUrlOpener'
@@ -28,10 +30,24 @@ type WechatExecuteData = {
   sign?: string
 }
 
+type CdvPricingPhase = {
+  price?: string
+  priceMicros?: number
+  currency?: string
+}
+
 type CdvOffer = {
   id?: string
   token?: string
+  pricingPhases?: CdvPricingPhase[]
   order: (opts: unknown) => Promise<unknown>
+}
+
+type CdvListedProduct = {
+  id?: string
+  pricing?: CdvPricingPhase
+  offers?: CdvOffer[]
+  getOffer?: (offerId?: string) => CdvOffer | undefined
 }
 
 type CdvStore = {
@@ -41,15 +57,8 @@ type CdvStore = {
   applicationUsername: string
   register: (products: unknown[]) => void
   initialize: (platforms: unknown[]) => Promise<unknown>
-  get: (
-    id: string,
-    platform?: unknown,
-  ) =>
-    | {
-        offers?: CdvOffer[]
-        getOffer?: (offerId?: string) => CdvOffer | undefined
-      }
-    | undefined
+  update?: () => Promise<unknown>
+  get: (id: string, platform?: unknown) => CdvListedProduct | undefined
   findInLocalReceipts: (product: unknown) => unknown
   restorePurchases: () => Promise<unknown>
   when: () => CdvStoreWhen
@@ -118,6 +127,58 @@ export class NativePay extends WebPayment {
   private receiptIdle: (() => void) | undefined
   private offerRedeemListener: { remove: () => Promise<void> } | undefined
   private isFinishingOfferRedeem = false
+  private readonly registeredProductIds = new Set<string>()
+  private storeEventsBound = false
+  private quotedCheckout: { key: string; prepared: PreparedOrder } | undefined
+
+  override async listStorePrices(
+    products: PaymentCatalogProduct[] = [],
+    platformName: PaymentPlatformName = 'applepay',
+  ): Promise<StoreDisplayPrice[]> {
+    const platform = this.cdvPlatform(platformName)
+    await this.ensureStore(platform, products)
+    const { store } = readCdvPurchase()
+    const prices: StoreDisplayPrice[] = []
+    for (const item of products) {
+      const productId = item.productId?.trim()
+      if (!productId) {
+        continue
+      }
+      const price = this.readDisplayPrice(productId, store.get(productId, platform))
+      if (price) {
+        prices.push(price)
+      }
+    }
+    return prices
+  }
+
+  override async quoteStoreOfferPrice(quote: StoreOfferQuote): Promise<StoreDisplayPrice | null> {
+    if (quote.platform !== 'googlepay') {
+      return null
+    }
+    const code = quote.promotionCode.trim()
+    const productId = quote.productId.trim()
+    if (!code || !productId) {
+      return null
+    }
+    const prepared = await this.prepareCheckout('googlepay', quote.goodsId, quote.skuId, code)
+    this.quotedCheckout = {
+      key: this.quoteKey('googlepay', quote.goodsId, quote.skuId, code),
+      prepared,
+    }
+    const { Platform } = readCdvPurchase()
+    const products = [...(quote.products ?? [])]
+    const googleProductId = prepared.googleProductId?.trim()
+    if (googleProductId && !products.some((item) => item.productId === googleProductId)) {
+      products.push({
+        productId: googleProductId,
+        buyType: 'subscription',
+        useType: 'consumable',
+      })
+    }
+    await this.ensureStore(Platform.GOOGLE_PLAY, products)
+    return this.readOfferDisplayPrice(Platform.GOOGLE_PLAY, productId, prepared)
+  }
 
   override async restoreCompletedTransactions(products: PaymentCatalogProduct[] = []) {
     const { store, Platform } = readCdvPurchase()
@@ -276,7 +337,11 @@ export class NativePay extends WebPayment {
     if (!code) {
       return options
     }
-    const prepared: PreparedOrder = await this.prepareCheckout(platform, goodsId, skuId, code)
+    const quoted = this.quotedCheckout
+    const prepared: PreparedOrder =
+      quoted?.key === this.quoteKey(platform, goodsId, skuId, code)
+        ? quoted.prepared
+        : await this.prepareCheckout(platform, goodsId, skuId, code)
     return {
       ...options,
       appleCustomCode: prepared.appleCustomCode,
@@ -300,21 +365,42 @@ export class NativePay extends WebPayment {
       this.catalogProducts = products
     }
     const { store, ProductType } = readCdvPurchase()
-    if (store.isReady && store.products.length > 0) {
+    store.verbosity = 4
+    const pending = products.filter((item) => {
+      const productId = item.productId?.trim()
+      return Boolean(productId) && !this.registeredProductIds.has(`${platform}:${productId}`)
+    })
+    if (pending.length > 0) {
+      store.register(
+        pending.map((item) => ({
+          type:
+            item.buyType === 'subscription'
+              ? ProductType.PAID_SUBSCRIPTION
+              : item.useType === 'non-consumable'
+                ? ProductType.NON_CONSUMABLE
+                : ProductType.CONSUMABLE,
+          id: item.productId,
+          platform,
+        })),
+      )
+      for (const item of pending) {
+        this.registeredProductIds.add(`${platform}:${item.productId}`)
+      }
+    }
+    if (!this.storeEventsBound) {
+      this.bindStoreEvents(store, platform)
+      this.storeEventsBound = true
+    }
+    if (!store.isReady) {
+      await store.initialize([platform])
       return
     }
-    const defaultSkus = products.map((item) => ({
-      type:
-        item.buyType === 'subscription'
-          ? ProductType.PAID_SUBSCRIPTION
-          : item.useType === 'non-consumable'
-            ? ProductType.NON_CONSUMABLE
-            : ProductType.CONSUMABLE,
-      id: item.productId,
-      platform,
-    }))
-    store.verbosity = 4
-    store.register(defaultSkus)
+    if (pending.length > 0) {
+      await store.update?.()
+    }
+  }
+
+  private bindStoreEvents = (store: CdvStore, platform: string) => {
     store
       .when()
       .updated(() => undefined)
@@ -338,7 +424,68 @@ export class NativePay extends WebPayment {
       }
       void this.purchaseOptions?.onError?.(error.message)
     })
-    await store.initialize([platform])
+  }
+
+  private cdvPlatform = (platformName: PaymentPlatformName) => {
+    const { Platform } = readCdvPurchase()
+    return platformName === 'googlepay' ? Platform.GOOGLE_PLAY : Platform.APPLE_APPSTORE
+  }
+
+  private quoteKey = (platform: string, goodsId: string, skuId: string, code: string) =>
+    `${platform}:${goodsId}:${skuId}:${code}`
+
+  private readPhasePrice = (productId: string, phase?: CdvPricingPhase): StoreDisplayPrice | null => {
+    const formattedPrice = phase?.price?.trim()
+    if (!formattedPrice) {
+      return null
+    }
+    const micros = phase?.priceMicros
+    const currencyCode = phase?.currency?.trim()
+    return {
+      productId,
+      formattedPrice,
+      ...(typeof micros === 'number' && Number.isFinite(micros) ? { amount: micros / 1_000_000 } : {}),
+      ...(currencyCode ? { currencyCode } : {}),
+    }
+  }
+
+  private readDisplayPrice = (productId: string, product: CdvListedProduct | undefined) => {
+    const direct = this.readPhasePrice(productId, product?.pricing)
+    if (direct) {
+      return direct
+    }
+    return this.readPhasePrice(productId, product?.offers?.[0]?.pricingPhases?.[0])
+  }
+
+  private readOfferDisplayPrice = (
+    platform: string,
+    productId: string,
+    prepared: PreparedOrder,
+  ): StoreDisplayPrice | null => {
+    const { store, Platform } = readCdvPurchase()
+    const storeProductId =
+      platform === Platform.GOOGLE_PLAY && prepared.googleProductId?.trim()
+        ? prepared.googleProductId.trim()
+        : productId
+    const product = store.get(storeProductId, platform)
+    const googleOfferId = prepared.googleOfferId?.trim()
+    if (platform === Platform.GOOGLE_PLAY && googleOfferId) {
+      const offerKey = [storeProductId, prepared.googleBasePlanId?.trim(), googleOfferId]
+        .filter((part) => part)
+        .join('@')
+      const matched =
+        product?.offers?.find((item) => item.id === offerKey || item.token === googleOfferId) ??
+        product?.getOffer?.(offerKey)
+      return this.readPhasePrice(productId, matched?.pricingPhases?.[0])
+    }
+    const offerId = platform === Platform.APPLE_APPSTORE ? prepared.appleOfferId?.trim() : undefined
+    if (!offerId) {
+      return null
+    }
+    const matched =
+      product?.offers?.find((item) => item.id === offerId || item.token === offerId) ??
+      product?.getOffer?.(offerId)
+    return this.readPhasePrice(productId, matched?.pricingPhases?.[0])
   }
 
   private executeCdvPay = async (options: PaymentPurchaseOptions | undefined, platform: string) => {

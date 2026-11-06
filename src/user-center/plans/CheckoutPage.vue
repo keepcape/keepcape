@@ -13,6 +13,8 @@ import {
   checkoutSku,
   isCheckoutFailed,
   listCheckoutPlatforms,
+  mustUseApplePay,
+  mustUseGooglePay,
   type CheckoutPlatform,
 } from './checkout'
 import {
@@ -22,8 +24,10 @@ import {
   SKU_TYPE,
   type PlanSku,
 } from './planTypes'
+import { loadStoreDisplayPrices, storeDisplayPrices } from './storeDisplayPrices'
 import { toIapProducts } from './toIapProducts'
 import { useCheckoutStore } from './useCheckout'
+import type { StoreDisplayPrice } from '@/payment/types'
 import alipayLogo from '@/assets/images/alipay.png'
 import wechatpayLogo from '@/assets/images/wechatpay.svg?url'
 import paypalLogo from '@/assets/images/paypal.png'
@@ -67,6 +71,7 @@ const codeInput = ref('')
 const appliedCode = ref('')
 const appliedRate = ref<number | null>(null)
 const appliedPayAmount = ref<number | null>(null)
+const storeOfferPrice = ref<StoreDisplayPrice | null>(null)
 const isApplyingCode = ref(false)
 const codeError = ref('')
 const paypalContainerId = 'user-center-paypal-button-container'
@@ -82,6 +87,14 @@ const isNativePay = computed(
 )
 const isStorePlatform = (platform: CheckoutPlatform | null) =>
   platform === 'applepay' || platform === 'googlepay'
+const usesStoreCatalog = computed(() => mustUseApplePay() || mustUseGooglePay())
+const storeListPrice = computed(() => {
+  const planId = sku.value?.planId?.trim()
+  if (!planId) {
+    return undefined
+  }
+  return storeDisplayPrices.value[planId]
+})
 const isAppleIapOnly = computed(
   () => platforms.value.length === 1 && platforms.value[0] === 'applepay',
 )
@@ -294,11 +307,31 @@ const applyCodeValue = async (code: string) => {
     appliedCode.value = code
     appliedRate.value = resolved.buyerDiscountRate ?? null
     appliedPayAmount.value = resolved.payAmount ?? null
+    storeOfferPrice.value = null
+    if (selectedPlatform.value === 'googlepay' && current.planId) {
+      const quote = getHostContext().payment?.quoteStoreOfferPrice
+      if (quote) {
+        try {
+          const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [current]
+          storeOfferPrice.value = await quote({
+            platform: 'googlepay',
+            goodsId: current.goodsId,
+            skuId: current.id,
+            promotionCode: code,
+            productId: current.planId,
+            products: toIapProducts(catalog),
+          })
+        } catch {
+          storeOfferPrice.value = null
+        }
+      }
+    }
     isCodeOpen.value = false
   } catch (error) {
     appliedCode.value = ''
     appliedRate.value = null
     appliedPayAmount.value = null
+    storeOfferPrice.value = null
     const message = error instanceof Error ? error.message : ''
     codeError.value = promotionErrorText(message)
   } finally {
@@ -314,12 +347,16 @@ const removeCode = () => {
   appliedCode.value = ''
   appliedRate.value = null
   appliedPayAmount.value = null
+  storeOfferPrice.value = null
   codeInput.value = ''
   codeError.value = ''
   isCodeOpen.value = false
 }
 
 const appliedCodeText = computed(() => {
+  if (appliedCode.value && isStorePlatform(selectedPlatform.value)) {
+    return t('userCenter.checkoutCodeAppliedStore', 'Referral code applied')
+  }
   const percent = formatPromotionPercent(appliedRate.value ?? undefined)
   const amount = formatPromotionMoney(appliedPayAmount.value ?? undefined, sku.value?.currencySymbol)
   if (!percent) {
@@ -332,7 +369,7 @@ const appliedCodeText = computed(() => {
 })
 
 const hasAppliedDiscount = computed(
-  () => Boolean(appliedCode.value) && appliedPayAmount.value != null,
+  () => Boolean(appliedCode.value) && appliedPayAmount.value != null && !isStorePlatform(selectedPlatform.value),
 )
 
 const checkoutPriceText = computed(() => {
@@ -340,8 +377,39 @@ const checkoutPriceText = computed(() => {
   if (!current) {
     return ''
   }
+  if (selectedPlatform.value === 'googlepay') {
+    const offerPrice = storeOfferPrice.value?.formattedPrice?.trim()
+    if (offerPrice) {
+      return offerPrice
+    }
+  }
+  if (isStorePlatform(selectedPlatform.value)) {
+    const listed = storeListPrice.value?.formattedPrice?.trim()
+    if (listed) {
+      return listed
+    }
+  }
   if (hasAppliedDiscount.value) {
     return formatPromotionMoney(appliedPayAmount.value ?? undefined, current.currencySymbol)
+  }
+  return formatSkuPrice(current)
+})
+
+const checkoutOriginalPriceText = computed(() => {
+  const current = sku.value
+  if (!current) {
+    return ''
+  }
+  if (selectedPlatform.value === 'googlepay') {
+    const offerPrice = storeOfferPrice.value?.formattedPrice?.trim()
+    const listed = storeListPrice.value?.formattedPrice?.trim()
+    if (offerPrice && listed && offerPrice !== listed) {
+      return listed
+    }
+    return ''
+  }
+  if (isStorePlatform(selectedPlatform.value) || !hasAppliedDiscount.value) {
+    return ''
   }
   return formatSkuPrice(current)
 })
@@ -472,7 +540,13 @@ watch(
 onMounted(() => {
   if (!sku.value) {
     checkout.closeCheckout()
+    return
   }
+  if (!usesStoreCatalog.value) {
+    return
+  }
+  const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [sku.value]
+  void loadStoreDisplayPrices(catalog)
 })
 
 onBeforeUnmount(() => {
@@ -521,12 +595,12 @@ onBeforeUnmount(() => {
               {{ checkoutPriceText }}
             </p>
             <p
-              v-if="hasAppliedDiscount"
+              v-if="checkoutOriginalPriceText"
               class="text-sm text-muted-foreground line-through"
               dir="ltr"
               data-id="user-center-checkout-original-price"
             >
-              {{ formatSkuPrice(sku) }}
+              {{ checkoutOriginalPriceText }}
             </p>
           </div>
         </div>

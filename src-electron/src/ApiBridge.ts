@@ -51,6 +51,7 @@ export class ApiBridge {
         ipcMain.handle(ApiBridgeKeys.HttpAbortKey, this.httpAbort)
         ipcMain.handle(ApiBridgeKeys.CanMakePaymentsKey, this.canMakePayments);
         ipcMain.handle(ApiBridgeKeys.PurchaseProductKey, this.purchaseProduct);
+        ipcMain.handle(ApiBridgeKeys.GetStoreProductsKey, this.getStoreProducts);
         ipcMain.handle(ApiBridgeKeys.RestoreCompletedTransactionsKey, this.restoreCompletedTransactions);
         ipcMain.handle(ApiBridgeKeys.EnterFullscreenKey, this.enterFullscreen);
         ipcMain.handle(ApiBridgeKeys.ExitFullscreenKey, this.exitFullscreen);
@@ -102,6 +103,7 @@ export class ApiBridge {
         ipcMain.removeHandler(ApiBridgeKeys.HttpAbortKey)
         ipcMain.removeHandler(ApiBridgeKeys.CanMakePaymentsKey)
         ipcMain.removeHandler(ApiBridgeKeys.PurchaseProductKey)
+        ipcMain.removeHandler(ApiBridgeKeys.GetStoreProductsKey)
         ipcMain.removeHandler(ApiBridgeKeys.RestoreCompletedTransactionsKey);
         ipcMain.removeHandler(ApiBridgeKeys.EnterFullscreenKey);
         ipcMain.removeHandler(ApiBridgeKeys.ExitFullscreenKey);
@@ -148,6 +150,9 @@ export class ApiBridge {
 
     private purchaseProduct = async (event: any, productId: string, options: { quantity: number, userId: string }) => {
         return await this.payment.purchaseProduct(productId, options);
+    }
+    private getStoreProducts = async (_event: unknown, productIds: string[]) => {
+        return await this.payment.getProducts(Array.isArray(productIds) ? productIds : []);
     }
 
     private canMakePayments = async () => {

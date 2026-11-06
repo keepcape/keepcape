@@ -10,6 +10,22 @@ export type PaymentCatalogProduct = {
   useType: PaymentUseType
 }
 
+export type StoreDisplayPrice = {
+  productId: string
+  formattedPrice: string
+  amount?: number
+  currencyCode?: string
+}
+
+export type StoreOfferQuote = {
+  platform: PaymentPlatformName
+  goodsId: string
+  skuId: string
+  promotionCode: string
+  productId: string
+  products?: PaymentCatalogProduct[]
+}
+
 export type PreparedOrder = {
   orderId: string
   appleCustomCode?: string

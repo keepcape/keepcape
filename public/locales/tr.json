@@ -894,6 +894,7 @@
   "userCenter.checkoutApplyCode": "Uygula",
   "userCenter.checkoutCodePlaceholder": "Referans kodu",
   "userCenter.checkoutCodeApplied": "{percent} indirim, ödeme {amount}",
+  "userCenter.checkoutCodeAppliedStore": "Yönlendirme kodu uygulandı",
   "userCenter.checkoutRemoveCode": "Kaldır",
   "userCenter.checkoutCodeInvalid": "Geçersiz referans kodu.",
   "userCenter.checkoutCodeExpired": "Bu kodun süresi doldu.",

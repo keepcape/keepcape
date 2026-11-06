@@ -7,7 +7,13 @@ import {
   writeApplePreparedOrderId,
 } from '@/payment/applePreparedOrder'
 import { readVerifiedOrder } from '@/payment/appleVerifyResult'
-import type { PaymentCatalogProduct, PaymentPurchaseOptions, PayResult } from '@/payment/types'
+import type {
+  PaymentCatalogProduct,
+  PaymentPurchaseOptions,
+  PayResult,
+  StoreDisplayPrice,
+  StoreOfferQuote,
+} from '@/payment/types'
 import { ApiBridgeKeys } from './ApiBridgeKeys'
 
 const APPLE_BUNDLE_ID = 'com.keepcape.reader'
@@ -57,6 +63,26 @@ export class ElectronPay extends WebPayment {
     if (!this.offerRedeemArmed) {
       this.clearOfferRedeemListener()
     }
+  }
+
+  override async listStorePrices(products: PaymentCatalogProduct[] = []): Promise<StoreDisplayPrice[]> {
+    const ids = products.map((item) => item.productId?.trim()).filter((id): id is string => Boolean(id))
+    if (!ids.length) {
+      return []
+    }
+    try {
+      const listed = (await window.localApi.invoke(ApiBridgeKeys.GetStoreProductsKey, ids)) as StoreDisplayPrice[]
+      if (!Array.isArray(listed)) {
+        return []
+      }
+      return listed.filter((item) => item?.productId && item.formattedPrice?.trim())
+    } catch {
+      return []
+    }
+  }
+
+  override async quoteStoreOfferPrice(_quote: StoreOfferQuote): Promise<StoreDisplayPrice | null> {
+    return null
   }
 
   override async restoreCompletedTransactions(_products?: PaymentCatalogProduct[]) {

@@ -3,7 +3,15 @@ import { ApiAccessTokenKey, asApiResult } from '@/account'
 import type { IAccount } from '@/account'
 import type { AppConfigFile } from '@/config/appConfig'
 import type { IApiClient } from '@/network/IApiClient'
-import type { PaymentCatalogProduct, PaymentPlatformName, PaymentPurchaseOptions, PayResult, PreparedOrder } from './types'
+import type {
+  PaymentCatalogProduct,
+  PaymentPlatformName,
+  PaymentPurchaseOptions,
+  PayResult,
+  PreparedOrder,
+  StoreDisplayPrice,
+  StoreOfferQuote,
+} from './types'
 
 const CHECK_INTERVAL_MS = 2000
 
@@ -48,6 +56,14 @@ export class WebPayment {
 
   async restoreCompletedTransactions(_products?: PaymentCatalogProduct[]) {
     return false
+  }
+
+  async listStorePrices(_products: PaymentCatalogProduct[] = []): Promise<StoreDisplayPrice[]> {
+    return []
+  }
+
+  async quoteStoreOfferPrice(_quote: StoreOfferQuote): Promise<StoreDisplayPrice | null> {
+    return null
   }
 
   async purchase(
