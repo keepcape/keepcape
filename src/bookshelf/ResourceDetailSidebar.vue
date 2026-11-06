@@ -87,7 +87,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
   >
     <button
       v-if="floating"
-      class="absolute inset-0 bg-black/40 size-8"
+      class="absolute inset-0 bg-black/40"
       type="button"
       data-id="resource-detail-backdrop"
       :aria-label="t('reader.close', 'Close')"
