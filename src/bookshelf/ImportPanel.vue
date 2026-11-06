@@ -5,7 +5,9 @@ import { AppOverlay } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
 import { isExternalFileDrag } from '@/fileVisitor/useFileDragOpener'
-import { joinHostAssetUrl } from '@/hostContext'
+import { OauthBinding } from '@/account'
+import { NetdiskCredentialStore } from '@/account/netdiskCredentials'
+import { getHostContext, hasHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { DomNotifier } from '@/notifier/DomNotifier'
@@ -15,6 +17,7 @@ import { useBookshelfStore } from './useBookshelfStore'
 import ImportSourceRow from './ImportSourceRow.vue'
 import {
   cloudImportEntries,
+  cloudImportPlatform,
   opdsImportEntries,
   type ImportCatalogEntry,
 } from './import/importCatalogs'
@@ -38,6 +41,8 @@ const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
 const cloudBrowserId = ref<string | null>(null)
 const opdsBrowserId = ref<string | null>(null)
 const isDropActive = ref(false)
+const authorizedCloudIds = ref<string[]>([])
+const revokingCloudId = ref('')
 
 const cloudIconPaths: Record<string, string> = {
   [googleDriveImportId]: googleDriveIconPath,
@@ -98,12 +103,8 @@ const panelTitle = computed(() => {
 
 const canChooseDirectories = computed(() => bookshelf.canChooseDirectories())
 
-const isCloudBrowserLayerOpen = computed(
-  () => isPanelOpen.value && cloudBrowserId.value != null,
-)
-const isOpdsBrowserLayerOpen = computed(
-  () => isPanelOpen.value && opdsBrowserId.value != null,
-)
+const isCloudBrowserLayerOpen = computed(() => isPanelOpen.value && cloudBrowserId.value != null)
+const isOpdsBrowserLayerOpen = computed(() => isPanelOpen.value && opdsBrowserId.value != null)
 
 useHistoryLayer(isPanelOpen, () => {
   bookshelf.closeImportPanel()
@@ -115,11 +116,41 @@ useHistoryLayer(isOpdsBrowserLayerOpen, () => {
   opdsBrowserId.value = null
 })
 
+const isCloudAuthorized = (id: string) => authorizedCloudIds.value.includes(id)
+
+const refreshCloudAuthorization = async () => {
+  if (!hasHostContext()) {
+    authorizedCloudIds.value = []
+    return
+  }
+  const store = new NetdiskCredentialStore(getHostContext().storage.kv)
+  const ids = await Promise.all(
+    cloudImportEntries.map(async (entry) => {
+      const platform = cloudImportPlatform(entry.id)
+      if (!platform) {
+        return ''
+      }
+      const credential = await store.get(platform)
+      return credential?.clientToken ? entry.id : ''
+    }),
+  )
+  authorizedCloudIds.value = ids.filter((id) => id !== '')
+}
+
 watch(isPanelOpen, (open) => {
   isDropActive.value = false
   if (!open) {
     cloudBrowserId.value = null
     opdsBrowserId.value = null
+    revokingCloudId.value = ''
+    return
+  }
+  void refreshCloudAuthorization()
+})
+
+watch(cloudBrowserId, (id, previous) => {
+  if (previous != null && id == null && isPanelOpen.value) {
+    void refreshCloudAuthorization()
   }
 })
 
@@ -156,11 +187,41 @@ const onCloudEntry = (entry: ImportCatalogEntry) => {
       translate: t,
       notifyError: (message, options) => notifier.error(message, options),
       notifyInfo: (message, options) => notifier.info(message, options),
+    }).finally(() => {
+      void refreshCloudAuthorization()
     })
     return
   }
   if (entry.id === dropboxImportId || entry.id === oneDrivePersonalImportId) {
     cloudBrowserId.value = entry.id
+  }
+}
+
+const onRevokeCloud = async (entry: ImportCatalogEntry) => {
+  const platform = cloudImportPlatform(entry.id)
+  if (!platform || !hasHostContext() || revokingCloudId.value) {
+    return
+  }
+  revokingCloudId.value = entry.id
+  try {
+    const host = getHostContext()
+    const removed = await new OauthBinding({
+      apiClient: host.apiClient,
+      account: host.account,
+    }).removeOauth(platform, 'netdisk')
+    if (!removed) {
+      notifier.error(
+        t('bookshelf.importCloudRevokeFailed', 'Could not remove authorization. Try again.'),
+      )
+      return
+    }
+    authorizedCloudIds.value = authorizedCloudIds.value.filter((id) => id !== entry.id)
+  } catch (error) {
+    notifier.error(toErrorMessage(error))
+  } finally {
+    if (revokingCloudId.value === entry.id) {
+      revokingCloudId.value = ''
+    }
   }
 }
 
@@ -279,10 +340,7 @@ const onDrop = async (event: DragEvent) => {
             <ArrowLeft class="size-4 rtl:-scale-x-100" />
           </Button>
           <div class="min-w-0 flex-1 pt-0.5">
-            <h2
-              class="truncate text-base font-medium"
-              data-id="bookshelf-import-title"
-            >
+            <h2 class="truncate text-base font-medium" data-id="bookshelf-import-title">
               {{ panelTitle }}
             </h2>
             <p
@@ -290,7 +348,11 @@ const onDrop = async (event: DragEvent) => {
               class="mt-0.5 truncate text-xs text-muted-foreground"
               data-id="bookshelf-import-destination"
             >
-              {{ t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName }) }}
+              {{
+                t('bookshelf.importDestination', 'Adding to {name}', {
+                  name: destinationFolderName,
+                })
+              }}
             </p>
           </div>
           <Button
@@ -318,7 +380,9 @@ const onDrop = async (event: DragEvent) => {
             :shelf-folder-id="destinationFolderId || undefined"
             :destination-label="
               destinationFolderName
-                ? t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName })
+                ? t('bookshelf.importDestination', 'Adding to {name}', {
+                    name: destinationFolderName,
+                  })
                 : ''
             "
             @close="leaveCloudBrowser"
@@ -328,7 +392,9 @@ const onDrop = async (event: DragEvent) => {
             :shelf-folder-id="destinationFolderId || undefined"
             :destination-label="
               destinationFolderName
-                ? t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName })
+                ? t('bookshelf.importDestination', 'Adding to {name}', {
+                    name: destinationFolderName,
+                  })
                 : ''
             "
             @close="leaveCloudBrowser"
@@ -341,7 +407,9 @@ const onDrop = async (event: DragEvent) => {
             :shelf-folder-id="destinationFolderId || undefined"
             :destination-label="
               destinationFolderName
-                ? t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName })
+                ? t('bookshelf.importDestination', 'Adding to {name}', {
+                    name: destinationFolderName,
+                  })
                 : ''
             "
             @close="leaveOpds"
@@ -357,12 +425,14 @@ const onDrop = async (event: DragEvent) => {
               @dragleave="onDropLeave"
               @drop="onDrop"
             >
-              {{ t('bookshelf.importDropHint', 'Drop files or a folder here to add them to your shelf') }}
+              {{
+                t(
+                  'bookshelf.importDropHint',
+                  'Drop files or a folder here to add them to your shelf',
+                )
+              }}
             </div>
-            <div
-              class="flex flex-col gap-4 px-1 py-2"
-              data-id="bookshelf-import-sources"
-            >
+            <div class="flex flex-col gap-4 px-1 py-2" data-id="bookshelf-import-sources">
               <section>
                 <h3 class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
                   {{ t('bookshelf.importSourceLocal', 'From this device') }}
@@ -370,10 +440,15 @@ const onDrop = async (event: DragEvent) => {
                 <ImportSourceRow
                   data-id="bookshelf-import-files"
                   :title="t('bookshelf.importFiles', 'Import files')"
-                  :description="t('bookshelf.importFilesHint', 'Imported files stay on the shelf so you can continue anytime')"
+                  :description="
+                    t(
+                      'bookshelf.importFilesHint',
+                      'Imported files stay on the shelf so you can continue anytime',
+                    )
+                  "
                   :show-chevron="false"
                   :disabled="bookshelf.isImporting"
-                  @click="onPickFiles"
+                  @select="onPickFiles"
                 >
                   <template #icon>
                     <Plus class="size-5" />
@@ -383,10 +458,12 @@ const onDrop = async (event: DragEvent) => {
                   v-if="canChooseDirectories"
                   data-id="bookshelf-import-pick-folder"
                   :title="t('bookshelf.importFolder', 'Import folder')"
-                  :description="t('bookshelf.importFolderHint', 'Keep folder groups and add them all at once')"
+                  :description="
+                    t('bookshelf.importFolderHint', 'Keep folder groups and add them all at once')
+                  "
                   :show-chevron="false"
                   :disabled="bookshelf.isImporting"
-                  @click="onPickFolder"
+                  @select="onPickFolder"
                 >
                   <template #icon>
                     <FolderInput class="size-5" />
@@ -401,11 +478,15 @@ const onDrop = async (event: DragEvent) => {
                   v-for="entry in cloudImportEntries"
                   :key="entry.id"
                   :data-id="`bookshelf-import-entry-${entry.id}`"
+                  :source-id="entry.id"
                   :title="entryText(entry).title"
                   :description="entryText(entry).description"
                   :show-chevron="entry.id !== googleDriveImportId"
+                  :authorized="isCloudAuthorized(entry.id)"
+                  :revoking="revokingCloudId === entry.id"
                   :disabled="bookshelf.isImporting"
-                  @click="onCloudEntry(entry)"
+                  @select="onCloudEntry(entry)"
+                  @revoke="onRevokeCloud(entry)"
                 >
                   <template #icon>
                     <img
@@ -413,7 +494,7 @@ const onDrop = async (event: DragEvent) => {
                       :src="cloudIconSrc(entry.id)"
                       alt=""
                       class="size-6 object-contain"
-                    >
+                    />
                   </template>
                 </ImportSourceRow>
               </section>
@@ -428,7 +509,7 @@ const onDrop = async (event: DragEvent) => {
                   :title="entryText(entry).title"
                   :description="entryText(entry).description"
                   :disabled="bookshelf.isImporting"
-                  @click="onOpdsEntry(entry)"
+                  @select="onOpdsEntry(entry)"
                 >
                   <template #icon>
                     <LibraryBig class="size-5" />

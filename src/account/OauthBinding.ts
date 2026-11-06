@@ -16,20 +16,19 @@ export class OauthBinding {
   removeOauth = async (platformName: OauthPlatform, scopeType: OauthScopeType) => {
     if (scopeType === 'netdisk') {
       if (!hasHostContext()) {
-        return
+        return false
       }
-      await removeNetdiskCredential(this.deps.apiClient, getHostContext().storage.kv, platformName)
-      return
+      return removeNetdiskCredential(this.deps.apiClient, getHostContext().storage.kv, platformName)
     }
     const user = await this.deps.account.getUser()
     if (!user) {
-      return
+      return false
     }
     const index = user.oauths?.findIndex(
       (item) => item.platformName === platformName && item.scopeType === scopeType,
     )
     if (index == null || index < 0) {
-      return
+      return false
     }
     const dataJson = JSON.stringify({
       refreshToken: user.refreshToken,
@@ -39,10 +38,12 @@ export class OauthBinding {
     const result = asApiResult(
       await this.deps.apiClient.post('/reader/passport/removeoauth', { dataJson }, true),
     )
-    if (result?.success) {
-      user.oauths?.splice(index, 1)
-      await this.deps.account.saveUser(user)
+    if (!result?.success) {
+      return false
     }
+    user.oauths?.splice(index, 1)
+    await this.deps.account.saveUser(user)
+    return true
   }
 
   /** Read a netdisk access token into the device store. */
