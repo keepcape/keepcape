@@ -1,0 +1,5 @@
+export * from './HtmlMarkConstants'
+export * from './HtmlMarkStyles'
+export * from './HtmlTextHighlighter'
+export * from './HtmlMarker'
+export { HtmlHighlighter } from '../highlighter/HtmlHighlighter'

@@ -1,0 +1,47 @@
+{
+  "apiSettings": {
+    "endPoint": "https://gw.keepcape.com",
+    "camelcase": true,
+    "serverIsSupportCamelcase": true,
+    "enableWasm": true,
+    "appId": 5,
+    "apiVersion": "1.0"
+  },
+  "oauth": {
+    "google": {
+      "webClientId": "570087573657-0psd535l4jl5oqbl92ql7ribp95h2vla.apps.googleusercontent.com",
+      "iosClientId": "570087573657-ci5jqa0igq8sdqcrbvm1kn6r6f09bk9v.apps.googleusercontent.com",
+      "iosServerClientId": "570087573657-0psd535l4jl5oqbl92ql7ribp95h2vla.apps.googleusercontent.com"
+    },
+    "facebook": {
+      "appId": "198528259541427",
+      "clientToken": "38a4e4d946a485129f8b517bf2bc7820"
+    },
+    "apple": {
+      "clientId": "com.keepcape.webreader",
+      "redirectUrl": "https://gw.keepcape.com/signin-apple"
+    },
+    "weixin": {
+      "appId": "wxf0472fe8743fd2a3",
+      "universalLink": "https://reader.keepcape.com/ios/"
+    },
+    "dropbox": {
+      "enabled": true,
+      "appId": "i0na0m4fwulat78"
+    }
+  },
+  "payment": {
+    "paypal": {
+      "clientId": "BAAhue3xVFhFY-Ou58mbdy7UhfBbhEW9iV819GklYguaUFFwB0tfnp5hkIbJWox5_JrahWaaOlmV0EDCmQ",
+      "environment": "https://www.paypal.com"
+    }
+  },
+  "features": {
+    "debug": false,
+    "disableContextMenu": true,
+    "enableFormatCodeBlock": true
+  },
+  "store": {
+    "reviewUrl": "https://apps.apple.com/app/id6814303783"
+  }
+}

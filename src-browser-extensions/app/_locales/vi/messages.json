@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI Trình đọc"
+  },
+  "extensionDescription": {
+    "message": "Đọc xong những cuốn bạn đã mở. Vượt đoạn khó, rồi đọc tiếp."
+  },
+  "scoreForPlugin": {
+    "message": "Đánh giá tiện ích"
+  },
+  "tryOnlineVersion": {
+    "message": "Dùng thử phiên bản trực tuyến"
+  }
+}

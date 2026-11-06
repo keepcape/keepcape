@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Plus, X } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { AppModal } from '@/components/ui/overlay'
+import { useLocale } from '@/i18n'
+import { DomNotifier } from '@/notifier/DomNotifier'
+import FolderTree from './FolderTree.vue'
+import { UNCATEGORIZED_FOLDER_ID, type BookshelfItem } from './types'
+import { useBookshelfStore } from './useBookshelfStore'
+
+const props = withDefaults(
+  defineProps<{
+    open?: boolean
+    resources?: BookshelfItem[]
+  }>(),
+  { open: true },
+)
+
+const emit = defineEmits<{
+  close: []
+}>()
+
+const { t } = useLocale()
+const bookshelf = useBookshelfStore()
+const notifier = new DomNotifier()
+const treeRef = ref<{ openCreateRoot: () => void } | null>(null)
+
+const folderNameOf = (folderId: string | null) => {
+  if (!folderId) {
+    return t('bookshelf.folderUncategorized', 'Uncategorized')
+  }
+  return bookshelf.folders.find((folder) => folder.id === folderId)?.name
+    ?? t('bookshelf.folderUncategorized', 'Uncategorized')
+}
+
+const close = () => {
+  emit('close')
+}
+
+const bookTitleOf = (resource: BookshelfItem) =>
+  resource.title?.trim() || resource.fileName || t('tabs.untitled', 'Untitled')
+
+const onMoveToFolder = async (folderId: string | null) => {
+  const moving = props.resources
+  const count = await bookshelf.moveResourcesToFolder(folderId, moving)
+  close()
+  if (count <= 0) {
+    return
+  }
+  const folder = folderNameOf(folderId)
+  if (moving?.length === 1 && moving[0]) {
+    notifier.success(t(
+      'bookshelf.movedBook',
+      'Moved “{title}” to {folder}',
+      { title: bookTitleOf(moving[0]), folder },
+    ))
+    return
+  }
+  notifier.success(t(
+    'bookshelf.movedSelected',
+    'Moved {count} selected files to {folder}',
+    { count, folder },
+  ))
+}
+
+const onChooseFolder = (folderId: string) => {
+  const target = folderId === UNCATEGORIZED_FOLDER_ID ? null : folderId
+  void onMoveToFolder(target)
+}
+</script>
+
+<template>
+  <AppModal
+    :open="open"
+    overlay-id="bookshelf-move-dialog"
+    panel-class="flex h-[min(32rem,85dvh)] w-[min(320px,100%)] flex-col p-0"
+    @close="close"
+  >
+    <Button
+      type="button"
+      size="icon-sm"
+      variant="ghost"
+      class="absolute end-2 top-2 z-10"
+      :title="t('reader.close', 'Close')"
+      data-id="bookshelf-move-close"
+      @click="close"
+    >
+      <X class="size-4" />
+    </Button>
+    <h2 class="shrink-0 px-5 pb-3 pt-5 pe-10 text-sm font-medium">
+      {{ t('bookshelf.moveTo', 'Move to…') }}
+    </h2>
+    <div
+      class="min-h-0 flex-1"
+      data-id="bookshelf-move-menu"
+    >
+      <FolderTree
+        ref="treeRef"
+        class="h-full border-e-0"
+        variant="pick"
+        hide-chrome
+        :enable-drag-reorder="false"
+        @choose="onChooseFolder"
+      />
+    </div>
+    <div class="shrink-0 border-t px-3 py-2">
+      <button
+        class="flex w-full items-center gap-2 rounded px-2 py-2 text-start text-sm hover:bg-accent"
+        type="button"
+        data-id="bookshelf-move-new-folder"
+        @click="treeRef?.openCreateRoot()"
+      >
+        <Plus class="size-4 shrink-0 text-muted-foreground" />
+        {{ t('bookshelf.newFolder', 'New folder') }}
+      </button>
+    </div>
+  </AppModal>
+</template>

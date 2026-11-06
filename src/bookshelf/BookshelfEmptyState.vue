@@ -1,0 +1,83 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { Plus } from '@lucide/vue'
+import { useLocale } from '@/i18n'
+import { toErrorMessage } from '@/lib/toErrorMessage'
+import { loadSampleEpubFile, SAMPLE_EPUB_FILE_NAME } from '@/reader/openSource'
+import { getBookExtension } from './chooseBookFiles'
+import { openWorkspaceSource } from './openBookshelfResource'
+import { useBookshelfStore } from './useBookshelfStore'
+
+const { t } = useLocale()
+const bookshelf = useBookshelfStore()
+const isOpeningSample = ref(false)
+
+const onOpenSample = async () => {
+  if (isOpeningSample.value) {
+    return
+  }
+  isOpeningSample.value = true
+  bookshelf.errorMessage = ''
+  try {
+    const file = await loadSampleEpubFile()
+    await openWorkspaceSource(file, SAMPLE_EPUB_FILE_NAME, {
+      fileName: SAMPLE_EPUB_FILE_NAME,
+      extension: getBookExtension(SAMPLE_EPUB_FILE_NAME),
+    })
+  } catch (error) {
+    bookshelf.errorMessage = toErrorMessage(error)
+  } finally {
+    isOpeningSample.value = false
+  }
+}
+</script>
+
+<template>
+  <div
+    class="flex h-full min-h-48 flex-col items-center justify-center px-5"
+    data-id="bookshelf-empty"
+  >
+    <div class="flex w-full max-w-sm flex-col items-center">
+      <div class="mb-8 text-center">
+        <p class="text-xl font-semibold tracking-tight">
+          {{ t('app.title', 'Keepcape') }}
+        </p>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {{ t('app.slogan', 'A reader that makes the hard parts clear.') }}
+        </p>
+      </div>
+      <div class="flex w-full flex-col gap-3">
+        <button
+          class="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-4 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+          type="button"
+          data-id="bookshelf-empty-import"
+          :disabled="bookshelf.isImporting"
+          aria-haspopup="dialog"
+          :aria-expanded="bookshelf.isImportPanelOpen"
+          @click="bookshelf.openImportPanel()"
+        >
+          <Plus class="size-5" />
+          {{ t('bookshelf.import', 'Import') }}
+        </button>
+        <div
+          class="flex w-full items-center gap-3"
+          role="separator"
+          data-id="bookshelf-empty-or"
+        >
+          <span class="h-px flex-1 bg-border" />
+          <span class="text-xs font-medium tracking-wide text-muted-foreground">OR</span>
+          <span class="h-px flex-1 bg-border" />
+        </div>
+        <button
+          class="flex w-full items-center justify-center rounded-xl border border-dashed px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+          type="button"
+          data-id="bookshelf-empty-sample"
+          :disabled="isOpeningSample"
+          @click="onOpenSample"
+        >
+          {{ t('bookshelf.trySample', 'Try a sample') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>

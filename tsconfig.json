@@ -1,0 +1,21 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.vitest.json" }
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@foxycape/core": [
+        "../core/kernal/index.ts",
+        "./node_modules/@foxycape/core/dist/kernal/index.d.ts"
+      ],
+      "@foxycape/core/*": [
+        "../core/*",
+        "./node_modules/@foxycape/core/dist/*"
+      ]
+    }
+  }
+}

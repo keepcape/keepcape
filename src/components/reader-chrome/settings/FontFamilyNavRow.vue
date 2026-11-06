@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import type { FontSource } from '@foxycape/core/kernal'
+import { ChevronRight } from '@lucide/vue'
+import { computed } from 'vue'
+import { useLocale } from '@/i18n'
+
+const props = defineProps<{
+  fontFamilyTitle: string
+  fontFamilySource: FontSource
+  highlight?: boolean
+}>()
+
+const emit = defineEmits<{
+  click: []
+  animationend: []
+}>()
+
+const { t } = useLocale()
+
+const fontSourceLabel = computed(() => {
+  if (props.fontFamilySource === 'system') {
+    return t('reader.loadLocalFonts', 'Local fonts')
+  }
+  if (props.fontFamilySource === 'google') {
+    return t('reader.googleFonts', 'Google fonts')
+  }
+  if (props.fontFamilySource === 'imported') {
+    return t('reader.importedFonts', 'Imported fonts')
+  }
+  return t('reader.resetToDefault', 'Default')
+})
+</script>
+
+<template>
+  <div class="flex items-center justify-between gap-3 px-3 py-3">
+    <span class="min-w-0 max-w-[40%] truncate text-sm" :title="t('reader.fontFamily', 'Font family')">{{ t('reader.fontFamily', 'Font family') }}</span>
+    <button
+      class="inline-flex min-w-0 flex-1 origin-center items-center justify-end gap-1 overflow-hidden text-sm"
+      :class="highlight ? 'setting-select-highlight' : 'text-muted-foreground'"
+      type="button"
+      @click="emit('click')"
+      @animationend="emit('animationend')"
+    >
+      <span
+        v-if="fontFamilySource !== 'default' && fontFamilyTitle"
+        class="min-w-0 truncate"
+        :title="fontFamilyTitle"
+      >{{ fontFamilyTitle }}</span>
+      <span class="shrink-0 text-xs opacity-70">{{ fontSourceLabel }}</span>
+      <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.setting-select-highlight {
+  color: var(--muted-foreground);
+  animation: setting-select-highlight 1.15s ease;
+}
+
+@keyframes setting-select-highlight {
+  0%,
+  100% {
+    color: var(--muted-foreground);
+    transform: scale(1);
+  }
+  16%,
+  50% {
+    color: var(--primary);
+  }
+  22% {
+    transform: scale(1.08);
+  }
+  34% {
+    transform: scale(1);
+  }
+  46% {
+    transform: scale(1.06);
+  }
+  58% {
+    transform: scale(1);
+  }
+}
+</style>

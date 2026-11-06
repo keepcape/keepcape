@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { computed, useAttrs } from 'vue'
+import { cn } from '@/lib/utils'
+import type { ClassValue } from 'clsx'
+
+defineOptions({ inheritAttrs: false })
+
+const props = defineProps<{
+  label: string
+  description?: string
+  badge?: string
+  disabled?: boolean
+  class?: ClassValue
+}>()
+
+const attrs = useAttrs()
+const model = defineModel<boolean>({ required: true })
+
+const rootClass = computed(() =>
+  cn(
+    'flex items-center justify-between gap-3 px-3 py-3',
+    props.disabled && 'pointer-events-none opacity-50',
+    props.class,
+  ),
+)
+
+const toggle = () => {
+  if (props.disabled) {
+    return
+  }
+  model.value = !model.value
+}
+</script>
+
+<template>
+  <div
+    v-bind="attrs"
+    :class="rootClass"
+  >
+    <span class="min-w-0">
+      <span class="block text-sm">
+        {{ label }}
+        <sup
+          v-if="badge"
+          class="ms-0.5 text-[0.65em] font-semibold tracking-wide text-primary"
+        >{{ badge }}</sup>
+      </span>
+      <span
+        v-if="description"
+        class="mt-0.5 block text-xs text-muted-foreground"
+      >{{ description }}</span>
+    </span>
+    <button
+      class="relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors"
+      :class="model ? 'bg-brand-primary' : 'bg-muted-foreground/35'"
+      type="button"
+      role="switch"
+      :aria-checked="model"
+      :disabled="disabled"
+      @click="toggle"
+    >
+      <span
+        class="pointer-events-none absolute top-0.5 size-4 rounded-full bg-brand-primary-foreground shadow-sm transition-[inset-inline-start]"
+        :class="model ? 'start-[calc(100%-1.125rem)]' : 'start-0.5'"
+      />
+    </button>
+  </div>
+</template>

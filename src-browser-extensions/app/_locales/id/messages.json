@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI Pembaca"
+  },
+  "extensionDescription": {
+    "message": "Selesaikan buku yang kamu mulai. Lewati bagian yang sulit, terus baca."
+  },
+  "scoreForPlugin": {
+    "message": "Nilai ekstensi"
+  },
+  "tryOnlineVersion": {
+    "message": "Coba versi daring"
+  }
+}

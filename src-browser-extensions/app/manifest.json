@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extensionName__",
+  "description": "__MSG_extensionDescription__",
+  "minimum_chrome_version": "111",
+  "default_locale": "en",
+  "homepage_url": "https://keepcape.com",
+  "icons": {
+    "48": "images/logo-48x48.png",
+    "96": "images/logo-96x96.png"
+  },
+  "action": {
+    "default_icon": "images/logo-48x48.png",
+    "default_title": "Keepcape Reader"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "fontSettings",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "wss://api.msedgeservices.com/*",
+    "wss://speech.platform.bing.com/*",
+    "https://speech.platform.bing.com/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "edge_tts_rules",
+        "enabled": true,
+        "path": "rules/edge_tts_headers.json"
+      }
+    ]
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  }
+}

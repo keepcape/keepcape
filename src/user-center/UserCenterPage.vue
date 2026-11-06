@@ -1,0 +1,688 @@
+<script setup lang="ts">
+import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
+import { ArrowLeft, Astroid, Camera, ChevronRight, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
+import { useLocale } from '@/i18n'
+import { currentUser } from '@/user'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { useHomeShellStore } from '@/stores'
+import type { UserCenterSection } from '@/app-shell/types'
+import {
+  isAccountChildSection,
+  isPromotionChildSection,
+  userSectionTitles,
+} from './userSectionNav'
+import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import AppWindowControls from '@/window/AppWindowControls.vue'
+import PlanStatusCard from './plans/PlanStatusCard.vue'
+import { useCheckoutStore } from './plans/useCheckout'
+import ChangeNicknameDialog from './ChangeNicknameDialog.vue'
+import BindEmailDialog from './BindEmailDialog.vue'
+import AvatarCropDialog from './AvatarCropDialog.vue'
+
+const CloudSyncSettings = defineAsyncComponent(() => import('@/cloud/CloudSyncSettings.vue'))
+const ChangelogPage = defineAsyncComponent(() => import('./ChangelogPage.vue'))
+const FeedbackPage = defineAsyncComponent(() => import('./FeedbackPage.vue'))
+const HelpSection = defineAsyncComponent(() => import('./help/HelpSection.vue'))
+const OrdersPage = defineAsyncComponent(() => import('./OrdersPage.vue'))
+const PromotionPage = defineAsyncComponent(() => import('./referrals/PromotionPage.vue'))
+const PromotionOrdersPage = defineAsyncComponent(() => import('./referrals/PromotionOrdersPage.vue'))
+const PromotionRules = defineAsyncComponent(() => import('./referrals/PromotionRules.vue'))
+const PromotionSettlementPage = defineAsyncComponent(() => import('./referrals/PromotionSettlementPage.vue'))
+const AiUsagePage = defineAsyncComponent(() => import('./AiUsagePage.vue'))
+const CheckoutPage = defineAsyncComponent(() => import('./plans/CheckoutPage.vue'))
+const PlansPage = defineAsyncComponent(() => import('./plans/PlansPage.vue'))
+const TokenPacksPurchase = defineAsyncComponent(() => import('./plans/TokenPacksPurchase.vue'))
+import { getAppNotifier } from '../notifier/getAppNotifier.ts'
+import { prepareAvatarImage } from './prepareAvatarImage'
+import { formatTokenAmount } from './aiUsage'
+import { legalDocHrefs } from './legalDocHrefs'
+import { canRestoreApplePurchases, restoreApplePurchases } from './restorePurchases'
+
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean
+  }>(),
+  { embedded: false },
+)
+
+const { t, language } = useLocale()
+const homeShell = useHomeShellStore()
+const checkout = useCheckoutStore()
+const { isCoarsePointer } = useAdaptiveChrome()
+const { onCaptionDoubleClick } = useAppWindowControls()
+const confirmLogout = ref(false)
+const showNicknameDialog = ref(false)
+const showEmailDialog = ref(false)
+const isTokenPacksOpen = ref(false)
+const isUploadingAvatar = ref(false)
+const avatarInputRef = ref<HTMLInputElement>()
+const avatarCropFile = ref<File | null>(null)
+const isAvatarCropOpen = computed(() => avatarCropFile.value != null)
+
+const legalHrefs = computed(() => legalDocHrefs(language.value))
+
+const section = computed(() => homeShell.userSection)
+
+const title = computed(() => {
+  const current = section.value
+  if (!current) {
+    return ''
+  }
+  const item = userSectionTitles[current]
+  return t(item.key, item.fallback)
+})
+
+const displayName = computed(() => {
+  const user = currentUser.value
+  return user?.nickName?.trim() || user?.email?.trim() || t('userCenter.account', 'Signed in')
+})
+
+const avatarLetter = computed(() => {
+  const name = displayName.value.trim()
+  return name ? name.slice(0, 1).toUpperCase() : '?'
+})
+
+const boundEmail = computed(() => currentUser.value?.email?.trim() || '')
+const emailRowLabel = computed(() =>
+  boundEmail.value || t('userCenter.bindEmail', 'Bind email'),
+)
+const nicknameRowLabel = computed(() =>
+  currentUser.value?.nickName?.trim() || t('userCenter.nicknameUnset', 'Not set'),
+)
+
+const isAccountHub = computed(() => section.value === 'account')
+const isAccountSettings = computed(() => section.value === 'accountSettings')
+const isPromotion = computed(() => section.value === 'promotion')
+const isPromotionOrders = computed(() => section.value === 'promotionOrders')
+const isPromotionRules = computed(() => section.value === 'promotionRules')
+const isPromotionSettlement = computed(() => section.value === 'promotionSettlement')
+const isPromotionSection = computed(
+  () => isPromotion.value || isPromotionOrders.value || isPromotionRules.value || isPromotionSettlement.value,
+)
+const promotionSection = computed(() => {
+  if (isPromotionOrders.value) {
+    return PromotionOrdersPage
+  }
+  if (isPromotionRules.value) {
+    return PromotionRules
+  }
+  if (isPromotionSettlement.value) {
+    return PromotionSettlementPage
+  }
+  return PromotionPage
+})
+const isLegal = computed(() => section.value === 'legal')
+const isSyncSettings = computed(() => section.value === 'syncSettings')
+const isFeedback = computed(() => section.value === 'feedback')
+const isChangelog = computed(() => section.value === 'changelog')
+const isHelp = computed(() => section.value === 'help')
+const isOrders = computed(() => section.value === 'orders')
+const isPlans = computed(() => section.value === 'plans')
+const isCheckout = computed(() => section.value === 'checkout')
+const isAiUsage = computed(() => section.value === 'aiUsage')
+
+const aiUsageRemainingLabel = computed(() => {
+  const count = currentUser.value?.availableAITokenCount
+  if (count == null || !Number.isFinite(count)) {
+    return ''
+  }
+  return t('userCenter.aiUsageRemainingAmount', '{amount} left', {
+    amount: formatTokenAmount(count),
+  })
+})
+
+const contentClass = 'mx-auto w-full max-w-xl flex flex-col gap-1'
+
+const canRestorePurchases = computed(() => canRestoreApplePurchases())
+const isRestoringPurchases = ref(false)
+
+const onRestorePurchases = async () => {
+  if (isRestoringPurchases.value) {
+    return
+  }
+  isRestoringPurchases.value = true
+  try {
+    await restoreApplePurchases(t)
+  } finally {
+    isRestoringPurchases.value = false
+  }
+}
+
+const rowClass = computed(
+  () =>
+    `flex w-full items-center gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-accent ${
+      isCoarsePointer.value ? 'min-h-11' : ''
+    }`,
+)
+
+const resetDialogs = () => {
+  confirmLogout.value = false
+  showNicknameDialog.value = false
+  showEmailDialog.value = false
+  isTokenPacksOpen.value = false
+  avatarCropFile.value = null
+}
+
+const isPageOpen = ref(false)
+
+useHistoryLayer(isPageOpen, () => {
+  homeShell.closeUserSection()
+})
+useHistoryLayer(
+  () => isAccountChildSection(section.value),
+  () => {
+    if (section.value === 'checkout') {
+      checkout.closeCheckout()
+    }
+    if (isAccountChildSection(section.value)) {
+      homeShell.openUserSection('account')
+    }
+  },
+)
+useHistoryLayer(
+  () => section.value === 'checkout',
+  () => checkout.closeCheckout(),
+)
+useHistoryLayer(
+  () => isPromotionChildSection(section.value),
+  () => {
+    if (isPromotionChildSection(section.value)) {
+      homeShell.openUserSection('promotion')
+    }
+  },
+)
+
+useHistoryLayer(showNicknameDialog, () => {
+  showNicknameDialog.value = false
+})
+useHistoryLayer(showEmailDialog, () => {
+  showEmailDialog.value = false
+})
+useHistoryLayer(isTokenPacksOpen, () => {
+  isTokenPacksOpen.value = false
+})
+useHistoryLayer(isAvatarCropOpen, () => {
+  avatarCropFile.value = null
+})
+
+onMounted(() => {
+  void nextTick(() => {
+    isPageOpen.value = true
+  })
+})
+
+const onBuyTokens = () => {
+  isTokenPacksOpen.value = true
+}
+
+const onBack = () => {
+  resetDialogs()
+  if (section.value === 'checkout') {
+    checkout.closeCheckout()
+    return
+  }
+  if (isPromotionChildSection(section.value)) {
+    homeShell.openUserSection('promotion')
+    return
+  }
+  if (isAccountChildSection(section.value)) {
+    homeShell.openUserSection('account')
+    return
+  }
+  homeShell.closeUserSection()
+}
+
+defineExpose({
+  retreat: onBack,
+})
+
+const onOpenChild = (next: UserCenterSection) => {
+  resetDialogs()
+  homeShell.openUserSection(next)
+}
+
+const onLogout = async () => {
+  confirmLogout.value = false
+  if (!hasHostContext()) {
+    return
+  }
+  await getHostContext().passport.logout()
+  window.location.reload()
+}
+
+const onPickAvatar = () => {
+  if (isUploadingAvatar.value) {
+    return
+  }
+  avatarInputRef.value?.click()
+}
+
+const onAvatarSelected = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) {
+    return
+  }
+  const notifier = getAppNotifier()
+  if (!file.type.startsWith('image/')) {
+    notifier.info(t('userCenter.avatarInvalidType', 'Please choose an image file'))
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    notifier.info(t('userCenter.avatarTooLarge', 'Avatar must be 5 MB or smaller'))
+    return
+  }
+  avatarCropFile.value = file
+}
+
+const onAvatarCropped = async (blob: Blob) => {
+  const source = avatarCropFile.value
+  avatarCropFile.value = null
+  if (!source || !hasHostContext()) {
+    return
+  }
+  isUploadingAvatar.value = true
+  const notifier = getAppNotifier()
+  try {
+    const host = getHostContext()
+    const prepared = await prepareAvatarImage(blob, host.globalWorker, source.name)
+    const uploadResult = await host.oss.upload(prepared.fileName, prepared.blob, 'avatar')
+    const userFace = uploadResult.data?.fileCdnUrl || uploadResult.data?.fileUrl
+    if (!uploadResult.success || !userFace) {
+      notifier.error(
+        uploadResult.description ?? t('userCenter.avatarUploadFailed', 'Could not update avatar'),
+      )
+      return
+    }
+    const result = await getHostContext().account.updateProfile({ userFace })
+    if (!result.success) {
+      notifier.error(result.message ?? t('userCenter.avatarUploadFailed', 'Could not update avatar'))
+      return
+    }
+    notifier.success(t('userCenter.avatarSaved', 'Avatar updated'))
+  } catch {
+    notifier.error(t('userCenter.avatarUploadFailed', 'Could not update avatar'))
+  } finally {
+    isUploadingAvatar.value = false
+  }
+}
+</script>
+
+<template>
+  <div
+    class="flex h-full min-h-0 w-full flex-col overflow-hidden"
+    :class="props.embedded ? '' : 'bg-background pt-safe-t'"
+    data-id="user-center-page"
+  >
+    <header
+      v-if="!props.embedded"
+      class="flex h-11 shrink-0 items-center gap-2 border-b ps-3 [-webkit-app-region:drag]"
+      @dblclick="onCaptionDoubleClick"
+    >
+      <div class="flex min-w-0 flex-1 items-center gap-2 [-webkit-app-region:no-drag]">
+        <AppWindowCaptionInset :visible="!homeShell.isWide || !homeShell.isRailPinned" />
+        <Button
+          type="button"
+          :size="isCoarsePointer ? 'icon' : 'icon-sm'"
+          :class="isCoarsePointer ? 'min-h-11 min-w-11' : ''"
+          variant="ghost"
+          data-id="user-center-back"
+          :title="t('userCenter.back', 'Back')"
+          @click="onBack"
+        >
+          <ArrowLeft class="rtl:-scale-x-100" />
+        </Button>
+        <h2 class="min-w-0 truncate text-sm font-medium">
+          {{ title }}
+        </h2>
+      </div>
+      <AppWindowControls />
+    </header>
+
+    <div
+      v-if="isAccountHub"
+      class="min-h-0 flex-1 overflow-y-auto px-4 pt-8 pb-8"
+      :class="THIN_SCROLLBAR_CLASS"
+      data-id="user-center-account"
+    >
+      <div :class="contentClass">
+      <div class="flex flex-col items-center text-center">
+        <div class="relative size-20">
+          <img
+            v-if="currentUser?.userFace"
+            class="size-20 rounded-full object-cover"
+            :src="currentUser.userFace"
+            alt=""
+            data-id="user-center-avatar"
+          >
+          <span
+            v-else
+            class="flex size-20 items-center justify-center rounded-full bg-primary/10 text-2xl font-medium text-primary"
+            data-id="user-center-avatar"
+          >
+            {{ avatarLetter }}
+          </span>
+          <Button
+            type="button"
+            size="icon-sm"
+            class="absolute -bottom-0.5 -end-0.5 size-7 rounded-full border bg-background text-foreground shadow-sm hover:bg-accent"
+            :disabled="isUploadingAvatar"
+            data-id="user-center-change-avatar"
+            :title="t('userCenter.changeAvatar', 'Change avatar')"
+            @click="onPickAvatar"
+          >
+            <LoaderCircle
+              v-if="isUploadingAvatar"
+              class="size-3.5 animate-spin"
+            />
+            <Camera
+              v-else
+              class="size-3.5"
+            />
+          </Button>
+          <input
+            ref="avatarInputRef"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            data-id="user-center-avatar-input"
+            @change="onAvatarSelected"
+          >
+        </div>
+        <p class="mt-3 text-sm font-medium">
+          {{ displayName }}
+        </p>
+      </div>
+      <div class="mt-6 w-full">
+        <PlanStatusCard
+          clickable
+          @click="onOpenChild('plans')"
+          @buy-tokens="onBuyTokens"
+        />
+      </div>
+      <div class="mt-8 flex w-full flex-col gap-1">
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-plans"
+          @click="onOpenChild('plans')"
+        >
+          <Crown  class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.plans', 'Plans') }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          />
+        </button>
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-orders"
+          @click="onOpenChild('orders')"
+        >
+          <ShoppingBag class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.orders', 'Orders') }}</span>
+        </button>
+        <button
+          v-if="canRestorePurchases"
+          :class="rowClass"
+          type="button"
+          :disabled="isRestoringPurchases"
+          data-id="user-center-restore-purchase"
+          @click="onRestorePurchases"
+        >
+          <LoaderCircle
+            v-if="isRestoringPurchases"
+            class="size-4 shrink-0 animate-spin text-muted-foreground"
+          />
+          <RotateCcw
+            v-else
+            class="size-4 shrink-0 text-muted-foreground"
+          />
+          <span class="min-w-0 flex-1 truncate">{{ t('share_restore_purchases', 'Restore purchases') }}</span>
+        </button>
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-ai-usage"
+          @click="onOpenChild('aiUsage')"
+        >
+          <Astroid class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.aiUsage', 'AI usage') }}</span>
+          <span
+            v-if="aiUsageRemainingLabel"
+            class="max-w-[40%] shrink-0 truncate text-xs tabular-nums text-muted-foreground"
+            dir="ltr"
+            data-id="user-center-ai-usage-remaining"
+          >{{ aiUsageRemainingLabel }}</span>
+        </button>
+      </div>
+      <div class="mt-8 flex w-full flex-col gap-1">
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-join-promotion"
+          @click="onOpenChild('promotion')"
+        >
+          <Megaphone class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.joinPromotion', 'Referrals') }}</span>
+        </button>
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-account-settings"
+          @click="onOpenChild('accountSettings')"
+        >
+          <Settings class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.accountSettings', 'Account settings') }}</span>
+        </button>
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-rail-logout"
+          @click="confirmLogout = true"
+        >
+          <LogOut class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.logout', 'Sign out') }}</span>
+        </button>
+        <div
+          v-if="confirmLogout"
+          class="mt-2 rounded-md border px-3 py-3 text-sm"
+          data-id="user-rail-confirm"
+        >
+          <p class="mb-3">
+            {{ t('userCenter.logoutConfirm', 'Sign out now?') }}
+          </p>
+          <div class="flex justify-end gap-2">
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              @click="confirmLogout = false"
+            >
+              {{ t('bookshelf.cancel', 'Cancel') }}
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              data-id="user-rail-confirm-logout"
+              @click="onLogout()"
+            >
+              {{ t('userCenter.logout', 'Sign out') }}
+            </Button>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div
+      v-else-if="isAccountSettings"
+      class="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+      :class="THIN_SCROLLBAR_CLASS"
+      data-id="user-center-account-settings-page"
+    >
+      <div :class="contentClass">
+      <button
+        :class="rowClass"
+        type="button"
+        data-id="user-center-change-nickname"
+        @click="showNicknameDialog = true"
+      >
+        <UserRound class="size-4 shrink-0 text-muted-foreground" />
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.nickname', 'Nickname') }}</span>
+        <span class="max-w-[40%] truncate text-xs text-muted-foreground">
+          {{ nicknameRowLabel }}
+        </span>
+        <ChevronRight
+          class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          data-id="user-center-nickname-arrow"
+        />
+      </button>
+      <button
+        :class="rowClass"
+        type="button"
+        data-id="user-center-bind-email"
+        @click="showEmailDialog = true"
+      >
+        <Mail class="size-4 shrink-0 text-muted-foreground" />
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.email', 'Email') }}</span>
+        <span class="max-w-[40%] truncate text-xs text-muted-foreground">
+          {{ emailRowLabel }}
+        </span>
+        <ChevronRight
+          class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          data-id="user-center-email-arrow"
+        />
+      </button>
+      <p
+        v-if="!boundEmail"
+        class="w-[80%] ps-10 text-xs leading-snug text-muted-foreground"
+      >
+        {{ t('userCenter.bindEmailHint', 'Sign in on any platform after binding an email.') }}
+      </p>
+      <button
+        :class="[rowClass, 'text-destructive']"
+        type="button"
+        data-id="user-rail-delete"
+        @click="homeShell.openDeleteAccount()"
+      >
+        <Trash2 class="size-4 shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.deleteAccount', 'Delete account') }}</span>
+      </button>
+      </div>
+    </div>
+
+    <KeepAlive v-else-if="isPromotionSection">
+      <component
+        :is="promotionSection"
+        class="mx-auto w-full"
+      />
+    </KeepAlive>
+    <OrdersPage
+      v-else-if="isOrders"
+      class="mx-auto w-full"
+    />
+    <PlansPage
+      v-else-if="isPlans"
+      class="mx-auto w-full"
+    />
+    <CheckoutPage
+      v-else-if="isCheckout"
+      class="mx-auto w-full"
+    />
+    <AiUsagePage
+      v-else-if="isAiUsage"
+      class="mx-auto w-full"
+    />
+    <FeedbackPage
+      v-else-if="isFeedback"
+      class="mx-auto w-full"
+    />
+    <ChangelogPage
+      v-else-if="isChangelog"
+      class="mx-auto w-full"
+    />
+    <HelpSection
+      v-else-if="isHelp"
+      class="mx-auto w-full"
+    />
+
+    <div
+      v-else-if="isLegal"
+      class="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+      :class="THIN_SCROLLBAR_CLASS"
+      data-id="user-center-legal"
+    >
+      <div :class="contentClass">
+      <a
+        :class="rowClass"
+        :href="legalHrefs.privacyPolicy"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="user-center-privacy-policy"
+      >
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.privacyPolicy', 'Privacy policy') }}</span>
+        <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
+      </a>
+      <a
+        :class="rowClass"
+        :href="legalHrefs.termsOfService"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="user-center-terms-of-service"
+      >
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.termsOfService', 'Terms of service') }}</span>
+        <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
+      </a>
+      <a
+        :class="rowClass"
+        :href="legalHrefs.membershipAgreement"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="user-center-membership-agreement"
+      >
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.membershipAgreement', 'Membership agreement') }}</span>
+        <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
+      </a>
+      <a
+        :class="rowClass"
+        :href="legalHrefs.autoRenewal"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="user-center-auto-renewal"
+      >
+        <span class="min-w-0 flex-1 truncate">{{ t('userCenter.autoRenewalAgreement', 'Automatic renewal agreement') }}</span>
+        <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
+      </a>
+      </div>
+    </div>
+
+    <CloudSyncSettings
+      v-else-if="isSyncSettings"
+      class="mx-auto w-full"
+    />
+
+    <AvatarCropDialog
+      :open="isAvatarCropOpen"
+      :file="avatarCropFile"
+      @close="avatarCropFile = null"
+      @confirm="onAvatarCropped"
+    />
+    <ChangeNicknameDialog
+      :open="showNicknameDialog"
+      @close="showNicknameDialog = false"
+    />
+    <BindEmailDialog
+      :open="showEmailDialog"
+      @close="showEmailDialog = false"
+    />
+    <TokenPacksPurchase
+      :open="isTokenPacksOpen"
+      @close="isTokenPacksOpen = false"
+    />
+  </div>
+</template>

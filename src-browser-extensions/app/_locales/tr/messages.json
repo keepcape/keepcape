@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI Okuyucu"
+  },
+  "extensionDescription": {
+    "message": "Başladığın kitapları bitir. Zor yerleri geç, okumaya devam et."
+  },
+  "scoreForPlugin": {
+    "message": "Uzantıyı değerlendir"
+  },
+  "tryOnlineVersion": {
+    "message": "Çevrimiçi sürümü dene"
+  }
+}

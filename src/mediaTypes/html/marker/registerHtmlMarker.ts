@@ -1,0 +1,19 @@
+import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
+import { registerMarkerFactory } from '@/mark/createMarker'
+
+let registered = false
+
+export const registerHtmlMarker = () => {
+  if (registered) {
+    return
+  }
+  registered = true
+  registerMarkerFactory(async ({ reader, storage, account }) => {
+    const renderer = reader.getRenderer()
+    if (!isHtmlRenderer(renderer)) {
+      return null
+    }
+    const { HtmlMarker } = await import('./HtmlMarker')
+    return new HtmlMarker(renderer, storage, account)
+  })
+}

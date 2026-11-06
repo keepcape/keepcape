@@ -1,0 +1,45 @@
+import { getLlm } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
+import { AITranslator } from './AITranslator'
+import { EdgeTranslator } from './EdgeTranslator'
+import { AiPlatformName, type ITranslator } from './ITranslator'
+
+type TranslatorCache = {
+  edge?: EdgeTranslator
+  ai?: AITranslator
+}
+
+let cache: TranslatorCache = {}
+
+export const resetTranslatorCache = () => {
+  cache = {}
+}
+
+export const getEdgeTranslator = (): EdgeTranslator => {
+  if (!cache.edge) {
+    const { httpClient, storage } = getHostContext()
+    cache.edge = new EdgeTranslator({
+      httpClient,
+      storage: storage.kv,
+    })
+  }
+  return cache.edge
+}
+
+export const getAiTranslator = async (): Promise<AITranslator> => {
+  if (!cache.ai) {
+    const llm = await getLlm()
+    cache.ai = new AITranslator({
+      llm,
+      languages: getEdgeTranslator(),
+    })
+  }
+  return cache.ai
+}
+
+export const getTranslator = async (type: string): Promise<ITranslator> => {
+  if (type === AiPlatformName) {
+    return await getAiTranslator()
+  }
+  return getEdgeTranslator()
+}

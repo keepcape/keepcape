@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI Czytnik"
+  },
+  "extensionDescription": {
+    "message": "Dokańczaj książki, które zaczynasz. Trudne miejsca nie zatrzymają cię."
+  },
+  "scoreForPlugin": {
+    "message": "Oceń rozszerzenie"
+  },
+  "tryOnlineVersion": {
+    "message": "Wypróbuj wersję online"
+  }
+}

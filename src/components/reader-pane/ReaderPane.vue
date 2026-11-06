@@ -1,0 +1,381 @@
+<script setup lang="ts">
+import { useLocale } from '@/i18n'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import {
+  createOpenOptions,
+  hasRemoteOpenIdentity,
+  openFileMetaFrom,
+  openMetadataFrom,
+  loadSampleEpubFile,
+  resolveOpenedTabTitle,
+  SAMPLE_EPUB_FILE_NAME,
+} from '@/reader/openSource'
+import { bindTabReader, takeTabReader } from '@/reader/tabReader'
+import { AppClient } from '@/sdk/Sdk'
+import { useSettingsStore, useWorkspaceStore } from '@/stores'
+import { applyStoredReaderTheme, isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
+import { EventNames, type OpenOptions, type Reader, type Theme } from '@foxycape/core/kernal'
+import { persistOpenedResourceCover } from '@/bookshelf/cover/extractResourceCover'
+import { ReaderHub } from '@foxycape/core/ReaderHub'
+import { toErrorMessage } from '@/lib/toErrorMessage'
+import { readTabCover, type TabContent, type TabCover } from '@/tabs'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { X } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import ReaderChrome from '@/components/reader-chrome/ReaderChrome.vue'
+import ReaderViewport from '@/components/reader-viewport/ReaderViewport.vue'
+
+const client = new AppClient()
+const workspace = useWorkspaceStore()
+const settings = useSettingsStore()
+
+const props = withDefaults(
+  defineProps<{
+    autoCreate?: boolean
+    autoOpenSample?: boolean
+    source?: unknown
+    openOptions?: OpenOptions
+    tab?: TabContent
+    columnId?: string
+    getTranslationHint?: () => string | undefined | Promise<string | undefined>
+  }>(),
+  {
+    autoCreate: true,
+    autoOpenSample: false,
+    source: undefined,
+    openOptions: undefined,
+    tab: undefined,
+    columnId: undefined,
+  },
+)
+
+const emit = defineEmits<{
+  ready: [reader: Reader]
+  disposed: []
+  activate: []
+  opened: [payload: { source: unknown; title: string; cover?: TabCover }]
+}>()
+
+const { t } = useLocale()
+const paneEl = ref<HTMLElement | null>(null)
+const viewport = ref<{ hostEl: HTMLElement | null } | null>(null)
+const reader = shallowRef<Reader | null>(null)
+const readerThemeName = ref(resolveHostReaderThemeName())
+const isOpening = ref(false)
+const errorMessage = ref('')
+const openedLabel = ref('')
+let openedSource: unknown = undefined
+let openGeneration = 0
+const canOpenRemote = computed(() => hasRemoteOpenIdentity(props.tab?.payload))
+const isEmpty = computed(
+  () =>
+    props.source == null &&
+    !canOpenRemote.value &&
+    !isOpening.value &&
+    !openedLabel.value,
+)
+const isReaderReady = computed(
+  () => !isOpening.value && !!openedLabel.value,
+)
+const showOpenEscape = computed(() => isOpening.value || !!errorMessage.value)
+const isReaderDark = computed(() => isReaderThemeDark(readerThemeName.value))
+
+const getHost = () => viewport.value?.hostEl ?? null
+const getRoot = () => paneEl.value
+
+let unbindTheme: (() => void) | undefined
+let unbindActivate: (() => void) | undefined
+
+const bindReaderTheme = (current: Reader | null) => {
+  unbindTheme?.()
+  unbindTheme = undefined
+  if (!current) {
+    readerThemeName.value = resolveHostReaderThemeName()
+    return
+  }
+  readerThemeName.value = current.options?.themeName || resolveHostReaderThemeName()
+  const onThemeChange = (theme: Theme) => {
+    readerThemeName.value = theme?.name || current.options?.themeName || resolveHostReaderThemeName()
+  }
+  current.events.on(EventNames.ThemeChange, onThemeChange)
+  unbindTheme = () => current.events.off(EventNames.ThemeChange, onThemeChange)
+}
+
+const bindReaderActivate = (current: Reader | null) => {
+  unbindActivate?.()
+  unbindActivate = undefined
+  if (!current) {
+    return
+  }
+  const onActivate = () => {
+    emit('activate')
+  }
+  current.events.on(EventNames.DocumentFocus, onActivate)
+  current.events.on(EventNames.DocumentClick, onActivate)
+  unbindActivate = () => {
+    current.events.off(EventNames.DocumentFocus, onActivate)
+    current.events.off(EventNames.DocumentClick, onActivate)
+  }
+}
+
+watch(reader, (current, previous) => {
+  const tabId = props.tab?.id
+  if (tabId && previous && previous !== current) {
+    const replaced = takeTabReader(tabId, previous)
+    if (replaced && !replaced.disposed && ReaderHub.getReader(replaced.id)) {
+      void client.disposeReader(replaced)
+    }
+  }
+  if (tabId && current) {
+    bindTabReader(tabId, current)
+  }
+  bindReaderTheme(current)
+  bindReaderActivate(current)
+}, { immediate: true })
+
+watch(
+  () => [
+    settings.appearance.followSystemReaderTheme,
+    settings.appearance.readerThemeName,
+    settings.appearance.colorScheme,
+    settings.isDarkTheme,
+  ] as const,
+  () => {
+    if (!reader.value) {
+      readerThemeName.value = resolveHostReaderThemeName()
+    }
+  },
+)
+
+const extraOpenOptions = (): Partial<OpenOptions> => ({
+  ...(props.tab?.payload?.simpleId ? { id: props.tab.payload.simpleId } : {}),
+  ...openMetadataFrom(props.tab?.payload),
+  ...openFileMetaFrom(props.tab?.payload),
+  ...props.openOptions,
+})
+
+const payloadRemoteId = () => props.tab?.payload?.remoteResourceId?.trim() || ''
+
+const resolveOpenKey = (source: unknown, extra?: Partial<OpenOptions>) => {
+  const remoteId = payloadRemoteId()
+  if (source != null) {
+    if (typeof source === 'string') {
+      return `url:${source}`
+    }
+    return `id:${extra?.id || remoteId || 'object'}`
+  }
+  return `remote:${remoteId || extra?.id || ''}`
+}
+
+let openedKey = ''
+
+const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
+  const host = getHost()
+  const root = getRoot()
+  if (!host || !root) {
+    throw new Error('Reader viewport is not ready')
+  }
+  const key = resolveOpenKey(source, extra)
+  if (isOpening.value || openedKey === key) {
+    return
+  }
+  const openOptions = createOpenOptions(source, extra)
+  const generation = ++openGeneration
+  openedSource = source
+  openedKey = key
+  isOpening.value = true
+  errorMessage.value = ''
+  await nextTick()
+  try {
+    if (!reader.value) {
+      reader.value = await client.createReader()
+      emit('ready', reader.value)
+      await nextTick()
+    }
+    if (hasHostContext()) {
+      await applyStoredReaderTheme(
+        reader.value,
+        openOptions.extension,
+        getHostContext().storage.kv,
+      )
+    }
+    if (generation !== openGeneration) {
+      return
+    }
+    await reader.value.open(source, host, root, openOptions)
+    if (generation !== openGeneration) {
+      return
+    }
+    readerThemeName.value = reader.value?.options.themeName || resolveHostReaderThemeName()
+    openedLabel.value = resolveOpenedTabTitle({
+      metadataTitle: reader.value?.context?.metadata?.title,
+      tabTitle: props.tab?.title,
+      fileName: openOptions.fileName || SAMPLE_EPUB_FILE_NAME,
+    })
+    const cover = await readTabCover(reader.value)
+    if (generation !== openGeneration) {
+      return
+    }
+    emit('opened', { source, title: openedLabel.value, cover })
+    void persistOpenedResourceCover(reader.value)
+  } catch (error) {
+    if (generation !== openGeneration) {
+      return
+    }
+    openedSource = undefined
+    openedKey = ''
+    errorMessage.value = toErrorMessage(error)
+    throw error
+  } finally {
+    if (generation === openGeneration) {
+      isOpening.value = false
+    }
+  }
+}
+
+const openSample = async () => {
+  await openSource(await loadSampleEpubFile())
+}
+
+const openFile = async (file: File) => {
+  try {
+    await openSource(file)
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const ensureReader = async () => {
+  await nextTick()
+  try {
+    if (props.source != null || canOpenRemote.value) {
+      await openSource(props.source, extraOpenOptions())
+      return
+    }
+    if (props.autoOpenSample) {
+      await openSample()
+      return
+    }
+    if (props.autoCreate) {
+      const created = await client.createReader()
+      if (hasHostContext()) {
+        await applyStoredReaderTheme(created, '', getHostContext().storage.kv)
+      }
+      reader.value = created
+      emit('ready', created)
+    }
+  } catch (error) {
+    console.error(error)
+    if (!errorMessage.value) {
+      errorMessage.value = toErrorMessage(error)
+    }
+  }
+}
+
+const closeReader = () => {
+  if (props.columnId && props.tab) {
+    workspace.closeTab(props.columnId, props.tab.id)
+  }
+}
+
+const cancelOpen = () => {
+  openGeneration += 1
+  openedSource = undefined
+  openedKey = ''
+  isOpening.value = false
+  errorMessage.value = ''
+  closeReader()
+}
+
+onMounted(() => {
+  void ensureReader()
+})
+
+watch(
+  () => [props.source, props.tab?.payload?.remoteResourceId] as const,
+  async ([source, remoteId], [previousSource, previousRemoteId]) => {
+    if (Object.is(source, previousSource) && remoteId === previousRemoteId) {
+      return
+    }
+    if (source == null && !hasRemoteOpenIdentity(props.tab?.payload)) {
+      return
+    }
+    try {
+      await openSource(source, extraOpenOptions())
+    } catch (error) {
+      console.error(error)
+    }
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(() => {
+  openGeneration += 1
+  unbindTheme?.()
+  unbindTheme = undefined
+  unbindActivate?.()
+  unbindActivate = undefined
+  const current = reader.value
+  reader.value = null
+  const owned = props.tab && current ? takeTabReader(props.tab.id, current) : undefined
+  if (!owned || owned.disposed || !ReaderHub.getReader(owned.id)) {
+    return
+  }
+  void client.disposeReader(owned).then(() => {
+    emit('disposed')
+  })
+})
+</script>
+
+<template>
+  <article
+    ref="paneEl"
+    class="relative h-full w-full overflow-hidden bg-background text-foreground"
+    :class="{ dark: isReaderDark }"
+    :data-reader-theme="readerThemeName"
+    @click="$emit('activate')"
+  >
+    <div
+      v-if="errorMessage"
+      class="absolute inset-x-0 top-[calc(2.5rem+var(--safe-t))] z-40 flex flex-col items-center gap-2 px-4"
+    >
+      <p class="text-center text-xs text-destructive">
+        {{ t('reader.openFailed', 'Failed to open') }}: {{ errorMessage }}
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        type="button"
+        data-id="close-open-error"
+        @click.stop="cancelOpen"
+      >
+        {{ t('reader.close', 'Close') }}
+      </Button>
+    </div>
+    <Button
+      v-if="showOpenEscape"
+      size="icon-sm"
+      variant="ghost"
+      type="button"
+      class="absolute z-50 top-[calc(0.25rem+var(--safe-t))] end-[calc(0.5rem+var(--safe-r))] rtl:end-[calc(0.5rem+var(--safe-l))]"
+      data-id="cancel-open"
+      :title="errorMessage ? t('reader.close', 'Close') : t('reader.cancelOpen', 'Cancel opening')"
+      @click.stop="cancelOpen"
+    >
+      <X />
+    </Button>
+    <ReaderChrome
+      :reader="reader"
+      :column-id="columnId"
+      :tab-id="tab?.id"
+      :is-empty="isEmpty"
+      :is-ready="isReaderReady"
+      :get-translation-hint="getTranslationHint"
+      @close="closeReader"
+      @open-file="openFile"
+      @open-sample="openSample"
+    >
+      <ReaderViewport ref="viewport" />
+    </ReaderChrome>
+  </article>
+</template>

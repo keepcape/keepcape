@@ -1,0 +1,19 @@
+# Third-party notices
+
+The Keepcape reader is licensed under the GNU Affero General Public License v3.0, except for the third-party components named here. Those components keep their own terms.
+
+## WeChat Open SDK
+
+The iOS binary at `src-capacitor/src/keepcape-plugin/ios/Plugin/OpenSDK2.0.9` is Tencent's WeChat Open SDK. It is not covered by the AGPL. Use and redistribution follow Tencent's WeChat Open Platform SDK terms.
+
+Android does not vendor that binary. The Android build depends on `com.tencent.mm.opensdk:wechat-sdk-android`, which is the same SDK and is also under Tencent's terms.
+
+# 第三方说明
+
+聆刻阅读器采用 GNU Affero 通用公共许可证 v3.0，下面点名的组件除外。这些组件仍适用它们自己的条款。
+
+## 微信 Open SDK
+
+`src-capacitor/src/keepcape-plugin/ios/Plugin/OpenSDK2.0.9` 里的 iOS 二进制是腾讯的微信 Open SDK，不在 AGPL 范围内。使用和再分发遵循腾讯微信开放平台 SDK 条款。
+
+Android 没有把这份二进制放进仓库。Android 构建依赖 `com.tencent.mm.opensdk:wechat-sdk-android`，同样是这份 SDK，同样适用腾讯的条款。

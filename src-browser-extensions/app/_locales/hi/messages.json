@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI रीडर"
+  },
+  "extensionDescription": {
+    "message": "शुरू की किताबें पूरी करें। कठिन जगह पर भी पढ़ते रहें।"
+  },
+  "scoreForPlugin": {
+    "message": "एक्सटेंशन को रेट करें"
+  },
+  "tryOnlineVersion": {
+    "message": "ऑनलाइन संस्करण आज़माएँ"
+  }
+}

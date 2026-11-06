@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI-lezer"
+  },
+  "extensionDescription": {
+    "message": "Maak de boeken af die je begint. Lees door, ook bij lastige stukken."
+  },
+  "scoreForPlugin": {
+    "message": "Beoordeel de extensie"
+  },
+  "tryOnlineVersion": {
+    "message": "Probeer de online versie"
+  }
+}

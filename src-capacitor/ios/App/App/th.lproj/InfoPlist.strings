@@ -1,0 +1,4 @@
+/* Localized versions of Info.plist keys */
+CFBundleDisplayName = "Keepcape";
+NSPhotoLibraryAddUsageDescription = "เราต้องการเข้าถึงคลังรูปภาพของคุณเพื่อบันทึกรูปภาพ";
+NSPhotoLibraryUsageDescription = "เราต้องการเข้าถึงคลังรูปภาพของคุณเพื่อบันทึกรูปภาพ";

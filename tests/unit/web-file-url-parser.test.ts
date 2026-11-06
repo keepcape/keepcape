@@ -1,0 +1,841 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
+import type { ILocale } from '@foxycape/core/kernal'
+import { dropboxShelfHandle } from '@/bookshelf/dropbox/dropbox'
+import { googleDriveMediaUrl } from '@/bookshelf/google-drive/googleDrive'
+import { oneDriveContentUrl } from '@/bookshelf/onedrive/oneDrive'
+import { setHostContext } from '@/hostContext'
+import { setCurrentUser, type User } from '@/user'
+
+const invalidateAppCacheItems = vi.hoisted(() => vi.fn())
+
+vi.mock('@/app-shell/appCache', () => ({
+  invalidateAppCacheItems,
+}))
+
+import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
+import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
+
+const createLocale = (): ILocale => ({
+  onLanguageChange: () => () => undefined,
+  getText: (_key, defaultText) => defaultText,
+  changeLanguage: async () => undefined,
+  getCurrentLanguage: () => 'en-us',
+  getSupportedLanguages: () => [],
+  dispose: async () => undefined,
+})
+
+const createParser = (httpGet: IHttpClient['get'], resolveUrl?: (url: string) => Promise<string>) => {
+  const httpClient = { get: httpGet } as IHttpClient
+  const internalUrlBuilder = {
+    getAbsoluteUrl: async (url: string) => (resolveUrl ? resolveUrl(url) : url),
+  } as IInternalUrlBuilder
+  return new WebFileUrlParser(httpClient, internalUrlBuilder, createLocale())
+}
+
+describe('WebFileUrlParser', () => {
+  afterEach(() => {
+    resetRemoteDownloadSessions()
+    setHostContext(undefined as never)
+    setCurrentUser(undefined)
+    invalidateAppCacheItems.mockClear()
+  })
+
+  it('reads content URIs through fileVisitor and never fetches them', async () => {
+    const httpGet = vi.fn()
+    const readFile = vi.fn(async () => new Blob(['azw3-bytes']))
+    setHostContext({
+      fileVisitor: { readFile, getFileLength: async () => 10 },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse(
+      'content://com.android.fileexplorer.documents/document/primary:Download/book.azw3',
+      { requireFullFile: true, extension: '.azw3' },
+    )
+
+    expect(readFile).toHaveBeenCalledWith(
+      'content://com.android.fileexplorer.documents/document/primary:Download/book.azw3',
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(new TextDecoder().decode(result.data)).toBe('azw3-bytes')
+  })
+
+  it('reads file URIs through fileVisitor and never fetches them', async () => {
+    const httpGet = vi.fn()
+    const readFile = vi.fn(async () => new Blob(['epub-bytes']))
+    setHostContext({
+      fileVisitor: { readFile, getFileLength: async () => 10 },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('file:///data/user/0/com.keepcape.reader/cache/book.epub', {
+      requireFullFile: true,
+      extension: '.epub',
+    })
+
+    expect(readFile).toHaveBeenCalledWith('file:///data/user/0/com.keepcape.reader/cache/book.epub')
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(new TextDecoder().decode(result.data)).toBe('epub-bytes')
+  })
+
+  it('throws instead of fetching when a native URI cannot be read', async () => {
+    const httpGet = vi.fn(async () => new ArrayBuffer(8))
+    setHostContext({
+      fileVisitor: {
+        readFile: async () => new Blob(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    await expect(
+      parser.parse('content://com.android.providers.downloads.documents/document/msf:12', {
+        requireFullFile: true,
+        extension: '.epub',
+      }),
+    ).rejects.toThrow('Unable to access the file')
+    expect(httpGet).not.toHaveBeenCalled()
+  })
+
+  it('reads Windows drive paths through fileVisitor and never fetches them', async () => {
+    const httpGet = vi.fn()
+    const readFile = vi.fn(async () => new Blob(['epub-bytes']))
+    setHostContext({
+      fileVisitor: { readFile, getFileLength: async () => 10 },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('H:\\BaiduNetdiskWorkspace\\test\\epub\\book.epub', {
+      requireFullFile: true,
+      extension: '.epub',
+    })
+
+    expect(readFile).toHaveBeenCalledWith('H:\\BaiduNetdiskWorkspace\\test\\epub\\book.epub')
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(new TextDecoder().decode(result.data)).toBe('epub-bytes')
+  })
+
+  it('falls back to the official FilePackage when a native URI cannot be read', async () => {
+    const httpGet = vi.fn(async () => new TextEncoder().encode('cloud-bytes').buffer)
+    const apiGet = vi.fn(async () => ({
+      success: true,
+      data: { fileUrl: 'https://cdn.example/book.epub', extension: '.epub' },
+    }))
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      apiClient: { get: apiGet },
+      storage: {
+        kv: {
+          get: async () => null,
+          set: async () => undefined,
+        },
+        resource: {
+          getBySimpleId: async () => ({
+            simpleId: 'simple-1',
+            remoteResourceId: 'oss-9',
+          }),
+          getByResourceId: async () => undefined,
+          update: async () => undefined,
+        },
+      },
+      fileVisitor: {
+        readFile: async () => new Blob(),
+        getFileLength: async () => 0,
+        supportFileSystem: () => false,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse(
+      'content://com.android.providers.downloads.documents/document/msf:12',
+      {
+        requireFullFile: true,
+        extension: '.epub',
+        id: 'simple-1',
+      },
+    )
+
+    expect(apiGet).toHaveBeenCalledWith('/reader/datafile/getfilepackage', { resourceId: 'oss-9' })
+    expect(httpGet).toHaveBeenCalledWith(
+      'https://cdn.example/book.epub',
+      expect.objectContaining({ responseType: 'arraybuffer' }),
+    )
+    expect(new TextDecoder().decode(result.data)).toBe('cloud-bytes')
+  })
+
+  it('downloads an official remote http file without rewriting handle', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-1.epub',
+      data: new Blob(['cached-bytes']),
+    }))
+    const update = vi.fn(async () => undefined)
+    const exists = vi.fn(async () => false)
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            remoteResourceId: 'oss-9',
+          }),
+          getByResourceId: async () => undefined,
+          update,
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireFullFile: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/book.epub',
+      'cache/simple-1.epub',
+      expect.objectContaining({ id: 'simple-1' }),
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(invalidateAppCacheItems).toHaveBeenCalledTimes(1)
+    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+  })
+
+  it('reads an official remote file from the composed cache path without downloading', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn()
+    const exists = vi.fn(async () => true)
+    const readFile = vi.fn(async () => new Blob(['cached-bytes']))
+    const update = vi.fn(async () => undefined)
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            remoteResourceId: 'oss-9',
+          }),
+          getByResourceId: async () => undefined,
+          update,
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists,
+        readFile,
+        getFileLength: async () => 10,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireFullFile: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(exists).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(invalidateAppCacheItems).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+  })
+
+  it('reads an existing private-directory path without downloading the site url', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn()
+    const payload = new TextEncoder().encode('full-book')
+    const readFile = vi.fn(async () => new Blob([payload]))
+    const exists = vi.fn(async (path: string) => path === '77931.epub')
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'f5007bd32bd93946190f159c77f2f615',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists,
+        readFile,
+        getFileLength: async (path: string) => (path === '77931.epub' ? payload.byteLength : 0),
+      },
+    } as never)
+
+    const parser = createParser(
+      httpGet,
+      async (url) => new URL(url, 'http://localhost:5173/').toString(),
+    )
+    const result = await parser.parse('77931.epub', {
+      requireFullFile: false,
+      extension: '.epub',
+      id: 'f5007bd32bd93946190f159c77f2f615',
+    })
+
+    expect(exists).toHaveBeenCalledWith('77931.epub')
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(readFile).toHaveBeenCalledWith('77931.epub')
+    const bytes = await result.byteSource?.read(0, payload.byteLength)
+    expect(new TextDecoder().decode(bytes)).toBe('full-book')
+    expect(result.data).toBeUndefined()
+  })
+
+  it('still fetches http URLs', async () => {
+    const httpGet = vi.fn(async () => new TextEncoder().encode('remote').buffer)
+    setHostContext({
+      fileVisitor: { readFile: vi.fn(), getFileLength: async () => 0 },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://example.com/book.epub', {
+      requireFullFile: true,
+      extension: '.epub',
+    })
+
+    expect(httpGet).toHaveBeenCalledWith(
+      'https://example.com/book.epub',
+      expect.objectContaining({ responseType: 'arraybuffer' }),
+    )
+    expect(new TextDecoder().decode(result.data)).toBe('remote')
+  })
+
+  it('fetches an OPDS book through the CORS proxy', async () => {
+    const httpGet = vi.fn(async () => new TextEncoder().encode('opds-book').buffer)
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            simpleId: 'simple-opds',
+            from: 'opds',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => false,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
+      requireFullFile: true,
+      extension: '.epub',
+      id: 'simple-opds',
+    })
+
+    expect(httpGet).toHaveBeenCalledWith(
+      'https://www.gutenberg.org/ebooks/2641.epub3.images',
+      expect.objectContaining({ responseType: 'arraybuffer', requireCORSProxy: true }),
+    )
+    expect(new TextDecoder().decode(result.data)).toBe('opds-book')
+  })
+
+  it('downloads a cached OPDS book through the CORS proxy', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-opds.epub',
+      data: new Blob(['opds-bytes']),
+    }))
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            simpleId: 'simple-opds',
+            from: 'opds',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile: vi.fn(async () => new Blob([new Uint8Array([1, 2])])),
+        getFileLength: async () => 2,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
+      requireFullFile: false,
+      extension: '.epub',
+      id: 'simple-opds',
+    })
+
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://www.gutenberg.org/ebooks/2641.epub3.images',
+      'cache/simple-opds.epub',
+      expect.objectContaining({ requireCORSProxy: true }),
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+  })
+
+  it('stores a bookshelf http file and reads the private copy into memory', async () => {
+    const httpGet = vi.fn()
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-1.epub',
+      data: new Blob(['cached-bytes']),
+    }))
+    const readFile = vi.fn(async () => new Blob([payload]))
+    const readFileChunk = vi.fn()
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile,
+        readFileChunk,
+        getFileLength: async () => payload.byteLength,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireFullFile: false,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/book.epub',
+      'cache/simple-1.epub',
+      expect.objectContaining({ id: 'simple-1' }),
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(invalidateAppCacheItems).toHaveBeenCalledTimes(1)
+    const bytes = await result.byteSource?.read(1, 3)
+    expect(Array.from(bytes ?? [])).toEqual([2, 3])
+    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(readFileChunk).not.toHaveBeenCalled()
+    expect(result.data).toBeUndefined()
+  })
+
+  it('reads an existing bookshelf http copy into memory without downloading again', async () => {
+    const httpGet = vi.fn()
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const downloadFile = vi.fn()
+    const readFile = vi.fn(async () => new Blob([payload]))
+    const readFileChunk = vi.fn()
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => true,
+        readFile,
+        readFileChunk,
+        getFileLength: async () => payload.byteLength,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireFullFile: false,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(invalidateAppCacheItems).not.toHaveBeenCalled()
+    const bytes = await result.byteSource?.read(0, 2)
+    expect(Array.from(bytes ?? [])).toEqual([1, 2])
+    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(readFileChunk).not.toHaveBeenCalled()
+    expect(result.data).toBeUndefined()
+  })
+
+  it('fully downloads a direct http open into memory without saving', async () => {
+    const payload = new TextEncoder().encode('remote-bytes')
+    const buffer = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength)
+    const httpGet = vi.fn(async () => buffer)
+    const downloadFile = vi.fn()
+    setHostContext({
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://example.com/book.epub', {
+      requireFullFile: false,
+      extension: '.epub',
+    })
+
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(httpGet).toHaveBeenCalledWith(
+      'https://example.com/book.epub',
+      expect.objectContaining({ responseType: 'arraybuffer' }),
+    )
+    const bytes = await result.byteSource?.read(0, payload.byteLength)
+    expect(new TextDecoder().decode(bytes)).toBe('remote-bytes')
+    expect(result.data).toBeUndefined()
+  })
+
+  it('re-downloads when the cached file is shorter than the bookshelf size', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-1.epub',
+      data: new Blob(['cached-bytes']),
+    }))
+    const deleteFile = vi.fn(async () => undefined)
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            remoteResourceId: 'oss-9',
+            size: 100,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        deleteFile,
+        exists: async () => true,
+        readFile: vi.fn(),
+        getFileLength: async () => 4,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireFullFile: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(deleteFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/book.epub',
+      'cache/simple-1.epub',
+      expect.objectContaining({ id: 'simple-1', fileSize: 100 }),
+    )
+    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+  })
+
+  it('waits for an in-flight download instead of treating a partial file as cached', async () => {
+    const httpGet = vi.fn()
+    let release: (() => void) | undefined
+    const downloadFile = vi.fn(
+      (_url: string, _path: string, options?: { fileDownloadingCallback?: (total: number, received: number, done: boolean) => void }) =>
+        new Promise<{ filePath: string; data: Blob }>((resolve) => {
+          release = () => {
+            void options?.fileDownloadingCallback?.(12, 12, true)
+            resolve({
+              filePath: 'cache/simple-1.epub',
+              data: new Blob(['cached-bytes']),
+            })
+          }
+        }),
+    )
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            size: 12,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        deleteFile: vi.fn(async () => undefined),
+        exists: async () => false,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const openOptions = {
+      requireFullFile: true,
+      extension: '.epub',
+      id: 'simple-1',
+    }
+    const progress = vi.fn()
+    const first = parser.parse('https://cdn.example/book.epub', openOptions)
+    await vi.waitFor(() => {
+      expect(downloadFile).toHaveBeenCalledTimes(1)
+    })
+    const second = parser.parse('https://cdn.example/book.epub', {
+      ...openOptions,
+      fileDownloadingCallback: progress,
+    })
+    for (let i = 0; i < 20; i += 1) {
+      await Promise.resolve()
+    }
+    release?.()
+    const [firstResult, secondResult] = await Promise.all([first, second])
+
+    expect(downloadFile).toHaveBeenCalledTimes(1)
+    expect(progress).toHaveBeenCalledWith(12, 12, true)
+    expect(new TextDecoder().decode(firstResult.data)).toBe('cached-bytes')
+    expect(new TextDecoder().decode(secondResult.data)).toBe('cached-bytes')
+  })
+
+  it('does not keep a failed download as a cache hit', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => {
+      throw new Error('network down')
+    })
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            size: 100,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        deleteFile: vi.fn(async () => undefined),
+        exists: async () => false,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    const openOptions = {
+      requireFullFile: true,
+      extension: '.epub',
+      id: 'simple-1',
+    }
+    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
+    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
+    expect(downloadFile).toHaveBeenCalledTimes(2)
+  })
+
+  it('downloads a Google Drive shelf file once and then reads the cache', async () => {
+    const httpGet = vi.fn()
+    const payload = new Uint8Array([1, 2, 3, 4])
+    let stored = false
+    const downloadFile = vi.fn(async () => {
+      stored = true
+      return { filePath: 'cache/simple-1.epub', data: new Blob([payload]) }
+    })
+    signInNetdisk('google', 'google-token')
+    setHostContext(netdiskHost('googledrive', downloadFile, () => stored, payload))
+
+    const parser = createParser(httpGet)
+    const openOptions = {
+      requireFullFile: false,
+      extension: '.epub',
+      id: 'simple-1',
+    }
+    const first = await parser.parse(googleDriveMediaUrl('file-1'), openOptions)
+
+    expect(downloadFile).toHaveBeenCalledWith(
+      googleDriveMediaUrl('file-1'),
+      'cache/simple-1.epub',
+      expect.objectContaining({
+        id: 'simple-1',
+        authorizationKey: 'Authorization',
+        authorizationValue: 'Bearer google-token',
+      }),
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(Array.from((await first.byteSource?.read(0, 2)) ?? [])).toEqual([1, 2])
+
+    downloadFile.mockClear()
+    const second = await parser.parse(googleDriveMediaUrl('file-1'), openOptions)
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(Array.from((await second.byteSource?.read(0, 2)) ?? [])).toEqual([1, 2])
+  })
+
+  it('downloads a OneDrive shelf file once and then reads the cache', async () => {
+    const httpGet = vi.fn()
+    const payload = new Uint8Array([5, 6, 7, 8])
+    let stored = false
+    const downloadFile = vi.fn(async () => {
+      stored = true
+      return { filePath: 'cache/simple-1.epub', data: new Blob([payload]) }
+    })
+    signInNetdisk('microsoft', 'onedrive-token')
+    setHostContext(netdiskHost('onedrive', downloadFile, () => stored, payload))
+
+    const parser = createParser(httpGet)
+    const openOptions = {
+      requireFullFile: false,
+      extension: '.epub',
+      id: 'simple-1',
+    }
+    await parser.parse(oneDriveContentUrl('file-1'), openOptions)
+
+    expect(downloadFile).toHaveBeenCalledWith(
+      oneDriveContentUrl('file-1'),
+      'cache/simple-1.epub',
+      expect.objectContaining({
+        id: 'simple-1',
+        authorizationKey: 'Authorization',
+        authorizationValue: 'Bearer onedrive-token',
+      }),
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+
+    downloadFile.mockClear()
+    await parser.parse(oneDriveContentUrl('file-1'), openOptions)
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+  })
+
+  it('downloads a Dropbox shelf file from the temporary link and then reads the cache', async () => {
+    const httpGet = vi.fn()
+    const payload = new Uint8Array([9, 8, 7, 6])
+    const contentUrl = 'https://content.dropboxapi.com/book.epub'
+    let stored = false
+    const downloadFile = vi.fn(async () => {
+      stored = true
+      return { filePath: 'cache/simple-1.epub', data: new Blob([payload]) }
+    })
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ link: contentUrl }),
+    } as Response)
+    signInNetdisk('dropbox', 'dropbox-token')
+    setHostContext(netdiskHost('dropbox', downloadFile, () => stored, payload, 'book-1'))
+
+    try {
+      const parser = createParser(httpGet)
+      const openOptions = {
+        requireFullFile: false,
+        extension: '.epub',
+        id: 'simple-1',
+      }
+      await parser.parse(dropboxShelfHandle('book-1'), openOptions)
+
+      expect(downloadFile).toHaveBeenCalledWith(
+        contentUrl,
+        'cache/simple-1.epub',
+        expect.objectContaining({ id: 'simple-1' }),
+      )
+      expect(String(downloadFile.mock.calls[0]?.[0])).not.toContain('get_temporary_link')
+      expect(httpGet).not.toHaveBeenCalled()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      downloadFile.mockClear()
+      fetchMock.mockClear()
+      await parser.parse(dropboxShelfHandle('book-1'), openOptions)
+      expect(downloadFile).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(httpGet).not.toHaveBeenCalled()
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+})
+
+const signInNetdisk = (platformName: string, accessToken: string) => {
+  const expiry = new Date(Date.now() + 3_600_000)
+  setCurrentUser({
+    oauths: [
+      {
+        accessToken,
+        accessTokenExpiry: expiry,
+        platformName,
+        scopeType: 'netdisk',
+      },
+    ],
+  } as User)
+}
+
+const netdiskHost = (
+  from: string,
+  downloadFile: ReturnType<typeof vi.fn>,
+  isStored: () => boolean,
+  payload: Uint8Array,
+  customFileId = 'file-1',
+) =>
+  ({
+    account: {
+      getOwnerId: async () => 'user-a',
+      getUser: async () => undefined,
+    },
+    storage: {
+      resource: {
+        getBySimpleId: async () => ({
+          id: 1,
+          simpleId: 'simple-1',
+          from,
+          customFileId,
+        }),
+      },
+    },
+    fileVisitor: {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => isStored(),
+      readFile: async () => new Blob([payload]),
+      readFileChunk: vi.fn(),
+      getFileLength: async () => payload.byteLength,
+    },
+  }) as never

@@ -1,0 +1,526 @@
+@import 'tailwindcss' source('.');
+@import 'tw-animate-css';
+@import './styles/thin-scrollbar.css';
+@import './styles/markdown/github-markdown.css';
+@import './styles/markdown/markdown-theme.css';
+@import 'katex/dist/katex.min.css';
+@import './theme/reader-theme.css';
+
+@custom-variant dark (&:is(.dark *));
+/* Attribute selector, not :dir(). chrome87 builds rewrite :dir() to :lang(), which misses UI RTL when html.lang is the device language. */
+@custom-variant rtl (&:where([dir="rtl"], [dir="rtl"] *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --animate-pop-from-center: pop-from-center 0.1s ease both;
+  --color-brand-primary: var(--brand-primary);
+  --color-brand-primary-foreground: var(--brand-primary-foreground);
+  /* Raw insets (0 on desktop/web). Edge chrome and full-bleed panels: pb-safe-b */
+  --spacing-safe-t: var(--safe-t);
+  --spacing-safe-r: var(--safe-r);
+  --spacing-safe-b: var(--safe-b);
+  --spacing-safe-l: var(--safe-l);
+}
+
+@keyframes pop-from-center {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(0.3);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(0.5);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pop-scale {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pop-scale-out {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pop-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-overlay-hold {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.pop-scale {
+  animation: pop-scale 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pop-scale.pop-scale-leave-active,
+.pop-scale[data-state='closed'] {
+  animation: pop-scale-out 0.18s cubic-bezier(0.22, 1, 0.36, 1) reverse both;
+  pointer-events: none;
+}
+
+.pop-backdrop {
+  animation: pop-backdrop-in 0.22s ease both;
+}
+
+.pop-overlay-leave-active {
+  animation: pop-overlay-hold 0.18s linear both;
+}
+
+.pop-overlay-leave-active .pop-scale {
+  animation: pop-scale-out 0.18s cubic-bezier(0.22, 1, 0.36, 1) reverse both;
+  pointer-events: none;
+}
+
+@keyframes slide-from-start {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-from-start-rtl {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-to-start {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-to-start-rtl {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Same timing as the app sidebar rail (RAIL_SWIPE_ANIMATION_MS). */
+.slide-from-start {
+  animation: slide-from-start 280ms ease-out both;
+}
+
+.slide-from-start-backdrop {
+  animation: pop-backdrop-in 280ms ease-out both;
+}
+
+[dir='rtl'] .slide-from-start,
+[dir='rtl'].slide-from-start {
+  animation-name: slide-from-start-rtl;
+}
+
+.pop-overlay-leave-active:has(.slide-from-start) {
+  animation-duration: 280ms;
+}
+
+.pop-overlay-leave-active .slide-from-start {
+  animation: slide-to-start 280ms ease-out both;
+  pointer-events: none;
+}
+
+.pop-overlay-leave-active .slide-from-start-backdrop {
+  animation: pop-backdrop-out 280ms ease-out both;
+}
+
+[dir='rtl'] .pop-overlay-leave-active .slide-from-start,
+[dir='rtl'].pop-overlay-leave-active .slide-from-start {
+  animation-name: slide-to-start-rtl;
+}
+
+.pop-overlay-leave-active .pop-backdrop {
+  animation: pop-backdrop-out 0.18s ease both;
+  pointer-events: none;
+}
+
+[data-reka-popper-content-wrapper] > * {
+  transform-origin: var(--reka-popper-transform-origin);
+  animation: pop-scale 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-reka-popper-content-wrapper] > *[data-state='closed'] {
+  animation: pop-scale-out 0.18s cubic-bezier(0.22, 1, 0.36, 1) reverse both;
+  pointer-events: none;
+}
+
+.pop-origin-center {
+  transform-origin: center;
+}
+
+.pop-origin-top {
+  transform-origin: top center;
+}
+
+.pop-origin-bottom {
+  transform-origin: bottom center;
+}
+
+.pop-origin-trigger {
+  transform-origin: var(--reka-popover-content-transform-origin);
+}
+
+.pop-origin-top-end {
+  transform-origin: top right;
+}
+
+.pop-origin-top-start {
+  transform-origin: top left;
+}
+
+.pop-origin-bottom-end {
+  transform-origin: bottom right;
+}
+
+.pop-origin-bottom-start {
+  transform-origin: bottom left;
+}
+
+[dir='rtl'].pop-origin-top-end,
+[dir='rtl'] .pop-origin-top-end {
+  transform-origin: top left;
+}
+
+[dir='rtl'].pop-origin-top-start,
+[dir='rtl'] .pop-origin-top-start {
+  transform-origin: top right;
+}
+
+[dir='rtl'].pop-origin-bottom-end,
+[dir='rtl'] .pop-origin-bottom-end {
+  transform-origin: bottom left;
+}
+
+[dir='rtl'].pop-origin-bottom-start,
+[dir='rtl'] .pop-origin-bottom-start {
+  transform-origin: bottom right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-scale,
+  .pop-scale.pop-scale-leave-active,
+  .pop-scale[data-state='closed'],
+  .pop-backdrop,
+  .pop-overlay-leave-active,
+  .pop-overlay-leave-active .pop-scale,
+  .slide-from-start,
+  .slide-from-start-backdrop,
+  [dir='rtl'] .slide-from-start,
+  [dir='rtl'].slide-from-start,
+  .pop-overlay-leave-active:has(.slide-from-start),
+  .pop-overlay-leave-active .slide-from-start,
+  .pop-overlay-leave-active .slide-from-start-backdrop,
+  [dir='rtl'] .pop-overlay-leave-active .slide-from-start,
+  [dir='rtl'].pop-overlay-leave-active .slide-from-start,
+  .pop-overlay-leave-active .pop-backdrop,
+  [data-reka-popper-content-wrapper] > *,
+  [data-reka-popper-content-wrapper] > *[data-state='closed'] {
+    animation: none;
+  }
+}
+
+:root {
+  --safe-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --safe-gutter: 1rem;
+  --chrome-top: 44px;
+  --chrome-top-compact: 36px;
+  --chrome-top-float: 3rem;
+  --chrome-bottom-float: 3rem;
+  --chrome-rail-float: 3rem;
+  --chrome-top-safe: calc(var(--chrome-top) + var(--safe-t));
+  --chrome-top-compact-safe: calc(var(--chrome-top-compact) + var(--safe-t));
+  --chrome-top-float-safe: calc(var(--chrome-top-float) + var(--safe-t));
+  --chrome-bottom-float-safe: calc(var(--chrome-bottom-float) + var(--safe-b));
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --brand-primary: #14ae5c;
+  --brand-primary-foreground: #fff;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --brand-primary: #14ae5c;
+  --brand-primary-foreground: #fff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #app {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  /*
+    Tailwind Preflight uses `font: inherit` on form controls so they follow the parent font.
+    Bind --font-sans explicitly so Windows UA button styles cannot keep the system control font
+    and diverge from surrounding text (e.g. TOC items).
+  */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+  }
+
+  /*
+    Replace the Chromium/WebKit search clear control with a Lucide-style X
+    so every type="search" input matches the reader chrome.
+  */
+  input[type='search']::-webkit-search-decoration,
+  input[type='search']::-webkit-search-results-button,
+  input[type='search']::-webkit-search-results-decoration {
+    display: none;
+  }
+
+  input[type='search']::-webkit-search-cancel-button {
+    --search-cancel-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-inline-start: 0.25rem;
+    cursor: pointer;
+    background-color: var(--muted-foreground);
+    -webkit-mask: var(--search-cancel-icon) center / 1rem no-repeat;
+    mask: var(--search-cancel-icon) center / 1rem no-repeat;
+    transition: background-color 0.15s ease;
+  }
+
+  input[type='search']::-webkit-search-cancel-button:hover {
+    background-color: var(--foreground);
+  }
+}
+
+/*
+  Chinese UI uses YaHei UI (and PingFang on Apple) so CJK matches native chrome
+  without putting a named Chinese font in the global Tailwind stack.
+*/
+html:lang(zh) {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/*
+  Mobile root is 18px. Keep AI chrome on the 16px type scale.
+  rem in Tailwind text tokens still resolves against html, so pin them to px.
+  Spacing and icons stay on the 18px root.
+*/
+html.is-mobile [data-ai-type] {
+  font-size: 16px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+}
+
+html.is-mobile [data-ai-type] .markdown-body--reasoning {
+  font-size: 13px;
+}
+
+/* Desktop: drop scroller will-change so text stays sharp. Handheld keeps the library default. */
+html:not(.is-mobile) .vue-recycle-scroller.ready .vue-recycle-scroller__item-view {
+  will-change: auto !important;
+}
+
+html.is-resizing {
+  user-select: none;
+}
+
+html.is-resizing iframe,
+html.is-resizing canvas,
+html.is-resizing embed,
+html.is-resizing object,
+.is-resizing iframe,
+.is-resizing canvas,
+.is-resizing embed,
+.is-resizing object {
+  pointer-events: none !important;
+}
+
+.keepcape-pdf-page--relative {
+  position: relative;
+}
+
+@utility p-safe {
+  padding-top: var(--safe-t);
+  padding-right: var(--safe-r);
+  padding-bottom: var(--safe-b);
+  padding-left: var(--safe-l);
+}
+
+@utility px-safe {
+  padding-left: var(--safe-l);
+  padding-right: var(--safe-r);
+}
+
+@utility py-safe {
+  padding-top: var(--safe-t);
+  padding-bottom: var(--safe-b);
+}

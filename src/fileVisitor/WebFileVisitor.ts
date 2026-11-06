@@ -1,0 +1,433 @@
+import { BrowserCapabilities } from '@foxycape/core/kernal'
+import type { IKVStorage } from '@/storage/IKVStorage'
+import { formatSaveFileName, getExtension, getFileName } from '@foxycape/core/kernal/common/path'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import { SETTINGS_TABLE } from '../settings/types'
+import { supportOPFS } from './browserSupport'
+import { parseDirectoryName } from './getDirectoryName'
+import { pickFilesWithInput } from './pickFilesWithInput'
+import {
+  CACHE_FOLDER_KEY,
+  FILE_HANDLE_TABLE,
+  type DirectoryHandle,
+  type FileHandle,
+  type FileVisitorOptions,
+  type IFileVisitor,
+  type SaveFileOptions,
+} from './IFileVisitor'
+import type { IOPFSWorker } from './IOPFSWorker'
+import { sanitizeFileName } from './sanitizeFileName'
+import { saveBlob } from './saveBlob'
+import { shareImageBlob } from './shareImageBlob'
+
+const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
+  typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
+
+const isDirectoryHandle = (directory: DirectoryHandle): directory is FileSystemDirectoryHandle =>
+  typeof FileSystemDirectoryHandle !== 'undefined' && directory instanceof FileSystemDirectoryHandle
+
+type FilePickerWindow = Window & {
+  showOpenFilePicker: (options: unknown) => Promise<FileSystemFileHandle[]>
+  showDirectoryPicker: (options: { mode: string }) => Promise<FileSystemDirectoryHandle>
+}
+
+const getFilePickerWindow = () => window as unknown as FilePickerWindow
+
+export class WebFileVisitor implements IFileVisitor {
+  private cacheFolder: string | undefined
+
+  constructor(
+    private readonly httpClient: IHttpClient,
+    private readonly storage: IKVStorage,
+    private readonly opfsWorker: IOPFSWorker,
+    options?: FileVisitorOptions,
+  ) {
+    this.cacheFolder = options?.cacheFolder
+  }
+
+  supportFileSystem = () => supportOPFS()
+
+  async getDirectorySize(path: DirectoryHandle): Promise<number> {
+    if (typeof path === 'string') {
+      if (!supportOPFS()) {
+        return 0
+      }
+      return await this.opfsWorker.getDirectorySize(path)
+    }
+
+    if (isDirectoryHandle(path)) {
+      let total = 0
+      for await (const [, handle] of path.entries()) {
+        if (handle.kind === 'file') {
+          const file = await (handle as FileSystemFileHandle).getFile()
+          total += file.size
+        } else if (handle.kind === 'directory') {
+          total += await this.getDirectorySize(handle as FileSystemDirectoryHandle)
+        }
+      }
+      return total
+    }
+
+    return 0
+  }
+
+  async getCacheDirectory(): Promise<string> {
+    if (this.cacheFolder !== undefined) {
+      return this.cacheFolder
+    }
+    const stored = await this.storage.get<string>(SETTINGS_TABLE, CACHE_FOLDER_KEY)
+    this.cacheFolder = typeof stored === 'string' ? stored : ''
+    return this.cacheFolder
+  }
+
+  async setCacheDirectory(folder: string): Promise<void> {
+    this.cacheFolder = folder
+    if (folder) {
+      await this.storage.set(SETTINGS_TABLE, CACHE_FOLDER_KEY, folder)
+      return
+    }
+    await this.storage.delete(SETTINGS_TABLE, CACHE_FOLDER_KEY)
+  }
+
+  async createDirectory(folder: string): Promise<string> {
+    // OPFS directories are created on first write; return the given path as-is.
+    if (!folder) {
+      return ''
+    }
+    return folder
+  }
+
+  async deleteDirectory(folder: string): Promise<void> {
+    if (!supportOPFS()) {
+      return
+    }
+    await this.opfsWorker.deleteDirectory(folder)
+  }
+
+  async checkContainFiles(directory: DirectoryHandle, extensions: string[]): Promise<boolean> {
+    const normalizedExtensions = extensions?.map((ext) => ext.toLowerCase()) ?? []
+
+    if (typeof directory === 'string') {
+      if (!supportOPFS()) {
+        return false
+      }
+      const files = await this.opfsWorker.listFiles(directory)
+      if (!files || files.length === 0) {
+        return false
+      }
+      if (normalizedExtensions.length === 0) {
+        return files.length > 0
+      }
+      return files.some((path) => {
+        const ext = getExtension(path, true)
+        return normalizedExtensions.includes(ext)
+      })
+    }
+
+    if (isDirectoryHandle(directory)) {
+      const stack: FileSystemDirectoryHandle[] = [directory]
+      while (stack.length > 0) {
+        const current = stack.pop()
+        if (!current) {
+          break
+        }
+        for await (const [name, handle] of current.entries()) {
+          if (handle.kind === 'file') {
+            if (normalizedExtensions.length === 0) {
+              return true
+            }
+            const ext = getExtension(name, true)
+            if (normalizedExtensions.includes(ext)) {
+              return true
+            }
+          } else if (handle.kind === 'directory') {
+            stack.push(handle as FileSystemDirectoryHandle)
+          }
+        }
+      }
+    }
+
+    return false
+  }
+
+  async chooseFiles(supportFileExtensions: string[], multiple?: boolean): Promise<FileHandle[]> {
+    if (BrowserCapabilities.supportShowOpenFilePicker()) {
+      return await getFilePickerWindow().showOpenFilePicker(
+        this.getWebFilePickerOpts(supportFileExtensions, multiple),
+      )
+    }
+    return pickFilesWithInput({
+      accept: supportFileExtensions.join(','),
+      multiple: Boolean(multiple),
+    })
+  }
+
+  async chooseDirectories(_multiple?: boolean): Promise<DirectoryHandle[]> {
+    if (BrowserCapabilities.supportShowOpenFilePicker()) {
+      const directory = await getFilePickerWindow().showDirectoryPicker({ mode: 'read' })
+      return [directory]
+    }
+    return []
+  }
+
+  async getFiles(directory: DirectoryHandle, extensions: string[]): Promise<FileHandle[]> {
+    if (!isDirectoryHandle(directory)) {
+      return []
+    }
+    const files: FileHandle[] = []
+    for await (const [name, handle] of directory.entries()) {
+      if (handle.kind === 'file') {
+        const extension = getExtension(name, true)
+        if (extensions && extensions.includes(extension)) {
+          files.push(handle as FileSystemFileHandle)
+        }
+      }
+    }
+    return files
+  }
+
+  async getDirectories(directory: DirectoryHandle): Promise<DirectoryHandle[]> {
+    if (!isDirectoryHandle(directory)) {
+      return []
+    }
+    const dirs: DirectoryHandle[] = []
+    for await (const [, handle] of directory.entries()) {
+      if (handle.kind === 'directory') {
+        dirs.push(handle as FileSystemDirectoryHandle)
+      }
+    }
+    return dirs
+  }
+
+  async getFileCount(
+    directory: DirectoryHandle,
+    includeSubfolders: boolean,
+    extensions: string[],
+    callback?: (currentDirectory: DirectoryHandle, currentCount: number) => Promise<void>,
+  ) {
+    const normalizedExtensions = extensions?.map((ext) => ext.toLowerCase()) ?? []
+    let total = 0
+
+    if (typeof directory === 'string') {
+      if (!supportOPFS()) {
+        return 0
+      }
+      const files = await this.opfsWorker.listFiles(directory)
+      if (!files || files.length === 0) {
+        return 0
+      }
+      if (normalizedExtensions.length === 0) {
+        total = files.length
+      } else {
+        for (const path of files) {
+          const ext = getExtension(path, true)
+          if (normalizedExtensions.includes(ext)) {
+            total++
+          }
+        }
+      }
+      if (callback) {
+        await callback(directory, total)
+      }
+      return total
+    }
+
+    if (isDirectoryHandle(directory)) {
+      const subFolders: FileSystemDirectoryHandle[] = []
+      let currentCount = 0
+      for await (const [name, handle] of directory.entries()) {
+        if (handle.kind === 'file') {
+          const extension = getExtension(name, true)
+          if (!normalizedExtensions.length || normalizedExtensions.includes(extension)) {
+            currentCount++
+          }
+        } else if (handle.kind === 'directory' && includeSubfolders) {
+          subFolders.push(handle as FileSystemDirectoryHandle)
+        }
+      }
+      total += currentCount
+      if (callback) {
+        await callback(directory, currentCount)
+      }
+      for (const subFolder of subFolders) {
+        total += await this.getFileCount(subFolder, includeSubfolders, extensions, callback)
+      }
+    }
+
+    return total
+  }
+
+  async readFile(file: FileHandle): Promise<Blob> {
+    if (file instanceof File) {
+      return file
+    }
+    if (typeof file === 'string') {
+      try {
+        const data = await this.storage.get<FileSystemFileHandle>(FILE_HANDLE_TABLE, file)
+        if (data) {
+          return await data.getFile()
+        }
+        return await this.opfsWorker.readFile(file)
+      } catch {
+        return new Blob()
+      }
+    }
+    if (isFileHandle(file)) {
+      return await file.getFile()
+    }
+    return new Blob()
+  }
+
+  async getFileLength(file: FileHandle): Promise<number> {
+    if (file instanceof File) {
+      return file.size
+    }
+    if (typeof file === 'string') {
+      const data = await this.storage.get<FileSystemFileHandle>(FILE_HANDLE_TABLE, file)
+      if (data) {
+        return (await data.getFile()).size
+      }
+      return await this.opfsWorker.getFileSize(file)
+    }
+    if (isFileHandle(file)) {
+      return (await file.getFile()).size
+    }
+    return 0
+  }
+
+  async exists(file: FileHandle): Promise<boolean> {
+    if (file instanceof File) {
+      return true
+    }
+    if (typeof file === 'string') {
+      const data = await this.storage.get(FILE_HANDLE_TABLE, file)
+      if (data) {
+        return true
+      }
+      return await this.opfsWorker.fileExists(file)
+    }
+    if (isFileHandle(file)) {
+      return true
+    }
+    return false
+  }
+
+  async getFileName(file: FileHandle): Promise<string> {
+    if (file instanceof File || isFileHandle(file)) {
+      return getFileName(file.name)
+    }
+    if (typeof file === 'string') {
+      return getFileName(file)
+    }
+    return ''
+  }
+
+  async getDirectoryName(directory: DirectoryHandle): Promise<string> {
+    return parseDirectoryName(directory)
+  }
+
+  async saveFile(
+    data: Blob | FileSystemFileHandle,
+    fileName: string,
+    options?: SaveFileOptions,
+  ): Promise<string> {
+    const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
+    if (options?.opfs) {
+      if (!supportOPFS()) {
+        return ''
+      }
+      const raw = data instanceof Blob ? data : await data.getFile()
+      const buffer = await raw.arrayBuffer()
+      const mimetype = raw.type
+      const result = await this.opfsWorker.saveFile(fileName, buffer, mimetype)
+      return result.filePath
+    }
+    if (data instanceof Blob) {
+      saveBlob(data, saveFileName)
+    } else if (isFileHandle(data)) {
+      await this.storage.set(FILE_HANDLE_TABLE, fileName, data)
+      return fileName
+    }
+    return fileName
+  }
+
+  async deleteFiles(fileNames: string[]): Promise<void> {
+    for (const fileName of fileNames) {
+      await this.storage.delete(FILE_HANDLE_TABLE, fileName)
+    }
+  }
+
+  async deleteFile(filePath: string): Promise<void> {
+    if (!filePath) {
+      return
+    }
+    if (supportOPFS()) {
+      await this.opfsWorker.deleteFile(filePath)
+    }
+  }
+
+  async downloadFile(
+    url: string,
+    targetPath: string,
+    options?: FileUrlParserOptions,
+  ): Promise<{ filePath: string; data?: Blob }> {
+    if (!supportOPFS()) {
+      return { filePath: url }
+    }
+    const headers: Record<string, string> = {}
+    if (options?.authorizationKey && options?.authorizationValue) {
+      headers[options.authorizationKey] = options.authorizationValue
+    }
+    const progress = options?.fileDownloadingCallback
+    const partPath = `${targetPath}.part`
+    try {
+      if (options?.abortController?.signal.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      }
+      const data = (await this.httpClient.get(url, {
+        responseType: 'blob',
+        downloadProgressCallback: progress
+          ? (contentLength, receivedLength, done) => {
+              void progress(contentLength, receivedLength, done)
+            }
+          : undefined,
+        headers: Object.keys(headers).length ? headers : undefined,
+        requireCORSProxy: options?.requireCORSProxy,
+        timeout: 600000,
+        contentLength: options?.fileSize,
+        abortController: options?.abortController,
+      })) as Blob
+      if (options?.abortController?.signal.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      }
+      const buffer = await data.arrayBuffer()
+      if (!buffer.byteLength || (options?.fileSize && options.fileSize > 0 && buffer.byteLength !== options.fileSize)) {
+        throw new Error('Incomplete download')
+      }
+      await this.opfsWorker.saveFile(partPath, buffer, data.type)
+      const result = await this.opfsWorker.moveFile(partPath, targetPath)
+      return { filePath: result.filePath, data }
+    } catch (error) {
+      await this.opfsWorker.deleteFile(partPath).catch(() => undefined)
+      throw error
+    }
+  }
+
+  share = (data: Blob, fileName: string) => shareImageBlob(data, fileName)
+
+  private getWebFilePickerOpts(supportFileExtensions: string[], multiple?: boolean) {
+    return {
+      types: [
+        {
+          description: 'Books',
+          accept: {
+            'books/*': supportFileExtensions,
+          },
+        },
+      ],
+      excludeAcceptAllOption: true,
+      multiple: Boolean(multiple),
+    }
+  }
+}

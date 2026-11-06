@@ -1,0 +1,2401 @@
+import { defineStore } from 'pinia'
+import { computed, markRaw, ref, shallowRef } from 'vue'
+import { EventNames } from '@foxycape/core/kernal'
+import { getExtension } from '@foxycape/core/kernal/common/path'
+import { CloudAssistant, isBookInSyncSet } from '@/cloud'
+import { UserEventNames } from '@/user'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import type { StorageOrigin } from '@/storage/IStorage'
+import { TableNames } from '@/stores/TableNames'
+import type { TableDataChangeAction, TableDataChangePayload } from '@/stores/vue/vueStorageShared'
+import { officialCloudFileSize } from './syncStatus'
+import { migratePrefKey } from '@/lib/prefKeys'
+import { toErrorMessage } from '@/lib/toErrorMessage'
+import type { DirectoryHandle, FileHandle } from '@/fileVisitor'
+import { toBookshelfItem } from './bookshelfItem'
+import { ColdStartReadingStore, pickStoredColdStart } from './coldStartReading'
+import { resourceExtensions } from './bookExtensions'
+import {
+  chooseBookDirectories,
+  chooseBookFiles,
+  getBookExtension,
+  getBookFileName,
+} from './chooseBookFiles'
+import { walkImportFolderTree } from './importFolderTree'
+import { CoverCache } from './cover/CoverCache'
+import { CoverExtractQueue } from './cover/CoverExtractQueue'
+import {
+  COVER_IMAGE_SIZE,
+  displayCoverSrc,
+  isExtractingCover,
+  needsCoverExtract,
+  needsResourceExtract,
+} from './cover/coverStatus'
+import { blobToDataUrl } from './cover/blobToDataUrl'
+import type { CoverExtractResult } from './cover/extractResourceCover'
+import { deleteCollectedImage } from '@/image/collectedImage'
+import {
+  indexAllowSync,
+  lookupAllowSync,
+  patchResourceSettings,
+} from '@/storage/resourceSettings'
+import { deleteSpineTextsFile } from '@/services/texts/spineTextFileCache'
+import { purgeBookData } from './purgeBookData'
+import { useWorkspaceStore } from '@/stores'
+import { invalidateAppCacheItems } from '@/app-shell/appCache'
+import { composeRemoteCachePath } from '@/reader/remoteCachePath'
+import { openBookshelfResource, openWorkspaceSource } from './openBookshelfResource'
+import {
+  ALL_FOLDER_ID,
+  UNCATEGORIZED_FOLDER_ID,
+  resourceKey,
+  type BookshelfDisplayMode,
+  type BookshelfFolder,
+  type BookshelfReadStatus,
+  type BookshelfShelfFilter,
+  type BookshelfSortField,
+  type BookshelfSortType,
+  type BookshelfItem,
+  type ImportProgress,
+  type ManualReadStatus,
+  type MarkAllowSyncResult,
+  type RecommendedBook,
+  type Resource,
+  type ResourceSource,
+  type ResourceCover,
+  type SetAllowSyncResult,
+} from './types'
+import { upsertResourceInList } from './upsertResourceInList'
+import { filterBookshelfResources, matchesPreFolderFilters } from './bookshelfFilters'
+import {
+  clampFolderTreeWidth,
+  clampResourceDetailWidth,
+  FOLDER_TREE_WIDTH,
+  RESOURCE_DETAIL_WIDTH,
+} from './bookshelfLayout'
+import {
+  buildFolderTree,
+  collectDescendantIds,
+  countMatchingBooksByFolder,
+  defaultExpandedFolderIds,
+  nextFolderSortOrder,
+  planFolderMove,
+  type FolderDropPosition,
+} from './folderTree'
+import {
+  hasUsefulAiMetadata,
+  isAiMetadataErrorLimitReached,
+  shouldAutoEnrichAiMetadata,
+  type AiMetadataFailKind,
+  type AiMetadataJob,
+  type AiMetadataJobPhase,
+} from './aiMetadata/aiMetadata'
+import { extractAiMetadata, resolveUsableAiModel } from './aiMetadata/extractAiMetadata'
+
+const PREFS_KEY = migratePrefKey('foxycape.bookshelf.prefs', 'keepcape.bookshelf.prefs')
+const SORT_FIELDS: readonly BookshelfSortField[] = [
+  'lastReadDate',
+  'importDate',
+  'progress',
+  'fileName',
+  'title',
+]
+const READ_STATUSES: readonly BookshelfReadStatus[] = ['all', 'unread', 'reading', 'read']
+const SHELF_FILTERS: readonly BookshelfShelfFilter[] = [
+  'all',
+  'unread',
+  'reading',
+  'read',
+  'synced',
+  'unsynced',
+]
+const ALLOWED_COVER_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.bmp'])
+
+type BookshelfPrefs = {
+  displayMode: BookshelfDisplayMode
+  sortField: BookshelfSortField
+  sortType: BookshelfSortType
+  listMultiColumn: boolean
+  shelfFilter: BookshelfShelfFilter
+  selectedFolderId: string
+  showSyncBadge: boolean
+  showContinueReading: boolean
+  continueReadingDismissHintShown: boolean
+  folderTreeWidth: number
+  isFolderDrawerOpen: boolean
+  isResourceDetailPinned: boolean
+  resourceDetailWidth: number
+  autoEnrichBookDetails: boolean
+}
+
+const DEFAULT_PREFS: BookshelfPrefs = {
+  displayMode: 'grid',
+  sortField: 'lastReadDate',
+  sortType: 'desc',
+  listMultiColumn: false,
+  shelfFilter: 'all',
+  selectedFolderId: ALL_FOLDER_ID,
+  showSyncBadge: true,
+  showContinueReading: true,
+  continueReadingDismissHintShown: false,
+  folderTreeWidth: FOLDER_TREE_WIDTH,
+  isFolderDrawerOpen: false,
+  isResourceDetailPinned: true,
+  resourceDetailWidth: RESOURCE_DETAIL_WIDTH,
+  autoEnrichBookDetails: true,
+}
+
+const isSortField = (value: unknown): value is BookshelfSortField =>
+  typeof value === 'string' && SORT_FIELDS.includes(value as BookshelfSortField)
+
+const isReadStatus = (value: unknown): value is BookshelfReadStatus =>
+  typeof value === 'string' && READ_STATUSES.includes(value as BookshelfReadStatus)
+
+const isShelfFilter = (value: unknown): value is BookshelfShelfFilter =>
+  typeof value === 'string' && SHELF_FILTERS.includes(value as BookshelfShelfFilter)
+
+const resolveShelfFilter = (
+  parsed: Partial<BookshelfPrefs> & { readStatus?: unknown; onlyUnsynced?: unknown },
+): BookshelfShelfFilter => {
+  if (isShelfFilter(parsed.shelfFilter)) {
+    return parsed.shelfFilter
+  }
+  if (parsed.onlyUnsynced === true) {
+    return 'unsynced'
+  }
+  if (isReadStatus(parsed.readStatus)) {
+    return parsed.readStatus
+  }
+  return DEFAULT_PREFS.shelfFilter
+}
+
+const readPrefs = (): BookshelfPrefs => {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY)
+    if (!raw) {
+      return { ...DEFAULT_PREFS }
+    }
+    const parsed = JSON.parse(raw) as Partial<BookshelfPrefs>
+    return {
+      displayMode: parsed.displayMode === 'list' ? 'list' : 'grid',
+      sortField: isSortField(parsed.sortField) ? parsed.sortField : DEFAULT_PREFS.sortField,
+      sortType: parsed.sortType === 'asc' ? 'asc' : 'desc',
+      listMultiColumn: parsed.listMultiColumn === true,
+      shelfFilter: resolveShelfFilter(parsed),
+      selectedFolderId:
+        typeof parsed.selectedFolderId === 'string' && parsed.selectedFolderId
+          ? parsed.selectedFolderId
+          : DEFAULT_PREFS.selectedFolderId,
+      showSyncBadge: parsed.showSyncBadge !== false,
+      showContinueReading: parsed.showContinueReading !== false,
+      continueReadingDismissHintShown: parsed.continueReadingDismissHintShown === true,
+      folderTreeWidth: clampFolderTreeWidth(
+        typeof parsed.folderTreeWidth === 'number' ? parsed.folderTreeWidth : DEFAULT_PREFS.folderTreeWidth,
+      ),
+      isFolderDrawerOpen: parsed.isFolderDrawerOpen === true,
+      isResourceDetailPinned: parsed.isResourceDetailPinned !== false,
+      resourceDetailWidth: clampResourceDetailWidth(
+        typeof parsed.resourceDetailWidth === 'number' ? parsed.resourceDetailWidth : DEFAULT_PREFS.resourceDetailWidth,
+      ),
+      autoEnrichBookDetails: parsed.autoEnrichBookDetails !== false,
+    }
+  } catch {
+    return { ...DEFAULT_PREFS }
+  }
+}
+
+const writePrefs = (prefs: BookshelfPrefs) => {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // ignore quota / private-mode failures
+  }
+}
+
+const getOwnerId = async () => {
+  if (!hasHostContext()) {
+    return ''
+  }
+  return await getHostContext().account.getOwnerId()
+}
+
+const getResourceStore = () => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  return getHostContext().storage.resource
+}
+
+const getCoverStore = () => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  return getHostContext().storage.cover
+}
+
+const getFolderStore = () => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  return getHostContext().storage.folder
+}
+
+const getKv = () => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  return getHostContext().storage?.kv
+}
+
+const rememberReading = async (
+  resource: Pick<BookshelfItem, 'simpleId' | 'progress' | 'lastReadDate' | 'manualReadStatus'>,
+) => {
+  const kv = getKv()
+  if (!kv) {
+    return
+  }
+  try {
+    await new ColdStartReadingStore(kv).apply(await getOwnerId(), resource)
+  } catch {
+    // The next full shelf load rewrites the index.
+  }
+}
+
+const forgetReading = async (simpleId?: string) => {
+  const id = simpleId?.trim()
+  const kv = getKv()
+  if (!kv || !id) {
+    return
+  }
+  try {
+    await new ColdStartReadingStore(kv).remove(await getOwnerId(), id)
+  } catch {
+    // The next full shelf load rewrites the index.
+  }
+}
+
+const rewriteReading = async (items: readonly BookshelfItem[]) => {
+  const kv = getKv()
+  if (!kv) {
+    return
+  }
+  try {
+    await new ColdStartReadingStore(kv).rewrite(await getOwnerId(), items)
+  } catch {
+    // Shelf contents are already in memory; the index retries on the next load.
+  }
+}
+
+const compareText = (left: string, right: string) => left.localeCompare(right)
+
+const sortNumber = (item: BookshelfItem, sortField: BookshelfSortField) => {
+  if (sortField === 'lastReadDate') {
+    return item.lastReadDate ?? 0
+  }
+  if (sortField === 'importDate' || sortField === 'progress') {
+    return item[sortField] ?? 0
+  }
+  return 0
+}
+
+const compareByField = (
+  a: BookshelfItem,
+  b: BookshelfItem,
+  sortField: BookshelfSortField,
+  direction: number,
+) => {
+  if (
+    sortField === 'lastReadDate' ||
+    sortField === 'importDate' ||
+    sortField === 'progress'
+  ) {
+    const left = sortNumber(a, sortField)
+    const right = sortNumber(b, sortField)
+    if (left === right) {
+      return 0
+    }
+    return left < right ? -direction : direction
+  }
+  const left = (a[sortField] ?? '').toString()
+  const right = (b[sortField] ?? '').toString()
+  return compareText(left, right) * direction
+}
+
+const compareResources = (
+  a: BookshelfItem,
+  b: BookshelfItem,
+  sortField: BookshelfSortField,
+  sortType: BookshelfSortType,
+) => {
+  const direction = sortType === 'asc' ? 1 : -1
+  const primary = compareByField(a, b, sortField, direction)
+  if (primary !== 0 || sortField === 'importDate') {
+    return primary
+  }
+  return compareByField(a, b, 'importDate', direction)
+}
+
+export const useBookshelfStore = defineStore('bookshelf', () => {
+  const initialPrefs = readPrefs()
+  const resources = shallowRef<BookshelfItem[]>([])
+  const coverCache = new CoverCache()
+  const coverEpoch = ref(0)
+  const extractingSimpleId = ref('')
+  const keyword = ref('')
+  const isLoading = ref(false)
+  const hasLoaded = ref(!getResourceStore())
+  const isImporting = ref(false)
+  const isImportCancelled = ref(false)
+  const importProgress = ref<ImportProgress | null>(null)
+  const isImportPanelOpen = ref(false)
+  const importPanelFolderId = ref<string | null>(null)
+  const externalShelfOffer = shallowRef<{
+    handle: FileHandle
+    fileName: string
+    simpleId: string
+  } | null>(null)
+  const isAddingExternalToShelf = ref(false)
+  let pendingExternalOpen: { handle: FileHandle; fileName?: string } | null = null
+  const errorMessage = ref('')
+  const displayMode = ref<BookshelfDisplayMode>(initialPrefs.displayMode)
+  const sortField = ref<BookshelfSortField>(initialPrefs.sortField)
+  const sortType = ref<BookshelfSortType>(initialPrefs.sortType)
+  const listMultiColumn = ref(initialPrefs.listMultiColumn)
+  const shelfFilter = ref<BookshelfShelfFilter>(initialPrefs.shelfFilter)
+  const selectedFolderId = ref(initialPrefs.selectedFolderId)
+  const showSyncBadge = ref(initialPrefs.showSyncBadge)
+  const showContinueReading = ref(initialPrefs.showContinueReading)
+  const continueReadingDismissHintShown = ref(initialPrefs.continueReadingDismissHintShown)
+  const folderTreeWidth = ref(initialPrefs.folderTreeWidth)
+  const folders = ref<BookshelfFolder[]>([])
+  const expandedFolderIds = ref<string[]>([])
+  const isFolderDrawerOpen = ref(initialPrefs.isFolderDrawerOpen)
+  const isMobileFolderSheetOpen = ref(false)
+  const isResourceDetailPinned = ref(initialPrefs.isResourceDetailPinned)
+  const resourceDetailWidth = ref(initialPrefs.resourceDetailWidth)
+  const autoEnrichBookDetails = ref(initialPrefs.autoEnrichBookDetails)
+  const isAutoEnrichSettingsOpen = ref(false)
+  const aiMetadataJob = ref<AiMetadataJob | null>(null)
+  const didInitExpand = ref(false)
+  const isEditing = ref(false)
+  const selectedIds = ref<string[]>([])
+  const detailKey = ref('')
+
+  const persistPrefs = () => {
+    writePrefs({
+      displayMode: displayMode.value,
+      sortField: sortField.value,
+      sortType: sortType.value,
+      listMultiColumn: listMultiColumn.value,
+      shelfFilter: shelfFilter.value,
+      selectedFolderId: selectedFolderId.value,
+      showSyncBadge: showSyncBadge.value,
+      showContinueReading: showContinueReading.value,
+      continueReadingDismissHintShown: continueReadingDismissHintShown.value,
+      folderTreeWidth: folderTreeWidth.value,
+      isFolderDrawerOpen: isFolderDrawerOpen.value,
+      isResourceDetailPinned: isResourceDetailPinned.value,
+      resourceDetailWidth: resourceDetailWidth.value,
+      autoEnrichBookDetails: autoEnrichBookDetails.value,
+    })
+  }
+
+  const resolvedFolderId = computed(() => {
+    const id = selectedFolderId.value
+    if (id === ALL_FOLDER_ID || id === UNCATEGORIZED_FOLDER_ID) {
+      return id
+    }
+    if (folders.value.some((folder) => folder.id === id)) {
+      return id
+    }
+    return ALL_FOLDER_ID
+  })
+
+  const selectedFolderDescendantIds = computed(() => {
+    const id = resolvedFolderId.value
+    if (id === ALL_FOLDER_ID || id === UNCATEGORIZED_FOLDER_ID) {
+      return new Set<string>()
+    }
+    return collectDescendantIds(folders.value, id)
+  })
+
+  const preFolderMatchedResources = computed(() =>
+    resources.value.filter((item) =>
+      matchesPreFolderFilters(item, keyword.value, shelfFilter.value),
+    ),
+  )
+
+  const shouldPruneEmptyFolders = computed(
+    () =>
+      shelfFilter.value !== 'all' ||
+      keyword.value.trim() !== '',
+  )
+
+  const folderTree = computed(() =>
+    buildFolderTree(
+      folders.value,
+      countMatchingBooksByFolder(preFolderMatchedResources.value),
+      shouldPruneEmptyFolders.value,
+    ),
+  )
+
+  const filteredResources = computed(() => {
+    const matched = filterBookshelfResources(
+      resources.value,
+      keyword.value,
+      shelfFilter.value,
+      resolvedFolderId.value,
+      selectedFolderDescendantIds.value,
+    )
+    return [...matched].sort((a, b) =>
+      compareResources(a, b, sortField.value, sortType.value),
+    )
+  })
+
+  const isInitialLoading = computed(() => !hasLoaded.value)
+  const selectedCount = computed(() => selectedIds.value.length)
+  const isSelectAll = computed(() => {
+    const items = filteredResources.value
+    if (items.length === 0) {
+      return false
+    }
+    const selected = new Set(selectedIds.value)
+    return items.every((item) => selected.has(resourceKey(item)))
+  })
+
+  const matchesShelfItem = (
+    item: BookshelfItem,
+    resource: Pick<BookshelfItem, 'simpleId'>,
+  ) => Boolean(resource.simpleId) && item.simpleId === resource.simpleId
+
+  const hasResource = (resource: Pick<BookshelfItem, 'simpleId'>) =>
+    resources.value.some((item) => matchesShelfItem(item, resource))
+
+  const asChangedResource = (value: unknown): Resource | undefined => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return undefined
+    }
+    return value as Resource
+  }
+
+  const bumpCoverEpoch = () => {
+    coverEpoch.value += 1
+  }
+
+  const commitListItem = (item: Resource | BookshelfItem) => {
+    const next = toBookshelfItem(item)
+    const previous = resources.value.find((row) => matchesShelfItem(row, next))
+    if (previous?.allowSync === true || previous?.allowSync === false) {
+      next.allowSync = previous.allowSync
+    }
+    if (
+      previous?.remoteResourceId &&
+      !Object.prototype.hasOwnProperty.call(item, 'remoteResourceId')
+    ) {
+      next.remoteResourceId = previous.remoteResourceId
+    }
+    if (previous?.customFileId && !Object.prototype.hasOwnProperty.call(item, 'customFileId')) {
+      next.customFileId = previous.customFileId
+    }
+    resources.value = upsertResourceInList(resources.value, markRaw(next))
+  }
+
+  const loadFullResource = async (item: Pick<BookshelfItem, 'simpleId'>) => {
+    const store = getResourceStore()
+    const simpleId = item.simpleId
+    if (!store || !simpleId) {
+      return undefined
+    }
+    return store.getBySimpleId(await getOwnerId(), simpleId)
+  }
+
+  const applyCoverExtractResult = (result: CoverExtractResult) => {
+    if (!hasResource(result.resource)) {
+      return
+    }
+    commitListItem(result.resource)
+    const simpleId = result.cover?.simpleId || result.resource.simpleId
+    if (!simpleId || !result.cover) {
+      return
+    }
+    const src = displayCoverSrc(result.cover)
+    if (src && coverCache.has(simpleId)) {
+      coverCache.set(simpleId, src)
+      bumpCoverEpoch()
+    }
+  }
+
+  const coverQueue = new CoverExtractQueue<BookshelfItem>(
+    (item) => item.simpleId ?? '',
+    needsResourceExtract,
+    async (item) => {
+      const latest = resources.value.find((resource) => resource.simpleId === item.simpleId)
+      if (!latest || !needsResourceExtract(latest)) {
+        return
+      }
+      const full = await loadFullResource(latest)
+      if (!full || coverQueue.isCancelled(latest.simpleId ?? '') || !hasResource(latest)) {
+        return
+      }
+      const { extractResourceCover } = await import('./cover/extractResourceCover')
+      const result = await extractResourceCover(full)
+      const simpleId = latest.simpleId ?? ''
+      if (!simpleId || coverQueue.isCancelled(simpleId) || !hasResource(latest)) {
+        return
+      }
+      applyCoverExtractResult(result)
+    },
+    (key) => {
+      extractingSimpleId.value = key ?? ''
+    },
+  )
+
+  const enqueueCoverExtract = (items: readonly BookshelfItem[]) => {
+    coverQueue.enqueue(items.filter(needsResourceExtract))
+  }
+
+  const markLoaded = () => {
+    hasLoaded.value = true
+  }
+
+  let resourcesLoad: Promise<void> | undefined
+
+  const loadResourcesNow = async () => {
+    bindShelfEvents()
+    const store = getResourceStore()
+    if (!store) {
+      resources.value = []
+      markLoaded()
+      return
+    }
+    isLoading.value = true
+    try {
+      const listed = (await store.list(await getOwnerId())).map((item) => toBookshelfItem(item))
+      resources.value = (await withAllowSync(listed)).map((item) => markRaw(item))
+      enqueueCoverExtract(resources.value)
+      await loadFolders()
+      await rewriteReading(resources.value)
+    } finally {
+      isLoading.value = false
+      markLoaded()
+    }
+  }
+
+  const loadResources = () => {
+    if (resourcesLoad) {
+      return resourcesLoad
+    }
+    const run = loadResourcesNow()
+    resourcesLoad = run.finally(() => {
+      resourcesLoad = undefined
+    })
+    return resourcesLoad
+  }
+
+  const readColdStartResume = async () => {
+    const kv = getKv()
+    if (!kv) {
+      return null
+    }
+    try {
+      const entries = await new ColdStartReadingStore(kv).read(await getOwnerId())
+      return pickStoredColdStart(entries, Date.now())
+    } catch {
+      return null
+    }
+  }
+
+  const applyDefaultExpand = (items: BookshelfFolder[]) => {
+    if (didInitExpand.value) {
+      return
+    }
+    expandedFolderIds.value = defaultExpandedFolderIds(items)
+    didInitExpand.value = true
+  }
+
+  const loadFolders = async () => {
+    const store = getFolderStore()
+    if (!store) {
+      folders.value = []
+      return
+    }
+    const items = await store.list(await getOwnerId())
+    folders.value = items
+    applyDefaultExpand(items)
+  }
+
+  const resolveImportFolderId = (folderId?: string) => {
+    if (folderId !== undefined) {
+      return folderId || undefined
+    }
+    const currentFolderId = resolvedFolderId.value
+    return currentFolderId !== ALL_FOLDER_ID && currentFolderId !== UNCATEGORIZED_FOLDER_ID
+      ? currentFolderId
+      : undefined
+  }
+
+  const importOne = async (
+    handle: FileHandle,
+    folderId?: string,
+    options?: { fileName?: string; copyIntoApp?: boolean },
+  ): Promise<Resource | undefined> => {
+    const store = getResourceStore()
+    if (!store || !hasHostContext()) {
+      return undefined
+    }
+    const imported = await getHostContext().fileImporter.importFile(handle, {
+      fileName: options?.fileName,
+      copyIntoApp: options?.copyIntoApp,
+    })
+    const fileName = imported.fileName || options?.fileName || (await getBookFileName(handle))
+    const { simpleId, size, opfs } = imported
+    const resourceId = imported.resourceId?.trim()
+    const persistedHandle = imported.handle
+    const ownerId = await getOwnerId()
+    const now = Date.now()
+    const existing = await store.getBySimpleId(ownerId, simpleId)
+    const extension = getBookExtension(fileName)
+    const nextFolderId = resolveImportFolderId(folderId)
+    if (existing?.id != null) {
+      const previousPrivatePath =
+        existing.opfs && typeof existing.handle === 'string' ? existing.handle : ''
+      const updated = {
+        ...existing,
+        handle: persistedHandle,
+        opfs,
+        fileName,
+        extension,
+        size,
+        updateDate: now,
+        coverErrorCount: 0,
+        aiExtractErrorCount: 0,
+        ...(resourceId ? { resourceId } : {}),
+        ...(existing.coverStatus === 'failed' ? { coverStatus: 'pending' as const } : {}),
+        ...(folderId !== undefined ? { folderId: nextFolderId } : {}),
+      }
+      await store.update(ownerId, updated)
+      const removedPreviousPrivateCopy = Boolean(
+        previousPrivatePath && previousPrivatePath !== persistedHandle,
+      )
+      if (removedPreviousPrivateCopy) {
+        try {
+          await getHostContext().fileVisitor.deleteFile(previousPrivatePath)
+        } catch {
+          // Replacing the private copy must not fail the import.
+        }
+      }
+      if (opfs || removedPreviousPrivateCopy) {
+        invalidateAppCacheItems()
+      }
+      return updated
+    }
+    const added = await store.add(ownerId, {
+      simpleId,
+      ...(resourceId ? { resourceId } : {}),
+      from: 'local',
+      fileName,
+      extension,
+      size,
+      handle: persistedHandle,
+      opfs,
+      title: fileName,
+      importDate: now,
+      updateDate: now,
+      coverStatus: 'pending',
+      coverErrorCount: 0,
+      folderId: nextFolderId,
+    })
+    if (opfs) {
+      invalidateAppCacheItems()
+    }
+    return added
+  }
+
+  const cancelImport = () => {
+    isImportCancelled.value = true
+  }
+
+  const closeImportPanel = () => {
+    isImportPanelOpen.value = false
+    importPanelFolderId.value = null
+  }
+
+  const importHandles = async (
+    handles: FileHandle[],
+    folderId?: string,
+    displayName?: string,
+  ) => {
+    if (handles.length === 0) {
+      return { savedCount: 0, cancelled: false }
+    }
+    closeImportPanel()
+    isImportCancelled.value = false
+    isImporting.value = true
+    importProgress.value = { current: 0, total: handles.length, fileName: '' }
+    let savedCount = 0
+    let cancelled = false
+    try {
+      for (let index = 0; index < handles.length; index += 1) {
+        if (isImportCancelled.value) {
+          cancelled = true
+          break
+        }
+        const handle = handles[index]
+        const fileName = displayName || (await getBookFileName(handle))
+        importProgress.value = { current: index, total: handles.length, fileName }
+        const saved = await importOne(handle, folderId, { fileName })
+        if (saved) {
+          savedCount += 1
+          const item = markRaw(toBookshelfItem(saved))
+          resources.value = upsertResourceInList(resources.value, item)
+          enqueueCoverExtract([item])
+        }
+        importProgress.value = {
+          current: index + 1,
+          total: handles.length,
+          fileName,
+        }
+      }
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
+    } finally {
+      cancelled = cancelled || isImportCancelled.value
+      isImporting.value = false
+      isImportCancelled.value = false
+      importProgress.value = null
+    }
+    return { savedCount, cancelled }
+  }
+
+  const saveImportedResource = async (input: {
+    simpleId: string
+    folderId?: string
+    from: ResourceSource
+    customFileId: string
+    handle: string
+    fileName: string
+    extension: string
+    size: number
+  }) => {
+    const store = getResourceStore()
+    if (!store || !hasHostContext()) {
+      throw new Error('Could not save the book')
+    }
+    const ownerId = await getOwnerId()
+    const now = Date.now()
+    const existing = await store.getBySimpleId(ownerId, input.simpleId)
+    const nextFolderId = resolveImportFolderId(input.folderId)
+    const importedFields = {
+      from: input.from,
+      customFileId: input.customFileId,
+      handle: input.handle,
+      fileName: input.fileName,
+      extension: input.extension,
+      size: input.size,
+      updateDate: now,
+    }
+    let saved: Resource
+    if (existing?.id != null) {
+      saved = {
+        ...existing,
+        ...importedFields,
+        coverErrorCount: 0,
+        aiExtractErrorCount: 0,
+        ...(existing.coverStatus === 'failed' ? { coverStatus: 'pending' as const } : {}),
+        ...(input.folderId !== undefined ? { folderId: nextFolderId } : {}),
+      }
+      await store.update(ownerId, saved)
+    } else {
+      saved = await store.add(ownerId, {
+        ...importedFields,
+        simpleId: input.simpleId,
+        title: input.fileName,
+        importDate: now,
+        coverStatus: 'pending' as const,
+        coverErrorCount: 0,
+        folderId: nextFolderId,
+      })
+    }
+    const item = markRaw(toBookshelfItem(saved))
+    resources.value = upsertResourceInList(resources.value, item)
+    enqueueCoverExtract([item])
+  }
+
+  const runImportBatch = async <T>(
+    items: readonly T[],
+    step: (item: T) => Promise<void>,
+    fileName: (item: T) => string,
+    failureOf: (error: unknown) => string,
+  ) => {
+    const store = getResourceStore()
+    if (!store || !hasHostContext() || isImporting.value || items.length === 0) {
+      return { savedCount: 0, failed: 0, cancelled: false, failure: '' }
+    }
+    closeImportPanel()
+    errorMessage.value = ''
+    isImportCancelled.value = false
+    isImporting.value = true
+    importProgress.value = { current: 0, total: items.length, fileName: '' }
+    let savedCount = 0
+    let failed = 0
+    let cancelled = false
+    let failure = ''
+    try {
+      for (let index = 0; index < items.length; index += 1) {
+        if (isImportCancelled.value) {
+          cancelled = true
+          break
+        }
+        const item = items[index]
+        if (item == null) {
+          continue
+        }
+        const name = fileName(item)
+        importProgress.value = { current: index, total: items.length, fileName: name }
+        try {
+          await step(item)
+          savedCount += 1
+        } catch (error) {
+          failed += 1
+          failure = failureOf(error)
+        }
+        importProgress.value = {
+          current: index + 1,
+          total: items.length,
+          fileName: name,
+        }
+      }
+    } finally {
+      cancelled = cancelled || isImportCancelled.value
+      isImporting.value = false
+      isImportCancelled.value = false
+      importProgress.value = null
+    }
+    return { savedCount, failed, cancelled, failure }
+  }
+
+  const importFiles = async (parentFolderId?: string) => {
+    if (!hasHostContext() || isImporting.value) {
+      return
+    }
+    errorMessage.value = ''
+    isImportCancelled.value = false
+    const handles = await chooseBookFiles(true)
+    if (handles.length === 0 || isImportCancelled.value) {
+      return
+    }
+    await importHandles(handles, parentFolderId)
+  }
+
+  const ensureImportedFolder = async (name: string, parentId: string | null) => {
+    const existing = folders.value.find(
+      (folder) => folder.name === name && (folder.parentId ?? null) === parentId,
+    )
+    if (existing) {
+      return existing
+    }
+    return createFolder(name, parentId)
+  }
+
+  const importDirectoryHandles = async (
+    directories: DirectoryHandle[],
+    parentFolderId?: string | null,
+  ) => {
+    if (!hasHostContext() || isImporting.value || directories.length === 0) {
+      return { savedCount: 0, cancelled: false }
+    }
+    closeImportPanel()
+    const host = getHostContext()
+    errorMessage.value = ''
+    isImportCancelled.value = false
+    let cancelled = false
+    isImporting.value = true
+    try {
+      const visitor = host.fileVisitor
+      const extensions = resourceExtensions()
+      let total = 0
+      for (const directory of directories) {
+        if (isImportCancelled.value) {
+          cancelled = true
+          break
+        }
+        total += await visitor.getFileCount(directory, true, extensions)
+      }
+      importProgress.value = { current: 0, total, fileName: '' }
+      if (!cancelled && total > 0) {
+        const rootParentId = parentFolderId ?? null
+        for (const directory of directories) {
+          if (isImportCancelled.value) {
+            cancelled = true
+            break
+          }
+          await walkImportFolderTree(directory, rootParentId, extensions, {
+            checkContainFiles: (dir, exts) => visitor.checkContainFiles(dir, exts),
+            getDirectoryName: (dir) => visitor.getDirectoryName(dir),
+            getFiles: (dir, exts) => visitor.getFiles(dir, exts),
+            getDirectories: (dir) => visitor.getDirectories(dir),
+            ensureFolder: async (name, parentId) => {
+              const folder = await ensureImportedFolder(name, parentId)
+              return folder?.id
+            },
+            importFile: async (handle, folderId) => {
+              const fileName = await getBookFileName(handle)
+              const current = importProgress.value?.current ?? 0
+              importProgress.value = { current, total, fileName }
+              const saved = await importOne(handle, folderId)
+              if (saved) {
+                const item = markRaw(toBookshelfItem(saved))
+                resources.value = upsertResourceInList(resources.value, item)
+                enqueueCoverExtract([item])
+              }
+              importProgress.value = { current: current + 1, total, fileName }
+            },
+            isCancelled: () => isImportCancelled.value,
+          })
+        }
+      }
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
+    } finally {
+      cancelled = cancelled || isImportCancelled.value
+      isImporting.value = false
+      isImportCancelled.value = false
+      importProgress.value = null
+    }
+    return { savedCount: 0, cancelled }
+  }
+
+  const importFolders = async (parentFolderId?: string | null) => {
+    if (!hasHostContext() || isImporting.value) {
+      return
+    }
+    const host = getHostContext()
+    if (host.supportChooseDirectories?.() !== true) {
+      return
+    }
+    errorMessage.value = ''
+    isImportCancelled.value = false
+    const directories = await chooseBookDirectories()
+    if (directories.length === 0 || isImportCancelled.value) {
+      return
+    }
+    await importDirectoryHandles(directories, parentFolderId)
+  }
+
+  const openImportPanel = (folderId?: string) => {
+    importPanelFolderId.value = folderId?.trim() ? folderId : null
+    isImportPanelOpen.value = true
+  }
+
+  const openHandleAsTab = async (handle: FileHandle, fileName?: string) => {
+    if (typeof File !== 'undefined' && handle instanceof File) {
+      if (!handle.size) {
+        errorMessage.value = 'Unable to access the file'
+        return
+      }
+      await openWorkspaceSource(handle, handle.name, {
+        fileName: handle.name,
+        extension: getBookExtension(handle.name),
+      })
+      return
+    }
+    const name = fileName || (await getBookFileName(handle))
+    await openWorkspaceSource(handle, name, {
+      fileName: name,
+      extension: getBookExtension(name),
+    })
+  }
+
+  const openFile = async () => {
+    errorMessage.value = ''
+    const handles = await chooseBookFiles(false)
+    const handle = handles[0]
+    if (!handle) {
+      return
+    }
+    try {
+      await openHandleAsTab(handle)
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
+    }
+  }
+
+  const openExternalFile = async (
+    handle: FileHandle,
+    options?: { fileName?: string; offerShelf?: boolean },
+  ) => {
+    if (!hasHostContext() || !handle) {
+      return
+    }
+    errorMessage.value = ''
+    try {
+      await openHandleAsTab(handle, options?.fileName)
+      if (options?.offerShelf) {
+        pendingExternalOpen = { handle, fileName: options.fileName }
+      }
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
+    }
+  }
+
+  const consumeExternalOpenOffer = async () => {
+    const pending = pendingExternalOpen
+    pendingExternalOpen = null
+    if (!pending || !hasHostContext() || externalShelfOffer.value || isAddingExternalToShelf.value) {
+      return
+    }
+    try {
+      const identified = await getHostContext().fileImporter.identifyFile(pending.handle, {
+        fileName: pending.fileName,
+      })
+      const simpleId = identified.simpleId.trim()
+      if (!simpleId) {
+        return
+      }
+      const ownerId = await getOwnerId()
+      const recorded = await getHostContext().storage.externalOpenOffer.get(ownerId, simpleId)
+      if (recorded) {
+        return
+      }
+      const onShelf = await getResourceStore()?.getBySimpleId(ownerId, simpleId)
+      if (onShelf) {
+        return
+      }
+      externalShelfOffer.value = {
+        handle: pending.handle,
+        fileName: identified.fileName || pending.fileName || '',
+        simpleId,
+      }
+    } catch {
+      // Leave the offer unrecorded. The next external open can ask again.
+    }
+  }
+
+  const declineExternalShelfOffer = async () => {
+    const offer = externalShelfOffer.value
+    if (!offer || isAddingExternalToShelf.value || !hasHostContext()) {
+      return
+    }
+    try {
+      await getHostContext().storage.externalOpenOffer.save({
+        ownerId: await getOwnerId(),
+        simpleId: offer.simpleId,
+        addedToShelf: false,
+        updatedAt: Date.now(),
+      })
+      externalShelfOffer.value = null
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
+    }
+  }
+
+  const acceptExternalShelfOffer = async () => {
+    const offer = externalShelfOffer.value
+    if (!offer || isAddingExternalToShelf.value) {
+      return
+    }
+    isAddingExternalToShelf.value = true
+    errorMessage.value = ''
+    try {
+      const saved = await importOne(offer.handle, undefined, {
+        fileName: offer.fileName,
+        copyIntoApp: true,
+      })
+      if (!saved?.simpleId) {
+        throw new Error('Unable to add the book')
+      }
+      const item = markRaw(toBookshelfItem(saved))
+      resources.value = upsertResourceInList(resources.value, item)
+      enqueueCoverExtract([item])
+      externalShelfOffer.value = null
+      await getHostContext()
+        .storage.externalOpenOffer.save({
+          ownerId: await getOwnerId(),
+          simpleId: saved.simpleId,
+          addedToShelf: true,
+          updatedAt: Date.now(),
+        })
+        .catch(() => undefined)
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
+    } finally {
+      isAddingExternalToShelf.value = false
+    }
+  }
+
+  const persistResource = async (next: BookshelfItem | Resource, from?: StorageOrigin) => {
+    const store = getResourceStore()
+    if (!store || next.id == null) {
+      return
+    }
+    await store.update(await getOwnerId(), next as Resource, from)
+    commitListItem(next)
+  }
+
+  const createCloudAssistant = () => {
+    if (!hasHostContext()) {
+      return undefined
+    }
+    const { objectBackend, storage, account, fileVisitor, globalWorker } = getHostContext()
+    return new CloudAssistant({ objectBackend, storage, account, fileVisitor, globalWorker })
+  }
+
+  const touchLastReadDate = async (resource: BookshelfItem) => {
+    const next: BookshelfItem = { ...resource, lastReadDate: Date.now() }
+    if (next.manualReadStatus === 'unread') {
+      next.manualReadStatus = undefined
+    }
+    await persistResource(next)
+    if (next.id != null) {
+      await rememberReading(next)
+    }
+  }
+
+  const openResource = async (resource: BookshelfItem) => {
+    errorMessage.value = ''
+    const workspace = useWorkspaceStore()
+    if (workspace.hasOpenedWorkspace) {
+      workspace.showWorkspace()
+    }
+    const full = await loadFullResource(resource)
+    if (!full) {
+      errorMessage.value = 'permission'
+      return false
+    }
+    closeResourceDetail()
+    const result = await openBookshelfResource(full)
+    if (result.ok) {
+      await touchLastReadDate(toBookshelfItem(full))
+      return true
+    }
+    if (result.reason === 'permission' || result.reason === 'missing' || result.reason === 'unreadable') {
+      errorMessage.value = 'permission'
+    }
+    return false
+  }
+
+  const updateResourceFields = async (
+    resource: BookshelfItem,
+    fields: { title?: string; author?: string },
+  ) => {
+    await persistResource({
+      ...resource,
+      title: fields.title ?? resource.title,
+      author: fields.author ?? resource.author,
+      updateDate: Date.now(),
+    })
+  }
+
+  const updateResourceDetailFields = async (
+    resource: BookshelfItem,
+    fields: {
+      abstract?: string
+      additionalInfo?: string
+      authorInfo?: string
+      backgroundInfo?: string
+      recommendedBooks?: RecommendedBook[]
+    },
+  ) => {
+    const store = getResourceStore()
+    if (!store || resource.id == null) {
+      return
+    }
+    await store.update(await getOwnerId(), {
+      ...resource,
+      ...fields,
+      updateDate: Date.now(),
+    } as Resource)
+    commitListItem({
+      ...resource,
+      abstract: fields.abstract ?? resource.abstract,
+      updateDate: Date.now(),
+    })
+  }
+
+  const setResourceManualReadStatus = async (
+    resource: BookshelfItem,
+    status: ManualReadStatus,
+  ) => {
+    const next: BookshelfItem = {
+      ...resource,
+      manualReadStatus: status,
+      updateDate: Date.now(),
+    }
+    await persistResource(next)
+    if (next.id != null) {
+      await rememberReading(next)
+    }
+  }
+
+  const withAllowSync = async (items: BookshelfItem[]) => {
+    if (!hasHostContext() || items.length === 0) {
+      return items
+    }
+    const kv = getHostContext().storage?.kv
+    if (!kv) {
+      return items
+    }
+    const flags = await indexAllowSync(kv)
+    return items.map((item) => {
+      const allowSync = lookupAllowSync(flags, item.simpleId)
+      if (allowSync !== true && allowSync !== false) {
+        return item
+      }
+      return { ...item, allowSync }
+    })
+  }
+
+  const stampAllowSync = (resource: BookshelfItem, allowSync: boolean) => {
+    resources.value = resources.value.map((item) =>
+      matchesShelfItem(item, resource) ? markRaw({ ...item, allowSync }) : item,
+    )
+  }
+
+  const withoutAllowSync = <T extends { allowSync?: boolean }>(resource: T) => {
+    const { allowSync: _allowSync, ...rest } = resource
+    return rest
+  }
+
+  const saveAllowSync = async (resource: BookshelfItem | Resource, allowSync: boolean) => {
+    if (!hasHostContext()) {
+      return
+    }
+    const kv = getHostContext().storage?.kv
+    if (!kv) {
+      return
+    }
+    await patchResourceSettings(
+      kv,
+      { simpleId: resource.simpleId },
+      'sync',
+      { allowSync },
+    )
+  }
+
+  const setResourceAllowSync = async (
+    resource: BookshelfItem,
+    allowSync: boolean,
+  ): Promise<SetAllowSyncResult> => {
+    const full = (await loadFullResource(resource)) ?? resource
+    if (allowSync) {
+      await saveAllowSync(full, true)
+      await persistResource({
+        ...withoutAllowSync(full),
+        revokedRemoteResourceId: undefined,
+        updateDate: Date.now(),
+      })
+      stampAllowSync(resource, true)
+      return { ok: true, freedBytes: 0 }
+    }
+    const remoteResourceId = full.remoteResourceId?.trim()
+    let cloudRevoked = false
+    if (remoteResourceId) {
+      const assistant = createCloudAssistant()
+      if (assistant) {
+        try {
+          await assistant.revokeOfficialFile(full)
+          cloudRevoked = true
+        } catch {
+          return { ok: false, freedBytes: 0 }
+        }
+      }
+    }
+    await persistOptOut(full, remoteResourceId, cloudRevoked)
+    return {
+      ok: true,
+      freedBytes: officialCloudFileSize(full),
+    }
+  }
+
+  const persistOptOut = async (
+    full: BookshelfItem | Resource,
+    remoteResourceId?: string,
+    cloudRevoked = false,
+  ) => {
+    await saveAllowSync(full, false)
+    const cleared = {
+      ...withoutAllowSync(full),
+      remoteResourceId: undefined as string | undefined,
+      updateDate: Date.now(),
+    }
+    if (cloudRevoked) {
+      await persistResource(
+        { ...cleared, revokedRemoteResourceId: undefined },
+        'server',
+      )
+    } else {
+      await persistResource({
+        ...cleared,
+        revokedRemoteResourceId: remoteResourceId || (full as Resource).revokedRemoteResourceId,
+      })
+    }
+    stampAllowSync(full, false)
+  }
+
+  const revokeBooksOutsideSelectedScope = async () => {
+    const store = getResourceStore()
+    if (!store || !hasHostContext()) {
+      return
+    }
+    const ownerId = await getOwnerId()
+    const rows = await store.list(ownerId)
+    const kv = getHostContext().storage?.kv
+    const flags = kv ? await indexAllowSync(kv) : new Map<string, boolean>()
+    const leaving = rows.filter((item) => {
+      if (!item.remoteResourceId?.trim()) {
+        return false
+      }
+      const allowSync = lookupAllowSync(flags, item.simpleId)
+      return !isBookInSyncSet(allowSync, 'selected')
+    })
+    if (leaving.length === 0) {
+      return
+    }
+    const assistant = createCloudAssistant()
+    if (!assistant) {
+      return
+    }
+    await assistant.revokeOfficialFiles(leaving)
+    for (const full of leaving) {
+      await persistResource(
+        {
+          ...withoutAllowSync(full),
+          remoteResourceId: undefined,
+          revokedRemoteResourceId: undefined,
+          updateDate: Date.now(),
+        },
+        'server',
+      )
+    }
+  }
+
+  const selectedTargets = () => {
+    const selected = new Set(selectedIds.value)
+    return resources.value.filter(
+      (item) => selected.has(resourceKey(item)) && item.id != null,
+    )
+  }
+
+  const markSelectedReadStatus = async (status: ManualReadStatus) => {
+    const targets = selectedTargets()
+    for (const resource of targets) {
+      await setResourceManualReadStatus(resource, status)
+    }
+    setEditing(false)
+    return targets.length
+  }
+
+  const markSelectedAllowSync = async (allowSync: boolean): Promise<MarkAllowSyncResult> => {
+    const targets = selectedTargets()
+    if (allowSync) {
+      let count = 0
+      for (const resource of targets) {
+        const result = await setResourceAllowSync(resource, true)
+        if (result.ok) {
+          count += 1
+        }
+      }
+      if (count > 0) {
+        setEditing(false)
+      }
+      return { count, freedBytes: 0, failed: targets.length - count }
+    }
+    const fulls: Array<BookshelfItem | Resource> = []
+    for (const resource of targets) {
+      fulls.push((await loadFullResource(resource)) ?? resource)
+    }
+    const uploaded = fulls.filter((item) => item.remoteResourceId?.trim())
+    let cloudRevoked = false
+    if (uploaded.length > 0) {
+      const assistant = createCloudAssistant()
+      if (assistant) {
+        try {
+          await assistant.revokeOfficialFiles(uploaded)
+          cloudRevoked = true
+        } catch {
+          return { count: 0, freedBytes: 0, failed: targets.length }
+        }
+      }
+    }
+    let freedBytes = 0
+    for (const full of fulls) {
+      const remoteResourceId = full.remoteResourceId?.trim()
+      freedBytes += officialCloudFileSize(full)
+      await persistOptOut(full, remoteResourceId, cloudRevoked && !!remoteResourceId)
+    }
+    if (fulls.length > 0) {
+      setEditing(false)
+    }
+    return { count: fulls.length, freedBytes, failed: 0 }
+  }
+
+  const setCustomCover = async (resource: BookshelfItem, file: File) => {
+    const store = getCoverStore()
+    const simpleId = resource.simpleId
+    if (!store || !simpleId || !hasHostContext()) {
+      return false
+    }
+    const extension = (getExtension(file.name, true) || '').toLowerCase()
+    if (!ALLOWED_COVER_EXTENSIONS.has(extension)) {
+      return false
+    }
+    const host = getHostContext()
+    let dataUrl = ''
+    try {
+      const resized = await host.globalWorker.resizeImage(file, COVER_IMAGE_SIZE, COVER_IMAGE_SIZE, {
+        quality: 0.9,
+        mimetype: 'image/jpeg',
+        meetMinSide: true,
+      })
+      dataUrl = resized?.size ? await blobToDataUrl(resized) : await blobToDataUrl(file)
+    } catch {
+      dataUrl = await blobToDataUrl(file)
+    }
+    if (!dataUrl) {
+      return false
+    }
+    const ownerId = await getOwnerId()
+    const existing = await store.get(ownerId, simpleId)
+    const next: ResourceCover = {
+      simpleId,
+      cover: existing?.cover,
+      customCover: dataUrl,
+    }
+    await store.put(ownerId, next)
+    coverCache.set(simpleId, displayCoverSrc(next))
+    bumpCoverEpoch()
+    return true
+  }
+
+  const removeLocalOnlyBookData = async (
+    resource: Pick<Resource, 'simpleId' | 'extension' | 'handle' | 'opfs'>,
+  ) => {
+    if (!hasHostContext()) {
+      return
+    }
+    const { fileVisitor, storage } = getHostContext()
+    const ownerId = await getOwnerId()
+    const removed = new Set<string>()
+    const deleteLocalFile = async (path?: string) => {
+      if (!path || path.startsWith('content://') || removed.has(path)) {
+        return
+      }
+      removed.add(path)
+      try {
+        await fileVisitor.deleteFile(path)
+      } catch {
+        // Cache cleanup must not block removing the book.
+      }
+    }
+    if (resource.opfs && typeof resource.handle === 'string') {
+      await deleteLocalFile(resource.handle)
+    }
+    await deleteLocalFile(
+      await composeRemoteCachePath({
+        simpleId: resource.simpleId,
+        extension: resource.extension,
+      }),
+    )
+    if (!resource.simpleId) {
+      return
+    }
+    try {
+      await storage.imageSize?.deleteBySimpleId(ownerId, resource.simpleId)
+    } catch {
+      // Local image-size rows are optional.
+    }
+    try {
+      await storage.cover?.delete(ownerId, resource.simpleId)
+    } catch {
+      // Cover cleanup must not block removing the book.
+    }
+    coverCache.delete(resource.simpleId)
+    bumpCoverEpoch()
+    await deleteSpineTextsFile(resource.simpleId)
+  }
+
+  const purgeRelatedBookData = async (resource: { simpleId?: string }) => {
+    if (!hasHostContext()) {
+      return
+    }
+    const { storage, fileVisitor } = getHostContext()
+    try {
+      await purgeBookData(resource, {
+        ownerId: await getOwnerId(),
+        storage,
+        deleteCollectedImage,
+        deleteFile: (path) => fileVisitor.deleteFile(path),
+      })
+    } catch {
+      // Related-data cleanup must not block removing the book.
+    }
+  }
+
+  const dropShelfResource = (resource: Pick<BookshelfItem, 'simpleId'>) => {
+    const existing = resources.value.find((item) => matchesShelfItem(item, resource))
+    if (existing?.simpleId) {
+      coverQueue.cancel([existing.simpleId])
+    } else if (resource.simpleId) {
+      coverQueue.cancel([resource.simpleId])
+    }
+    resources.value = resources.value.filter((item) => !matchesShelfItem(item, resource))
+    if (!existing) {
+      return
+    }
+    const key = resourceKey(existing)
+    selectedIds.value = selectedIds.value.filter((id) => id !== key)
+    if (detailKey.value === key) {
+      detailKey.value = ''
+    }
+  }
+
+  const applyResourceTableChange = async (
+    action: TableDataChangeAction,
+    payload: TableDataChangePayload,
+  ) => {
+    if (action === 'delete') {
+      const resource = asChangedResource(payload.resource)
+      if (!resource) {
+        return
+      }
+      await removeLocalOnlyBookData(resource)
+      await purgeRelatedBookData(resource)
+      dropShelfResource(resource)
+      invalidateAppCacheItems()
+      return
+    }
+    const resource = asChangedResource(payload.content)
+    if (!resource) {
+      return
+    }
+    if (hasResource(resource)) {
+      patchShelfSyncFields(resource)
+      return
+    }
+    commitListItem(resource)
+    enqueueCoverExtract([toBookshelfItem(resource)])
+  }
+
+  const patchShelfSyncFields = (incoming: Resource) => {
+    const index = resources.value.findIndex((item) => matchesShelfItem(item, incoming))
+    if (index < 0) {
+      return
+    }
+    const hasRemoteResourceId = Object.prototype.hasOwnProperty.call(incoming, 'remoteResourceId')
+    const hasCustomFileId = Object.prototype.hasOwnProperty.call(incoming, 'customFileId')
+    if (!hasRemoteResourceId && !hasCustomFileId) {
+      return
+    }
+    const current = resources.value[index]
+    const remoteResourceId = hasRemoteResourceId
+      ? incoming.remoteResourceId?.trim() || undefined
+      : current.remoteResourceId
+    const customFileId = hasCustomFileId
+      ? incoming.customFileId?.trim() || undefined
+      : current.customFileId
+    if (
+      (current.remoteResourceId?.trim() || undefined) === remoteResourceId &&
+      (current.customFileId?.trim() || undefined) === customFileId
+    ) {
+      return
+    }
+    const next = resources.value.slice()
+    next[index] = markRaw({
+      ...current,
+      remoteResourceId,
+      customFileId,
+    })
+    resources.value = next
+  }
+
+  const onResourceTableChange = (
+    tableName: string,
+    action: TableDataChangeAction,
+    payload: TableDataChangePayload,
+  ) => {
+    const name = tableName.toLowerCase()
+    if (name === TableNames.ResourceSettingsTableName) {
+      applySettingsAllowSync(payload)
+      return
+    }
+    if (name !== TableNames.ResourceTableName) {
+      return
+    }
+    void applyResourceTableChange(action, payload)
+  }
+
+  const applySettingsAllowSync = (payload: TableDataChangePayload) => {
+    const content = payload.content
+    if (!content || typeof content !== 'object') {
+      return
+    }
+    const settings = content as { simpleId?: string; sync?: { allowSync?: boolean } }
+    if (settings.sync?.allowSync !== true && settings.sync?.allowSync !== false) {
+      return
+    }
+    const match = resources.value.find((item) => matchesShelfItem(item, settings))
+    if (match) {
+      stampAllowSync(match, settings.sync.allowSync)
+    }
+  }
+
+  const clearShelfForReload = () => {
+    resources.value = []
+    folders.value = []
+    selectedIds.value = []
+    hasLoaded.value = false
+    setEditing(false)
+    closeResourceDetail()
+  }
+
+  const startCloudSync = async () => {
+    if (!hasHostContext()) {
+      return
+    }
+    await getHostContext().cloudSynchronizer?.startIfEnabled()
+  }
+
+  let loginReload: Promise<void> | undefined
+
+  const reloadAfterLogin = async () => {
+    if (resourcesLoad) {
+      await resourcesLoad
+    }
+    clearShelfForReload()
+    await loadResources()
+    await startCloudSync()
+  }
+
+  const onLoginSuccessfully = () => {
+    const run = reloadAfterLogin().finally(() => {
+      if (loginReload === run) {
+        loginReload = undefined
+      }
+    })
+    loginReload = run
+  }
+
+  const finishInitialShelf = async () => {
+    if (loginReload) {
+      await loginReload
+      return
+    }
+    await startCloudSync()
+  }
+
+  let didBindShelfEvents = false
+  const bindShelfEvents = () => {
+    if (didBindShelfEvents || !hasHostContext()) {
+      return
+    }
+    const events = getHostContext().events
+    if (!events?.on) {
+      return
+    }
+    events.on(EventNames.TableDataChange, onResourceTableChange)
+    events.on(UserEventNames.LoginSuccessfully, onLoginSuccessfully)
+    didBindShelfEvents = true
+  }
+
+  const deleteResource = async (resource: BookshelfItem) => {
+    const store = getResourceStore()
+    if (!store || resource.id == null) {
+      return
+    }
+    const ownerId = await getOwnerId()
+    const full = await loadFullResource(resource)
+    await removeLocalOnlyBookData({
+      simpleId: full?.simpleId || resource.simpleId,
+      extension: full?.extension || resource.extension,
+      handle: full?.handle,
+      opfs: full?.opfs,
+    })
+    await store.delete(ownerId, resource.id)
+    await purgeRelatedBookData({
+      simpleId: full?.simpleId || resource.simpleId,
+    })
+    await forgetReading(full?.simpleId || resource.simpleId)
+    dropShelfResource(resource)
+    invalidateAppCacheItems()
+  }
+
+  const ensureCoverLoaded = async (simpleId: string) => {
+    if (!simpleId) {
+      return
+    }
+    if (coverCache.get(simpleId)) {
+      coverCache.touch(simpleId)
+      return
+    }
+    const store = getCoverStore()
+    if (!store) {
+      return
+    }
+    const row = await store.get(await getOwnerId(), simpleId)
+    const src = displayCoverSrc(row)
+    if (!src) {
+      return
+    }
+    coverCache.set(simpleId, src)
+    bumpCoverEpoch()
+  }
+
+  const prepareCover = (resource: BookshelfItem) => {
+    if (resource.simpleId) {
+      coverCache.reserve(resource.simpleId)
+      void ensureCoverLoaded(resource.simpleId)
+    }
+    if (needsResourceExtract(resource)) {
+      coverQueue.prioritize(resource)
+    }
+  }
+
+  const detailResource = computed(
+    () => resources.value.find((item) => resourceKey(item) === detailKey.value) ?? null,
+  )
+
+  const pinDetailCover = (resource: BookshelfItem | null) => {
+    coverCache.unpin()
+    const simpleId = resource?.simpleId
+    if (!simpleId) {
+      return
+    }
+    coverCache.pin(simpleId)
+    prepareCover(resource)
+  }
+
+  const stoppedAiMetadataKeys = new Set<string>()
+  let aiMetadataAbort: AbortController | null = null
+
+  const isAiMetadataRunning = (phase?: AiMetadataJobPhase | null) =>
+    phase === 'reading' || phase === 'enriching' || phase === 'saving'
+
+  const resolveAiExtractId = (resource: Pick<Resource, 'simpleId'>) =>
+    resource.simpleId?.trim() || ''
+
+  const ownsAiMetadataAbort = (abort: AbortController) => aiMetadataAbort === abort
+
+  const cancelAiMetadataExtract = async (markStopped: boolean) => {
+    const key = aiMetadataJob.value?.key
+    if (markStopped && key) {
+      stoppedAiMetadataKeys.add(key)
+    }
+    aiMetadataAbort?.abort()
+    aiMetadataAbort = null
+    if (aiMetadataJob.value && isAiMetadataRunning(aiMetadataJob.value.phase)) {
+      aiMetadataJob.value = null
+    }
+  }
+
+  const persistAiMetadata = async (resource: Resource, patch: Partial<Resource>) => {
+    const store = getResourceStore()
+    if (!store || resource.id == null) {
+      return
+    }
+    const next = { ...resource, ...patch, updateDate: Date.now() }
+    await store.update(await getOwnerId(), next)
+    commitListItem(next)
+  }
+
+  const maybeStartAiMetadataExtract = async (
+    resource: Resource,
+    options?: { ignoreErrorLimit?: boolean; force?: boolean },
+  ) => {
+    const key = resourceKey(resource)
+    const force = options?.force === true
+    const ignoreErrorLimit = force || options?.ignoreErrorLimit === true
+    if (ignoreErrorLimit) {
+      stoppedAiMetadataKeys.delete(key)
+    }
+    if (aiMetadataJob.value?.key === key && isAiMetadataRunning(aiMetadataJob.value.phase)) {
+      return
+    }
+    if (aiMetadataJob.value && aiMetadataJob.value.key !== key) {
+      await cancelAiMetadataExtract(false)
+      if (aiMetadataJob.value?.key !== key) {
+        aiMetadataJob.value = null
+      }
+    }
+    if (aiMetadataJob.value?.key === key && isAiMetadataRunning(aiMetadataJob.value.phase)) {
+      return
+    }
+    const errorCount = resource.aiExtractErrorCount ?? 0
+    const useful = hasUsefulAiMetadata(resource.aiMetadata)
+    const stopped = !ignoreErrorLimit && stoppedAiMetadataKeys.has(key)
+    if (
+      !force &&
+      !shouldAutoEnrichAiMetadata({
+        autoEnrich: autoEnrichBookDetails.value,
+        hasUsefulAiMetadata: useful,
+        stopped,
+        errorCount,
+        hasModel: true,
+        ignoreErrorLimit: true,
+      })
+    ) {
+      return
+    }
+
+    const reportError = force
+    const abort = new AbortController()
+    aiMetadataAbort?.abort()
+    aiMetadataAbort = abort
+    aiMetadataJob.value = { key, phase: 'reading', percent: 4, reportError }
+
+    const availability = await resolveUsableAiModel()
+    if (!ownsAiMetadataAbort(abort)) {
+      return
+    }
+    if (availability.ok === false) {
+      aiMetadataJob.value = {
+        key,
+        phase: 'needsModel',
+        percent: 0,
+        errorKind: availability.reason,
+        reportError,
+      }
+      return
+    }
+    if (!ignoreErrorLimit && isAiMetadataErrorLimitReached(errorCount)) {
+      aiMetadataJob.value = { key, phase: 'failed', percent: 0, errorKind: 'failed', reportError }
+      return
+    }
+
+    const extractId = resolveAiExtractId(resource)
+    if (!extractId) {
+      aiMetadataJob.value = { key, phase: 'failed', percent: 0, errorKind: 'empty', reportError }
+      return
+    }
+    const result = await extractAiMetadata({
+      simpleId: extractId,
+      signal: abort.signal,
+      onProgress: (progress) => {
+        if (!ownsAiMetadataAbort(abort) || abort.signal.aborted) {
+          return
+        }
+        aiMetadataJob.value = { key, phase: progress.phase, percent: progress.percent, reportError }
+      },
+    })
+    if (!ownsAiMetadataAbort(abort)) {
+      return
+    }
+    if (abort.signal.aborted || result.reason === 'cancelled') {
+      if (aiMetadataJob.value?.key === key) {
+        aiMetadataJob.value = null
+      }
+      return
+    }
+    if (result.reason === 'no-model' || result.reason === 'need-login' || result.reason === 'no-token') {
+      aiMetadataJob.value = {
+        key,
+        phase: 'needsModel',
+        percent: 0,
+        errorKind: result.reason,
+        errorMessage: result.message,
+        reportError,
+      }
+      return
+    }
+    const latest = await loadFullResource(resource)
+    if (!ownsAiMetadataAbort(abort) || abort.signal.aborted) {
+      if (ownsAiMetadataAbort(abort) && aiMetadataJob.value?.key === key) {
+        aiMetadataJob.value = null
+      }
+      return
+    }
+    if (!latest) {
+      if (aiMetadataJob.value?.key === key) {
+        aiMetadataJob.value = null
+      }
+      return
+    }
+    if (result.ok && result.metadata) {
+      await persistAiMetadata(latest, { aiMetadata: result.metadata, aiExtractErrorCount: 0 })
+      if (ownsAiMetadataAbort(abort) && aiMetadataJob.value?.key === key) {
+        aiMetadataJob.value = null
+      }
+      return
+    }
+    await persistAiMetadata(latest, { aiExtractErrorCount: (latest.aiExtractErrorCount ?? 0) + 1 })
+    if (!ownsAiMetadataAbort(abort) || aiMetadataJob.value?.key !== key) {
+      return
+    }
+    const errorKind: AiMetadataFailKind = result.reason ?? 'failed'
+    aiMetadataJob.value = {
+      key,
+      phase: 'failed',
+      percent: 0,
+      errorKind,
+      errorMessage: result.message,
+      reportError,
+    }
+  }
+
+  const stopAiMetadataExtract = () => {
+    void cancelAiMetadataExtract(true)
+  }
+
+  const retryAiMetadataExtract = async (resource: Resource) => {
+    await maybeStartAiMetadataExtract(resource, { force: true })
+  }
+
+  const openAutoEnrichSettings = () => {
+    isAutoEnrichSettingsOpen.value = true
+  }
+
+  const closeAutoEnrichSettings = () => {
+    isAutoEnrichSettingsOpen.value = false
+  }
+
+  const setAutoEnrichBookDetails = (value: boolean) => {
+    autoEnrichBookDetails.value = value
+    persistPrefs()
+    if (!value) {
+      void cancelAiMetadataExtract(false)
+      if (aiMetadataJob.value?.phase === 'needsModel' || aiMetadataJob.value?.phase === 'failed') {
+        aiMetadataJob.value = null
+      }
+      return
+    }
+    const current = detailResource.value
+    if (!current) {
+      return
+    }
+    stoppedAiMetadataKeys.delete(resourceKey(current))
+    void loadFullResource(current).then((full) => {
+      if (full && resourceKey(full) === detailKey.value) {
+        void maybeStartAiMetadataExtract(full)
+      }
+    })
+  }
+
+  const openResourceDetail = (resource: BookshelfItem) => {
+    detailKey.value = resourceKey(resource)
+    pinDetailCover(resource)
+    void loadFullResource(resource).then((full) => {
+      if (full && resourceKey(full) === detailKey.value) {
+        void maybeStartAiMetadataExtract(full)
+      }
+    })
+  }
+
+  const closeResourceDetail = () => {
+    coverCache.unpin()
+    detailKey.value = ''
+    void cancelAiMetadataExtract(false)
+  }
+
+  const coverSrc = (resource: BookshelfItem) => {
+    void coverEpoch.value
+    const simpleId = resource.simpleId
+    if (simpleId) {
+      const cached = coverCache.get(simpleId)
+      if (cached) {
+        return cached
+      }
+    }
+    return resource.remoteCover?.trim() || ''
+  }
+
+  const isCoverExtracting = (resource: BookshelfItem) =>
+    needsCoverExtract(resource) && isExtractingCover(resource, extractingSimpleId.value)
+
+  const setKeyword = (value: string) => {
+    keyword.value = value
+  }
+
+  const setShelfFilter = (value: BookshelfShelfFilter) => {
+    shelfFilter.value = value
+    persistPrefs()
+  }
+
+  const setShowSyncBadge = (value: boolean) => {
+    showSyncBadge.value = value
+    persistPrefs()
+  }
+
+  const setShowContinueReading = (value: boolean) => {
+    showContinueReading.value = value
+    persistPrefs()
+  }
+
+  const markContinueReadingDismissHintShown = () => {
+    if (continueReadingDismissHintShown.value) {
+      return
+    }
+    continueReadingDismissHintShown.value = true
+    persistPrefs()
+  }
+
+  const setFolderTreeWidth = (width: number, persist = true) => {
+    const next = clampFolderTreeWidth(width)
+    if (next === folderTreeWidth.value) {
+      if (persist) {
+        persistPrefs()
+      }
+      return
+    }
+    folderTreeWidth.value = next
+    if (persist) {
+      persistPrefs()
+    }
+  }
+
+  const setSelectedFolder = (id: string) => {
+    selectedFolderId.value = id
+    persistPrefs()
+  }
+
+  const setFolderDrawerOpen = (value: boolean, persist = true) => {
+    isFolderDrawerOpen.value = value
+    if (persist) {
+      persistPrefs()
+    }
+  }
+
+  const setMobileFolderSheetOpen = (value: boolean) => {
+    isMobileFolderSheetOpen.value = value
+  }
+
+  const setResourceDetailPinned = (value: boolean, persist = true) => {
+    isResourceDetailPinned.value = value
+    if (persist) {
+      persistPrefs()
+    }
+  }
+
+  const setResourceDetailWidth = (width: number, persist = true) => {
+    const next = clampResourceDetailWidth(width)
+    if (next === resourceDetailWidth.value) {
+      if (persist) {
+        persistPrefs()
+      }
+      return
+    }
+    resourceDetailWidth.value = next
+    if (persist) {
+      persistPrefs()
+    }
+  }
+
+  const isFolderExpanded = (id: string) => expandedFolderIds.value.includes(id)
+
+  const toggleFolderExpanded = (id: string) => {
+    if (expandedFolderIds.value.includes(id)) {
+      expandedFolderIds.value = expandedFolderIds.value.filter((item) => item !== id)
+      return
+    }
+    expandedFolderIds.value = [...expandedFolderIds.value, id]
+  }
+
+  const createFolder = async (name: string, parentId: string | null = null) => {
+    const store = getFolderStore()
+    const trimmed = name.trim()
+    if (!store || !trimmed) {
+      return undefined
+    }
+    const saved = await store.add(await getOwnerId(), {
+      parentId,
+      name: trimmed,
+      sortOrder: nextFolderSortOrder(folders.value, parentId),
+    })
+    folders.value = [...folders.value, saved]
+    if (parentId) {
+      if (!expandedFolderIds.value.includes(parentId)) {
+        expandedFolderIds.value = [...expandedFolderIds.value, parentId]
+      }
+    }
+    return saved
+  }
+
+  const renameFolder = async (id: string, name: string) => {
+    const store = getFolderStore()
+    const trimmed = name.trim()
+    const current = folders.value.find((folder) => folder.id === id)
+    if (!store || !trimmed || !current) {
+      return
+    }
+    const next = { ...current, name: trimmed, updateDate: Date.now() }
+    await store.update(await getOwnerId(), next)
+    folders.value = folders.value.map((folder) => (folder.id === id ? next : folder))
+  }
+
+  const deleteFolder = async (id: string) => {
+    const store = getFolderStore()
+    const resourceStore = getResourceStore()
+    if (!store) {
+      return
+    }
+    const removedIds = [id, ...collectDescendantIds(folders.value, id)]
+    const removed = new Set(removedIds)
+    const ownerId = await getOwnerId()
+    if (resourceStore) {
+      for (const resource of resources.value) {
+        if (!resource.folderId || !removed.has(resource.folderId) || resource.id == null) {
+          continue
+        }
+        const next = { ...resource, folderId: undefined }
+        await resourceStore.update(ownerId, next as Resource)
+        commitListItem(next)
+      }
+    }
+    for (const folderId of removedIds) {
+      await store.delete(ownerId, folderId)
+    }
+    folders.value = folders.value.filter((folder) => !removed.has(folder.id))
+    expandedFolderIds.value = expandedFolderIds.value.filter((item) => !removed.has(item))
+    if (removed.has(selectedFolderId.value)) {
+      selectedFolderId.value = ALL_FOLDER_ID
+      persistPrefs()
+    }
+  }
+
+  const moveFolder = async (sourceId: string, targetId: string, position: FolderDropPosition) => {
+    const store = getFolderStore()
+    if (!store) {
+      return
+    }
+    const updates = planFolderMove(folders.value, sourceId, targetId, position)
+    if (updates.length === 0) {
+      return
+    }
+    const ownerId = await getOwnerId()
+    for (const folder of updates) {
+      await store.update(ownerId, folder)
+    }
+    const byId = new Map(updates.map((folder) => [folder.id, folder]))
+    folders.value = folders.value.map((folder) => byId.get(folder.id) ?? folder)
+    if (
+      position === 'inside' &&
+      targetId !== ALL_FOLDER_ID &&
+      targetId !== UNCATEGORIZED_FOLDER_ID &&
+      !expandedFolderIds.value.includes(targetId)
+    ) {
+      expandedFolderIds.value = [...expandedFolderIds.value, targetId]
+    }
+  }
+
+  const moveResourcesToFolder = async (
+    folderId: string | null,
+    targets?: readonly BookshelfItem[],
+  ) => {
+    const store = getResourceStore()
+    if (!store) {
+      return 0
+    }
+    const nextFolderId = folderId || undefined
+    const selected = new Set(
+      targets
+        ? targets.map((resource) => resourceKey(resource))
+        : selectedIds.value,
+    )
+    const ownerId = await getOwnerId()
+    let count = 0
+    for (const resource of resources.value) {
+      if (!selected.has(resourceKey(resource)) || resource.id == null) {
+        continue
+      }
+      const next = { ...resource, folderId: nextFolderId }
+      await store.update(ownerId, next as Resource)
+      commitListItem(next)
+      count += 1
+    }
+    if (count > 0 && isCurrentSelection(targets)) {
+      setEditing(false)
+    }
+    return count
+  }
+
+  const isCurrentSelection = (targets?: readonly BookshelfItem[]) => {
+    if (!targets) {
+      return true
+    }
+    if (targets.length !== selectedIds.value.length) {
+      return false
+    }
+    const selected = new Set(selectedIds.value)
+    return targets.every((resource) => selected.has(resourceKey(resource)))
+  }
+
+  const setDisplayMode = (mode: BookshelfDisplayMode) => {
+    displayMode.value = mode
+    persistPrefs()
+  }
+
+  const setListMultiColumn = (value: boolean) => {
+    listMultiColumn.value = value
+    persistPrefs()
+  }
+
+  const changeSort = (field: BookshelfSortField) => {
+    if (sortField.value === field) {
+      sortType.value = sortType.value === 'asc' ? 'desc' : 'asc'
+    } else {
+      sortField.value = field
+    }
+    persistPrefs()
+  }
+
+  const setEditing = (value: boolean) => {
+    isEditing.value = value
+    if (!value) {
+      selectedIds.value = []
+    }
+  }
+
+  const toggleEditing = () => {
+    setEditing(!isEditing.value)
+  }
+
+  const isSelected = (resource: BookshelfItem) => selectedIds.value.includes(resourceKey(resource))
+
+  const toggleSelected = (resource: BookshelfItem) => {
+    const key = resourceKey(resource)
+    if (selectedIds.value.includes(key)) {
+      selectedIds.value = selectedIds.value.filter((id) => id !== key)
+      return
+    }
+    selectedIds.value = [...selectedIds.value, key]
+  }
+
+  const toggleSelectAll = () => {
+    if (isSelectAll.value) {
+      selectedIds.value = []
+      return
+    }
+    selectedIds.value = filteredResources.value.map((item) => resourceKey(item))
+  }
+
+  const deleteSelected = async () => {
+    const selected = new Set(selectedIds.value)
+    const targets = resources.value.filter((item) => selected.has(resourceKey(item)))
+    coverQueue.cancel(
+      targets.flatMap((resource) => resource.simpleId ? [resource.simpleId] : []),
+    )
+    const synchronizer = hasHostContext() ? getHostContext().cloudSynchronizer : undefined
+    synchronizer?.holdSync()
+    try {
+      for (const resource of targets) {
+        await deleteResource(resource)
+      }
+      setEditing(false)
+      return targets.length
+    } finally {
+      await synchronizer?.releaseSync()
+    }
+  }
+
+  return {
+    resources,
+    extractingSimpleId,
+    keyword,
+    isLoading,
+    isInitialLoading,
+    isImporting,
+    importProgress,
+    isImportPanelOpen,
+    importPanelFolderId,
+    externalShelfOffer,
+    isAddingExternalToShelf,
+    errorMessage,
+    displayMode,
+    sortField,
+    sortType,
+    listMultiColumn,
+    shelfFilter,
+    selectedFolderId,
+    resolvedFolderId,
+    showSyncBadge,
+    showContinueReading,
+    continueReadingDismissHintShown,
+    folderTreeWidth,
+    folders,
+    folderTree,
+    expandedFolderIds,
+    isFolderDrawerOpen,
+    isMobileFolderSheetOpen,
+    isResourceDetailPinned,
+    resourceDetailWidth,
+    autoEnrichBookDetails,
+    isAutoEnrichSettingsOpen,
+    aiMetadataJob,
+    isEditing,
+    detailKey,
+    detailResource,
+    selectedIds,
+    selectedCount,
+    isSelectAll,
+    filteredResources,
+    canChooseDirectories: () =>
+      hasHostContext() && getHostContext().supportChooseDirectories?.() === true,
+    loadResources,
+    bindShelfEvents,
+    finishInitialShelf,
+    readColdStartResume,
+    loadFolders,
+    importFiles,
+    runImportBatch,
+    saveImportedResource,
+    importFolders,
+    importHandles,
+    importDirectoryHandles,
+    openImportPanel,
+    closeImportPanel,
+    cancelImport,
+    openFile,
+    openExternalFile,
+    consumeExternalOpenOffer,
+    acceptExternalShelfOffer,
+    declineExternalShelfOffer,
+    openResource,
+    loadFullResource,
+    updateResourceFields,
+    updateResourceDetailFields,
+    setResourceManualReadStatus,
+    markSelectedReadStatus,
+    setResourceAllowSync,
+    markSelectedAllowSync,
+    revokeBooksOutsideSelectedScope,
+    setCustomCover,
+    deleteResource,
+    prepareCover,
+    coverSrc,
+    isCoverExtracting,
+    applyCoverExtractResult,
+    setKeyword,
+    setShelfFilter,
+    setShowSyncBadge,
+    setShowContinueReading,
+    markContinueReadingDismissHintShown,
+    setFolderTreeWidth,
+    setSelectedFolder,
+    setFolderDrawerOpen,
+    setMobileFolderSheetOpen,
+    setResourceDetailPinned,
+    setResourceDetailWidth,
+    setAutoEnrichBookDetails,
+    openAutoEnrichSettings,
+    closeAutoEnrichSettings,
+    maybeStartAiMetadataExtract,
+    retryAiMetadataExtract,
+    stopAiMetadataExtract,
+    isFolderExpanded,
+    toggleFolderExpanded,
+    createFolder,
+    renameFolder,
+    deleteFolder,
+    moveFolder,
+    moveResourcesToFolder,
+    setDisplayMode,
+    setListMultiColumn,
+    changeSort,
+    openResourceDetail,
+    closeResourceDetail,
+    setEditing,
+    toggleEditing,
+    isSelected,
+    toggleSelected,
+    toggleSelectAll,
+    deleteSelected,
+  }
+})

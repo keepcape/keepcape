@@ -1,0 +1,761 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ArrowLeft, Check, LoaderCircle } from '@lucide/vue'
+import QRCode from 'qrcode'
+import { Button } from '@/components/ui/button'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { useLocale } from '@/i18n'
+import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import type { PayResult } from '@/payment/types'
+import { getAppNotifier } from '../../notifier/getAppNotifier'
+import { formatPromotionMoney, formatPromotionPercent, resolvePromotionCode } from '../referrals/promotion'
+import {
+  checkoutSku,
+  isCheckoutFailed,
+  listCheckoutPlatforms,
+  type CheckoutPlatform,
+} from './checkout'
+import {
+  formatSkuPrice,
+  resolveServiceKind,
+  resolveSkuPeriodLabel,
+  SKU_TYPE,
+  type PlanSku,
+} from './planTypes'
+import { toIapProducts } from './toIapProducts'
+import { useCheckoutStore } from './useCheckout'
+import alipayLogo from '@/assets/images/alipay.png'
+import wechatpayLogo from '@/assets/images/wechatpay.svg?url'
+import paypalLogo from '@/assets/images/paypal.png'
+import applePayLogo from '@/assets/images/apple-pay.png'
+import googlePayLogo from '@/assets/images/google-pay.png'
+
+const platformLogos: Record<CheckoutPlatform, string> = {
+  alipay: alipayLogo,
+  wechatpay: wechatpayLogo,
+  paypal: paypalLogo,
+  applepay: applePayLogo,
+  googlepay: googlePayLogo,
+}
+
+const { t, language } = useLocale()
+const checkout = useCheckoutStore()
+const selectedPlatform = ref<CheckoutPlatform | null>(null)
+const isPayView = ref(false)
+const isPaying = ref(false)
+type PayStatus = 'idle' | 'ready' | 'waiting' | 'verifying' | 'success' | 'failed'
+const payStatus = ref<PayStatus>('idle')
+const payError = ref('')
+const isFinishedPayStatus = (status: PayStatus) => status === 'success' || status === 'failed'
+const shouldPreservePayStatus = (status: PayStatus) =>
+  isFinishedPayStatus(status) || status === 'verifying'
+const showCheckoutProgress = computed(
+  () => payStatus.value === 'verifying' || payStatus.value === 'success',
+)
+const VERIFY_TAU_MS = 5000
+const VERIFY_TICK_MS = 200
+const verifyPercent = ref(0)
+let verifyTimer: ReturnType<typeof setInterval> | undefined
+let verifyStartedAt = 0
+const checkoutFailedText = computed(
+  () => payError.value || t('userCenter.plansCheckoutFailed', 'Could not start checkout'),
+)
+const qrcodeUrl = ref('')
+const qrCanvas = ref<HTMLCanvasElement | null>(null)
+const isCodeOpen = ref(false)
+const codeInput = ref('')
+const appliedCode = ref('')
+const appliedRate = ref<number | null>(null)
+const appliedPayAmount = ref<number | null>(null)
+const isApplyingCode = ref(false)
+const codeError = ref('')
+const paypalContainerId = 'user-center-paypal-button-container'
+
+const sku = computed(() => checkout.pendingSku)
+const platforms = computed(() => listCheckoutPlatforms(language.value))
+const kind = computed(() => (sku.value ? resolveServiceKind(sku.value) : 'basic'))
+const isAlipay = computed(() => selectedPlatform.value === 'alipay')
+const isWechat = computed(() => selectedPlatform.value === 'wechatpay')
+const isPaypal = computed(() => selectedPlatform.value === 'paypal')
+const isNativePay = computed(
+  () => hasHostContext() && getHostContext().payment?.isNative === true,
+)
+const isStorePlatform = (platform: CheckoutPlatform | null) =>
+  platform === 'applepay' || platform === 'googlepay'
+const isAppleIapOnly = computed(
+  () => platforms.value.length === 1 && platforms.value[0] === 'applepay',
+)
+const shouldDrillIn = computed(
+  () =>
+    !isNativePay.value &&
+    selectedPlatform.value != null &&
+    selectedPlatform.value !== 'alipay' &&
+    !isStorePlatform(selectedPlatform.value),
+)
+
+const title = computed(() => {
+  const current = sku.value
+  if (current?.title?.trim()) {
+    return current.title.trim()
+  }
+  if (kind.value === 'pro') {
+    return t('userCenter.planPro', 'Pro')
+  }
+  if (kind.value === 'token') {
+    return t('userCenter.planTokenPack', 'Token pack')
+  }
+  return t('userCenter.planBasic', 'Basic')
+})
+
+const periodLabel = computed(() => {
+  if (!sku.value) {
+    return ''
+  }
+  const resolved = resolveSkuPeriodLabel(sku.value, kind.value)
+  if (!resolved.key) {
+    return resolved.fallback
+  }
+  return t(resolved.key, resolved.fallback)
+})
+
+const platformLabel = (platform: CheckoutPlatform) => {
+  if (platform === 'alipay') {
+    return t('userCenter.orderPayAlipay', 'Alipay')
+  }
+  if (platform === 'wechatpay') {
+    return t('userCenter.orderPayWechat', 'WeChat Pay')
+  }
+  if (platform === 'applepay') {
+    return t('userCenter.orderPayApple', 'Apple Pay')
+  }
+  if (platform === 'googlepay') {
+    return t('userCenter.orderPayGoogle', 'Google Pay')
+  }
+  return t('userCenter.orderPayPaypal', 'PayPal')
+}
+
+const confirmLabel = computed(() => {
+  if (payStatus.value === 'failed') {
+    return t('userCenter.plansCheckoutRetry', 'Try again')
+  }
+  const platform = selectedPlatform.value
+  if (platform === 'alipay') {
+    return t('userCenter.plansAlipayGo', 'Pay with Alipay')
+  }
+  if (platform === 'wechatpay') {
+    return t('userCenter.plansWechatGo', 'Pay with WeChat')
+  }
+  if (platform === 'applepay') {
+    if (sku.value?.type === SKU_TYPE.subscription) {
+      return t('userCenter.plansSubscribe', 'Subscribe')
+    }
+    return t('userCenter.plansBuy', 'Buy')
+  }
+  if (platform === 'googlepay') {
+    return t('userCenter.plansGoogleGo', 'Pay with Google')
+  }
+  return t('userCenter.plansPaypalGo', 'Pay with PayPal')
+})
+
+const clearPaypalButtons = () => {
+  const container = document.getElementById(paypalContainerId)
+  if (container) {
+    container.innerHTML = ''
+  }
+}
+
+const clearVerifyTimer = () => {
+  if (verifyTimer != null) {
+    clearInterval(verifyTimer)
+    verifyTimer = undefined
+  }
+}
+
+const stopVerifyProgress = () => {
+  clearVerifyTimer()
+  verifyStartedAt = 0
+  verifyPercent.value = 0
+}
+
+const startVerifyProgress = () => {
+  if (verifyTimer != null) {
+    return
+  }
+  verifyStartedAt = Date.now()
+  verifyPercent.value = 0
+  verifyTimer = setInterval(() => {
+    const elapsed = Date.now() - verifyStartedAt
+    verifyPercent.value = Math.min(99, Math.round(99 * (1 - Math.exp(-elapsed / VERIFY_TAU_MS))))
+  }, VERIFY_TICK_MS)
+}
+
+const resetPaySurface = () => {
+  stopVerifyProgress()
+  qrcodeUrl.value = ''
+  payStatus.value = 'idle'
+  payError.value = ''
+  isPaying.value = false
+  clearPaypalButtons()
+  if (hasHostContext()) {
+    getHostContext().payment?.cancel?.()
+  }
+}
+
+const onPaid = async () => {
+  clearVerifyTimer()
+  verifyPercent.value = 100
+  payStatus.value = 'success'
+  if (hasHostContext()) {
+    await getHostContext().account.refreshUser(true).catch(() => undefined)
+  }
+  getAppNotifier().success(t('userCenter.plansCheckoutSuccess', 'Payment succeeded. Your plan is updated.'))
+  checkout.closeCheckout()
+}
+
+const readPayError = (error: unknown) => {
+  if (typeof error === 'string') {
+    const text = error.trim()
+    return text || undefined
+  }
+  if (error instanceof Error) {
+    const text = error.message.trim()
+    return text || undefined
+  }
+  if (!error || typeof error !== 'object') {
+    return undefined
+  }
+  const record = error as { message?: unknown; description?: unknown; error?: unknown }
+  for (const value of [record.message, record.description, record.error]) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim()
+    }
+  }
+  return undefined
+}
+
+const onPayFailed = (message?: string) => {
+  stopVerifyProgress()
+  isPaying.value = false
+  payStatus.value = 'failed'
+  const text = message?.trim() || ''
+  payError.value = text
+  getAppNotifier().error(checkoutFailedText.value)
+}
+
+const drawQr = async (url: string) => {
+  await nextTick()
+  if (!qrCanvas.value) {
+    return
+  }
+  await QRCode.toCanvas(qrCanvas.value, url, { width: 168, margin: 1 })
+}
+
+const promotionErrorText = (message: string) => {
+  if (message === 'promotion_expired') {
+    return t('userCenter.checkoutCodeExpired', 'This code has expired.')
+  }
+  if (message === 'promotion_disabled') {
+    return t('userCenter.checkoutCodeDisabled', 'This code is disabled.')
+  }
+  if (message === 'promotion_self') {
+    return t('userCenter.checkoutCodeSelf', 'You cannot use your own referral code.')
+  }
+  if (message === 'promotion_goods') {
+    return t('userCenter.checkoutCodeGoods', 'This code does not apply to this product.')
+  }
+  if (message === 'promotion_region') {
+    return t('userCenter.checkoutCodeRegion', 'This code is not available for the current store and region.')
+  }
+  if (message === 'promotion_used') {
+    return t('userCenter.checkoutCodeUsed', 'You have already used a referral discount.')
+  }
+  return t('userCenter.checkoutCodeInvalid', 'Invalid referral code.')
+}
+
+const applyCodeValue = async (code: string) => {
+  const current = sku.value
+  if (!current?.id || !current.goodsId || !code || isApplyingCode.value) {
+    return
+  }
+  if (!hasHostContext()) {
+    codeError.value = promotionErrorText('promotion_invalid')
+    return
+  }
+  isApplyingCode.value = true
+  codeError.value = ''
+  try {
+    const resolved = await resolvePromotionCode(
+      getHostContext().apiClient,
+      code,
+      current.goodsId,
+      current.id,
+      selectedPlatform.value ?? undefined,
+    )
+    appliedCode.value = code
+    appliedRate.value = resolved.buyerDiscountRate ?? null
+    appliedPayAmount.value = resolved.payAmount ?? null
+    isCodeOpen.value = false
+  } catch (error) {
+    appliedCode.value = ''
+    appliedRate.value = null
+    appliedPayAmount.value = null
+    const message = error instanceof Error ? error.message : ''
+    codeError.value = promotionErrorText(message)
+  } finally {
+    isApplyingCode.value = false
+  }
+}
+
+const applyCode = async () => {
+  await applyCodeValue(codeInput.value.trim())
+}
+
+const removeCode = () => {
+  appliedCode.value = ''
+  appliedRate.value = null
+  appliedPayAmount.value = null
+  codeInput.value = ''
+  codeError.value = ''
+  isCodeOpen.value = false
+}
+
+const appliedCodeText = computed(() => {
+  const percent = formatPromotionPercent(appliedRate.value ?? undefined)
+  const amount = formatPromotionMoney(appliedPayAmount.value ?? undefined, sku.value?.currencySymbol)
+  if (!percent) {
+    return ''
+  }
+  return t('userCenter.checkoutCodeApplied', '{percent} off, pay {amount}', {
+    percent,
+    amount,
+  })
+})
+
+const hasAppliedDiscount = computed(
+  () => Boolean(appliedCode.value) && appliedPayAmount.value != null,
+)
+
+const checkoutPriceText = computed(() => {
+  const current = sku.value
+  if (!current) {
+    return ''
+  }
+  if (hasAppliedDiscount.value) {
+    return formatPromotionMoney(appliedPayAmount.value ?? undefined, current.currencySymbol)
+  }
+  return formatSkuPrice(current)
+})
+
+const startPay = async (platform: CheckoutPlatform, current: PlanSku) => {
+  if (!current.id || !current.goodsId || isPaying.value) {
+    return
+  }
+  stopVerifyProgress()
+  isPaying.value = true
+  payStatus.value = 'waiting'
+  payError.value = ''
+  let payWindow: Window | null = null
+  if (!isNativePay.value && platform === 'alipay') {
+    payWindow = window.open('about:blank')
+    if (!payWindow) {
+      onPayFailed(t('userCenter.plansPayWindowBlocked', 'Please allow pop-ups to continue with Alipay.'))
+      return
+    }
+  }
+  const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [current]
+  try {
+    const result = (await checkoutSku(platform, current.goodsId, current.id, {
+      payWindow,
+      paypalButtonContainer: `#${paypalContainerId}`,
+      currency: current.currency,
+      amount: current.currentPrice,
+      displayName: current.title,
+      productId: current.planId,
+      promotionCode: appliedCode.value || undefined,
+      buyType: current.type === SKU_TYPE.subscription ? 'subscription' : 'onetime-purchase',
+      useType: 'consumable',
+      products: toIapProducts(catalog),
+      onChecking: () => {
+        if (platform === 'paypal' || isNativePay.value) {
+          payStatus.value = 'verifying'
+          startVerifyProgress()
+          return
+        }
+        payStatus.value = 'waiting'
+      },
+      onApprove: async () => {
+        await onPaid()
+      },
+      onError: (error) => {
+        onPayFailed(readPayError(error))
+      },
+      onCancel: () => {
+        stopVerifyProgress()
+        isPaying.value = false
+        payStatus.value = 'ready'
+      },
+    })) as PayResult | undefined
+    if (isCheckoutFailed(result)) {
+      payWindow?.close()
+      onPayFailed(readPayError(result))
+      return
+    }
+    if (result?.from === 'native') {
+      if (!shouldPreservePayStatus(payStatus.value)) {
+        payStatus.value = 'waiting'
+      }
+      return
+    }
+    if (result?.type === 'qrcode' && result.qrcodeUrl) {
+      qrcodeUrl.value = result.qrcodeUrl
+      await drawQr(result.qrcodeUrl)
+    }
+    isPaying.value = false
+    if (!shouldPreservePayStatus(payStatus.value)) {
+      payStatus.value = result?.type === 'redirect' ? 'waiting' : 'ready'
+    }
+  } catch (error) {
+    payWindow?.close()
+    const message = readPayError(error)
+    onPayFailed(message?.startsWith('promotion_') ? promotionErrorText(message) : message)
+  }
+}
+
+const selectPlatform = (platform: CheckoutPlatform) => {
+  if (isPayView.value || isPaying.value) {
+    return
+  }
+  selectedPlatform.value = platform
+}
+
+const confirmPay = async () => {
+  const current = sku.value
+  const platform = selectedPlatform.value
+  if (!current || !platform) {
+    return
+  }
+  if (shouldDrillIn.value) {
+    isPayView.value = true
+    await nextTick()
+  }
+  await startPay(platform, current)
+}
+
+const backToPlatforms = () => {
+  isPayView.value = false
+  resetPaySurface()
+}
+
+watch(selectedPlatform, (next, previous) => {
+  if (next === previous || !appliedCode.value) {
+    return
+  }
+  void applyCodeValue(appliedCode.value)
+})
+
+watch(
+  platforms,
+  (next) => {
+    if (next.length === 1 && isStorePlatform(next[0])) {
+      selectedPlatform.value = next[0]
+      return
+    }
+    if (selectedPlatform.value && !next.includes(selectedPlatform.value)) {
+      selectedPlatform.value = null
+      isPayView.value = false
+      resetPaySurface()
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  if (!sku.value) {
+    checkout.closeCheckout()
+  }
+})
+
+onBeforeUnmount(() => {
+  stopVerifyProgress()
+  if (hasHostContext()) {
+    getHostContext().payment?.cancel?.()
+  }
+})
+</script>
+
+<template>
+  <div
+    class="relative min-h-0 flex-1 overflow-y-auto px-4 py-4"
+    :class="THIN_SCROLLBAR_CLASS"
+    data-id="user-center-checkout-page"
+  >
+    <div
+      v-if="sku"
+      class="mx-auto flex w-full max-w-xl flex-col gap-4"
+    >
+      <section
+        class="rounded-xl border px-3 py-3"
+        data-id="user-center-checkout-summary"
+      >
+        <p class="text-xs font-medium text-muted-foreground">
+          {{ t('userCenter.plansCheckoutSummary', 'Order summary') }}
+        </p>
+        <div class="mt-2 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-medium">
+              {{ title }}
+            </p>
+            <p
+              v-if="periodLabel"
+              class="mt-1 text-xs text-muted-foreground"
+            >
+              /{{ periodLabel }}
+            </p>
+          </div>
+          <div class="flex shrink-0 flex-col items-end">
+            <p
+              class="text-2xl font-semibold tracking-tight"
+              dir="ltr"
+              data-id="user-center-checkout-price"
+            >
+              {{ checkoutPriceText }}
+            </p>
+            <p
+              v-if="hasAppliedDiscount"
+              class="text-sm text-muted-foreground line-through"
+              dir="ltr"
+              data-id="user-center-checkout-original-price"
+            >
+              {{ formatSkuPrice(sku) }}
+            </p>
+          </div>
+        </div>
+        <div
+          v-if="!isPayView && !showCheckoutProgress"
+          class="mt-2"
+          :class="isCodeOpen && !appliedCode ? '' : 'flex justify-end'"
+          data-id="user-center-checkout-code"
+        >
+          <button
+            v-if="!isCodeOpen && !appliedCode"
+            type="button"
+            class="text-sm text-primary"
+            data-id="user-center-checkout-have-code"
+            @click="isCodeOpen = true"
+          >
+            {{ t('userCenter.checkoutHaveCode', 'I have a code') }}
+          </button>
+          <div
+            v-else-if="appliedCode"
+            class="flex items-center justify-end gap-3 text-sm"
+            data-id="user-center-checkout-code-applied"
+          >
+            <span>{{ appliedCodeText }}</span>
+            <button
+              type="button"
+              class="shrink-0 text-primary"
+              data-id="user-center-checkout-remove-code"
+              @click="removeCode"
+            >
+              {{ t('userCenter.checkoutRemoveCode', 'Remove') }}
+            </button>
+          </div>
+          <div
+            v-else
+            class="flex flex-col gap-2"
+          >
+            <div class="flex gap-2">
+              <input
+                v-model="codeInput"
+                type="text"
+                maxlength="6"
+                autocapitalize="characters"
+                autocomplete="off"
+                class="h-9 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm uppercase"
+                :placeholder="t('userCenter.checkoutCodePlaceholder', 'Referral code')"
+                data-id="user-center-checkout-code-input"
+                @keydown.enter.prevent="applyCode"
+              >
+              <Button
+                type="button"
+                size="sm"
+                :disabled="isApplyingCode || !codeInput.trim()"
+                data-id="user-center-checkout-apply-code"
+                @click="applyCode"
+              >
+                <LoaderCircle
+                  v-if="isApplyingCode"
+                  class="size-4 animate-spin"
+                />
+                {{ t('userCenter.checkoutApplyCode', 'Apply') }}
+              </Button>
+            </div>
+            <p
+              v-if="codeError"
+              class="text-sm text-destructive"
+              data-id="user-center-checkout-code-error"
+            >
+              {{ codeError }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        v-if="showCheckoutProgress"
+        class="flex flex-col items-center gap-3 rounded-xl border px-3 py-10"
+        data-id="user-center-checkout-verifying"
+      >
+        <p class="text-sm text-muted-foreground">
+          {{ t('userCenter.plansCheckoutVerifying', 'Confirming your order…') }}
+        </p>
+        <p
+          class="text-3xl font-semibold tabular-nums tracking-tight"
+          dir="ltr"
+        >
+          {{ verifyPercent }}%
+        </p>
+      </section>
+
+      <section
+        v-if="!isPayView && !showCheckoutProgress"
+        data-id="user-center-checkout-methods"
+      >
+        <h3
+          v-if="!isAppleIapOnly"
+          class="px-1 text-xs font-medium text-muted-foreground"
+        >
+          {{ t('userCenter.plansChoosePay', 'Choose a payment method') }}
+        </h3>
+        <div
+          v-if="!isAppleIapOnly"
+          class="mt-3 flex flex-col gap-2"
+        >
+          <button
+            v-for="platform in platforms"
+            :key="platform"
+            type="button"
+            class="flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-start text-sm hover:bg-accent"
+            :class="selectedPlatform === platform ? 'border-primary/40 bg-primary/5' : ''"
+            :disabled="isPaying"
+            :data-id="`user-center-checkout-${platform}`"
+            @click="selectPlatform(platform)"
+          >
+            <span
+              class="flex h-9 min-w-28 shrink-0 items-center rounded-md bg-white px-2"
+              aria-hidden="true"
+            >
+              <img
+                class="h-9 w-auto max-w-36 object-contain object-left"
+                :src="platformLogos[platform]"
+                alt=""
+              >
+            </span>
+            <span class="min-w-0 flex-1 font-medium">
+              {{ platformLabel(platform) }}
+            </span>
+            <Check
+              v-if="selectedPlatform === platform"
+              class="size-5 shrink-0 text-primary"
+              data-id="user-center-checkout-selected"
+            />
+          </button>
+        </div>
+        <Button
+          v-if="selectedPlatform"
+          type="button"
+          :class="isAppleIapOnly ? 'w-full' : 'mt-4 w-full'"
+          :disabled="isPaying"
+          data-id="user-center-checkout-confirm"
+          @click="confirmPay"
+        >
+          <LoaderCircle
+            v-if="isPaying"
+            class="size-4 animate-spin"
+          />
+          {{ confirmLabel }}
+        </Button>
+        <p
+          v-if="payStatus === 'waiting'"
+          class="mt-3 px-1 text-xs text-muted-foreground"
+          data-id="user-center-checkout-waiting"
+        >
+          {{ t('userCenter.plansCheckoutWaiting', 'Waiting for payment…') }}
+        </p>
+        <p
+          v-else-if="payStatus === 'failed'"
+          class="mt-3 px-1 text-xs text-destructive"
+          data-id="user-center-checkout-failed"
+        >
+          {{ checkoutFailedText }}
+        </p>
+      </section>
+
+      <section
+        v-show="isPayView && !showCheckoutProgress"
+        class="overflow-hidden rounded-xl border"
+        data-id="user-center-checkout-pay-view"
+      >
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 border-b px-3 py-3 text-start text-sm font-medium hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          :disabled="isPaying"
+          data-id="user-center-checkout-back"
+          @click="backToPlatforms"
+        >
+          <ArrowLeft class="size-4 shrink-0 rtl:-scale-x-100" />
+          <span class="min-w-0 truncate">
+            {{ t('userCenter.plansCheckoutBack', 'Choose another payment method') }}
+          </span>
+        </button>
+        <div class="flex flex-col items-center px-3 py-4">
+          <p class="mb-3 text-xs text-muted-foreground">
+            <template v-if="isWechat">
+              {{ t('userCenter.plansWechatHint', 'Scan the QR code with WeChat to finish payment.') }}
+            </template>
+            <template v-else-if="isPaypal">
+              {{ t('userCenter.plansPaypalHint', 'Complete payment with PayPal below.') }}
+            </template>
+            <template v-else>
+              {{ t('userCenter.plansChoosePayHint', 'You will finish payment on the next page.') }}
+            </template>
+          </p>
+          <canvas
+            v-show="isWechat && qrcodeUrl"
+            ref="qrCanvas"
+            class="h-[168px] w-[168px] rounded-md bg-white"
+            width="168"
+            height="168"
+            data-id="user-center-checkout-wechat-qr"
+          />
+          <div
+            v-show="isPaypal"
+            class="w-full"
+            data-id="user-center-checkout-paypal-box"
+          >
+            <div :id="paypalContainerId" />
+          </div>
+          <LoaderCircle
+            v-if="isPaying"
+            class="mt-2 size-5 animate-spin text-muted-foreground"
+            data-id="user-center-checkout-loading"
+          />
+          <p
+            v-else-if="payStatus === 'waiting'"
+            class="mt-2 text-xs text-muted-foreground"
+            data-id="user-center-checkout-waiting"
+          >
+            {{ t('userCenter.plansCheckoutWaiting', 'Waiting for payment…') }}
+          </p>
+          <p
+            v-else-if="payStatus === 'failed'"
+            class="mt-2 text-xs text-destructive"
+            data-id="user-center-checkout-failed"
+          >
+            {{ checkoutFailedText }}
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+</template>

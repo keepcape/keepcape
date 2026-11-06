@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { MoreHorizontal, X } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import { useAdaptiveChrome } from '@/composables'
+import { useLocale } from '@/i18n'
+import type { TranslationDisplayMode } from '@/fulltext-translate'
+import type { BookTextDirection } from '../textDirection'
+import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import ChapterTitleLabel from '../ChapterTitleLabel.vue'
+import SidebarToggleIcon from '../SidebarToggleIcon.vue'
+
+defineProps<{
+  title: string
+  translatedTitle?: string
+  fulltextEnabled?: boolean
+  fulltextDisplayMode?: TranslationDisplayMode
+  isSidebarOpen: boolean
+  isLeadingColumn?: boolean
+  moreOpen: boolean
+  isCloseClickGuarded?: boolean
+  toolsDir: BookTextDirection
+}>()
+
+const emit = defineEmits<{
+  sidebar: []
+  more: []
+  close: []
+}>()
+
+const moreTriggerEl = ref<HTMLElement | null>(null)
+defineExpose({ moreTriggerEl })
+
+const { t } = useLocale()
+const { isCoarsePointer, layoutSize } = useAdaptiveChrome()
+const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCoarsePointer.value)
+</script>
+
+<template>
+  <div
+    class="reader-compact-header pointer-events-auto relative flex h-[var(--chrome-top-float-safe)] min-w-0 w-full shrink-0 items-center gap-1 border-b bg-background pt-safe-t pl-[max(0.25rem,var(--safe-l))] pr-[max(0.25rem,var(--safe-r))]"
+    data-id="reader-compact-header"
+    dir="ltr"
+  >
+    <AppWindowCaptionInset :visible="isLeadingColumn" />
+    <div
+      class="flex min-w-0 flex-1 items-center gap-1"
+      :dir="toolsDir"
+    >
+      <Button
+        v-if="showSidebarToggle"
+        size="icon"
+        :variant="isSidebarOpen ? 'secondary' : 'ghost'"
+        class="[-webkit-app-region:no-drag]"
+        type="button"
+        data-id="toggle-sidebar"
+        :title="isSidebarOpen ? t('tabs.hideSidebar', 'Hide sidebar') : t('tabs.showSidebar', 'Show sidebar')"
+        :aria-expanded="isSidebarOpen"
+        @click="emit('sidebar')"
+      >
+        <SidebarToggleIcon :is-expanded="isSidebarOpen" />
+      </Button>
+      <ChapterTitleLabel
+        class="min-w-0 flex-1 px-2 text-sm text-foreground"
+        :title="title"
+        :translated-title="translatedTitle"
+        :fulltext-enabled="fulltextEnabled"
+        :display-mode="fulltextDisplayMode"
+      />
+      <div
+        ref="moreTriggerEl"
+        class="relative"
+        :dir="toolsDir"
+        data-id="reader-compact-more"
+      >
+        <Button
+          size="icon"
+          :variant="moreOpen ? 'secondary' : 'ghost'"
+          class="[-webkit-app-region:no-drag]"
+          type="button"
+          :title="t('reader.more', 'More')"
+          @click="emit('more')"
+        >
+          <MoreHorizontal />
+        </Button>
+        <slot />
+      </div>
+      <Button
+        size="icon"
+        variant="ghost"
+        type="button"
+        :class="['[-webkit-app-region:no-drag]', isCloseClickGuarded ? 'pointer-events-none' : '']"
+        :title="t('reader.close', 'Close')"
+        @click="emit('close')"
+      >
+        <X />
+      </Button>
+    </div>
+  </div>
+</template>

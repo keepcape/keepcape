@@ -1,0 +1,2351 @@
+<script setup lang="ts">
+import {
+  EventNames,
+  type NavPoint,
+  type PageChangeOptions,
+  type Reader,
+} from '@foxycape/core/kernal'
+import type { IMarker } from '@/mark/IMarker'
+import type { Mark } from '@/mark/Mark'
+import { ChevronLeft, X } from '@lucide/vue'
+import { computed, defineAsyncComponent, inject, markRaw, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { Button } from '@/components/ui/button'
+import { PanelResizer } from '@/components/ui/panel-resizer'
+import { useDismissOnOutside } from '@/composables/useDismissOnOutside'
+import { useHistoryLayer } from '@/composables/useHistoryLayer'
+import { useLocale } from '@/i18n'
+import { getHostContext } from '@/hostContext'
+import { setActiveMarker } from '@/image/collectedImage'
+import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
+import type { ISearcher } from '@/services/search'
+import { BOOK_LAYOUT_DIR_KEY, BOOK_TEXT_DIR_KEY, resolveUiTextDirection } from './textDirection'
+import { FORMAT_CHROME_KEY, emptyProgress } from './interaction/formatChrome'
+import { FULLTEXT_TOC_TRANSLATE_CHANGE, type TranslationDisplayMode } from '@/fulltext-translate/types'
+import {
+  getFulltextTextScopeFromContext,
+  type FulltextCompatContext,
+  type FulltextTextScope,
+} from '@/fulltext-translate/compat/types'
+import { canCreateTextTranslator } from '@/fulltext-translate/createTextTranslator'
+import type { FulltextTranslateController } from '@/fulltext-translate/FulltextTranslateController'
+import { SpeechLocation } from '@/services/tts/TtsSettings'
+import { TtsEventNames } from '@/services/tts/TtsEventNames'
+import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
+import type { ITtsTextProvider } from '@/services/tts/ITtsTextProvider'
+import { saveTtsProgress } from '@/services/tts/ttsProgress'
+import {
+  resolveTtsListenLayer,
+  shouldParkTtsWhenFulltextChanges,
+  type ParkedTtsResume,
+} from '@/services/tts/parkTtsForFulltext'
+import { clearTtsPlaybackOwner, setTtsPlaybackOwner } from '@/services/tts/ttsPlaybackOwner'
+import { useSettingsStore } from '@/stores/useSettingsStore'
+import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
+import { provideReaderDismissMask, useAppWindowControls, useSafeArea } from '@/composables'
+import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import AdaptiveReaderMenu from './AdaptiveReaderMenu.vue'
+import BottomBar from './BottomBar.vue'
+import EmptyTabView from './EmptyTabView.vue'
+import FlipPageButtons from './FlipPageButtons.vue'
+import SidebarToggleIcon from './SidebarToggleIcon.vue'
+import TitleBar from './TitleBar.vue'
+import { bindReaderClick } from './composables/useReaderClick'
+import { createReaderChromeState } from './composables/useReaderChromeState'
+import { useFlipPageButtons } from './composables/useFlipPageButtons'
+import { usePanelResize } from './composables/usePanelResize'
+import type { AiDraft } from '@/ai/chat/types'
+import { ASK_AI_IMAGE_EVENT } from '@/image/askAi/askAiImage'
+import { getReaderRelatedId } from '@/ai/chat/gotoCitation'
+import { getSimpleId } from '@/mediaTypes/relatedId'
+import { resolveOpenedTabTitle } from '@/reader/openSource'
+import { readTabCover } from '@/tabs/readTabCover'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
+import ProgressScrubber from './compact/ProgressScrubber.vue'
+
+const SearchBar = defineAsyncComponent(() => import('./search/SearchBar.vue'))
+const TocPanel = defineAsyncComponent(() => import('./panels/TocPanel.vue'))
+const MarksPanel = defineAsyncComponent(() => import('./panels/MarksPanel.vue'))
+const MarkToolbar = defineAsyncComponent(() => import('./mark/MarkToolbar.vue'))
+const MarkNotesPanel = defineAsyncComponent(() => import('./mark/MarkNotesPanel.vue'))
+const ReaderSettingsPanel = defineAsyncComponent(() => import('./settings/ReaderSettingsPanel.vue'))
+const FulltextTranslateSettings = defineAsyncComponent(
+  () => import('@/fulltext-translate/ui/FulltextTranslateSettings.vue'),
+)
+const TtsExtractLayer = defineAsyncComponent(() => import('@/services/tts/ui/TtsExtractLayer.vue'))
+const TtsSettingsPanel = defineAsyncComponent(() => import('@/services/tts/ui/TtsSettingsPanel.vue'))
+
+const loadTts = async () => {
+  const { getTts } = await import('@/services/tts/createTts')
+  return getTts()
+}
+
+const loadTtsTextProvider = async (
+  ...args: Parameters<typeof import('@/services/tts/providers/text/getTtsTextProvider').getTtsTextProvider>
+) => {
+  const { getTtsTextProvider } = await import('@/services/tts/providers/text/getTtsTextProvider')
+  return getTtsTextProvider(...args)
+}
+
+const props = defineProps<{
+  reader: Reader | null
+  columnId?: string
+  tabId?: string
+  isEmpty?: boolean
+  isReady?: boolean
+  getTranslationHint?: () => string | undefined | Promise<string | undefined>
+}>()
+
+const emit = defineEmits<{
+  close: []
+  openFile: [file: File]
+  openFromShelf: []
+  openSample: []
+}>()
+
+const { t, language } = useLocale()
+const { onCaptionDoubleClick } = useAppWindowControls()
+const workspace = useWorkspaceStore()
+const settings = useSettingsStore()
+const { fixedLeftContainer, fixedRightContainer, showBottomBar } = storeToRefs(settings)
+const hostEl = ref<HTMLElement | null>(null)
+const contentHostEl = ref<HTMLElement | null>(null)
+const layoutRowEl = ref<HTMLElement | null>(null)
+const leftPanelEl = ref<HTMLElement | null>(null)
+const rightPanelEl = ref<HTMLElement | null>(null)
+const chrome = createReaderChromeState(hostEl)
+const formatChrome = inject(FORMAT_CHROME_KEY, shallowRef(null))
+const closeChromeOverlays = chrome.closeOverlays
+chrome.closeOverlays = () => {
+  closeChromeOverlays()
+  formatChrome.value?.dismissOverlay?.()
+}
+const {
+  isActive: readerDismissMaskActive,
+  bind: bindReaderDismissMask,
+  onPointerDown: onDismissMaskPointerDown,
+  onPointerUp: onDismissMaskPointerUp,
+  onPointerCancel: onDismissMaskPointerCancel,
+  onClick: onDismissMaskClick,
+} = provideReaderDismissMask()
+const bookTextDir = computed(() => formatChrome.value?.bookTextDirection ?? 'ltr')
+const chromeTextDir = computed(() => formatChrome.value?.chromeTextDirection ?? resolveUiTextDirection())
+const uiTextDir = computed(() => {
+  void language.value
+  return resolveUiTextDirection()
+})
+provide(BOOK_TEXT_DIR_KEY, chromeTextDir)
+provide(BOOK_LAYOUT_DIR_KEY, bookTextDir)
+const scrubPercent = ref(0)
+const scrubChapterLabel = ref('')
+const isEmpty = computed(() => props.isEmpty === true)
+const isReady = computed(() => props.isReady !== false)
+const supportsReadingFormat = computed(() => formatChrome.value?.supportsReadingFormat === true)
+const isSidebarOpen = computed(() =>
+  props.columnId ? workspace.isSidebarOpen(props.columnId) : false,
+)
+const isLeadingColumn = computed(() => workspace.isLeadingColumn(props.columnId))
+
+const closeFloatMenus = () => {
+  chrome.setFloatMenus(false)
+}
+const { leftWidth, rightWidth, beginResize } = usePanelResize({
+  hostEl,
+  dirEl: layoutRowEl,
+  isResizing: chrome.isResizing,
+})
+
+const isLeftFixed = computed(() => !chrome.isCompact.value && fixedLeftContainer.value)
+const isRightFixed = computed(() => !chrome.isCompact.value && fixedRightContainer.value)
+const showDesktopToc = computed(() => chrome.showToc.value && !chrome.isCompact.value)
+const showDesktopMarks = computed(() => chrome.showMarks.value && !chrome.isCompact.value)
+const showPinButtons = computed(() => !chrome.isCompact.value)
+const compactSheetBottomOffset = computed(() =>
+  chrome.showFloatMenus.value ? 'var(--chrome-bottom-float-safe)' : '0px',
+)
+const floatPanelClass = 'absolute z-30'
+const floatPanelInnerClass =
+  'flex h-full min-h-0 flex-col overflow-hidden rounded-xl border bg-card shadow-lg'
+
+const dockedLeftStyle = computed(() => ({
+  width: `${leftWidth.value}px`,
+}))
+
+const dockedRightStyle = computed(() => ({
+  width: `${rightWidth.value}px`,
+}))
+
+const floatLeftStyle = computed(() => ({
+  width: `${leftWidth.value}px`,
+  top: '0.5rem',
+  bottom: '0.5rem',
+  insetInlineStart: '0.5rem',
+}))
+
+const floatRightStyle = computed(() => ({
+  width: `${rightWidth.value}px`,
+  top: '0.5rem',
+  bottom: '0.5rem',
+  insetInlineEnd: '0.5rem',
+}))
+
+const marker = shallowRef<IMarker | null>(null)
+const translateMarker = shallowRef<ITranslateMarker | null>(null)
+const searcher = shallowRef<ISearcher | null>(null)
+const tts = shallowRef<ITextToSpeech | null>(null)
+const ttsTextProvider = shallowRef<ITtsTextProvider | null>(null)
+const ttsVisible = ref(false)
+const ttsLoading = ref(false)
+const ttsExtracting = ref<{ total: number; index: number; text: string } | null>(null)
+const fulltextController = shallowRef<FulltextTranslateController | null>(null)
+const fulltextEnabled = ref(false)
+const fulltextBusy = ref(false)
+const chapterTranslateProgress = ref<{ translated: number; total: number } | null>(null)
+const showAiSwitchedHint = ref(false)
+let aiSwitchedTimer: ReturnType<typeof setTimeout> | undefined
+const fulltextDisplayMode = ref<TranslationDisplayMode>('internal-comparison')
+const showFulltextSettings = ref(false)
+const showTtsSettings = ref(false)
+const fulltextSettingsRequest = ref(0)
+const pendingTtsResume = ref<ParkedTtsResume | null>(null)
+const suppressTtsRestart = ref(false)
+const searchInTranslation = ref(false)
+const ttsInTranslation = ref(false)
+const desktopSearchBar = ref<{ forceResearch: () => Promise<void> } | null>(null)
+const compactSearchBar = ref<{ forceResearch: () => Promise<void> } | null>(null)
+const searchOpen = ref(false)
+const notesOverlayMarkId = ref('')
+const notesOverlayMode = ref<'list' | 'edit'>('list')
+const shownNotesMarkId = ref('')
+const shownNotesMode = ref<'list' | 'edit'>('list')
+
+watch(
+  () => [notesOverlayMarkId.value, notesOverlayMode.value] as const,
+  ([markId, mode]) => {
+    if (!markId) {
+      return
+    }
+    shownNotesMarkId.value = markId
+    shownNotesMode.value = mode
+  },
+)
+
+const toggleSidebar = () => {
+  if (!props.columnId) {
+    return
+  }
+  const willOpen = !workspace.isSidebarOpen(props.columnId)
+  if (willOpen && chrome.isCompact.value) {
+    closeFloatMenus()
+    showFulltextSettings.value = false
+    showTtsSettings.value = false
+  }
+  workspace.toggleSidebar(props.columnId)
+}
+const marksTab = ref<'notes' | 'highlights' | 'translates' | 'explains' | 'lookups'>('highlights')
+const marksTabRevision = ref(0)
+let unbindClick: (() => void) | undefined
+let unbindInput: (() => void) | undefined
+let unbindReader: (() => void) | undefined
+let fulltextReader: Reader | null = null
+
+const flipButtons = useFlipPageButtons({
+  getReader: () => props.reader,
+  hostEl: contentHostEl,
+  canHover: chrome.canHover,
+  isCompact: chrome.isCompact,
+  readFlipState: (reader) => formatChrome.value?.readFlipState(reader) ?? Promise.resolve({
+    previous: false,
+    next: false,
+    rtl: false,
+    enabled: false,
+  }),
+})
+
+const getMarker = () => marker.value ?? undefined
+const getTranslateMarker = () => translateMarker.value ?? undefined
+
+const disposeMarker = async () => {
+  notesOverlayMarkId.value = ''
+  setActiveMarker(null)
+  if (!marker.value) {
+    return
+  }
+  await marker.value.dispose()
+  marker.value = null
+}
+
+const disposeTranslateMarker = async () => {
+  if (!translateMarker.value) {
+    return
+  }
+  await translateMarker.value.dispose()
+  translateMarker.value = null
+}
+
+const disposeSearcher = async () => {
+  searchOpen.value = false
+  if (!searcher.value) {
+    return
+  }
+  await searcher.value.dispose()
+  searcher.value = null
+}
+
+const createFulltextCompat = (getPreferTranslationText: () => boolean): FulltextCompatContext | undefined => {
+  const controller = fulltextController.value
+  if (!controller) {
+    return undefined
+  }
+  return {
+    getDisplayMode: controller.getDisplayMode,
+    isEnabled: () => fulltextEnabled.value,
+    getPreferTranslationText,
+  }
+}
+
+const getSearchFulltextCompat = () => createFulltextCompat(() => searchInTranslation.value)
+
+const getTtsFulltextCompat = () => createFulltextCompat(() => ttsInTranslation.value)
+
+const getTtsTextScope = (): FulltextTextScope => {
+  const compat = getTtsFulltextCompat()
+  return compat ? getFulltextTextScopeFromContext(compat) : {}
+}
+
+const disposeFulltext = async () => {
+  if (!fulltextController.value) {
+    fulltextReader = null
+    return
+  }
+  await fulltextController.value.dispose()
+  fulltextController.value = null
+  fulltextReader = null
+  fulltextEnabled.value = false
+  fulltextBusy.value = false
+  showFulltextSettings.value = false
+}
+
+const persistTtsProgress = () => {
+  const reader = props.reader
+  const utterance = tts.value?.currentUtterance
+  const simpleId = reader ? getSimpleId(reader) : ''
+  const url = utterance?.extra?.url || pendingTtsResume.value?.url
+  if (!simpleId || !url) {
+    return
+  }
+  void saveTtsProgress(simpleId, {
+    url,
+    offset: utterance?.extra?.offset ?? pendingTtsResume.value?.offset ?? 0,
+    layer:
+      ttsInTranslation.value ||
+      utterance?.isTranslationText ||
+      pendingTtsResume.value?.wantTranslation
+        ? 'translation'
+        : 'original',
+  })
+}
+
+const mapTtsResumeOffset = async (
+  url: string,
+  offset: number,
+  fromTranslation: boolean,
+  toTranslation: boolean,
+) => {
+  const reader = props.reader
+  if (!reader) {
+    return offset
+  }
+  const mapOffset = formatChrome.value?.mapTtsOffset
+  if (!mapOffset) {
+    return offset
+  }
+  return mapOffset(reader, url, offset, fromTranslation, toTranslation)
+}
+
+const resolveTtsInstanceId = (reader: Reader) => {
+  const renderer = reader.getRenderer?.()
+  return reader.context?.id ?? renderer?.id ?? ''
+}
+
+const ownsActiveTts = (instance?: ITextToSpeech | null, reader?: Reader | null) => {
+  const current = instance ?? tts.value
+  const target = reader ?? props.reader
+  if (!current?.textProvider || !target) {
+    return false
+  }
+  const readerId = resolveTtsInstanceId(target)
+  return !!readerId && current.textProvider.instanceId === readerId
+}
+
+const currentPlaybackOwner = () => {
+  if (!props.columnId || !props.tabId) {
+    return null
+  }
+  return { columnId: props.columnId, tabId: props.tabId }
+}
+
+const syncOwnedTtsUi = (instance: ITextToSpeech) => {
+  if (!ownsActiveTts(instance)) {
+    ttsVisible.value = false
+    ttsLoading.value = false
+    return
+  }
+  ttsVisible.value = !!instance.visible
+  ttsLoading.value = !!instance.loading
+}
+
+const onTtsVisibility = () => {
+  const instance = tts.value
+  if (!instance || !ownsActiveTts(instance)) {
+    ttsVisible.value = false
+    return
+  }
+  ttsVisible.value = !!instance.visible
+  ttsLoading.value = !!instance.loading
+  persistTtsProgress()
+}
+
+const onTtsSpeechEnd = (payload?: { pendingLength?: number }) => {
+  if ((payload?.pendingLength ?? 0) > 0) {
+    onTtsVisibility()
+    return
+  }
+  persistTtsProgress()
+  void closeTts()
+}
+
+const onTtsLoading = (loading?: boolean) => {
+  if (!ownsActiveTts()) {
+    ttsLoading.value = false
+    return
+  }
+  ttsLoading.value = typeof loading === 'boolean' ? loading : !!tts.value?.loading
+}
+
+const bindTtsEvents = (instance: ITextToSpeech) => {
+  instance.events.on(TtsEventNames.SpeechStart, onTtsVisibility)
+  instance.events.on(TtsEventNames.SpeechPause, onTtsVisibility)
+  instance.events.on(TtsEventNames.SpeechEnd, onTtsSpeechEnd)
+  instance.events.on(TtsEventNames.SpeechCanceled, onTtsVisibility)
+  instance.events.on(TtsEventNames.SpeechLoading, onTtsLoading)
+}
+
+const unbindTtsEvents = (instance: ITextToSpeech) => {
+  instance.events.off(TtsEventNames.SpeechStart, onTtsVisibility)
+  instance.events.off(TtsEventNames.SpeechPause, onTtsVisibility)
+  instance.events.off(TtsEventNames.SpeechEnd, onTtsSpeechEnd)
+  instance.events.off(TtsEventNames.SpeechCanceled, onTtsVisibility)
+  instance.events.off(TtsEventNames.SpeechLoading, onTtsLoading)
+}
+
+const disposeLocalTtsProvider = async () => {
+  const instance = tts.value
+  const provider = ttsTextProvider.value
+  if (!provider) {
+    return
+  }
+  if (instance?.textProvider === provider) {
+    return
+  }
+  await provider.dispose()
+  ttsTextProvider.value = null
+}
+
+const disposeTtsProvider = async () => {
+  const instance = tts.value
+  const provider = ttsTextProvider.value
+  const owner = currentPlaybackOwner()
+  if (instance) {
+    unbindTtsEvents(instance)
+    if (ownsActiveTts(instance) && instance.visible) {
+      await instance.cancel()
+    }
+  }
+  if (provider) {
+    await provider.dispose()
+  }
+  if (owner) {
+    clearTtsPlaybackOwner(owner)
+  }
+  ttsTextProvider.value = null
+  ttsVisible.value = false
+  ttsLoading.value = false
+  cancelExtractProgress()
+  ttsExtracting.value = null
+}
+
+const claimTtsProvider = async (reader: Reader, instance: ITextToSpeech) => {
+  await disposeLocalTtsProvider()
+  if (instance.textProvider?.instanceId === resolveTtsInstanceId(reader)) {
+    ttsTextProvider.value = markRaw(instance.textProvider)
+    setTtsPlaybackOwner(currentPlaybackOwner())
+    return
+  }
+  if (instance.textProvider && (instance.visible || instance.speaking)) {
+    await instance.cancel()
+  }
+  const provider = await loadTtsTextProvider(reader, {
+    getHighlightWord: () => instance.settings.highlightWord,
+    fulltext: getTtsFulltextCompat(),
+  })
+  if (!provider) {
+    ttsTextProvider.value = null
+    clearTtsPlaybackOwner(currentPlaybackOwner())
+    return
+  }
+  await instance.changeTtsTextProvider(provider)
+  ttsTextProvider.value = markRaw(provider)
+  setTtsPlaybackOwner(currentPlaybackOwner())
+}
+
+const attachTts = async (reader: Reader, options?: { force?: boolean }) => {
+  const instance = await loadTts()
+  unbindTtsEvents(instance)
+  const readerId = resolveTtsInstanceId(reader)
+  const singleton = instance.textProvider
+  const isBusy = instance.visible || instance.speaking
+
+  if (singleton?.instanceId === readerId) {
+    if (ttsTextProvider.value && ttsTextProvider.value !== singleton) {
+      await ttsTextProvider.value.dispose()
+    }
+    ttsTextProvider.value = markRaw(singleton)
+    setTtsPlaybackOwner(currentPlaybackOwner())
+    bindTtsEvents(instance)
+    tts.value = markRaw(instance)
+    syncOwnedTtsUi(instance)
+    return
+  }
+
+  if (!options?.force && isBusy && singleton) {
+    if (ttsTextProvider.value?.instanceId !== readerId) {
+      await disposeLocalTtsProvider()
+      const provider = await loadTtsTextProvider(reader, {
+        getHighlightWord: () => instance.settings.highlightWord,
+        fulltext: getTtsFulltextCompat(),
+      })
+      ttsTextProvider.value = provider ? markRaw(provider) : null
+    }
+    bindTtsEvents(instance)
+    tts.value = markRaw(instance)
+    ttsVisible.value = false
+    ttsLoading.value = false
+    return
+  }
+
+  if (!options?.force && singleton && !isBusy) {
+    await disposeLocalTtsProvider()
+    const provider = await loadTtsTextProvider(reader, {
+      getHighlightWord: () => instance.settings.highlightWord,
+      fulltext: getTtsFulltextCompat(),
+    })
+    ttsTextProvider.value = provider ? markRaw(provider) : null
+    bindTtsEvents(instance)
+    tts.value = markRaw(instance)
+    ttsVisible.value = false
+    ttsLoading.value = false
+    return
+  }
+
+  await claimTtsProvider(reader, instance)
+  bindTtsEvents(instance)
+  tts.value = markRaw(instance)
+  syncOwnedTtsUi(instance)
+}
+
+let extractProgressFrame = 0
+let pendingExtractProgress: { total: number; index: number; text: string } | null = null
+
+const cancelExtractProgress = () => {
+  pendingExtractProgress = null
+  if (extractProgressFrame) {
+    cancelAnimationFrame(extractProgressFrame)
+    extractProgressFrame = 0
+  }
+}
+
+const onTtsExtractProgress = async (total: number, index: number, _url: string, text: string) => {
+  pendingExtractProgress = { total, index, text }
+  if (extractProgressFrame) {
+    return
+  }
+  extractProgressFrame = requestAnimationFrame(() => {
+    extractProgressFrame = 0
+    const pending = pendingExtractProgress
+    pendingExtractProgress = null
+    if (pending) {
+      ttsExtracting.value = pending
+    }
+  })
+}
+
+const startTts = async (location?: SpeechLocation) => {
+  const reader = props.reader
+  if (!reader) {
+    return
+  }
+  ttsLoading.value = true
+  if (formatChrome.value?.trackTtsExtract) {
+    ttsExtracting.value = { total: 0, index: 0, text: '' }
+  }
+  try {
+    let instance = tts.value ?? (await loadTts())
+    if (!ownsActiveTts(instance, reader) || !ttsTextProvider.value) {
+      await attachTts(reader, { force: true })
+      instance = tts.value ?? instance
+    }
+    if (!ownsActiveTts(instance, reader)) {
+      ttsLoading.value = false
+      return
+    }
+    ttsLoading.value = true
+    const title = reader.context?.getTitle?.() || reader.context?.metadata?.title
+    const artist = (reader.context?.metadata?.author ?? []).filter(Boolean).join(' / ')
+    const cover = (props.tabId ? workspace.tabs[props.tabId]?.cover : undefined) ?? (await readTabCover(reader))
+    instance.setNowPlaying({ title, artist, cover })
+    const metadata = { title, cover }
+    if (location) {
+      const utterances = await instance.textProvider?.getTexts(location, {
+        isStart: true,
+        extractingCallback: onTtsExtractProgress,
+      })
+      if (!utterances?.length) {
+        syncOwnedTtsUi(instance)
+        return
+      }
+      await instance.play({ utterances, forcePlay: true, metadata })
+    } else {
+      await instance.play({ forcePlay: true, extractingCallback: onTtsExtractProgress, metadata })
+    }
+    syncOwnedTtsUi(instance)
+  } catch {
+    ttsLoading.value = false
+  } finally {
+    cancelExtractProgress()
+    ttsExtracting.value = null
+  }
+}
+
+const closeTts = async () => {
+  pendingTtsResume.value = null
+  suppressTtsRestart.value = false
+  closeTtsSettings()
+  await tts.value?.cancel()
+  clearTtsPlaybackOwner(currentPlaybackOwner())
+  ttsVisible.value = false
+  ttsLoading.value = false
+}
+
+const attachSearcher = async (reader: Reader) => {
+  await disposeSearcher()
+  const { createSearcher } = await import('@/services/search/createSearcher')
+  const created = createSearcher(reader, { fulltext: getSearchFulltextCompat() })
+  searcher.value = created ? markRaw(created) : null
+}
+
+const forceResearchIfOpen = async () => {
+  if (!searchOpen.value) {
+    return
+  }
+  await desktopSearchBar.value?.forceResearch()
+  await compactSearchBar.value?.forceResearch()
+}
+
+const isTtsActive = () =>
+  !!tts.value?.visible || !!ttsVisible.value || !!tts.value?.speaking || !!pendingTtsResume.value
+
+const captureTtsResume = (): ParkedTtsResume | null => {
+  const utterance = tts.value?.currentUtterance ?? tts.value?.getTexts()[0]
+  const url = utterance?.extra?.url || getVisibleDocUrl() || pendingTtsResume.value?.url || ''
+  if (!url) {
+    return pendingTtsResume.value
+  }
+  return {
+    url,
+    offset: utterance?.extra?.offset ?? pendingTtsResume.value?.offset ?? 0,
+    fromTranslation:
+      utterance?.isTranslationText === true ||
+      ttsInTranslation.value ||
+      pendingTtsResume.value?.fromTranslation === true,
+    wantTranslation: true,
+  }
+}
+
+const ensureFulltextTtsProvider = async () => {
+  const reader = props.reader
+  const instance = tts.value
+  if (!reader || !instance || !ownsActiveTts(instance, reader)) {
+    return
+  }
+  const provider = await loadTtsTextProvider(reader, {
+    getHighlightWord: () => instance.settings.highlightWord,
+    fulltext: getTtsFulltextCompat(),
+  })
+  if (!provider || provider === ttsTextProvider.value) {
+    return
+  }
+  if (ttsTextProvider.value && ttsTextProvider.value !== instance.textProvider) {
+    await ttsTextProvider.value.dispose()
+  }
+  await instance.changeTtsTextProvider(provider)
+  ttsTextProvider.value = markRaw(provider)
+  setTtsPlaybackOwner(currentPlaybackOwner())
+}
+
+const waitForTtsUtterances = async (location: SpeechLocation) => {
+  const provider = tts.value?.textProvider
+  if (!provider) {
+    return []
+  }
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const utterances = await provider.getTexts(location, {
+      isStart: true,
+    })
+    if (utterances.length > 0) {
+      return utterances
+    }
+    await new Promise<void>((resolve) => {
+      window.setTimeout(resolve, 80)
+    })
+  }
+  return []
+}
+
+const parkTtsForTranslation = async () => {
+  if (!isTtsActive()) {
+    return
+  }
+  const captured = captureTtsResume()
+  if (!captured) {
+    return
+  }
+  pendingTtsResume.value = captured
+  suppressTtsRestart.value = true
+  ttsInTranslation.value = resolveTtsListenLayer({
+    fulltextEnabled: true,
+    displayMode: fulltextDisplayMode.value,
+    preferTranslation: true,
+  })
+  persistTtsProgress()
+  if (tts.value?.speaking && !tts.value.paused) {
+    await tts.value.pause()
+  }
+  await tts.value?.clearQueueKeepingVisible()
+}
+
+const resumeParkedTts = async (docUrl?: string) => {
+  const pending = pendingTtsResume.value
+  if (!pending) {
+    return
+  }
+  const visibleUrl = getVisibleDocUrl()
+  if (docUrl && pending.url !== docUrl && docUrl !== visibleUrl) {
+    return
+  }
+  ttsInTranslation.value = resolveTtsListenLayer({
+    fulltextEnabled: fulltextEnabled.value,
+    displayMode: fulltextDisplayMode.value,
+    preferTranslation: pending.wantTranslation,
+  })
+  await ensureFulltextTtsProvider()
+  const offset = await mapTtsResumeOffset(
+    pending.url,
+    pending.offset,
+    pending.fromTranslation,
+    ttsInTranslation.value,
+  )
+  const location = new SpeechLocation(pending.url, offset)
+  const utterances = await waitForTtsUtterances(location)
+  if (utterances.length === 0) {
+    return
+  }
+  pendingTtsResume.value = null
+  suppressTtsRestart.value = false
+  persistTtsProgress()
+  await startTts(location)
+}
+
+const restartTtsIfPlaying = async () => {
+  if (suppressTtsRestart.value) {
+    return
+  }
+  if (!isTtsActive()) {
+    return
+  }
+  const utterance = tts.value?.currentUtterance
+  const url = utterance?.extra?.url || getVisibleDocUrl()
+  const fromTranslation = utterance?.isTranslationText === true || ttsInTranslation.value
+  ttsInTranslation.value = resolveTtsListenLayer({
+    fulltextEnabled: fulltextEnabled.value,
+    displayMode: fulltextDisplayMode.value,
+    preferTranslation: ttsInTranslation.value,
+  })
+  const toTranslation = ttsInTranslation.value
+  let offset = utterance?.extra?.offset ?? 0
+  if (url) {
+    offset = await mapTtsResumeOffset(url, offset, fromTranslation, toTranslation)
+  }
+  persistTtsProgress()
+  await tts.value?.cancel()
+  await startTts(url ? new SpeechLocation(url, offset) : undefined)
+}
+
+const getVisibleDocUrl = () => {
+  const reader = props.reader
+  if (!reader) {
+    return ''
+  }
+  return formatChrome.value?.readVisibleDocUrl(reader) ?? ''
+}
+
+const showLaterTranslateHint = computed(() => fulltextEnabled.value && fulltextBusy.value)
+
+const laterHintText = computed(() => {
+  const progress = chapterTranslateProgress.value
+  if (progress && progress.total > 0) {
+    const percent = Math.round((progress.translated / progress.total) * 100)
+    return t('reader.fulltextTranslateChapterProgress', '{percent}%', { percent })
+  }
+  return t('reader.fulltextTranslatingChapter', 'Translating this chapter…')
+})
+
+const hideAiSwitchedHint = () => {
+  showAiSwitchedHint.value = false
+  if (aiSwitchedTimer != null) {
+    clearTimeout(aiSwitchedTimer)
+    aiSwitchedTimer = undefined
+  }
+}
+
+const showSwitchedToAi = () => {
+  hideAiSwitchedHint()
+  showAiSwitchedHint.value = true
+  aiSwitchedTimer = setTimeout(() => {
+    showAiSwitchedHint.value = false
+    aiSwitchedTimer = undefined
+  }, 4000)
+}
+
+const { insets } = useSafeArea()
+
+const laterHintBottomPx = computed(() => 12 + insets.bottom)
+
+const resumeTtsAfterChapter = async (url: string) => {
+  await resumeParkedTts(url)
+}
+
+const onFulltextTranslateStart = () => {
+  void parkTtsForTranslation()
+}
+
+const openTtsSettings = () => {
+  if (!chrome.isCompact.value || !tts.value) {
+    return
+  }
+  closeExclusiveCompactPanels()
+  closeFloatMenus()
+  showTtsSettings.value = true
+}
+
+const closeTtsSettings = () => {
+  showTtsSettings.value = false
+}
+
+const openFulltextSettings = () => {
+  if (chrome.isCompact.value) {
+    closeExclusiveCompactPanels()
+    closeFloatMenus()
+  } else {
+    chrome.showSettings.value = false
+    fulltextSettingsRequest.value += 1
+  }
+  showFulltextSettings.value = true
+}
+
+const closeFulltextSettings = () => {
+  showFulltextSettings.value = false
+}
+
+const syncSearchAndTtsAfterTranslationChange = async () => {
+  await forceResearchIfOpen()
+  await restartTtsIfPlaying()
+}
+
+const onTtsInTranslationChange = async (value: boolean) => {
+  ttsInTranslation.value = value
+  await restartTtsIfPlaying()
+}
+
+const createFulltextController = async (reader: Reader) => {
+  const [
+    { FulltextTranslateController },
+    { createFulltextPrefsHostDeps },
+  ] = await Promise.all([
+    import('@/fulltext-translate/FulltextTranslateController'),
+    import('@/fulltext-translate/createFulltextPrefsHostDeps'),
+  ])
+  const controller = new FulltextTranslateController(reader, {
+    prefsDeps: createFulltextPrefsHostDeps(),
+    getText: t,
+    onBusyChange: (isBusy) => {
+      fulltextBusy.value = isBusy
+      if (isBusy) {
+        hideAiSwitchedHint()
+      } else {
+        chapterTranslateProgress.value = null
+      }
+      if (!isBusy && pendingTtsResume.value) {
+        void resumeParkedTts()
+      }
+    },
+    onChapterProgress: (progress) => {
+      chapterTranslateProgress.value = progress
+    },
+    onSwitchedToAi: () => {
+      showSwitchedToAi()
+    },
+    onPrefsChange: (prefs) => {
+      const modeChanged = fulltextDisplayMode.value !== prefs.translationDisplayMode
+      const turningOn = prefs.enabled && !fulltextEnabled.value
+      fulltextDisplayMode.value = prefs.translationDisplayMode
+      if (modeChanged && prefs.translationDisplayMode === 'only-translation') {
+        ttsInTranslation.value = true
+      }
+      if (
+        shouldParkTtsWhenFulltextChanges({
+          ttsActive: isTtsActive(),
+          turningOn,
+          translating: fulltextBusy.value || turningOn,
+        })
+      ) {
+        void parkTtsForTranslation()
+        void forceResearchIfOpen()
+        return
+      }
+      if (modeChanged && (searcher.value || ttsVisible.value || tts.value?.visible)) {
+        void syncSearchAndTtsAfterTranslationChange()
+      }
+    },
+    onEnabledChange: (enabled) => {
+      const wasEnabled = fulltextEnabled.value
+      fulltextEnabled.value = enabled
+      if (wasEnabled === enabled) {
+        return
+      }
+      if (enabled) {
+        void parkTtsForTranslation()
+        void forceResearchIfOpen()
+        return
+      }
+      hideAiSwitchedHint()
+      chapterTranslateProgress.value = null
+      ttsInTranslation.value = false
+      void syncSearchAndTtsAfterTranslationChange()
+    },
+    onTranslateStart: onFulltextTranslateStart,
+    onDocTranslated: (docUrl) => {
+      void resumeTtsAfterChapter(docUrl)
+    },
+  })
+  fulltextController.value = markRaw(controller)
+  fulltextReader = reader
+  return controller
+}
+
+const ensureFulltextController = async (reader: Reader) => {
+  if (!canCreateTextTranslator(reader)) {
+    await disposeFulltext()
+    return null
+  }
+  if (fulltextController.value && fulltextReader === reader) {
+    return fulltextController.value
+  }
+  await disposeFulltext()
+  return await createFulltextController(reader)
+}
+
+const prepareFulltextForLoad = async (reader: Reader) => {
+  const controller = await ensureFulltextController(reader)
+  await controller?.prepareDocumentPreprocess()
+}
+
+const attachFulltext = async (reader: Reader) => {
+  const controller = await ensureFulltextController(reader)
+  if (!controller) {
+    return
+  }
+  await controller.initialize()
+}
+
+const attachMarker = async (reader: Reader) => {
+  await disposeMarker()
+  const renderer = reader.getRenderer()
+  if (!renderer) {
+    return
+  }
+  const { storage, account } = getHostContext()
+  const { createMarker } = await import('@/mark/createMarker')
+  const created = await createMarker({ reader, storage: storage.mark, account })
+  if (!created) {
+    return
+  }
+  await created.initialize()
+  marker.value = markRaw(created)
+  setActiveMarker(created)
+}
+
+const attachTranslateMarker = async (reader: Reader) => {
+  await disposeTranslateMarker()
+  const renderer = reader.getRenderer()
+  if (!renderer) {
+    return
+  }
+  const { storage, account } = getHostContext()
+  const { createTranslateMarker } = await import('@/mediaTypes/translate/createTranslateMarker')
+  const created = createTranslateMarker(reader, storage.translate, account)
+  if (!created) {
+    return
+  }
+  await created.initialize()
+  translateMarker.value = markRaw(created)
+}
+
+let progressRequest = 0
+
+const refreshProgress = async (reader: Reader) => {
+  const request = ++progressRequest
+  const isCurrent = () =>
+    request === progressRequest && !reader.disposed && !!reader.context && !!reader.getRenderer()
+  try {
+    if (!reader.getRenderer() || !isCurrent()) {
+      return
+    }
+    const snapshot = await (formatChrome.value?.readProgress(reader, t) ?? Promise.resolve(emptyProgress()))
+    if (!isCurrent()) {
+      return
+    }
+    chrome.pagesText.value = snapshot.pagesText
+    chrome.pageCountText.value = snapshot.pageCountText
+    chrome.progressText.value = snapshot.progressText
+    chrome.chapterTitle.value = snapshot.chapterTitle
+    chrome.chapterTranslatedTitle.value = snapshot.chapterTranslatedTitle
+    scrubPercent.value = snapshot.scrubPercent
+    scrubChapterLabel.value = snapshot.scrubChapterLabel
+    await refreshBookmark(reader)
+  } catch {
+    // The reader or renderer was torn down while progress was resolving.
+  }
+}
+
+type TocNavigator = {
+  gotoNavPoint: (navPoint: NavPoint) => Promise<void>
+  gotoNextNavPointOrFile: () => Promise<void>
+  gotoPreviousNavPointOrFile: () => Promise<void>
+}
+
+const readTocNavigator = (reader: Reader): TocNavigator | undefined => {
+  const renderer = reader.getRenderer() as { navPointNavigator?: TocNavigator } | undefined
+  return renderer?.navPointNavigator
+}
+
+const seekProgress = async (percent: number) => {
+  const reader = props.reader
+  if (!reader) {
+    return
+  }
+  await reader.gotoPercentage(percent / 100)
+  await refreshProgress(reader)
+}
+
+const gotoChapter = async (direction: 'previous' | 'next') => {
+  const reader = props.reader
+  const navigator = reader ? readTocNavigator(reader) : undefined
+  if (!reader || !navigator) {
+    return
+  }
+  if (direction === 'previous') {
+    await navigator.gotoPreviousNavPointOrFile()
+  }
+  else {
+    await navigator.gotoNextNavPointOrFile()
+  }
+  await refreshProgress(reader)
+}
+
+const onTocGoto = async (navPoint: NavPoint) => {
+  const navigator = props.reader ? readTocNavigator(props.reader) : undefined
+  if (!navigator) {
+    return
+  }
+  await navigator.gotoNavPoint(navPoint)
+}
+
+const refreshBookmark = async (reader: Reader) => {
+  const current = getMarker()
+  if (!current) {
+    chrome.isBookmarked.value = false
+    return
+  }
+  void reader
+  chrome.isBookmarked.value = await current.isBookmarked()
+}
+
+const bindReader = (reader: Reader) => {
+  unbindClick?.()
+  unbindInput?.()
+  unbindReader?.()
+  if (!reader.events) {
+    return
+  }
+  const onProgress = () => {
+    void refreshProgress(reader)
+  }
+  const onPageChange = (options?: PageChangeOptions) => {
+    void refreshProgress(reader)
+    if (
+      options?.extra?.trigger === 'user' &&
+      !chrome.showProgress.value &&
+      !chrome.showSettings.value &&
+      !chrome.showFormat.value &&
+      !chrome.showZoom.value
+    ) {
+      closeFloatMenus()
+    }
+  }
+  const onRenderered = () => {
+    void attachAndBind(reader)
+  }
+  const onTocTranslateChange = () => {
+    void refreshProgress(reader)
+  }
+  const previousOnRenderer = reader.onRenderer
+  reader.onRenderer = async (renderer) => {
+    await previousOnRenderer?.(renderer)
+    await prepareFulltextForLoad(reader)
+  }
+  reader.events.on(EventNames.ProgressChange, onProgress)
+  reader.events.on(EventNames.PageChange, onPageChange)
+  reader.events.on(EventNames.RendererLoad, onRenderered)
+  reader.events.on(EventNames.ReaderCleared, onReaderReset)
+  reader.events.on(EventNames.ReaderDisposed, onReaderReset)
+  reader.events.on(FULLTEXT_TOC_TRANSLATE_CHANGE, onTocTranslateChange)
+  const onAskAiImage = (...args: unknown[]) => {
+    const draft = args[0] as AiDraft | undefined
+    openAi(draft)
+  }
+  reader.events.on(ASK_AI_IMAGE_EVENT, onAskAiImage)
+  unbindReader = () => {
+    if (reader.onRenderer) {
+      reader.onRenderer = previousOnRenderer
+    }
+    reader.events.off(EventNames.ProgressChange, onProgress)
+    reader.events.off(EventNames.PageChange, onPageChange)
+    reader.events.off(EventNames.RendererLoad, onRenderered)
+    reader.events.off(EventNames.ReaderCleared, onReaderReset)
+    reader.events.off(EventNames.ReaderDisposed, onReaderReset)
+    reader.events.off(FULLTEXT_TOC_TRANSLATE_CHANGE, onTocTranslateChange)
+    reader.events.off(ASK_AI_IMAGE_EVENT, onAskAiImage)
+  }
+}
+
+const onReaderReset = async () => {
+  await disposeMarker()
+  await disposeTranslateMarker()
+  await disposeSearcher()
+  await disposeTtsProvider()
+  await disposeFulltext()
+}
+
+const attachAndBind = async (reader: Reader) => {
+  unbindClick?.()
+  unbindInput?.()
+  closeFloatMenus()
+  const host = hostEl.value
+  if (host) {
+    unbindClick = bindReaderClick({
+      reader,
+      getMarker,
+      chrome,
+      hostEl: host,
+      format: formatChrome.value?.createClickFormat(reader),
+    })
+  }
+  unbindInput = formatChrome.value?.bindInput(reader)
+  await attachMarker(reader)
+  await attachTranslateMarker(reader)
+  await attachFulltext(reader)
+  await attachSearcher(reader)
+  try {
+    await attachTts(reader)
+  } catch {
+    tts.value = null
+    ttsTextProvider.value = null
+  }
+  flipButtons.refreshEnabled()
+  await refreshProgress(reader)
+  syncTabSimpleId(reader)
+}
+
+const closeExclusiveCompactPanels = (keep?: 'toc' | 'marks' | 'settings' | 'format' | 'progress' | 'zoom') => {
+  if (keep !== 'toc') {
+    chrome.showToc.value = false
+  }
+  if (keep !== 'marks') {
+    chrome.showMarks.value = false
+  }
+  if (keep !== 'settings') {
+    chrome.showSettings.value = false
+  }
+  if (keep !== 'format') {
+    chrome.showFormat.value = false
+  }
+  if (keep !== 'progress') {
+    chrome.showProgress.value = false
+  }
+  if (keep !== 'zoom') {
+    chrome.showZoom.value = false
+  }
+  showFulltextSettings.value = false
+  showTtsSettings.value = false
+}
+
+const toggleToc = () => {
+  const nextOpen = !chrome.showToc.value
+  if (nextOpen) {
+    if (chrome.isCompact.value) {
+      closeExclusiveCompactPanels('toc')
+    } else {
+      chrome.showSettings.value = false
+      closeFloatMenus()
+    }
+  }
+  chrome.showToc.value = nextOpen
+}
+
+const toggleMarks = () => {
+  const nextOpen = !chrome.showMarks.value
+  if (nextOpen) {
+    if (chrome.isCompact.value) {
+      closeExclusiveCompactPanels('marks')
+    } else {
+      chrome.showSettings.value = false
+      closeFloatMenus()
+    }
+  }
+  chrome.showMarks.value = nextOpen
+}
+
+const toggleProgress = () => {
+  const nextOpen = !chrome.showProgress.value
+  if (nextOpen) {
+    closeExclusiveCompactPanels('progress')
+  }
+  chrome.showProgress.value = nextOpen
+}
+
+const toggleZoom = () => {
+  const nextOpen = !chrome.showZoom.value
+  if (nextOpen) {
+    closeExclusiveCompactPanels('zoom')
+  }
+  chrome.showZoom.value = nextOpen
+}
+
+const closeToc = () => {
+  chrome.showToc.value = false
+}
+
+const closeMarks = () => {
+  chrome.showMarks.value = false
+}
+
+const closeFloatingMarks = () => {
+  if (chrome.isCompact.value || fixedRightContainer.value || !chrome.showMarks.value) {
+    return
+  }
+  chrome.showMarks.value = false
+}
+
+const toggleLeftFixed = () => {
+  void settings.patchReader({ fixedLeftContainer: !fixedLeftContainer.value })
+}
+
+const toggleRightFixed = () => {
+  void settings.patchReader({ fixedRightContainer: !fixedRightContainer.value })
+}
+
+const onShowBottomBarChange = (value: boolean) => {
+  void settings.patchReader({ showBottomBar: value })
+}
+
+const isUnfixedDesktopPanelOpen = () =>
+  !chrome.isCompact.value &&
+  ((chrome.showToc.value && !fixedLeftContainer.value) ||
+    (chrome.showMarks.value && !fixedRightContainer.value))
+
+const closeUnfixedDesktopPanels = () => {
+  if (!fixedLeftContainer.value) {
+    closeToc()
+  }
+  if (!fixedRightContainer.value) {
+    closeMarks()
+  }
+}
+
+bindReaderDismissMask(isUnfixedDesktopPanelOpen, closeUnfixedDesktopPanels)
+
+useDismissOnOutside({
+  isOpen: isUnfixedDesktopPanelOpen,
+  getRoots: () => {
+    const readerRoot =
+      hostEl.value?.closest<HTMLElement>('[data-reader-theme]') ?? hostEl.value
+    return [
+      leftPanelEl.value,
+      rightPanelEl.value,
+      ...Array.from(
+        readerRoot?.querySelectorAll<HTMLElement>(
+          '[data-id="toggle-toc"], [data-id="toggle-marks"], [data-reader-overlay]',
+        ) ?? [],
+      ),
+    ]
+  },
+  onDismiss: closeUnfixedDesktopPanels,
+})
+
+const openTranslateList = () => {
+  if (chrome.isCompact.value) {
+    closeExclusiveCompactPanels('marks')
+  } else {
+    chrome.showSettings.value = false
+    closeFloatMenus()
+    chrome.showToc.value = false
+  }
+  marksTab.value = 'translates'
+  marksTabRevision.value += 1
+  chrome.showMarks.value = true
+}
+
+const openNotesOverlay = (mark: Mark, mode: 'list' | 'edit' = 'list') => {
+  notesOverlayMarkId.value = mark.markId
+  notesOverlayMode.value = mode
+  closeFloatingMarks()
+}
+
+const openNotesFromSelection = (markId: string) => {
+  notesOverlayMarkId.value = markId
+  notesOverlayMode.value = 'edit'
+  closeFloatingMarks()
+}
+
+const closeNotesOverlay = () => {
+  notesOverlayMarkId.value = ''
+}
+
+const openAi = (draft?: AiDraft) => {
+  if (chrome.isCompact.value) {
+    closeExclusiveCompactPanels()
+    closeFloatMenus()
+  }
+  workspace.openAi(draft)
+}
+
+const toggleAi = () => {
+  if (workspace.showAi) {
+    workspace.closeAi()
+    return
+  }
+  openAi()
+}
+
+const openModelSettings = () => {
+  workspace.openAiModelSettings()
+}
+
+const openLanguageSettings = () => {
+  workspace.openAiLanguageSettings()
+}
+
+const openExplainAccessChoice = () => {
+  workspace.openAiAccessChoice()
+}
+
+const openExplainQuotaChoice = () => {
+  workspace.openAiAccessChoice({ mode: 'quota' })
+}
+
+const syncTabSimpleId = (reader: Reader | null) => {
+  if (!props.tabId || !reader) {
+    return
+  }
+  const simpleId = getReaderRelatedId(reader)
+  if (!simpleId) {
+    return
+  }
+  const tab = workspace.tabs[props.tabId]
+  const title = resolveOpenedTabTitle({
+    metadataTitle: reader.context?.metadata?.title,
+    tabTitle: tab?.title,
+    fileName: reader.context?.metadata?.fileName,
+  })
+  workspace.updateTab(props.tabId, {
+    ...(title && title !== tab?.title ? { title } : {}),
+    payload: { ...tab?.payload, simpleId },
+  })
+}
+
+const onTocNavigate = () => {
+  if (chrome.isCompact.value) {
+    closeFloatMenus()
+  }
+}
+
+const onMarksNavigate = () => {
+  if (chrome.isCompact.value) {
+    closeFloatMenus()
+  }
+}
+
+const toggleSettings = () => {
+  const nextOpen = !chrome.showSettings.value
+  if (nextOpen && chrome.isCompact.value) {
+    closeExclusiveCompactPanels('settings')
+  }
+  chrome.showSettings.value = nextOpen
+}
+
+const formatAllSettings = ref(false)
+const formatSettingsNested = ref(false)
+
+const closeFormatAllSettings = () => {
+  formatAllSettings.value = false
+  formatSettingsNested.value = false
+}
+
+const openFormatAllSettings = () => {
+  formatSettingsNested.value = false
+  formatAllSettings.value = true
+}
+
+const toggleFormat = () => {
+  const nextOpen = !chrome.showFormat.value
+  if (nextOpen && chrome.isCompact.value) {
+    closeExclusiveCompactPanels('format')
+  }
+  chrome.showFormat.value = nextOpen
+}
+
+const toggleSearch = () => {
+  searchOpen.value = !searchOpen.value
+}
+
+useHistoryLayer(
+  () => chrome.isCompact.value && chrome.showFloatMenus.value,
+  closeFloatMenus,
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && chrome.showToc.value,
+  () => {
+    chrome.showToc.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && chrome.showMarks.value,
+  () => {
+    chrome.showMarks.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && chrome.showProgress.value,
+  () => {
+    chrome.showProgress.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && chrome.showZoom.value,
+  () => {
+    chrome.showZoom.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && showTtsSettings.value,
+  () => {
+    showTtsSettings.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && showFulltextSettings.value,
+  () => {
+    showFulltextSettings.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.showSettings.value,
+  () => {
+    chrome.showSettings.value = false
+  },
+)
+useHistoryLayer(
+  () => chrome.isCompact.value && chrome.showFormat.value,
+  () => {
+    closeFormatAllSettings()
+    chrome.showFormat.value = false
+  },
+)
+useHistoryLayer(formatAllSettings, closeFormatAllSettings)
+useHistoryLayer(
+  () => searchOpen.value,
+  () => {
+    searchOpen.value = false
+  },
+)
+useHistoryLayer(
+  () => Boolean(notesOverlayMarkId.value),
+  () => {
+    notesOverlayMarkId.value = ''
+  },
+)
+
+const toggleBookmark = async () => {
+  const reader = props.reader
+  const current = getMarker()
+  if (!reader || !current) {
+    return
+  }
+  const result = await current.toggleBookmark()
+  if (result === 'removed') {
+    chrome.isBookmarked.value = false
+    reader.notifier.success(t('reader.bookmarkRemoved', 'Bookmark removed'))
+    return
+  }
+  if (result === 'added') {
+    chrome.isBookmarked.value = true
+    reader.notifier.success(t('reader.bookmarkAdded', 'Added to bookmarks'))
+  }
+}
+
+const flip = async (direction: 'previous' | 'next') => {
+  const renderer = props.reader?.getRenderer() as {
+    pagingNavigator?: {
+      gotoPreviousPage: (options: { trigger: string; triggerType: string }) => Promise<void>
+      gotoNextPage: (options: { trigger: string; triggerType: string }) => Promise<void>
+    }
+  } | undefined
+  const navigator = renderer?.pagingNavigator
+  if (!navigator) {
+    return
+  }
+  if (direction === 'previous') {
+    await navigator.gotoPreviousPage({ trigger: 'user', triggerType: 'mouse' })
+    return
+  }
+  await navigator.gotoNextPage({ trigger: 'user', triggerType: 'mouse' })
+}
+
+watch(
+  () => chrome.isCompact.value,
+  (compact) => {
+    if (!compact) {
+      closeFloatMenus()
+      chrome.searchQuickNavigator.value = false
+      showFulltextSettings.value = false
+      showTtsSettings.value = false
+    }
+  },
+)
+
+watch(isReady, (ready) => {
+  if (!ready) {
+    closeFloatMenus()
+    chrome.showSettings.value = false
+    chrome.showFormat.value = false
+    searchOpen.value = false
+  }
+})
+
+watch(supportsReadingFormat, (supported) => {
+  if (!supported) {
+    chrome.showFormat.value = false
+  }
+})
+
+watch(formatChrome, (next) => {
+  const reader = props.reader
+  if (!reader || !next || !reader.getRenderer()) {
+    return
+  }
+  unbindClick?.()
+  unbindInput?.()
+  const host = hostEl.value
+  if (host) {
+    unbindClick = bindReaderClick({
+      reader,
+      getMarker,
+      chrome,
+      hostEl: host,
+      format: next.createClickFormat(reader),
+    })
+  }
+  unbindInput = next.bindInput(reader)
+  flipButtons.refreshEnabled()
+  void refreshProgress(reader)
+})
+
+watch(searchOpen, (open) => {
+  if (open) {
+    closeFloatMenus()
+    chrome.showSettings.value = false
+    return
+  }
+  chrome.searchQuickNavigator.value = false
+})
+
+watch(
+  () => props.reader,
+  async (reader) => {
+    unbindClick?.()
+    unbindInput?.()
+    unbindReader?.()
+    if (reader) {
+      bindReader(reader)
+    }
+    await disposeMarker()
+    await disposeTranslateMarker()
+    await disposeSearcher()
+    await disposeTtsProvider()
+    if (fulltextReader && fulltextReader !== reader) {
+      await disposeFulltext()
+    }
+    if (!reader) {
+      await disposeFulltext()
+      return
+    }
+    if (typeof reader.getRenderer === 'function' && reader.getRenderer()) {
+      await attachAndBind(reader)
+    }
+  },
+  { immediate: true },
+)
+
+let resizeObserver: ResizeObserver | undefined
+
+onMounted(() => {
+  chrome.measureHost()
+  if (hostEl.value && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => chrome.measureHost())
+    resizeObserver.observe(hostEl.value)
+  }
+  window.addEventListener('resize', chrome.measureHost)
+})
+
+watch(
+  () => chrome.chapterTitle.value,
+  () => hideAiSwitchedHint(),
+)
+
+onBeforeUnmount(async () => {
+  hideAiSwitchedHint()
+  cancelExtractProgress()
+  resizeObserver?.disconnect()
+  window.removeEventListener('resize', chrome.measureHost)
+  unbindClick?.()
+  unbindInput?.()
+  unbindReader?.()
+  await disposeMarker()
+  await disposeTranslateMarker()
+  await disposeSearcher()
+  const shouldResetTts = ownsActiveTts()
+  await disposeTtsProvider()
+  if (shouldResetTts) {
+    const { resetTts } = await import('@/services/tts/createTts')
+    await resetTts()
+  }
+})
+</script>
+
+<template>
+  <div
+    ref="hostEl"
+    class="relative flex h-full w-full flex-col overflow-hidden"
+    :class="[{ 'is-resizing': chrome.isResizing.value },{'bg-[var(--reader-background,var(--background))]': !props.isReady}]"
+    data-id="reader-chrome"
+  >
+    <div
+      v-if="isEmpty"
+      class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 border-b bg-background/95 pt-safe-t [-webkit-app-region:drag]"
+      :style="{
+        paddingInlineStart: 'calc(0.5rem + var(--safe-l))',
+        paddingInlineEnd: 'calc(0.5rem + var(--safe-r))',
+      }"
+      data-id="empty-tab-header"
+      @dblclick="onCaptionDoubleClick"
+    >
+      <div class="flex items-center gap-1 [-webkit-app-region:no-drag]">
+        <AppWindowCaptionInset :visible="isLeadingColumn" />
+        <Button
+          v-if="columnId"
+          size="icon-sm"
+          :variant="isSidebarOpen ? 'secondary' : 'ghost'"
+          type="button"
+          data-id="toggle-sidebar"
+          :title="isSidebarOpen ? t('tabs.hideSidebar', 'Hide sidebar') : t('tabs.showSidebar', 'Show sidebar')"
+          :aria-expanded="isSidebarOpen"
+          @click="toggleSidebar"
+        >
+          <SidebarToggleIcon :is-expanded="isSidebarOpen" />
+        </Button>
+      </div>
+      <div class="min-w-0 flex-1 truncate px-2 text-center text-sm text-foreground">
+        {{ t('tabs.newTabTitle', 'New tab') }}
+      </div>
+      <div class="flex h-full items-center [-webkit-app-region:no-drag]">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          type="button"
+          data-id="close-empty-tab"
+          :title="t('reader.close', 'Close')"
+          @click="emit('close')"
+        >
+          <X />
+        </Button>
+      </div>
+    </div>
+    <AdaptiveReaderMenu
+      v-if="!isEmpty && !chrome.isCompact.value"
+      :is-compact="false"
+      :visible="true"
+      :is-ready="isReady"
+      :title="chrome.chapterTitle.value"
+      :translated-title="chrome.chapterTranslatedTitle.value"
+      :is-bookmarked="chrome.isBookmarked.value"
+      :is-sidebar-open="isSidebarOpen"
+      :is-leading-column="isLeadingColumn"
+      :show-toc="chrome.showToc.value"
+      :show-marks="chrome.showMarks.value"
+      :show-ai="workspace.showAi"
+      :show-settings="chrome.showSettings.value"
+      :show-format="chrome.showFormat.value"
+      :show-progress="chrome.showProgress.value"
+      :show-zoom="chrome.showZoom.value"
+      :show-bottom-bar="showBottomBar"
+      :show-search="searchOpen"
+      :can-search="!!searcher"
+      :text-direction="chromeTextDir"
+      :supports-reading-format="supportsReadingFormat"
+      :supports-zoom="formatChrome?.supportsZoom"
+      :tts="tts"
+      :can-tts="!!ttsTextProvider"
+      :tts-active="ttsVisible"
+      :tts-loading="ttsLoading"
+      :can-fulltext="!!fulltextController?.canUse"
+      :fulltext-enabled="fulltextEnabled"
+      :fulltext-display-mode="fulltextDisplayMode"
+      :fulltext-busy="fulltextBusy"
+      :fulltext-controller="fulltextController"
+      :tts-in-translation="ttsInTranslation"
+      :fulltext-settings-request="fulltextSettingsRequest"
+      @sidebar="toggleSidebar"
+      @toc="toggleToc"
+      @marks="toggleMarks"
+      @ai="toggleAi"
+      @bookmark="toggleBookmark"
+      @settings="toggleSettings"
+      @format="toggleFormat"
+      @progress="toggleProgress"
+      @zoom="toggleZoom"
+      @find="toggleSearch"
+      @tts="() => startTts()"
+      @tts-close="closeTts"
+      @fulltext-settings="openFulltextSettings"
+      @close="emit('close')"
+      @update:show-bottom-bar="onShowBottomBarChange"
+      @update:tts-in-translation="onTtsInTranslationChange"
+    >
+      <template #search>
+        <SearchBar
+          v-if="reader && searcher"
+          ref="desktopSearchBar"
+          :reader="reader"
+          :searcher="searcher"
+          :open="searchOpen"
+          :is-compact="false"
+          :can-fulltext="!!fulltextController?.canUse"
+          :fulltext-enabled="fulltextEnabled"
+          :fulltext-display-mode="fulltextDisplayMode"
+          :search-in-translation="searchInTranslation"
+          :t="t"
+          @update:open="searchOpen = $event"
+          @update:quick-navigator="chrome.searchQuickNavigator.value = $event"
+          @update:search-in-translation="searchInTranslation = $event"
+        />
+      </template>
+      <template #tools>
+        <component
+          :is="formatChrome?.tools"
+          v-if="formatChrome?.tools"
+          :reader="reader"
+        />
+      </template>
+      <template #settings>
+        <ReaderSettingsPanel
+          :reader="reader"
+          :is-compact="false"
+          :format-panel="formatChrome?.settings"
+          :show-bottom-bar="showBottomBar"
+          @update:show-bottom-bar="onShowBottomBarChange"
+        />
+      </template>
+    </AdaptiveReaderMenu>
+    <div
+      ref="layoutRowEl"
+      class="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
+      :dir="bookTextDir"
+    >
+      <div
+        v-if="showDesktopToc && isLeftFixed"
+        ref="leftPanelEl"
+        class="flex h-full min-h-0 shrink-0 flex-col"
+        :style="dockedLeftStyle"
+      >
+        <TocPanel
+          :reader="reader"
+          :show-thumbnails="formatChrome?.showThumbnails"
+          :text-direction="bookTextDir"
+          :fixed="true"
+          :show-pin="showPinButtons"
+          :fulltext-enabled="fulltextEnabled"
+          :fulltext-display-mode="fulltextDisplayMode"
+          @goto="onTocGoto"
+          @navigate="onTocNavigate"
+          @close="closeToc"
+          @toggle-fixed="toggleLeftFixed"
+        >
+          <template #thumbnails="{ active }">
+            <component
+              :is="formatChrome?.thumbnails"
+              v-if="formatChrome?.thumbnails"
+              class="h-full min-h-0"
+              :reader="reader"
+              :active="active"
+              @navigate="onTocNavigate"
+            />
+          </template>
+        </TocPanel>
+      </div>
+      <PanelResizer
+        v-if="showDesktopToc && isLeftFixed"
+        @pointerdown="beginResize('start', $event)"
+      />
+
+      <div
+        ref="contentHostEl"
+        class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+      >
+        <TitleBar
+          v-if="!isEmpty && chrome.isCompact.value && !(searchOpen && !chrome.searchQuickNavigator.value)"
+          :dir="uiTextDir"
+          class="z-20 col-start-1 row-start-1 bg-background"
+          :class="isReady ? '' : 'invisible'"
+          :title="chrome.chapterTitle.value"
+          :translated-title="chrome.chapterTranslatedTitle.value"
+          :fulltext-enabled="fulltextEnabled"
+          :display-mode="fulltextDisplayMode"
+          :is-translating="fulltextBusy"
+        />
+        <div class="relative col-start-1 row-start-2 min-h-0 min-w-0 overflow-hidden">
+        <div
+          class="absolute inset-0 z-0 h-full w-full overflow-hidden"
+          :class="isEmpty ? 'invisible' : ''"
+        >
+          <slot />
+        </div>
+        <div
+          v-if="!isEmpty && showLaterTranslateHint"
+          class="pointer-events-none absolute left-1/2 z-20 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 whitespace-nowrap rounded-full border bg-background px-3 py-1 text-xs text-foreground shadow-md"
+          :style="{ bottom: `${laterHintBottomPx}px` }"
+          data-id="fulltext-later-hint"
+        >
+          {{ laterHintText }}
+        </div>
+        <div
+          v-if="!isEmpty && showAiSwitchedHint"
+          class="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border bg-background px-3 py-1 text-xs text-foreground shadow-md"
+          data-id="fulltext-ai-switched-hint"
+        >
+          {{ t('reader.fulltextSwitchedToAi', 'Switched to AI translation') }}
+        </div>
+        <SearchBar
+          v-if="reader && searcher && chrome.isCompact.value"
+          ref="compactSearchBar"
+          :reader="reader"
+          :searcher="searcher"
+          :open="searchOpen"
+          :is-compact="true"
+          :can-fulltext="!!fulltextController?.canUse"
+          :fulltext-enabled="fulltextEnabled"
+          :fulltext-display-mode="fulltextDisplayMode"
+          :search-in-translation="searchInTranslation"
+          :t="t"
+          @update:open="searchOpen = $event"
+          @update:quick-navigator="chrome.searchQuickNavigator.value = $event"
+          @update:search-in-translation="searchInTranslation = $event"
+        />
+        <EmptyTabView
+          v-if="isEmpty"
+          class="absolute inset-0 z-10"
+          @open-file="emit('openFile', $event)"
+          @open-from-shelf="workspace.showBookshelf()"
+        />
+        <TtsExtractLayer
+          v-if="ttsExtracting&&ttsExtracting.index<ttsExtracting.total-1"
+          :total="ttsExtracting.total"
+          :index="ttsExtracting.index"
+          :text="ttsExtracting.text"
+        />
+        <FlipPageButtons
+          v-if="!isEmpty"
+          :show-previous="flipButtons.showPrevious.value"
+          :show-next="flipButtons.showNext.value"
+          :can-previous="flipButtons.canPrevious.value"
+          :can-next="flipButtons.canNext.value"
+          :rtl="flipButtons.isRtl.value"
+          @previous="flip('previous')"
+          @next="flip('next')"
+        />
+        <component
+          :is="formatChrome?.overlay"
+          v-if="reader && hostEl && formatChrome?.overlay"
+          :reader="reader"
+          :host-el="hostEl"
+        />
+        <MarkToolbar
+          v-if="reader && marker && hostEl"
+          :reader="reader"
+          :get-marker="getMarker"
+          :get-translate-marker="getTranslateMarker"
+          :get-translation-hint="getTranslationHint"
+          :get-tts-text-scope="getTtsTextScope"
+          :host-el="hostEl"
+          @open-translates="openTranslateList"
+          @open-note="openNotesFromSelection"
+          @open-ai="openAi"
+          @open-model-settings="openModelSettings"
+          @open-language-settings="openLanguageSettings"
+          @speak-from-here="startTts"
+          @need-ai-access="openExplainAccessChoice"
+          @explain-quota-exhausted="openExplainQuotaChoice"
+        />
+        <button
+          v-if="readerDismissMaskActive"
+          type="button"
+          class="absolute inset-0 z-[22] cursor-default border-0 bg-transparent p-0 outline-none focus-visible:outline-none"
+          data-id="reader-dismiss-mask"
+          :aria-label="t('reader.close', 'Close')"
+          @pointerdown="onDismissMaskPointerDown"
+          @pointerup="onDismissMaskPointerUp"
+          @pointercancel="onDismissMaskPointerCancel"
+          @click="onDismissMaskClick"
+        />
+        </div>
+        <BottomBar
+          v-if="!isEmpty && showBottomBar && !chrome.searchQuickNavigator.value"
+          class="z-20 col-start-1 row-start-3 bg-background"
+          :class="isReady ? '' : 'invisible'"
+          :progress-text="chrome.progressText.value"
+          :pages-text="chrome.pagesText.value"
+          :page-count-text="chrome.pageCountText.value"
+        />
+        <BottomSheet
+          v-if="chrome.isCompact.value && chrome.showToc.value"
+          inline
+          fill
+          max-height="75%"
+          :bottom-offset="compactSheetBottomOffset"
+          overlay-class="z-40 pointer-events-none"
+          overlay-id="reader-toc-sheet"
+          backdrop-id="reader-toc-backdrop"
+          panel-id="reader-toc-panel"
+          panel-class="bg-card"
+          :backdrop-aria-label="t('reader.toc', 'Contents')"
+          @close="closeToc"
+        >
+          <TocPanel
+            class="min-h-0 flex-1"
+            :reader="reader"
+            :show-thumbnails="formatChrome?.showThumbnails"
+            :text-direction="bookTextDir"
+            :show-pin="false"
+            :fulltext-enabled="fulltextEnabled"
+            :fulltext-display-mode="fulltextDisplayMode"
+            @goto="onTocGoto"
+            @navigate="onTocNavigate"
+            @close="closeToc"
+          >
+            <template #thumbnails="{ active }">
+              <component
+                :is="formatChrome?.thumbnails"
+                v-if="formatChrome?.thumbnails"
+                class="h-full min-h-0"
+                :reader="reader"
+                :active="active"
+                @navigate="onTocNavigate"
+              />
+            </template>
+          </TocPanel>
+        </BottomSheet>
+        <BottomSheet
+          v-if="chrome.isCompact.value && chrome.showMarks.value"
+          inline
+          fill
+          max-height="75%"
+          :bottom-offset="compactSheetBottomOffset"
+          overlay-class="z-40 pointer-events-none"
+          overlay-id="reader-marks-sheet"
+          backdrop-id="reader-marks-backdrop"
+          panel-id="reader-marks-panel"
+          panel-class="bg-card"
+          :backdrop-aria-label="t('reader.marks', 'Marks')"
+          @close="closeMarks"
+        >
+          <MarksPanel
+            class="min-h-0 flex-1"
+            :reader="reader"
+            :marker="marker"
+            :translate-marker="translateMarker"
+            :tab="marksTab"
+            :tab-revision="marksTabRevision"
+            :show-pin="false"
+            @close="closeMarks"
+            @navigated="onMarksNavigate"
+            @open-notes="openNotesOverlay"
+            @update:tab="marksTab = $event"
+          />
+        </BottomSheet>
+        <BottomSheet
+          v-if="chrome.isCompact.value && chrome.showSettings.value"
+          inline
+          max-height="75%"
+          :bottom-offset="compactSheetBottomOffset"
+          overlay-class="z-40 pointer-events-none"
+          overlay-id="reader-settings-sheet"
+          backdrop-id="reader-settings-backdrop"
+          panel-id="reader-settings-panel"
+          panel-class="bg-card"
+          :backdrop-aria-label="t('reader.settings', 'Settings')"
+          @close="chrome.showSettings.value = false"
+        >
+          <ReaderSettingsPanel
+            :reader="reader"
+            :is-compact="true"
+            :format-panel="formatChrome?.settings"
+            :show-bottom-bar="showBottomBar"
+            @update:show-bottom-bar="onShowBottomBarChange"
+          />
+        </BottomSheet>
+        <BottomSheet
+          v-if="chrome.isCompact.value && chrome.showFormat.value"
+          inline
+          max-height="75%"
+          :bottom-offset="compactSheetBottomOffset"
+          overlay-class="z-40 pointer-events-none"
+          overlay-id="reader-format-sheet"
+          backdrop-id="reader-format-backdrop"
+          panel-id="reader-format-panel"
+          panel-class="bg-card"
+          :backdrop-aria-label="formatAllSettings ? t('reader.allSettings', 'All settings') : t('reader.readingFormat', 'Reading format')"
+          @close="chrome.showFormat.value = false"
+        >
+          <template
+            v-if="formatAllSettings && !formatSettingsNested"
+            #header
+          >
+            <div class="flex items-center gap-2 px-2 pb-1 pt-1">
+              <button
+                class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
+                type="button"
+                data-no-sheet-drag
+                :aria-label="t('reader.back', 'Back')"
+                @click="closeFormatAllSettings"
+              >
+                <ChevronLeft class="size-4 rtl:-scale-x-100" />
+              </button>
+              <div class="min-w-0 flex-1 truncate px-1 text-sm font-medium">
+                {{ t('reader.allSettings', 'All settings') }}
+              </div>
+            </div>
+          </template>
+          <ReaderSettingsPanel
+            v-if="formatAllSettings"
+            :reader="reader"
+            :is-compact="true"
+            :format-panel="formatChrome?.settings"
+            :show-bottom-bar="showBottomBar"
+            @update:show-bottom-bar="onShowBottomBarChange"
+            @update:nested="formatSettingsNested = $event"
+          />
+          <component
+            :is="formatChrome?.format"
+            v-else-if="formatChrome?.format"
+            :reader="reader"
+            @open-all-settings="openFormatAllSettings"
+          />
+        </BottomSheet>
+        <BottomSheet
+          v-if="chrome.isCompact.value && showTtsSettings && tts"
+          inline
+          fill
+          max-height="75%"
+          overlay-class="z-50"
+          overlay-id="reader-tts-sheet"
+          backdrop-id="reader-tts-backdrop"
+          panel-id="reader-tts-panel"
+          panel-class="bg-card"
+          :backdrop-aria-label="t('reader.close', 'Close')"
+          @close="closeTtsSettings"
+        >
+          <TtsSettingsPanel
+            class="min-h-0 flex-1"
+            :tts="tts"
+            :is-compact="true"
+            :can-fulltext="!!fulltextController?.canUse"
+            :fulltext-enabled="fulltextEnabled"
+            :fulltext-display-mode="fulltextDisplayMode"
+            :tts-in-translation="ttsInTranslation"
+            @close="closeTts"
+            @update:tts-in-translation="onTtsInTranslationChange"
+          />
+        </BottomSheet>
+        <BottomSheet
+          v-if="chrome.isCompact.value && showFulltextSettings && fulltextController"
+          inline
+          fill
+          max-height="75%"
+          overlay-class="z-50"
+          overlay-id="reader-fulltext-sheet"
+          backdrop-id="reader-fulltext-backdrop"
+          panel-id="reader-fulltext-panel"
+          panel-class="bg-card"
+          :backdrop-aria-label="t('reader.close', 'Close')"
+          @close="closeFulltextSettings"
+        >
+          <FulltextTranslateSettings
+            class="min-h-0 flex-1"
+            :controller="fulltextController"
+            :is-compact="true"
+            @confirmed="closeFulltextSettings"
+            @closed-translate="closeFulltextSettings"
+            @close="closeFulltextSettings"
+          />
+        </BottomSheet>
+        <div
+          v-if="showDesktopToc && !isLeftFixed"
+          ref="leftPanelEl"
+          :class="floatPanelClass"
+          :style="floatLeftStyle"
+        >
+          <div :class="floatPanelInnerClass">
+            <TocPanel
+              class="min-h-0 flex-1"
+              :reader="reader"
+              :show-thumbnails="formatChrome?.showThumbnails"
+              :text-direction="bookTextDir"
+              :fixed="false"
+              :show-pin="showPinButtons"
+              :fulltext-enabled="fulltextEnabled"
+              :fulltext-display-mode="fulltextDisplayMode"
+              @goto="onTocGoto"
+              @navigate="onTocNavigate"
+              @close="closeToc"
+              @toggle-fixed="toggleLeftFixed"
+            >
+              <template #thumbnails="{ active }">
+                <component
+                  :is="formatChrome?.thumbnails"
+                  v-if="formatChrome?.thumbnails"
+                  class="h-full min-h-0"
+                  :reader="reader"
+                  :active="active"
+                  @navigate="onTocNavigate"
+                />
+              </template>
+            </TocPanel>
+          </div>
+          <div
+            class="absolute inset-y-0 -end-0.5 z-40 flex w-1 cursor-col-resize justify-center touch-none my-4 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:-end-4"
+            @pointerdown="beginResize('start', $event)"
+          >
+            <PanelResizer class="pointer-events-none h-full" />
+          </div>
+        </div>
+        <div
+          v-if="showDesktopMarks && !isRightFixed"
+          ref="rightPanelEl"
+          :class="floatPanelClass"
+          :style="floatRightStyle"
+        >
+          <div :class="floatPanelInnerClass">
+            <MarksPanel
+              class="min-h-0 flex-1"
+              :reader="reader"
+              :marker="marker"
+              :translate-marker="translateMarker"
+              :tab="marksTab"
+              :tab-revision="marksTabRevision"
+              :fixed="false"
+              :show-pin="showPinButtons"
+              @close="closeMarks"
+              @navigated="onMarksNavigate"
+              @toggle-fixed="toggleRightFixed"
+              @open-notes="openNotesOverlay"
+              @update:tab="marksTab = $event"
+            />
+          </div>
+          <div
+            class="absolute inset-y-0 -start-1 z-40 flex w-2 cursor-col-resize justify-center touch-none my-4 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:-start-4"
+            @pointerdown="beginResize('end', $event)"
+          >
+            <PanelResizer class="pointer-events-none h-full" />
+          </div>
+        </div>
+        <AdaptiveReaderMenu
+          v-if="!isEmpty && chrome.isCompact.value"
+          :is-compact="true"
+          :visible="chrome.showFloatMenus.value"
+          :is-ready="isReady"
+          :title="chrome.chapterTitle.value"
+          :translated-title="chrome.chapterTranslatedTitle.value"
+          :is-bookmarked="chrome.isBookmarked.value"
+          :is-sidebar-open="isSidebarOpen"
+          :is-leading-column="isLeadingColumn"
+          :show-toc="chrome.showToc.value"
+          :show-marks="chrome.showMarks.value"
+          :show-ai="workspace.showAi"
+          :show-settings="chrome.showSettings.value"
+          :show-format="chrome.showFormat.value"
+          :show-progress="chrome.showProgress.value"
+          :show-zoom="chrome.showZoom.value"
+          :show-bottom-bar="showBottomBar"
+          :show-search="searchOpen"
+          :can-search="!!searcher"
+          :text-direction="chromeTextDir"
+          :supports-reading-format="supportsReadingFormat"
+          :supports-zoom="formatChrome?.supportsZoom"
+          :tts="tts"
+          :can-tts="!!ttsTextProvider"
+          :tts-active="ttsVisible"
+          :tts-loading="ttsLoading"
+          :can-fulltext="!!fulltextController?.canUse"
+          :fulltext-enabled="fulltextEnabled"
+          :fulltext-display-mode="fulltextDisplayMode"
+          :fulltext-busy="fulltextBusy"
+          :fulltext-controller="fulltextController"
+          :tts-in-translation="ttsInTranslation"
+          :fulltext-settings-request="fulltextSettingsRequest"
+          @sidebar="toggleSidebar"
+          @toc="toggleToc"
+          @marks="toggleMarks"
+          @ai="toggleAi"
+          @bookmark="toggleBookmark"
+          @settings="toggleSettings"
+          @format="toggleFormat"
+          @progress="toggleProgress"
+          @zoom="toggleZoom"
+          @find="toggleSearch"
+          @tts="() => startTts()"
+          @tts-close="closeTts"
+          @tts-settings="openTtsSettings"
+          @fulltext-settings="openFulltextSettings"
+          @close="emit('close')"
+          @update:show-bottom-bar="onShowBottomBarChange"
+          @update:tts-in-translation="onTtsInTranslationChange"
+        >
+          <template #tools>
+            <component
+              :is="formatChrome?.tools"
+              v-if="formatChrome?.tools"
+              :reader="reader"
+            />
+          </template>
+          <template #progress>
+            <ProgressScrubber
+              :percent="scrubPercent"
+              :chapter-label="scrubChapterLabel"
+              :text-direction="chromeTextDir"
+              :dense="formatChrome?.supportsZoom === true"
+              @seek="seekProgress"
+              @chapter="gotoChapter"
+            >
+              <template
+                v-if="formatChrome?.progressExtra"
+                #extra
+              >
+                <component
+                  :is="formatChrome.progressExtra"
+                  :reader="reader"
+                />
+              </template>
+            </ProgressScrubber>
+          </template>
+          <template
+            v-if="formatChrome?.zoom"
+            #zoom
+          >
+            <component
+              :is="formatChrome.zoom"
+              :reader="reader"
+            />
+          </template>
+        </AdaptiveReaderMenu>
+        <Transition name="pop-overlay">
+        <div
+          v-if="notesOverlayMarkId"
+          class="absolute inset-0 z-50 flex items-center justify-center"
+          :dir="bookTextDir"
+          @click.self="closeNotesOverlay"
+        >
+          <div
+            class="pop-backdrop absolute inset-0 bg-black/20"
+            @click="closeNotesOverlay"
+          />
+          <div class="pop-scale pop-origin-center relative w-[min(500px,90%)]">
+            <MarkNotesPanel
+              :key="`${shownNotesMarkId}:${shownNotesMode}`"
+              :mark-id="shownNotesMarkId"
+              :get-marker="getMarker"
+              :show-list-back="false"
+              :start-mode="shownNotesMode"
+            />
+          </div>
+        </div>
+        </Transition>
+      </div>
+
+      <PanelResizer
+        v-if="showDesktopMarks && isRightFixed"
+        @pointerdown="beginResize('end', $event)"
+      />
+      <div
+        v-if="showDesktopMarks && isRightFixed"
+        ref="rightPanelEl"
+        class="flex h-full min-h-0 shrink-0 flex-col"
+        :style="dockedRightStyle"
+      >
+        <MarksPanel
+          :reader="reader"
+          :marker="marker"
+          :translate-marker="translateMarker"
+          :tab="marksTab"
+          :tab-revision="marksTabRevision"
+          :fixed="true"
+          :show-pin="showPinButtons"
+          @close="closeMarks"
+          @navigated="onMarksNavigate"
+          @toggle-fixed="toggleRightFixed"
+          @open-notes="openNotesOverlay"
+          @update:tab="marksTab = $event"
+        />
+      </div>
+    </div>
+  </div>
+</template>

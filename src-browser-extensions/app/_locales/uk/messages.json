@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI Рідер"
+  },
+  "extensionDescription": {
+    "message": "Дочитуйте те, що вже почали. Складне місце — не привід зупинятись."
+  },
+  "scoreForPlugin": {
+    "message": "Оцініть розширення"
+  },
+  "tryOnlineVersion": {
+    "message": "Спробуйте онлайн-версію"
+  }
+}

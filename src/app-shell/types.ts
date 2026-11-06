@@ -1,0 +1,20 @@
+export type UserCenterSection =
+  | 'account'
+  | 'accountSettings'
+  | 'promotion'
+  | 'promotionOrders'
+  | 'promotionRules'
+  | 'promotionSettlement'
+  | 'orders'
+  | 'plans'
+  | 'checkout'
+  | 'syncSettings'
+  | 'aiUsage'
+  | 'feedback'
+  | 'legal'
+  | 'changelog'
+  | 'help'
+
+export type PlansAnchor = 'tokens'
+
+export type AppMoreDialog = 'about' | 'clearCache' | 'appReview'

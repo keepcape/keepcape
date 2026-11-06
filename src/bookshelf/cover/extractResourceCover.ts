@@ -1,0 +1,220 @@
+import { OpenOptions, type IFileParser, type Reader } from '@foxycape/core/kernal'
+import { ReaderHub } from '@foxycape/core/ReaderHub'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { createOpenOptions } from '@/reader/openSource'
+import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
+import { bibliographicFromMetadata, needsMetadataExtract } from '../bibliographicMetadata'
+import { ensureFilePermission, isFileSystemFileHandle } from '../fileHandle'
+import { resolveBookshelfSource } from '../openBookshelfResource'
+import { hasOfficialCloudFile } from '../syncStatus'
+import type { Resource, ResourceCover } from '../types'
+import { blobToDataUrl } from './blobToDataUrl'
+import { applyCoverExtractError, COVER_IMAGE_SIZE, needsCoverExtract } from './coverStatus'
+
+export { COVER_IMAGE_SIZE } from './coverStatus'
+
+export type CoverExtractResult = {
+  resource: Resource
+  cover?: ResourceCover
+}
+
+type FileParserSession = {
+  fileParser: IFileParser
+  simpleId?: string
+  release?: () => Promise<void>
+}
+
+const findOpenReader = (simpleId: string | undefined): Reader | undefined => {
+  const id = simpleId?.trim()
+  if (!id) {
+    return undefined
+  }
+  return ReaderHub.readers.find((reader) => reader.context?.id === id)
+}
+
+const resolveOpenParser = (resource: Resource): FileParserSession | undefined => {
+  const reader = findOpenReader(resource.simpleId)
+  const fileParser = reader?.getFileParser?.()
+  if (!fileParser) {
+    return undefined
+  }
+  return {
+    fileParser,
+    simpleId: reader?.context?.id || resource.simpleId,
+  }
+}
+
+const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSession> => {
+  const source = await resolveBookshelfSource(resource)
+  if (source == null && !hasOfficialCloudFile(resource)) {
+    throw new Error('Missing file handle')
+  }
+  if (isFileSystemFileHandle(source)) {
+    const allowed = await ensureFilePermission(source)
+    if (!allowed) {
+      throw new Error('Unable to access the file')
+    }
+  }
+  const loader = await createHeadlessFileLoader()
+  try {
+    const openOptions = Object.assign(
+      new OpenOptions(),
+      createOpenOptions(source, {
+        extension: resource.extension,
+        fileName: resource.fileName,
+        ...resource.simpleId ? { id: resource.simpleId } : {},
+      }),
+    )
+    await loader.load(source, openOptions)
+  } catch (error) {
+    await loader.dispose()
+    throw error
+  }
+  const fileParser = loader.getFileParser()
+  if (!fileParser) {
+    await loader.dispose()
+    throw new Error('Not found file')
+  }
+  return {
+    fileParser,
+    simpleId: loader.context?.id || resource.simpleId,
+    release: () => loader.dispose(),
+  }
+}
+
+const toCoverDataUrl = async (blob: Blob) => {
+  const host = getHostContext()
+  try {
+    const resized = await host.globalWorker.resizeImage(blob, COVER_IMAGE_SIZE, COVER_IMAGE_SIZE, {
+      quality: 0.9,
+      mimetype: 'image/jpeg',
+      meetMinSide: true,
+    })
+    if (resized?.size) {
+      return blobToDataUrl(resized)
+    }
+  } catch {
+    // keep the original blob when resize is unavailable
+  }
+  return blobToDataUrl(blob)
+}
+
+const persistCoverStatus = async (resource: Resource, patch: Partial<Resource>) => {
+  const next = { ...resource, ...patch }
+  if (!hasHostContext() || next.id == null) {
+    return next
+  }
+  const { storage, account } = getHostContext()
+  const ownerId = await account.getOwnerId()
+  await storage.resource.update(ownerId, next)
+  return next
+}
+
+const readBibliographicPatch = async (fileParser: IFileParser) => {
+  try {
+    const metadata = await fileParser.getMetadata()
+    return bibliographicFromMetadata(metadata)
+  } catch {
+    return bibliographicFromMetadata(null)
+  }
+}
+
+export const extractResourceCover = async (
+  resource: Resource,
+  options?: { preferOpenReader?: boolean },
+): Promise<CoverExtractResult> => {
+  const simpleId = resource.simpleId?.trim()
+  if (!simpleId) {
+    return { resource }
+  }
+  const shouldExtractCover = needsCoverExtract(resource)
+  const shouldExtractMetadata = needsMetadataExtract(resource)
+  if (!shouldExtractCover && !shouldExtractMetadata) {
+    return { resource }
+  }
+  const preferOpenReader = options?.preferOpenReader !== false
+  let session: FileParserSession | undefined
+  let bibliographic: Partial<Resource> = {}
+  try {
+    session = preferOpenReader ? resolveOpenParser(resource) : undefined
+    session ??= await resolveHeadlessParser(resource)
+    const sessionSimpleId = session.simpleId?.trim() || simpleId
+    if (shouldExtractMetadata) {
+      bibliographic = await readBibliographicPatch(session.fileParser)
+    }
+    if (!shouldExtractCover) {
+      return {
+        resource: await persistCoverStatus(resource, bibliographic),
+      }
+    }
+    const blob = await session.fileParser.getCover(COVER_IMAGE_SIZE, COVER_IMAGE_SIZE)
+    if (!hasHostContext()) {
+      return {
+        resource: await persistCoverStatus(resource, {
+          coverStatus: 'done',
+          ...bibliographic,
+        }),
+      }
+    }
+    const { storage, account } = getHostContext()
+    const ownerId = await account.getOwnerId()
+    if (resource.id != null && !(await storage.resource.get(ownerId, resource.id))) {
+      return { resource }
+    }
+    const existing = await storage.cover.get(ownerId, sessionSimpleId)
+    let cover = existing
+    if (blob && blob.size > 0) {
+      const dataUrl = await toCoverDataUrl(blob)
+      cover = {
+        ownerId,
+        simpleId: sessionSimpleId,
+        cover: dataUrl,
+        customCover: existing?.customCover,
+      }
+      await storage.cover.put(ownerId, cover)
+    }
+    const next = await persistCoverStatus(resource, {
+      coverStatus: 'done',
+      ...bibliographic,
+    })
+    return { resource: next, cover }
+  } catch {
+    if (!shouldExtractCover) {
+      return {
+        resource: await persistCoverStatus(resource, {
+          author: resource.author ?? '',
+        }),
+      }
+    }
+    const next = await persistCoverStatus(resource, {
+      ...applyCoverExtractError(resource.coverErrorCount),
+      ...bibliographic,
+    })
+    return { resource: next }
+  } finally {
+    await session?.release?.()
+  }
+}
+
+export const persistOpenedResourceCover = async (reader: Reader | null | undefined) => {
+  if (!reader || !hasHostContext()) {
+    return
+  }
+  const simpleId = reader.context?.id?.trim()
+  if (!simpleId) {
+    return
+  }
+  const { storage, account } = getHostContext()
+  const ownerId = await account.getOwnerId()
+  const resource = await storage.resource.getBySimpleId(ownerId, simpleId)
+  if (!resource || (!needsCoverExtract(resource) && !needsMetadataExtract(resource))) {
+    return
+  }
+  const result = await extractResourceCover(resource, { preferOpenReader: true })
+  try {
+    const { useBookshelfStore } = await import('../useBookshelfStore')
+    useBookshelfStore().applyCoverExtractResult(result)
+  } catch {
+    // Pinia may be unavailable outside the UI
+  }
+}

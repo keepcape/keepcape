@@ -1,0 +1,444 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { ArrowLeft, FolderInput, LibraryBig, Plus, X } from '@lucide/vue'
+import { AppOverlay } from '@/components/ui/overlay'
+import { Button } from '@/components/ui/button'
+import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
+import { isExternalFileDrag } from '@/fileVisitor/useFileDragOpener'
+import { joinHostAssetUrl } from '@/hostContext'
+import { useLocale } from '@/i18n'
+import { toErrorMessage } from '@/lib/toErrorMessage'
+import { DomNotifier } from '@/notifier/DomNotifier'
+import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID } from './types'
+import { useBookshelfStore } from './useBookshelfStore'
+import ImportSourceRow from './ImportSourceRow.vue'
+import {
+  cloudImportEntries,
+  opdsImportEntries,
+  type ImportCatalogEntry,
+} from './import/importCatalogs'
+import { readDroppedBooks } from './import/importDrop'
+import { googleDriveIconPath, googleDriveImportId } from './google-drive/catalog'
+import { pickGoogleDriveIntoShelf } from './google-drive/pickGoogleDrive'
+import { dropboxIconPath, dropboxImportId } from './dropbox/catalog'
+import DropboxBrowser from './dropbox/DropboxBrowser.vue'
+import { oneDriveIconPath, oneDrivePersonalImportId } from './onedrive/catalog'
+import OneDriveBrowser from './onedrive/OneDriveBrowser.vue'
+import { opdsCatalogById } from './opds/catalog'
+import OpdsBrowser from './opds/OpdsBrowser.vue'
+
+const { t } = useLocale()
+const bookshelf = useBookshelfStore()
+const notifier = new DomNotifier()
+const { layoutSize, pointerClass } = useAdaptiveChrome()
+const isCompact = computed(() => layoutSize.value === 'compact')
+const showDropZone = computed(() => !isCompact.value && pointerClass.value !== 'coarse')
+const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
+const cloudBrowserId = ref<string | null>(null)
+const opdsBrowserId = ref<string | null>(null)
+const isDropActive = ref(false)
+
+const cloudIconPaths: Record<string, string> = {
+  [googleDriveImportId]: googleDriveIconPath,
+  [dropboxImportId]: dropboxIconPath,
+  [oneDrivePersonalImportId]: oneDriveIconPath,
+  'onedrive-work': oneDriveIconPath,
+  baidu: 'images/baidu-netdisk.png',
+}
+
+const cloudIconSrc = (id: string) => {
+  const path = cloudIconPaths[id]
+  return path ? joinHostAssetUrl(path) : ''
+}
+
+const entryText = (entry: ImportCatalogEntry) => ({
+  title: t(entry.titleKey, entry.titleFallback),
+  description: t(entry.descriptionKey, entry.descriptionFallback),
+})
+
+const destinationFolderId = computed(() => {
+  if (bookshelf.importPanelFolderId) {
+    return bookshelf.importPanelFolderId
+  }
+  const current = bookshelf.resolvedFolderId
+  if (current === ALL_FOLDER_ID || current === UNCATEGORIZED_FOLDER_ID) {
+    return ''
+  }
+  return current
+})
+
+const destinationFolderName = computed(() => {
+  const id = destinationFolderId.value
+  if (!id) {
+    return ''
+  }
+  return bookshelf.folders.find((folder) => folder.id === id)?.name ?? ''
+})
+
+const isCloudBrowserOpen = computed(() => cloudBrowserId.value != null)
+const activeOpdsCatalog = computed(() =>
+  opdsBrowserId.value ? opdsCatalogById(opdsBrowserId.value) : undefined,
+)
+const isOpdsBrowserOpen = computed(() => activeOpdsCatalog.value != null)
+const isRemoteBrowserOpen = computed(() => isCloudBrowserOpen.value || isOpdsBrowserOpen.value)
+
+const panelTitle = computed(() => {
+  if (cloudBrowserId.value === dropboxImportId) {
+    return t('bookshelf.importDropboxRoot', 'Dropbox')
+  }
+  if (isCloudBrowserOpen.value) {
+    return t('bookshelf.importOneDriveRoot', 'OneDrive')
+  }
+  if (activeOpdsCatalog.value) {
+    return t(activeOpdsCatalog.value.titleKey, activeOpdsCatalog.value.titleFallback)
+  }
+  return t('bookshelf.import', 'Import')
+})
+
+const canChooseDirectories = computed(() => bookshelf.canChooseDirectories())
+
+const isCloudBrowserLayerOpen = computed(
+  () => isPanelOpen.value && cloudBrowserId.value != null,
+)
+const isOpdsBrowserLayerOpen = computed(
+  () => isPanelOpen.value && opdsBrowserId.value != null,
+)
+
+useHistoryLayer(isPanelOpen, () => {
+  bookshelf.closeImportPanel()
+})
+useHistoryLayer(isCloudBrowserLayerOpen, () => {
+  cloudBrowserId.value = null
+})
+useHistoryLayer(isOpdsBrowserLayerOpen, () => {
+  opdsBrowserId.value = null
+})
+
+watch(isPanelOpen, (open) => {
+  isDropActive.value = false
+  if (!open) {
+    cloudBrowserId.value = null
+    opdsBrowserId.value = null
+  }
+})
+
+const closePanel = () => {
+  bookshelf.closeImportPanel()
+}
+
+const leaveCloudBrowser = () => {
+  cloudBrowserId.value = null
+}
+
+const leaveOpds = () => {
+  opdsBrowserId.value = null
+}
+
+const onBack = () => {
+  if (cloudBrowserId.value) {
+    leaveCloudBrowser()
+    return
+  }
+  if (opdsBrowserId.value) {
+    leaveOpds()
+    return
+  }
+  closePanel()
+}
+
+const importFolderId = () => destinationFolderId.value || undefined
+
+const onCloudEntry = (entry: ImportCatalogEntry) => {
+  if (entry.id === googleDriveImportId) {
+    void pickGoogleDriveIntoShelf({
+      folderId: importFolderId(),
+      translate: t,
+      notifyError: (message, options) => notifier.error(message, options),
+      notifyInfo: (message, options) => notifier.info(message, options),
+    })
+    return
+  }
+  if (entry.id === dropboxImportId || entry.id === oneDrivePersonalImportId) {
+    cloudBrowserId.value = entry.id
+  }
+}
+
+const onOpdsEntry = (entry: ImportCatalogEntry) => {
+  if (!opdsCatalogById(entry.id)) {
+    return
+  }
+  opdsBrowserId.value = entry.id
+}
+
+const onPickFiles = () => {
+  void bookshelf.importFiles(importFolderId())
+}
+
+const onPickFolder = () => {
+  void bookshelf.importFolders(importFolderId())
+}
+
+const containsDropTarget = (event: DragEvent) => {
+  const current = event.currentTarget
+  const related = event.relatedTarget
+  return current instanceof Node && related instanceof Node && current.contains(related)
+}
+
+const onDropEnter = (event: DragEvent) => {
+  if (!isExternalFileDrag(event) || containsDropTarget(event)) {
+    return
+  }
+  isDropActive.value = true
+}
+
+const onDropOver = (event: DragEvent) => {
+  if (!isExternalFileDrag(event)) {
+    return
+  }
+  event.preventDefault()
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'copy'
+  }
+}
+
+const onDropLeave = (event: DragEvent) => {
+  if (!isExternalFileDrag(event) || containsDropTarget(event)) {
+    return
+  }
+  isDropActive.value = false
+}
+
+const onDrop = async (event: DragEvent) => {
+  event.preventDefault()
+  isDropActive.value = false
+  if (bookshelf.isImporting) {
+    return
+  }
+  try {
+    const dropped = await readDroppedBooks(event.dataTransfer)
+    if (dropped.files.length === 0 && dropped.directories.length === 0) {
+      notifier.error(t('bookshelf.importDropEmpty', 'Drop a supported book file or folder'))
+      return
+    }
+    const folderId = importFolderId()
+    if (dropped.files.length > 0) {
+      const result = await bookshelf.importHandles(dropped.files, folderId)
+      if (result.cancelled) {
+        return
+      }
+    }
+    if (dropped.directories.length > 0) {
+      await bookshelf.importDirectoryHandles(dropped.directories, folderId)
+    }
+  } catch (error) {
+    notifier.error(toErrorMessage(error))
+  }
+}
+</script>
+
+<template>
+  <AppOverlay
+    :open="isPanelOpen"
+    overlay-id="bookshelf-import-overlay"
+    :padded="!isCompact"
+    :close-on-backdrop="!isCompact"
+    :backdrop-class="isCompact ? 'bg-black/40 slide-from-start-backdrop' : 'bg-black/40'"
+    :content-class="isCompact ? '' : 'items-center justify-center'"
+    animated
+    @close="closePanel"
+  >
+    <div
+      class="flex min-h-0 flex-col overflow-hidden text-popover-foreground"
+      :class="
+        isCompact
+          ? 'slide-from-start h-full w-full bg-background pt-[var(--safe-t)] pr-[var(--safe-r)] pb-[var(--safe-b)] pl-[var(--safe-l)]'
+          : 'pop-scale pop-origin-center h-[min(640px,100%)] w-[min(480px,100%)] rounded-xl border bg-popover shadow-lg'
+      "
+      data-id="bookshelf-import-panel"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="panelTitle"
+    >
+      <div class="flex min-h-0 flex-1 flex-col">
+        <header
+          v-if="!isRemoteBrowserOpen"
+          class="flex shrink-0 items-start gap-2"
+          :class="isCompact ? 'px-3 py-3' : 'border-b px-4 py-3'"
+        >
+          <Button
+            v-if="isCompact"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="text-muted-foreground hover:bg-accent hover:text-foreground"
+            data-id="bookshelf-import-back"
+            :title="t('bookshelf.importBack', 'Back')"
+            @click="onBack"
+          >
+            <ArrowLeft class="size-4" />
+          </Button>
+          <div class="min-w-0 flex-1 pt-0.5">
+            <h2
+              class="truncate text-base font-medium"
+              data-id="bookshelf-import-title"
+            >
+              {{ panelTitle }}
+            </h2>
+            <p
+              v-if="destinationFolderName"
+              class="mt-0.5 truncate text-xs text-muted-foreground"
+              data-id="bookshelf-import-destination"
+            >
+              {{ t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName }) }}
+            </p>
+          </div>
+          <Button
+            v-if="!isCompact"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="text-muted-foreground hover:bg-accent hover:text-foreground"
+            data-id="bookshelf-import-close"
+            :title="t('bookshelf.importClose', 'Close')"
+            @click="closePanel"
+          >
+            <X class="size-4" />
+          </Button>
+        </header>
+        <div
+          :class="
+            isRemoteBrowserOpen
+              ? 'flex min-h-0 flex-1 flex-col'
+              : ['min-h-0 flex-1 overflow-y-auto overscroll-contain', THIN_SCROLLBAR_CLASS]
+          "
+        >
+          <DropboxBrowser
+            v-if="cloudBrowserId === dropboxImportId"
+            :shelf-folder-id="destinationFolderId || undefined"
+            :destination-label="
+              destinationFolderName
+                ? t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName })
+                : ''
+            "
+            @close="leaveCloudBrowser"
+          />
+          <OneDriveBrowser
+            v-else-if="cloudBrowserId === oneDrivePersonalImportId"
+            :shelf-folder-id="destinationFolderId || undefined"
+            :destination-label="
+              destinationFolderName
+                ? t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName })
+                : ''
+            "
+            @close="leaveCloudBrowser"
+          />
+          <OpdsBrowser
+            v-else-if="activeOpdsCatalog"
+            :catalog-url="activeOpdsCatalog.url"
+            :catalog-title="t(activeOpdsCatalog.titleKey, activeOpdsCatalog.titleFallback)"
+            :accept="activeOpdsCatalog.accept"
+            :shelf-folder-id="destinationFolderId || undefined"
+            :destination-label="
+              destinationFolderName
+                ? t('bookshelf.importDestination', 'Adding to {name}', { name: destinationFolderName })
+                : ''
+            "
+            @close="leaveOpds"
+          />
+          <div v-else>
+            <div
+              v-if="showDropZone"
+              class="mx-3 mt-3 flex min-h-28 items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center text-sm leading-relaxed text-muted-foreground"
+              :class="isDropActive ? 'border-primary bg-accent text-foreground' : ''"
+              data-id="bookshelf-import-dropzone"
+              @dragenter="onDropEnter"
+              @dragover="onDropOver"
+              @dragleave="onDropLeave"
+              @drop="onDrop"
+            >
+              {{ t('bookshelf.importDropHint', 'Drop files or a folder here to add them to your shelf') }}
+            </div>
+            <div
+              class="flex flex-col gap-4 px-1 py-2"
+              data-id="bookshelf-import-sources"
+            >
+              <section>
+                <h3 class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  {{ t('bookshelf.importSourceLocal', 'From this device') }}
+                </h3>
+                <ImportSourceRow
+                  data-id="bookshelf-import-files"
+                  :title="t('bookshelf.importFiles', 'Import files')"
+                  :description="t('bookshelf.importFilesHint', 'Imported files stay on the shelf so you can continue anytime')"
+                  :show-chevron="false"
+                  :disabled="bookshelf.isImporting"
+                  @click="onPickFiles"
+                >
+                  <template #icon>
+                    <Plus class="size-5" />
+                  </template>
+                </ImportSourceRow>
+                <ImportSourceRow
+                  v-if="canChooseDirectories"
+                  data-id="bookshelf-import-pick-folder"
+                  :title="t('bookshelf.importFolder', 'Import folder')"
+                  :description="t('bookshelf.importFolderHint', 'Keep folder groups and add them all at once')"
+                  :show-chevron="false"
+                  :disabled="bookshelf.isImporting"
+                  @click="onPickFolder"
+                >
+                  <template #icon>
+                    <FolderInput class="size-5" />
+                  </template>
+                </ImportSourceRow>
+              </section>
+              <section>
+                <h3 class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  {{ t('bookshelf.importSourceCloud', 'From a cloud drive') }}
+                </h3>
+                <ImportSourceRow
+                  v-for="entry in cloudImportEntries"
+                  :key="entry.id"
+                  :data-id="`bookshelf-import-entry-${entry.id}`"
+                  :title="entryText(entry).title"
+                  :description="entryText(entry).description"
+                  :show-chevron="entry.id !== googleDriveImportId"
+                  :disabled="bookshelf.isImporting"
+                  @click="onCloudEntry(entry)"
+                >
+                  <template #icon>
+                    <img
+                      v-if="cloudIconSrc(entry.id)"
+                      :src="cloudIconSrc(entry.id)"
+                      alt=""
+                      class="size-6 object-contain"
+                    >
+                  </template>
+                </ImportSourceRow>
+              </section>
+              <section>
+                <h3 class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  {{ t('bookshelf.importSourceOpds', 'OPDS') }}
+                </h3>
+                <ImportSourceRow
+                  v-for="entry in opdsImportEntries"
+                  :key="entry.id"
+                  :data-id="`bookshelf-import-entry-${entry.id}`"
+                  :title="entryText(entry).title"
+                  :description="entryText(entry).description"
+                  :disabled="bookshelf.isImporting"
+                  @click="onOpdsEntry(entry)"
+                >
+                  <template #icon>
+                    <LibraryBig class="size-5" />
+                  </template>
+                </ImportSourceRow>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </AppOverlay>
+</template>

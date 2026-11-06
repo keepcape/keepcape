@@ -1,0 +1,15 @@
+.idea/
+node_modules/
+.vscode/
+*.map
+.DS_Store
+.sourcemaps
+dist/
+
+# Android signing secrets — never commit
+keystore.properties
+*.keystore
+*.jks
+
+# Local signed-build output
+android/app/release/

@@ -1,0 +1,54 @@
+export { isCloudLlmReady } from './llm'
+export { isOnDeviceLlmReady } from './on-device'
+export { createLlm, getLlm } from './llm'
+export type { ILlmClient, ILlmModelProvider, Llm, LlmDeps } from './llm'
+export {
+  collectChatSimpleIds,
+  createChatService,
+  createSelectionCitation,
+  formatCitationContext,
+  resolveMessageCitations,
+  splitCitationText,
+} from './chat'
+export type {
+  AiDraft,
+  ChatScope,
+  ChatService,
+  DocumentCitation,
+  LlmChat,
+  LlmMessage,
+  ResourceRef,
+} from './chat'
+export {
+  getSegmentSummaryGenerator,
+  isSegmentSummaryFinished,
+  isSegmentSummaryRetryable,
+  isSegmentSummaryUnusable,
+  resetSegmentSummaryGenerator,
+  resetSegmentSummaryRuntime,
+  SegmentSummaryGenerator,
+  selectRelatedSegments,
+  sortSegmentsByLinearOrder,
+  ensureBookSegmentSummaries,
+} from './summary'
+export type {
+  FileParserSession,
+  GenerateSummariesOptions,
+  ISegmentSummaryGenerator,
+  RelatedSegmentGeneratingCallback,
+  RelatedSegmentsDeps,
+  Segment,
+  SegmentSummaryGeneratorDeps,
+} from './summary'
+export {
+  createGuideQuestionGenerator,
+  getGuideQuestionGenerator,
+  GuideQuestionGenerator,
+  GUIDE_QUESTION_TARGET_COUNT,
+  RESOURCE_QUESTIONS_TABLE,
+  resetGuideQuestionGenerator,
+  resetGuideQuestionRuntime,
+} from './guide'
+export { attachBookTools, bookChatTools } from './tools'
+export type { AttachBookToolsInput, BookToolAttach } from './tools'
+

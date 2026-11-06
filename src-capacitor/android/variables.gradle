@@ -1,0 +1,27 @@
+import groovy.json.JsonSlurper
+def jsonSlurper = new JsonSlurper()
+def readerPackageJson = jsonSlurper.parseText(file('../../package.json').text)
+def capacitorPackageJson = jsonSlurper.parseText(file('../package.json').text)
+println(readerPackageJson["version"])
+println(readerPackageJson["version"].replace('.', ''))
+ext {
+    // versionCode=127
+    // versionName='1.2.7'
+    versionCode = readerPackageJson["version"].replace('.', '').toInteger()
+    versionName = readerPackageJson["version"]
+    packageName = capacitorPackageJson["packageName"]
+    minSdkVersion = 26
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+    androidxActivityVersion = '1.8.0'
+    androidxAppCompatVersion = '1.6.1'
+    androidxCoordinatorLayoutVersion = '1.2.0'
+    androidxCoreVersion = '1.12.0'
+    androidxFragmentVersion = '1.6.2'
+    coreSplashScreenVersion = '1.0.1'
+    androidxWebkitVersion = '1.9.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.1.5'
+    androidxEspressoCoreVersion = '3.5.1'
+    cordovaAndroidVersion = '10.1.1'
+}

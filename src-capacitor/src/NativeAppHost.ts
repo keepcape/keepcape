@@ -1,0 +1,254 @@
+import { App as CapacitorApp } from '@capacitor/app'
+import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
+import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
+import { KeepcapeCapacitor } from 'keepcape-plugin'
+import { getAppNotifier } from '@/notifier/getAppNotifier'
+import type { IDevice } from '@foxycape/core/kernal'
+import type { IFileImporter } from '@/bookshelf/import'
+import type { IFileVisitor } from '@/fileVisitor'
+import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
+import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
+import type { AppConfigFile } from '@/config/appConfig'
+import type { HostContext, HostServices } from '@/hostContext'
+import type { DomNotifier } from '@/notifier/DomNotifier'
+import { AppHost } from '@/AppHost'
+import { NativeDevice } from './NativeDevice'
+import { NativeFileImporter } from './NativeFileImporter'
+import { NativeFileVisitor } from './NativeFileVisitor'
+import { HttpClientProxy } from './HttpClientProxy'
+import { NativeOauthAuthorize, type NativeOauthSettings } from './NativeOauthAuthorize'
+import type { PaymentPlatformName } from '@/payment/types'
+import { NativePay } from './NativePay'
+import { createNativeTts } from './createNativeTts'
+import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
+
+const incomingFileOpenWindowMs = 3000
+
+const isIncomingFileUrl = (url: string) => url.trim().toLowerCase().startsWith('file:')
+
+export class NativeAppHost extends AppHost {
+  private httpProxy?: HttpClientProxy
+  private nativeDevice?: NativeDevice
+  private fileVisitor?: NativeFileVisitor
+  private oauthSettings: NativeOauthSettings = {}
+  private incomingFileOpens = new Map<string, number>()
+
+  protected override async getHttpClient() {
+    if (!this.httpProxy) {
+      this.httpProxy = new HttpClientProxy()
+    }
+    return this.httpProxy
+  }
+
+  protected override async getDevice(): Promise<IDevice> {
+    if (!this.nativeDevice) {
+      this.nativeDevice = new NativeDevice()
+      await this.nativeDevice.hydrate()
+    }
+    return this.nativeDevice
+  }
+
+  protected override async getBrowserName(): Promise<string> {
+    const currentDevice = await this.getDevice()
+    const deviceType = currentDevice.getDeviceType()
+    return deviceType == "mobileIOS" ? "Safari" : "";
+  }
+
+  protected override async createFileVisitor(_services: HostServices): Promise<IFileVisitor> {
+    if (!this.fileVisitor) {
+      this.fileVisitor = new NativeFileVisitor()
+    }
+    return this.fileVisitor
+  }
+
+  protected override async createFileImporter(
+    fileVisitor: IFileVisitor,
+    simpleIdProvider: ISimpleIdProvider,
+  ): Promise<IFileImporter> {
+    return new NativeFileImporter(fileVisitor, simpleIdProvider)
+  }
+
+  protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+    const { FileUrlParser } = await import('./FileUrlParser')
+    return new FileUrlParser(services.httpClient, services.internalUrlBuilder, services.locale)
+  }
+
+  protected override supportChooseDirectories() {
+    return false
+  }
+
+  protected override async isWXAppInstalled() {
+    try {
+      return (await KeepcapeCapacitor.isWXAppInstalled()).installed
+    } catch {
+      return false
+    }
+  }
+
+  protected override async setSystemMenuDisabled(disabled: boolean) {
+    await KeepcapeCapacitor.setSystemMenuDisabled({ disabled }).catch(() => undefined)
+  }
+
+  protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {
+    return async (data: Blob) => {
+      const mimeType = data.type || 'image/png'
+      const base64 = await convertArrayBufferToBase64(await data.arrayBuffer(), false, {
+        type: mimeType,
+      })
+      if (!base64) {
+        throw new Error('Unable to encode image for clipboard')
+      }
+      await KeepcapeCapacitor.copyImageToClipboard({ data: base64, mimeType })
+    }
+  }
+
+  protected override createOauthAuthorize(deps: {
+    apiClient: HostServices['apiClient']
+    account: HostServices['account']
+    events: HostServices['events']
+    notifier: DomNotifier
+    registerDevice?: () => Promise<void>
+    fileConfig: AppConfigFile
+  }): IOauthAuthorize {
+    this.oauthSettings = {
+      weiXinAppId: deps.fileConfig.oauth?.weixin?.appId,
+      weixinUniversalLink: deps.fileConfig.oauth?.weixin?.universalLink,
+      googleWebClientId: deps.fileConfig.oauth?.google?.webClientId,
+      googleIOSClientId: deps.fileConfig.oauth?.google?.iosClientId,
+      googleIOSServerClientId: deps.fileConfig.oauth?.google?.iosServerClientId,
+      appleClientId: deps.fileConfig.oauth?.apple?.clientId,
+      appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
+    }
+    return new NativeOauthAuthorize({
+      apiClient: deps.apiClient,
+      account: deps.account,
+      events: deps.events,
+      notifier: deps.notifier,
+      settings: this.oauthSettings,
+      registerDevice: deps.registerDevice,
+    })
+  }
+
+  protected override usesEmbeddedOauth() {
+    return true
+  }
+
+  protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
+    return (accessToken) => pickGoogleDriveInSystemBrowser(accessToken)
+  }
+
+  protected override createTtsFactory(): HostContext['createTts'] {
+    return () => createNativeTts(this.fileVisitor ?? new NativeFileVisitor())
+  }
+
+  protected override createRequestReview(): HostContext['requestReview'] {
+    return async () => {
+      await KeepcapeCapacitor.requestReview()
+    }
+  }
+
+  protected override createPayment(services: HostServices): HostContext['payment'] {
+    const pay = new NativePay({
+      apiClient: services.apiClient,
+      account: services.account,
+      appConfig: services.appConfig,
+    })
+    return {
+      purchase: (platform, goodsId, skuId, options) =>
+        pay.purchase(platform as PaymentPlatformName, goodsId, skuId, options),
+      cancel: () => pay.cancel(),
+      restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+      isNative: true,
+    }
+  }
+
+  protected override async onStarted(_context: HostContext) {
+    await this.bindNativeListeners(_context)
+    await this.openLaunchFile()
+  }
+
+  private bindNativeListeners = async (context: HostContext) => {
+    let lastBack = 0
+    await CapacitorApp.addListener('backButton', async (event) => {
+      if (event?.canGoBack) {
+        window.history.back()
+        return
+      }
+      const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
+      const workspace = useWorkspaceStore()
+      if (workspace.hasOpenedWorkspace) {
+        await workspace.exitWorkspace()
+        return
+      }
+      const now = Date.now()
+      if (now - lastBack < 2000) {
+        await CapacitorApp.exitApp()
+        return
+      }
+      lastBack = now
+      getAppNotifier().info(
+        context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'),
+      )
+    })
+    await KeepcapeCapacitor.addListener(
+      'openFile',
+      async (state: { uri: string; name: string; mimeType: string }) => {
+        await this.openNativeFile(state.uri, state.name)
+      },
+    )
+    await CapacitorApp.addListener('appUrlOpen', async (event) => {
+      await this.openIncomingFileUrl(event.url)
+    })
+    await CapacitorApp.addListener('resume', () => {
+      context.cloudSynchronizer.onAppForeground()
+    })
+    const applySystemBars = () => {
+      const isDark =
+        context.settings.getResolvedColorScheme(context.device.getOSThemeName()) === 'dark'
+      void SafeArea.setSystemBarsStyle({
+        style: isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+      }).catch(() => undefined)
+    }
+    applySystemBars()
+    context.settings.subscribe((change) => {
+      if (change?.namespace && change.namespace !== 'appearance') {
+        return
+      }
+      applySystemBars()
+    })
+  }
+
+  private openLaunchFile = async () => {
+    const launchUrl = await CapacitorApp.getLaunchUrl().catch(() => undefined)
+    if (!launchUrl?.url) {
+      return
+    }
+    await this.openIncomingFileUrl(launchUrl.url)
+  }
+
+  private openIncomingFileUrl = async (url: string) => {
+    const incoming = url.trim()
+    if (!isIncomingFileUrl(incoming)) {
+      return
+    }
+    const now = Date.now()
+    const openedAt = this.incomingFileOpens.get(incoming) ?? 0
+    if (now - openedAt < incomingFileOpenWindowMs) {
+      return
+    }
+    this.incomingFileOpens.set(incoming, now)
+    const result = await KeepcapeCapacitor.openFile({ url: incoming }).catch(() => null)
+    if (!result?.uri) {
+      this.incomingFileOpens.delete(incoming)
+      return
+    }
+    await this.openNativeFile(result.uri, result.name)
+  }
+
+  private openNativeFile = async (uri: string, fileName?: string) => {
+    const { useBookshelfStore } = await import('@/bookshelf/useBookshelfStore')
+    const resolvedName = fileName && fileName !== 'unknown' ? fileName : undefined
+    await useBookshelfStore().openExternalFile(uri, { fileName: resolvedName, offerShelf: true })
+  }
+}

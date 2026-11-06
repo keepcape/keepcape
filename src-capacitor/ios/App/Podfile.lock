@@ -1,0 +1,181 @@
+PODS:
+  - AppAuth (2.0.0):
+    - AppAuth/Core (= 2.0.0)
+    - AppAuth/ExternalUserAgent (= 2.0.0)
+  - AppAuth/Core (2.0.0)
+  - AppAuth/ExternalUserAgent (2.0.0):
+    - AppAuth/Core
+  - AppCheckCore (11.2.0):
+    - GoogleUtilities/Environment (~> 8.0)
+    - GoogleUtilities/UserDefaults (~> 8.0)
+    - PromisesObjC (~> 2.4)
+  - Capacitor (8.5.3):
+    - CapacitorCordova
+  - CapacitorApp (8.1.2):
+    - Capacitor
+  - CapacitorCommunityMedia (9.1.0):
+    - Capacitor
+    - SDWebImage
+  - CapacitorCommunitySafeArea (8.0.1):
+    - Capacitor
+  - CapacitorCordova (8.5.3)
+  - CapacitorDevice (8.0.3):
+    - Capacitor
+  - CapacitorFileChunk (3.0.2):
+    - Capacitor
+    - GCDWebServer (~> 3.0)
+  - CapacitorFilesystem (8.1.4):
+    - Capacitor
+    - IONFilesystemLib (~> 2.0.0)
+  - CapacitorFileTransfer (2.0.6):
+    - Capacitor
+    - IONFileTransferLib (~> 2.0.0)
+  - CapacitorInappbrowser (4.0.4):
+    - Capacitor
+    - OSInAppBrowserLib (~> 3.0.0)
+  - CapacitorShare (8.0.3):
+    - Capacitor
+  - CapacitorSplashScreen (8.0.2):
+    - Capacitor
+  - CapawesomeCapacitorFilePicker (8.1.0):
+    - Capacitor
+  - CapgoCapacitorSocialLogin (8.5.17):
+    - Capacitor
+    - GoogleSignIn (~> 9.0.0)
+  - CordovaPlugins (8.5.3):
+    - CapacitorCordova
+  - GCDWebServer (3.5.4):
+    - GCDWebServer/Core (= 3.5.4)
+  - GCDWebServer/Core (3.5.4)
+  - GoogleSignIn (9.0.0):
+    - AppAuth (~> 2.0)
+    - AppCheckCore (~> 11.0)
+    - GTMAppAuth (~> 5.0)
+    - GTMSessionFetcher/Core (~> 3.3)
+  - GoogleUtilities/Environment (8.1.0):
+    - GoogleUtilities/Privacy
+  - GoogleUtilities/Logger (8.1.0):
+    - GoogleUtilities/Environment
+    - GoogleUtilities/Privacy
+  - GoogleUtilities/Privacy (8.1.0)
+  - GoogleUtilities/UserDefaults (8.1.0):
+    - GoogleUtilities/Logger
+    - GoogleUtilities/Privacy
+  - GTMAppAuth (5.0.0):
+    - AppAuth/Core (~> 2.0)
+    - GTMSessionFetcher/Core (< 4.0, >= 3.3)
+  - GTMSessionFetcher/Core (3.5.0)
+  - IONFilesystemLib (2.0.0)
+  - IONFileTransferLib (2.0.0)
+  - KeepcapePlugin (0.0.1):
+    - Capacitor
+    - Starscream
+  - OSInAppBrowserLib (3.0.0)
+  - PromisesObjC (2.4.0)
+  - SDWebImage (5.21.7):
+    - SDWebImage/Core (= 5.21.7)
+  - SDWebImage/Core (5.21.7)
+  - Starscream (4.0.8)
+
+DEPENDENCIES:
+  - "Capacitor (from `../../node_modules/@capacitor/ios`)"
+  - "CapacitorApp (from `../../node_modules/@capacitor/app`)"
+  - "CapacitorCommunityMedia (from `../../node_modules/@capacitor-community/media`)"
+  - "CapacitorCommunitySafeArea (from `../../node_modules/@capacitor-community/safe-area`)"
+  - "CapacitorCordova (from `../../node_modules/@capacitor/ios`)"
+  - "CapacitorDevice (from `../../node_modules/@capacitor/device`)"
+  - CapacitorFileChunk (from `../../node_modules/capacitor-file-chunk`)
+  - "CapacitorFilesystem (from `../../node_modules/@capacitor/filesystem`)"
+  - "CapacitorFileTransfer (from `../../node_modules/@capacitor/file-transfer`)"
+  - "CapacitorInappbrowser (from `../../node_modules/@capacitor/inappbrowser`)"
+  - "CapacitorShare (from `../../node_modules/@capacitor/share`)"
+  - "CapacitorSplashScreen (from `../../node_modules/@capacitor/splash-screen`)"
+  - "CapawesomeCapacitorFilePicker (from `../../node_modules/@capawesome/capacitor-file-picker`)"
+  - "CapgoCapacitorSocialLogin (from `../../node_modules/@capgo/capacitor-social-login`)"
+  - CordovaPlugins (from `../capacitor-cordova-ios-plugins`)
+  - KeepcapePlugin (from `../../src/keepcape-plugin`)
+
+SPEC REPOS:
+  trunk:
+    - AppAuth
+    - AppCheckCore
+    - GCDWebServer
+    - GoogleSignIn
+    - GoogleUtilities
+    - GTMAppAuth
+    - GTMSessionFetcher
+    - IONFilesystemLib
+    - IONFileTransferLib
+    - OSInAppBrowserLib
+    - PromisesObjC
+    - SDWebImage
+    - Starscream
+
+EXTERNAL SOURCES:
+  Capacitor:
+    :path: "../../node_modules/@capacitor/ios"
+  CapacitorApp:
+    :path: "../../node_modules/@capacitor/app"
+  CapacitorCommunityMedia:
+    :path: "../../node_modules/@capacitor-community/media"
+  CapacitorCommunitySafeArea:
+    :path: "../../node_modules/@capacitor-community/safe-area"
+  CapacitorCordova:
+    :path: "../../node_modules/@capacitor/ios"
+  CapacitorDevice:
+    :path: "../../node_modules/@capacitor/device"
+  CapacitorFileChunk:
+    :path: "../../node_modules/capacitor-file-chunk"
+  CapacitorFilesystem:
+    :path: "../../node_modules/@capacitor/filesystem"
+  CapacitorFileTransfer:
+    :path: "../../node_modules/@capacitor/file-transfer"
+  CapacitorInappbrowser:
+    :path: "../../node_modules/@capacitor/inappbrowser"
+  CapacitorShare:
+    :path: "../../node_modules/@capacitor/share"
+  CapacitorSplashScreen:
+    :path: "../../node_modules/@capacitor/splash-screen"
+  CapawesomeCapacitorFilePicker:
+    :path: "../../node_modules/@capawesome/capacitor-file-picker"
+  CapgoCapacitorSocialLogin:
+    :path: "../../node_modules/@capgo/capacitor-social-login"
+  CordovaPlugins:
+    :path: "../capacitor-cordova-ios-plugins"
+  KeepcapePlugin:
+    :path: "../../src/keepcape-plugin"
+
+SPEC CHECKSUMS:
+  AppAuth: 1c1a8afa7e12f2ec3a294d9882dfa5ab7d3cb063
+  AppCheckCore: cc8fd0a3a230ddd401f326489c99990b013f0c4f
+  Capacitor: 17e970df74ced80ad73f1bf99f2c53aa6fcabde0
+  CapacitorApp: 542f92c179e3e08ed5d787846bcfa1b377e9745e
+  CapacitorCommunityMedia: 8df4385e2dece6e0811badaab0fb155d1bcb9f69
+  CapacitorCommunitySafeArea: 15aaa75080b6e256c28ce1c1fb3165ad1c6b1c7f
+  CapacitorCordova: 0b7326439c7a09fc5d20eced5e0dab986327a493
+  CapacitorDevice: e5599fa82274e59220170995826a16095ad20c40
+  CapacitorFileChunk: c76aac01ac6c5db084efbb4f3a38a2bd90e8a949
+  CapacitorFilesystem: 2f789f268b6be394c3fde3756afeccb91b31876a
+  CapacitorFileTransfer: aca0f14a8d4e978dbe50b0f252facc47b4a7fcae
+  CapacitorInappbrowser: cade8a8fe399da1ed16809564280c0b73dd680ba
+  CapacitorShare: c19ef886b846555a4eca4f085d4414b6cac91d4b
+  CapacitorSplashScreen: 120117d1b2264bba31a6e6f998f51e510144dd12
+  CapawesomeCapacitorFilePicker: fef134def55f7bc3721efcf0f12dea41c2a9e53b
+  CapgoCapacitorSocialLogin: f5a4b32074cd65064069c6370e52c4a3bab8af13
+  CordovaPlugins: 19be2f22c2803566817893bfb81e096555b81ae1
+  GCDWebServer: 2c156a56c8226e2d5c0c3f208a3621ccffbe3ce4
+  GoogleSignIn: c7f09cfbc85a1abf69187be091997c317cc33b77
+  GoogleUtilities: 00c88b9a86066ef77f0da2fab05f65d7768ed8e1
+  GTMAppAuth: 217a876b249c3c585a54fd6f73e6b58c4f5c4238
+  GTMSessionFetcher: 5aea5ba6bd522a239e236100971f10cb71b96ab6
+  IONFilesystemLib: 0a001124dedc317c03032d138aaefbf4c18adb09
+  IONFileTransferLib: b18e8448f765accf4e5dc5905f05ce845bf7bb87
+  KeepcapePlugin: 8463325bf55f403f10b4650d00d7f5ed75f69179
+  OSInAppBrowserLib: 172e82a614f4b4402e367935ff71a5427ec4234e
+  PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
+  SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
+  Starscream: 19b5533ddb925208db698f0ac508a100b884a1b9
+
+PODFILE CHECKSUM: 40d6177aef9828ed76e5a044a0190c2430ffa0d4
+
+COCOAPODS: 1.16.2

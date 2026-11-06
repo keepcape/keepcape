@@ -1,0 +1,56 @@
+{
+  "name": "@keepcape/reader-capacitor",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "productName": "Keepcape",
+  "packageName": "com.keepcape.reader",
+  "description": "Keepcape Capacitor Android / iOS host",
+  "scripts": {
+    "start": "vite",
+    "dev": "vite",
+    "build": "node --max_old_space_size=4096 ./node_modules/vite/bin/vite.js build",
+    "preview": "vite preview",
+    "build:plugin": "npm run build --prefix src/keepcape-plugin",
+    "build:sync-android": "node scripts/patch-google-drive-login.mjs && npm run build:plugin && set VITE_Channel=general&& node --max_old_space_size=4096 ./node_modules/vite/bin/vite.js build --mode android && npx cap sync android",
+    "build:sync-google": "node scripts/patch-google-drive-login.mjs && npm run build:plugin && set VITE_Channel=google_play&& node --max_old_space_size=4096 ./node_modules/vite/bin/vite.js build --mode android && npx cap sync android",
+    "build:test-android": "node scripts/patch-google-drive-login.mjs && npm run build:plugin && node --max_old_space_size=4096 ./node_modules/vite/bin/vite.js build --mode android && npx cap run android",
+    "build:apk": "npm run build:sync-android && node scripts/cap-signed-build.js APK",
+    "build:aab": "npm run build:sync-google && node scripts/cap-signed-build.js AAB",
+    "build:sync-ios": "npm run build:plugin && node --max_old_space_size=4096 ./node_modules/vite/bin/vite.js build --mode ios && node scripts/sync-ios-version.mjs && npx cap sync ios",
+    "build:ios": "npm run build:sync-ios && npx cap build ios",
+    "generate-icons": "npx @capacitor/assets generate --android --ios && node scripts/fix-launcher-inset.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/media": "^9.1.0",
+    "@capacitor-community/safe-area": "^8.0.1",
+    "@capacitor/android": "^8.5.2",
+    "@capacitor/app": "^8.1.1",
+    "@capacitor/core": "^8.5.2",
+    "@capacitor/device": "^8.0.3",
+    "@capacitor/file-transfer": "^2.0.5",
+    "@capacitor/filesystem": "^8.1.3",
+    "@capacitor/inappbrowser": "^4.1.0",
+    "@capacitor/ios": "^8.5.2",
+    "@capacitor/share": "^8.0.1",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capawesome/capacitor-file-picker": "^8.1.0",
+    "@capgo/capacitor-social-login": "^8.5.8",
+    "capacitor-file-chunk": "^3.0.2",
+    "cordova-plugin-purchase": "^13.18.0",
+    "keepcape-plugin": "file:src/keepcape-plugin"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.5.2",
+    "@rollup/plugin-replace": "^6.0.3",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "capacitor-sync-version": "^1.0.6",
+    "vite": "8.2.1"
+  },
+  "overrides": {
+    "lightningcss": "1.33.0",
+    "rolldown": "1.2.4"
+  }
+}

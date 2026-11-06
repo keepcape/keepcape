@@ -1,0 +1,58 @@
+import { getRandomId } from '@foxycape/core/kernal/common/uuid'
+import { DomNotifier } from '@/notifier/DomNotifier'
+import { getHostContext } from '@/hostContext'
+import { TextToSpeech } from '@/services/tts/TextToSpeech'
+import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
+import type { TtsPlayMetadata } from '@/services/tts/ITtsPlayer'
+import { NativeEdgeTtsAudioProvider } from './tts/NativeEdgeTtsAudioProvider'
+import { NativeTtsPlayer } from './tts/NativeTtsPlayer'
+import { NativeFileVisitor } from './NativeFileVisitor'
+
+export const createNativeTts = async (fileVisitor: NativeFileVisitor): Promise<ITextToSpeech> => {
+  const ctx = getHostContext()
+  const edge = new NativeEdgeTtsAudioProvider(ctx.storage.kv, () => fileVisitor.getCacheDirectory())
+  await edge.initialize()
+  const player = new NativeTtsPlayer({
+    persistQueue: async (utterances) => {
+      const cacheDir = `${await fileVisitor.getCacheDirectory()}ttsTemp/`
+      await fileVisitor.deleteDirectory(cacheDir).catch(() => undefined)
+      const path = `${cacheDir}texts-${getRandomId(true)?.toLowerCase()}.json`
+      return fileVisitor.saveTtsFile(
+        new Blob([JSON.stringify(utterances)], { type: 'application/json' }),
+        path,
+      )
+    },
+  })
+  const originalSetMetadata = player.setMetadata
+  player.setMetadata = async (meta: TtsPlayMetadata) => {
+    const coverUrl = await saveCoverUrl(fileVisitor, meta.cover)
+    await originalSetMetadata?.({ title: meta.title, cover: coverUrl })
+  }
+  const notifier = new DomNotifier()
+  return new TextToSpeech({
+    storage: ctx.storage.kv,
+    events: ctx.events,
+    notifier,
+    getText: (key, defaultText) => ctx.locale.getText(key, defaultText),
+    audioProviders: [edge],
+    players: [player],
+  })
+}
+
+const saveCoverUrl = async (fileVisitor: NativeFileVisitor, cover?: string | ArrayBuffer) => {
+  if (!cover) {
+    return undefined
+  }
+  let blob: Blob | undefined
+  if (typeof cover === 'string') {
+    blob = await fetch(cover).then((res) => res.blob()).catch(() => undefined)
+  } else {
+    blob = new Blob([cover], { type: 'image/jpeg' })
+  }
+  if (!blob) {
+    return undefined
+  }
+  const cacheDir = await fileVisitor.getCacheDirectory()
+  const path = `${cacheDir}cover-${getRandomId(true)?.toLowerCase()}.png`
+  return fileVisitor.saveTtsFile(blob, path)
+}

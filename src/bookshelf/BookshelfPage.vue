@@ -1,0 +1,815 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { LoaderCircle, X } from '@lucide/vue'
+import { useWorkspaceStore } from '@/stores'
+import { useHistoryLayer } from '@/composables'
+import { Button } from '@/components/ui/button'
+import { AppModal } from '@/components/ui/overlay'
+import { PanelResizer } from '@/components/ui/panel-resizer'
+import { useLocale } from '@/i18n'
+import { formatFileSize } from '@foxycape/core/kernal/common/data'
+import { DomNotifier } from '@/notifier/DomNotifier'
+import AutoEnrichSettingsDialog from './AutoEnrichSettingsDialog.vue'
+import BatchDeleteDialog from './BatchDeleteDialog.vue'
+import DeleteResourceDialog from './DeleteResourceDialog.vue'
+import StopSyncDialog from './StopSyncDialog.vue'
+import BatchMoveDialog from './BatchMoveDialog.vue'
+import BookshelfBatchBar from './BookshelfBatchBar.vue'
+import BookshelfResourceList from './BookshelfResourceList.vue'
+import BookshelfToolbar from './BookshelfToolbar.vue'
+import EditResourceDetailDialog from './EditResourceDetailDialog.vue'
+import EditResourceDialog from './EditResourceDialog.vue'
+import FolderDrawer from './FolderDrawer.vue'
+import FolderTree from './FolderTree.vue'
+import ResourceActionSheet from './ResourceActionSheet.vue'
+import ResourceDetailSidebar from './ResourceDetailSidebar.vue'
+import ResourceItemMorePopover from './ResourceItemMorePopover.vue'
+import ContinueReadingStrip from './ContinueReadingStrip.vue'
+import ImportPanel from './ImportPanel.vue'
+import ResumeHookViewer from './ResumeHookViewer.vue'
+import { useResumeHookStore } from './resumeHook/useResumeHookStore'
+import { pickContinueReading } from './continueReading'
+import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } from './types'
+import { resourceKey } from './types'
+import { collectOfficialCloudTargets } from './syncStatus'
+import { useBookshelfPageLayout } from './useBookshelfPageLayout'
+import { useBookshelfStore } from './useBookshelfStore'
+import { useFolderTreeResize } from './useFolderTreeResize'
+import { useResourceDetailResize } from './useResourceDetailResize'
+
+const { t } = useLocale()
+const notifier = new DomNotifier()
+const bookshelf = useBookshelfStore()
+const workspace = useWorkspaceStore()
+const resumeHook = useResumeHookStore()
+const {
+  pageRef,
+  pageWidth,
+  canShowInlineTree,
+  showInlineTree,
+  folderTreeWidth,
+  isFolderDrawerVisible,
+  canDockDetail,
+  resourceDetailWidth,
+} = useBookshelfPageLayout()
+const { beginFolderTreeResize } = useFolderTreeResize({
+  pageRef,
+  pageWidth,
+  folderTreeWidth,
+})
+const { beginResourceDetailResize } = useResourceDetailResize({
+  pageRef,
+  pageWidth,
+  resourceDetailWidth,
+})
+
+const heldExternalOffer = ref<{ fileName?: string } | null>(null)
+watch(
+  () => bookshelf.externalShelfOffer,
+  (offer) => {
+    if (offer) {
+      heldExternalOffer.value = offer
+    }
+  },
+)
+const sheetResource = ref<BookshelfItem | null>(null)
+const hookResource = ref<BookshelfItem | null>(null)
+const menuKey = ref('')
+const menuAnchor = ref<DOMRect | null>(null)
+const editResource = ref<BookshelfItem | null>(null)
+const detailEditType = ref<ResourceDetailEditType | null>(null)
+const moveResources = ref<BookshelfItem[] | null>(null)
+const isBatchMoveOpen = ref(false)
+const isBatchDeleteOpen = ref(false)
+const deleteResourceTarget = ref<BookshelfItem | null>(null)
+const stopSyncResources = ref<BookshelfItem[]>([])
+const isActionSheetOpen = computed(() => sheetResource.value != null)
+const menuResource = computed(
+  () => bookshelf.resources.find((item) => resourceKey(item) === menuKey.value) ?? null,
+)
+const isMoreMenuOpen = computed(() => menuResource.value != null && menuAnchor.value != null)
+const isEditDialogOpen = computed(() => editResource.value != null)
+const isMoveDialogOpen = computed(() => isBatchMoveOpen.value || moveResources.value != null)
+const detailResource = computed(() => bookshelf.detailResource)
+const isDetailOpen = computed(() => detailResource.value != null)
+const isDetailDocked = computed(
+  () => isDetailOpen.value && canDockDetail.value && bookshelf.isResourceDetailPinned,
+)
+const isDetailFloating = computed(() => isDetailOpen.value && !isDetailDocked.value)
+const isDetailEditOpen = computed(() => detailEditType.value != null && detailResource.value != null)
+const isMobileDetailOpen = computed(() => isDetailOpen.value && !canDockDetail.value)
+const isAutoEnrichSettingsOpen = computed(() => bookshelf.isAutoEnrichSettingsOpen)
+const continueReading = computed(() =>
+  bookshelf.isEditing || bookshelf.isInitialLoading || !bookshelf.showContinueReading
+    ? null
+    : pickContinueReading(bookshelf.resources),
+)
+const hookSpotlightId = computed(
+  () => pickContinueReading(bookshelf.resources)?.latest.simpleId ?? '',
+)
+const showContinueReadingDismissHint = ref(false)
+const CONTINUE_READING_DISMISS_HINT_MS = 3500
+let continueReadingDismissHintTimer: ReturnType<typeof setTimeout> | undefined
+
+const clearContinueReadingDismissHint = () => {
+  showContinueReadingDismissHint.value = false
+  if (continueReadingDismissHintTimer) {
+    clearTimeout(continueReadingDismissHintTimer)
+    continueReadingDismissHintTimer = undefined
+  }
+}
+
+let didAttemptColdStartResume = false
+
+const maybeResumeColdStart = async () => {
+  if (didAttemptColdStartResume) {
+    return false
+  }
+  didAttemptColdStartResume = true
+  if (workspace.hasOpenedWorkspace || workspace.view === 'workspace') {
+    return false
+  }
+  const target = await bookshelf.readColdStartResume()
+  if (!target?.simpleId) {
+    return false
+  }
+  return openResource(target)
+}
+
+const SHELF_RETURN_IGNORE_MS = 400
+let ignoreActionsUntil = 0
+
+const closeHookViewer = () => {
+  hookResource.value = null
+}
+
+const dismissLocalOverlays = () => {
+  closeMoreMenu()
+  sheetResource.value = null
+  closeHookViewer()
+  deleteResourceTarget.value = null
+  stopSyncResources.value = []
+}
+
+const dismissShelfReturnOverlays = () => {
+  dismissLocalOverlays()
+  ignoreActionsUntil = Date.now() + SHELF_RETURN_IGNORE_MS
+}
+
+const openResource = (resource: BookshelfItem) => {
+  if (workspace.hasOpenedWorkspace) {
+    workspace.showWorkspace()
+  }
+  closeDetailStack()
+  return bookshelf.openResource(resource)
+}
+
+const onContinueReading = () => {
+  if (continueReading.value) {
+    void openResource(continueReading.value.latest)
+  }
+}
+
+const onCloseContinueReading = () => {
+  const shouldHint = !bookshelf.continueReadingDismissHintShown
+  bookshelf.setShowContinueReading(false)
+  if (!shouldHint) {
+    return
+  }
+  bookshelf.markContinueReadingDismissHintShown()
+  clearContinueReadingDismissHint()
+  showContinueReadingDismissHint.value = true
+  continueReadingDismissHintTimer = setTimeout(() => {
+    showContinueReadingDismissHint.value = false
+    continueReadingDismissHintTimer = undefined
+  }, CONTINUE_READING_DISMISS_HINT_MS)
+}
+
+const closeMoveDialog = () => {
+  isBatchMoveOpen.value = false
+  moveResources.value = null
+}
+
+const closeDetail = () => {
+  bookshelf.closeResourceDetail()
+  detailEditType.value = null
+}
+
+const closeMoreMenu = () => {
+  menuKey.value = ''
+  menuAnchor.value = null
+}
+
+const closeDetailStack = () => {
+  closeDetail()
+  closeMoreMenu()
+  sheetResource.value = null
+}
+
+useHistoryLayer(
+  () => hookResource.value != null,
+  closeHookViewer,
+)
+useHistoryLayer(isFolderDrawerVisible, () => bookshelf.setMobileFolderSheetOpen(false))
+useHistoryLayer(isActionSheetOpen, () => {
+  sheetResource.value = null
+})
+useHistoryLayer(
+  () => bookshelf.isEditing,
+  () => bookshelf.setEditing(false),
+)
+useHistoryLayer(isMoreMenuOpen, closeMoreMenu)
+useHistoryLayer(isEditDialogOpen, () => {
+  editResource.value = null
+})
+useHistoryLayer(isMoveDialogOpen, () => {
+  closeMoveDialog()
+})
+useHistoryLayer(isBatchDeleteOpen, () => {
+  isBatchDeleteOpen.value = false
+})
+useHistoryLayer(
+  () => deleteResourceTarget.value != null,
+  () => {
+    deleteResourceTarget.value = null
+  },
+)
+useHistoryLayer(
+  () => stopSyncResources.value.length > 0,
+  () => {
+    stopSyncResources.value = []
+  },
+)
+useHistoryLayer(isDetailFloating, () => {
+  if (canDockDetail.value && bookshelf.isResourceDetailPinned) {
+    return
+  }
+  closeDetail()
+})
+useHistoryLayer(isDetailEditOpen, () => {
+  detailEditType.value = null
+})
+useHistoryLayer(isAutoEnrichSettingsOpen, () => {
+  bookshelf.closeAutoEnrichSettings()
+})
+
+watch(
+  () => workspace.view,
+  (next) => {
+    if (next === 'workspace') {
+      dismissLocalOverlays()
+    }
+  },
+)
+
+watch(
+  () => workspace.hasOpenedWorkspace,
+  (open, wasOpen) => {
+    if (wasOpen && !open) {
+      void bookshelf.consumeExternalOpenOffer()
+    }
+  },
+)
+
+watch(
+  () => workspace.isShelfFromWorkspace,
+  (isOpen) => {
+    if (isOpen) {
+      dismissShelfReturnOverlays()
+    }
+  },
+)
+
+const onItemActions = (resource: BookshelfItem, origin?: ResourceItemMenuAnchor) => {
+  if (bookshelf.isEditing || Date.now() < ignoreActionsUntil) {
+    return
+  }
+  if (origin?.type !== 'more') {
+    return
+  }
+  const key = resourceKey(resource)
+  if (menuKey.value === key) {
+    closeMoreMenu()
+    return
+  }
+  sheetResource.value = null
+  menuKey.value = key
+  menuAnchor.value = origin.rect
+}
+
+const onItemEdit = (resource: BookshelfItem) => {
+  sheetResource.value = null
+  closeMoreMenu()
+  editResource.value = resource
+}
+
+const onSheetEdit = () => {
+  const resource = sheetResource.value
+  if (resource) {
+    onItemEdit(resource)
+  }
+}
+
+const onItemMove = (resource: BookshelfItem) => {
+  sheetResource.value = null
+  closeMoreMenu()
+  isBatchDeleteOpen.value = false
+  isBatchMoveOpen.value = false
+  moveResources.value = [resource]
+}
+
+const onSheetMove = () => {
+  const resource = sheetResource.value
+  if (resource) {
+    onItemMove(resource)
+  }
+}
+
+const onItemDetail = (resource: BookshelfItem) => {
+  sheetResource.value = null
+  closeMoreMenu()
+  bookshelf.openResourceDetail(resource)
+}
+
+const onContinueReadingDetail = () => {
+  if (continueReading.value) {
+    onItemDetail(continueReading.value.latest)
+  }
+}
+
+const hookViewerItem = computed(() =>
+  hookResource.value ? resumeHook.cardHookItem(hookResource.value) : undefined,
+)
+
+const onItemHook = (resource: BookshelfItem) => {
+  hookResource.value = resource
+}
+
+const onContinueReadingHook = () => {
+  if (continueReading.value) {
+    hookResource.value = continueReading.value.latest
+  }
+}
+
+const continueFromHook = () => {
+  const resource = hookResource.value
+  closeHookViewer()
+  if (resource) {
+    openResource(resource)
+  }
+}
+
+const onSheetDetail = () => {
+  const resource = sheetResource.value
+  if (resource) {
+    bookshelf.openResourceDetail(resource)
+  }
+}
+
+const onMenuDetail = () => {
+  if (menuResource.value) {
+    onItemDetail(menuResource.value)
+  }
+}
+
+const onMenuEdit = () => {
+  if (menuResource.value) {
+    onItemEdit(menuResource.value)
+  }
+}
+
+const onMenuMove = () => {
+  if (menuResource.value) {
+    onItemMove(menuResource.value)
+  }
+}
+
+const onDeleteResource = (resource: BookshelfItem) => {
+  sheetResource.value = null
+  closeMoreMenu()
+  deleteResourceTarget.value = resource
+}
+
+const onMenuDelete = () => {
+  if (menuResource.value) {
+    onDeleteResource(menuResource.value)
+  }
+}
+
+const onSheetDelete = () => {
+  if (sheetResource.value) {
+    onDeleteResource(sheetResource.value)
+  }
+}
+
+const reportAllowSync = (result: { ok: boolean; freedBytes: number }) => {
+  if (!result.ok) {
+    notifier.error(t('bookshelf.doNotSyncFailed', 'Could not remove the cloud file. Please try again.'))
+    return
+  }
+  if (result.freedBytes > 0) {
+    notifier.success(t(
+      'bookshelf.doNotSyncFreed',
+      'Stopped syncing and freed {size}',
+      { size: formatFileSize(result.freedBytes) },
+    ))
+  }
+}
+
+const onConfirmNoSync = async (resource: BookshelfItem) => {
+  const targets = await collectOfficialCloudTargets([resource], (item) => bookshelf.loadFullResource(item))
+  closeMoreMenu()
+  sheetResource.value = null
+  if (targets.length === 0) {
+    reportAllowSync(await bookshelf.setResourceAllowSync(resource, false))
+    return
+  }
+  stopSyncResources.value = targets
+}
+
+const onMenuConfirmNoSync = () => {
+  if (menuResource.value) {
+    void onConfirmNoSync(menuResource.value)
+  }
+}
+
+const onSheetConfirmNoSync = () => {
+  if (sheetResource.value) {
+    void onConfirmNoSync(sheetResource.value)
+  }
+}
+
+const onConfirmStopSync = async () => {
+  const resource = stopSyncResources.value[0]
+  stopSyncResources.value = []
+  if (!resource) {
+    return
+  }
+  reportAllowSync(await bookshelf.setResourceAllowSync(resource, false))
+}
+
+const onDetailEdit = (type: ResourceDetailEditType) => {
+  detailEditType.value = type
+}
+
+const onDetailTitleEdit = () => {
+  if (detailResource.value) {
+    onItemEdit(detailResource.value)
+  }
+}
+
+const onDetailMove = () => {
+  if (detailResource.value) {
+    onItemMove(detailResource.value)
+  }
+}
+
+const onDetailDelete = () => {
+  if (detailResource.value) {
+    onDeleteResource(detailResource.value)
+  }
+}
+
+const onDetailConfirmNoSync = () => {
+  if (detailResource.value) {
+    void onConfirmNoSync(detailResource.value)
+  }
+}
+
+const onBatchMove = () => {
+  moveResources.value = null
+  isBatchDeleteOpen.value = false
+  isBatchMoveOpen.value = true
+}
+
+const onBatchDelete = () => {
+  isBatchMoveOpen.value = false
+  isBatchDeleteOpen.value = true
+}
+
+onMounted(() => {
+  bookshelf.bindShelfEvents()
+  void (async () => {
+    let opened = false
+    try {
+      opened = await maybeResumeColdStart()
+    } finally {
+      workspace.finishColdStart()
+    }
+    if (!opened) {
+      await bookshelf.loadResources()
+    }
+    await bookshelf.finishInitialShelf()
+  })()
+})
+
+onBeforeUnmount(() => {
+  clearContinueReadingDismissHint()
+})
+
+watch(
+  () => workspace.view,
+  (view) => {
+    if (view === 'home') {
+      void bookshelf.loadResources()
+    }
+  },
+)
+
+watch(() => bookshelf.selectedFolderId, () => {
+  if (!canShowInlineTree.value && bookshelf.isMobileFolderSheetOpen) {
+    bookshelf.setMobileFolderSheetOpen(false)
+  }
+})
+
+watch(
+  () => bookshelf.isEditing,
+  (isEditing) => {
+    if (!isEditing) {
+      isBatchMoveOpen.value = false
+      isBatchDeleteOpen.value = false
+      return
+    }
+    closeMoreMenu()
+  },
+)
+
+watch(
+  () => bookshelf.selectedCount,
+  (count) => {
+    if (count === 0) {
+      isBatchMoveOpen.value = false
+      isBatchDeleteOpen.value = false
+    }
+  },
+)
+
+watch(detailResource, (resource) => {
+  if (bookshelf.detailKey && !resource) {
+    closeDetail()
+  }
+})
+
+watch(menuResource, (resource) => {
+  if (menuKey.value && !resource) {
+    closeMoreMenu()
+  }
+})
+</script>
+
+<template>
+  <div
+    ref="pageRef"
+    class="relative isolate flex h-full w-full overflow-hidden bg-background"
+    data-id="bookshelf-page"
+    @dragstart.prevent
+    @dragover.prevent
+    @drop.prevent
+  >
+    <FolderTree
+      v-if="showInlineTree"
+      class="h-full shrink-0 border-e-0"
+      :style="{ width: `${folderTreeWidth}px` }"
+    />
+    <PanelResizer
+      v-if="showInlineTree"
+      @pointerdown="beginFolderTreeResize"
+    />
+    <div class="relative flex min-h-0 min-w-0 flex-1">
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col mt-2">
+        <BookshelfToolbar
+          v-if="!bookshelf.isInitialLoading && bookshelf.resources.length > 0"
+          :page-width="pageWidth"
+        />
+        <div
+          v-if="bookshelf.importProgress"
+          class="shrink-0 border-b px-4 py-2"
+          data-id="bookshelf-import-progress"
+        >
+          <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span class="min-w-0 truncate">
+              {{
+                t('bookshelf.importing', 'Importing {current}/{total} · {fileName}', bookshelf.importProgress)
+              }}
+            </span>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              class="shrink-0 text-muted-foreground hover:bg-accent hover:text-foreground"
+              data-id="bookshelf-cancel-import"
+              :title="t('bookshelf.cancelImport', 'Cancel import')"
+              @click="bookshelf.cancelImport()"
+            >
+              <X class="size-4" />
+            </Button>
+          </div>
+          <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-muted">
+            <div
+              class="h-full bg-primary transition-[width] duration-200"
+              :style="{
+                width: `${
+                  bookshelf.importProgress.total > 0
+                    ? (bookshelf.importProgress.current / bookshelf.importProgress.total) * 100
+                    : 0
+                }%`,
+              }"
+            />
+          </div>
+        </div>
+        <p
+          v-if="bookshelf.errorMessage"
+          class="shrink-0 px-4 py-2 text-sm text-destructive"
+          data-id="bookshelf-error"
+        >
+          {{
+            bookshelf.errorMessage === 'permission'
+              ? t(
+                  'bookshelf.permissionDenied',
+                  'This file is unavailable. Re-import it or delete it and try again.',
+                )
+              : bookshelf.errorMessage
+          }}
+        </p>
+        <div class="relative min-h-0 flex-1">
+          <BookshelfResourceList
+            :open-menu-key="menuKey"
+            :has-continue-reading="!!continueReading"
+            :hook-spotlight-id="hookSpotlightId"
+            :page-width="pageWidth"
+            @actions="onItemActions"
+            @detail="onItemDetail"
+            @hook="onItemHook"
+            @open="openResource"
+          />
+          <div
+            v-if="continueReading"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
+          >
+            <ContinueReadingStrip
+              class="pointer-events-auto"
+              :pick="continueReading"
+              @open="onContinueReading"
+              @detail="onContinueReadingDetail"
+              @hook="onContinueReadingHook"
+              @close="onCloseContinueReading"
+            />
+          </div>
+          <div
+            v-else-if="showContinueReadingDismissHint"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
+          >
+            <p
+              class="max-w-[min(28rem,100%)] rounded-full border border-border bg-popover/95 px-4 py-2 text-center text-xs text-muted-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
+              data-id="bookshelf-continue-reading-dismiss-hint"
+              role="status"
+            >
+              {{
+                t(
+                  'bookshelf.continueReadingDismissHint',
+                  'Hidden. You can turn it back on in Bookshelf → More → Settings.',
+                )
+              }}
+            </p>
+          </div>
+          <ResourceItemMorePopover
+            :resource="menuResource"
+            :anchor="menuAnchor"
+            @close="closeMoreMenu"
+            @detail="onMenuDetail"
+            @edit="onMenuEdit"
+            @move="onMenuMove"
+            @delete="onMenuDelete"
+            @confirm-no-sync="onMenuConfirmNoSync"
+          />
+          <BookshelfBatchBar
+            v-if="bookshelf.isEditing"
+            @move="onBatchMove"
+            @delete="onBatchDelete"
+          />
+          <BatchMoveDialog
+            :open="isMoveDialogOpen"
+            :resources="moveResources ?? undefined"
+            @close="closeMoveDialog"
+          />
+          <BatchDeleteDialog
+            :open="isBatchDeleteOpen"
+            @close="isBatchDeleteOpen = false"
+          />
+          <DeleteResourceDialog
+            :resource="deleteResourceTarget"
+            @close="deleteResourceTarget = null"
+          />
+          <StopSyncDialog
+            :resources="stopSyncResources"
+            @close="stopSyncResources = []"
+            @confirm="onConfirmStopSync"
+          />
+          <FolderDrawer v-if="isFolderDrawerVisible" />
+          <ResourceActionSheet
+            v-if="sheetResource"
+            :visible="!isMobileDetailOpen"
+            :resource="sheetResource"
+            @close="sheetResource = null"
+            @detail="onSheetDetail"
+            @edit="onSheetEdit"
+            @move="onSheetMove"
+            @delete="onSheetDelete"
+            @confirm-no-sync="onSheetConfirmNoSync"
+          />
+        </div>
+      </div>
+      <PanelResizer
+        v-if="detailResource && isDetailDocked"
+        @pointerdown="beginResourceDetailResize"
+      />
+      <ResourceDetailSidebar
+        v-if="detailResource"
+        :resource="detailResource"
+        :floating="isDetailFloating"
+        :show-pin="canDockDetail"
+        :width="resourceDetailWidth"
+        @close="isMobileDetailOpen ? closeDetailStack() : closeDetail()"
+        @back="closeDetail"
+        @open="detailResource && openResource(detailResource)"
+        @edit="onDetailTitleEdit"
+        @move="onDetailMove"
+        @edit-detail="onDetailEdit"
+        @delete="onDetailDelete"
+        @confirm-no-sync="onDetailConfirmNoSync"
+      />
+      <EditResourceDialog
+        :resource="editResource"
+        @close="editResource = null"
+      />
+      <EditResourceDetailDialog
+        :resource="detailResource ?? null"
+        :edit-type="detailEditType"
+        @close="detailEditType = null"
+      />
+    </div>
+    <ResumeHookViewer
+      :hook="hookViewerItem ?? null"
+      @close="closeHookViewer"
+      @continue="continueFromHook"
+    />
+    <AutoEnrichSettingsDialog
+      :open="isAutoEnrichSettingsOpen"
+      @close="bookshelf.closeAutoEnrichSettings()"
+    />
+    <ImportPanel />
+    <AppModal
+      :open="Boolean(bookshelf.externalShelfOffer)"
+      overlay-id="bookshelf-external-shelf-offer"
+      panel-class="w-[min(320px,100%)]"
+      :close-on-backdrop="!bookshelf.isAddingExternalToShelf"
+      @close="bookshelf.declineExternalShelfOffer()"
+    >
+      <h2 class="mb-3 pe-8 text-sm font-medium">
+        {{ t('bookshelf.addOpenedBookTitle', 'Add this book to your shelf?') }}
+      </h2>
+      <p class="mb-5 text-sm leading-relaxed text-muted-foreground">
+        {{
+          t(
+            'bookshelf.addOpenedBookMessage',
+            '“{fileName}” will be copied into the app so you can continue from the shelf.',
+            {
+              fileName:
+                heldExternalOffer?.fileName ||
+                t('bookshelf.addOpenedBookFallbackName', 'This book'),
+            },
+          )
+        }}
+      </p>
+      <div class="flex justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          data-id="bookshelf-external-shelf-offer-decline"
+          :disabled="bookshelf.isAddingExternalToShelf"
+          @click="bookshelf.declineExternalShelfOffer()"
+        >
+          {{ t('bookshelf.addOpenedBookDecline', 'Not now') }}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          data-id="bookshelf-external-shelf-offer-confirm"
+          :disabled="bookshelf.isAddingExternalToShelf"
+          @click="bookshelf.acceptExternalShelfOffer()"
+        >
+          <LoaderCircle
+            v-if="bookshelf.isAddingExternalToShelf"
+            class="size-4 animate-spin"
+          />
+          {{
+            bookshelf.isAddingExternalToShelf
+              ? t('bookshelf.addingOpenedBook', 'Adding…')
+              : t('bookshelf.addOpenedBookConfirm', 'Add to shelf')
+          }}
+        </Button>
+      </div>
+    </AppModal>
+  </div>
+</template>

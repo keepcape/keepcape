@@ -1,0 +1,489 @@
+<script setup lang="ts">
+import type { Reader } from '@foxycape/core/kernal'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChevronLeft, ChevronsUpDown, LoaderCircle, Settings, Share2 } from '@lucide/vue'
+import type { DocumentCitation } from '@/ai/chat'
+import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
+import { CustomError, getLlm } from '@/ai/llm'
+import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
+import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
+import { Button } from '@/components/ui/button'
+import { useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useLocale } from '@/i18n'
+import { useWorkspaceStore } from '@/stores'
+import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import {
+  buildDeeperExplainPrompt,
+  explainPassage,
+  type ExplainPassageBookContext,
+  type ExplainPassageDetail,
+} from './explainPassage'
+import { findCachedExplanation, upsertExplainPassage } from './explainStore'
+import { loadExplainPassagePrefs, saveExplainPassagePrefs } from './prefs'
+
+const props = defineProps<{
+  sourceText: string
+  markId?: string
+  simpleId?: string
+  citation?: DocumentCitation | null
+  reader?: Reader
+  bookTitle?: string
+  author?: string
+  chapterTitle?: string
+  abstract?: string
+  backgroundInfo?: string
+  nearbyText?: string
+  active: boolean
+}>()
+
+const emit = defineEmits<{
+  back: []
+  deeper: [prompt: string]
+  layout: []
+  quotaExhausted: []
+  openModelSettings: []
+  openLanguageSettings: []
+  share: [text: string]
+}>()
+
+const { t, language } = useLocale()
+const workspace = useWorkspaceStore()
+const text = ref('')
+const isLoading = ref(true)
+const detail = ref<ExplainPassageDetail>('brief')
+const settingsOpen = ref(false)
+const detailOpen = ref(false)
+const settingsTriggerEl = ref<HTMLElement | null>(null)
+const settingsMenuEl = ref<HTMLElement | null>(null)
+const detailTriggerEl = ref<HTMLElement | null>(null)
+const detailMenuEl = ref<HTMLElement | null>(null)
+let abort: AbortController | null = null
+let requestSeq = 0
+let inputSyncSeq = 0
+let appliedModelKey = ''
+let appliedLanguageCode = ''
+let inputsReady = false
+let removeInuseModelListener: (() => void) | undefined
+
+const bookContext = (): ExplainPassageBookContext => ({
+  bookTitle: props.bookTitle,
+  author: props.author,
+  chapterTitle: props.chapterTitle,
+  abstract: props.abstract,
+  backgroundInfo: props.backgroundInfo,
+  nearbyText: props.nearbyText,
+})
+
+const detailOptions = [
+  { value: 'brief' as const, label: () => t('reader.explainPassageBrief', 'Brief') },
+  { value: 'detailed' as const, label: () => t('reader.explainPassageDetailed', 'Detailed') },
+]
+
+const detailLabel = () =>
+  detailOptions.find((option) => option.value === detail.value)?.label() ?? detail.value
+
+const inuseModelLabel = ref('')
+const replyLanguageTitle = ref('')
+
+const refreshModelLabel = async () => {
+  try {
+    inuseModelLabel.value = await resolveInuseModelLabel()
+  } catch {
+    inuseModelLabel.value = ''
+  }
+}
+
+const resolveReplyLanguage = async () => {
+  try {
+    const replyLanguage = await loadAiReplyLanguage()
+    replyLanguageTitle.value = replyLanguage.title || replyLanguage.code
+    return replyLanguage.code || language.value || 'zh-cn'
+  } catch {
+    replyLanguageTitle.value = ''
+    return language.value || 'zh-cn'
+  }
+}
+
+const readModelKey = async () => {
+  try {
+    const llm = await getLlm()
+    const inuse = await llm.modelProvider.getInuseModel()
+    return `${inuse.platformId}\0${inuse.model}`
+  } catch {
+    return appliedModelKey
+  }
+}
+
+const requestLayout = async () => {
+  await nextTick()
+  emit('layout')
+}
+
+const closeMenus = () => {
+  settingsOpen.value = false
+  detailOpen.value = false
+}
+
+useHistoryLayer(settingsOpen, closeMenus)
+useHistoryLayer(detailOpen, () => {
+  detailOpen.value = false
+})
+
+useDismissOnOutside({
+  isOpen: settingsOpen,
+  getRoots: () => [settingsTriggerEl.value, settingsMenuEl.value],
+  onDismiss: () => {
+    closeMenus()
+  },
+})
+
+useDismissOnOutside({
+  isOpen: detailOpen,
+  getRoots: () => [detailTriggerEl.value, detailMenuEl.value],
+  onDismiss: () => {
+    detailOpen.value = false
+  },
+})
+
+const explainFailureText = (reason?: string) => {
+  const headline = t('reader.explainPassageFailed', 'Could not explain this passage.')
+  const detail =
+    reason?.split('\n').map((line) => line.trim()).find(Boolean)
+    || t('reader.explainPassageNoContent', 'The model returned no content.')
+  return `${headline}\n${detail}`
+}
+
+const readErrorReason = (error: unknown) => {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message
+  }
+  return ''
+}
+
+const runExplain = async (options?: { bypassCache?: boolean }) => {
+  abort?.abort()
+  abort = new AbortController()
+  const seq = ++requestSeq
+  const simpleId = props.simpleId?.trim() ?? ''
+  const markId = props.markId?.trim() ?? ''
+  if (markId && !options?.bypassCache) {
+    const cached = await findCachedExplanation(markId, detail.value)
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    if (cached) {
+      text.value = cached
+      isLoading.value = false
+      await requestLayout()
+      return
+    }
+  }
+  isLoading.value = true
+  await requestLayout()
+  try {
+    const responseLanguage = await resolveReplyLanguage()
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    const result = await explainPassage({
+      passage: props.sourceText,
+      responseLanguage,
+      detail: detail.value,
+      signal: abort.signal,
+      ...bookContext(),
+    })
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    text.value = result || explainFailureText()
+    if (result && simpleId && markId) {
+      await upsertExplainPassage({
+        markId,
+        simpleId,
+        text: props.sourceText,
+        detail: detail.value,
+        explanation: result,
+        citation: props.citation,
+        chapterTitle: props.chapterTitle,
+        reader: props.reader,
+      })
+    }
+  } catch (error) {
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    if (error instanceof CustomError && error.code === 'no-ai-token') {
+      emit('quotaExhausted')
+      return
+    }
+    text.value = explainFailureText(readErrorReason(error))
+  } finally {
+    if (seq === requestSeq && !abort.signal.aborted) {
+      isLoading.value = false
+      await requestLayout()
+    }
+  }
+}
+
+const toggleSettings = () => {
+  settingsOpen.value = !settingsOpen.value
+  if (!settingsOpen.value) {
+    detailOpen.value = false
+  } else {
+    void refreshModelLabel()
+    void resolveReplyLanguage()
+  }
+  void requestLayout()
+}
+
+const closeSettings = () => {
+  settingsOpen.value = false
+  detailOpen.value = false
+}
+
+const openModelSettings = () => {
+  closeSettings()
+  emit('openModelSettings')
+}
+
+const openLanguageSettings = () => {
+  closeSettings()
+  emit('openLanguageSettings')
+}
+
+const toggleDetailMenu = () => {
+  detailOpen.value = !detailOpen.value
+  void requestLayout()
+}
+
+const onPickDetail = async (next: ExplainPassageDetail) => {
+  detailOpen.value = false
+  settingsOpen.value = false
+  if (detail.value === next) {
+    void requestLayout()
+    return
+  }
+  detail.value = next
+  await saveExplainPassagePrefs({ detail: next })
+  await runExplain()
+}
+
+const onInputsChanged = async () => {
+  if (!props.active || !inputsReady) {
+    return
+  }
+  const seq = ++inputSyncSeq
+  const [model, languageCode] = await Promise.all([readModelKey(), resolveReplyLanguage()])
+  if (seq !== inputSyncSeq || !props.active) {
+    return
+  }
+  await refreshModelLabel()
+  if (seq !== inputSyncSeq || !props.active) {
+    return
+  }
+  if (model === appliedModelKey && languageCode === appliedLanguageCode) {
+    return
+  }
+  appliedModelKey = model
+  appliedLanguageCode = languageCode
+  await runExplain({ bypassCache: true })
+}
+
+watch(
+  () => workspace.showAiLanguageSettings,
+  (isOpen, wasOpen) => {
+    if (wasOpen && !isOpen) {
+      void onInputsChanged()
+    }
+  },
+)
+
+watch(
+  () => props.active,
+  (active) => {
+    if (active) {
+      void onInputsChanged()
+    }
+  },
+)
+
+const onDeeper = async () => {
+  emit(
+    'deeper',
+    buildDeeperExplainPrompt({
+      passage: props.sourceText,
+      language: await resolveReplyLanguage(),
+      briefExplanation: isLoading.value ? '' : text.value,
+      ...bookContext(),
+    }),
+  )
+}
+
+onMounted(async () => {
+  await requestLayout()
+  const prefs = await loadExplainPassagePrefs()
+  detail.value = prefs.detail
+  const [model, languageCode] = await Promise.all([
+    readModelKey(),
+    resolveReplyLanguage(),
+    refreshModelLabel(),
+  ])
+  appliedModelKey = model
+  appliedLanguageCode = languageCode
+  inputsReady = true
+  removeInuseModelListener = onInuseModelChange(() => {
+    void onInputsChanged()
+  })
+  await runExplain()
+})
+
+onBeforeUnmount(() => {
+  removeInuseModelListener?.()
+  removeInuseModelListener = undefined
+  abort?.abort()
+})
+</script>
+
+<template>
+  <div
+    data-explain-passage-panel
+    class="flex max-h-[min(70vh,480px)] w-full flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
+    :class="settingsOpen || detailOpen ? 'overflow-visible' : 'overflow-hidden'"
+    :aria-busy="isLoading"
+    @pointerdown.stop
+  >
+    <div class="relative z-20 grid min-h-10 grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-1">
+      <div class="flex items-center">
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="size-7 text-muted-foreground"
+          :aria-label="t('reader.backToToolbar', 'Back')"
+          :title="t('reader.backToToolbar', 'Back')"
+          @click.stop="emit('back')"
+        >
+          <ChevronLeft class="size-4 rtl:-scale-x-100" />
+        </Button>
+      </div>
+      <span class="text-center text-[13px] font-normal leading-[1.4]">
+        {{ t('reader.explainPassage', 'Explain this passage') }}
+      </span>
+      <div class="flex items-center justify-end">
+        <div ref="settingsTriggerEl" class="relative">
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="size-7 text-muted-foreground"
+            :aria-label="t('reader.explainPassageSettings', 'Explanation settings')"
+            :title="t('reader.explainPassageSettings', 'Explanation settings')"
+            :aria-expanded="settingsOpen"
+            @click.stop="toggleSettings"
+          >
+            <Settings class="size-3.5" />
+          </Button>
+          <Transition name="pop-scale">
+          <div
+            v-if="settingsOpen"
+            ref="settingsMenuEl"
+            class="pop-scale pop-origin-top-end absolute end-0 top-full z-20 mt-0.5 w-64 overflow-visible rounded-md border border-border bg-popover py-1.5 shadow-md"
+            @pointerdown.stop
+          >
+            <div class="flex items-center justify-between gap-3 px-2.5 py-1.5">
+              <span class="min-w-0 text-sm">
+                {{ t('reader.explainPassageDetail', 'Default detail') }}
+              </span>
+              <div class="relative shrink-0">
+                <button
+                  ref="detailTriggerEl"
+                  type="button"
+                  class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-accent"
+                  :aria-expanded="detailOpen"
+                  @click.stop="toggleDetailMenu"
+                >
+                  <span class="min-w-0 whitespace-nowrap">{{ detailLabel() }}</span>
+                  <ChevronsUpDown class="size-3 shrink-0 opacity-70" />
+                </button>
+                <Transition name="pop-scale">
+                <div
+                  v-if="detailOpen"
+                  ref="detailMenuEl"
+                  class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
+                  @pointerdown.stop
+                >
+                  <button
+                    v-for="option in detailOptions"
+                    :key="option.value"
+                    type="button"
+                    class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
+                    :class="detail === option.value ? 'bg-accent' : ''"
+                    :aria-selected="detail === option.value"
+                    @click.stop="onPickDetail(option.value)"
+                  >
+                    {{ option.label() }}
+                  </button>
+                </div>
+                </Transition>
+              </div>
+            </div>
+            <div class="my-1 h-px bg-border" />
+            <StackedChoiceButton
+              :label="t('reader.modelConfig', 'Model configuration')"
+              :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
+              @click.stop="openModelSettings"
+            />
+            <StackedChoiceButton
+              :label="t('reader.replyLanguage', 'Reply language')"
+              :value="replyLanguageTitle || t('reader.replyLanguage', 'Reply language')"
+              @click.stop="openLanguageSettings"
+            />
+          </div>
+          </Transition>
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="flex flex-col gap-1.5 px-3 pb-2 overflow-hidden"
+    >
+      <p
+        v-if="isLoading"
+        class="m-0 flex items-center gap-2 text-sm leading-6 text-muted-foreground"
+      >
+        <LoaderCircle class="size-4 shrink-0 animate-spin" />
+        {{ t('reader.explainPassageLoading', 'Explaining this passage…') }}
+      </p>
+      <p
+        v-else
+        class="m-0 whitespace-pre-wrap break-words text-sm max-h-[250px] leading-6 text-foreground [overflow-wrap:anywhere] overflow-auto"
+       :class="[THIN_SCROLLBAR_CLASS]"
+        >
+        {{ text }}
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="size-7 text-muted-foreground"
+          :disabled="isLoading || !text.trim()"
+          :aria-label="t('reader.share', 'Share')"
+          :title="t('reader.share', 'Share')"
+          @click.stop="emit('share', text)"
+        >
+          <Share2 class="size-3.5" />
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          class="px-3 py-2"
+          :disabled="isLoading"
+          @click.stop="onDeeper"
+        >
+          {{ t('reader.explainPassageDeeper', 'Learn more') }}
+        </Button>
+      </div>
+    </div>
+  </div>
+</template>

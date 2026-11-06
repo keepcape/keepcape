@@ -1,0 +1,140 @@
+<script setup lang="ts">
+import { LoaderCircle, Pause, Play, Settings } from '@lucide/vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Button } from '@/components/ui/button'
+import { useLocale } from '@/i18n'
+import type { ITextToSpeech } from '../ITextToSpeech'
+import { TtsEventNames } from '../TtsEventNames'
+
+const props = defineProps<{
+  tts?: ITextToSpeech | null
+  loading?: boolean
+  layout?: 'horizontal' | 'vertical'
+  plain?: boolean
+  strokeWidth?: number
+}>()
+
+const emit = defineEmits<{
+  settings: []
+  cancel: []
+}>()
+
+const { t } = useLocale()
+const speaking = ref(false)
+const sessionLoading = ref(false)
+
+const refreshState = () => {
+  const tts = props.tts
+  speaking.value = !!tts?.speaking && !tts.paused
+  sessionLoading.value = !!tts?.loading
+}
+
+const isLoading = () => props.loading === true || sessionLoading.value
+
+const onPrimary = async () => {
+  if (isLoading()) {
+    emit('cancel')
+    return
+  }
+  const tts = props.tts
+  if (!tts) {
+    emit('cancel')
+    return
+  }
+  if (tts.speaking && !tts.paused) {
+    await tts.pause()
+    return
+  }
+  if (tts.paused) {
+    await tts.resume()
+    return
+  }
+  await tts.play()
+}
+
+const bindTts = (tts: ITextToSpeech | null | undefined) => {
+  tts?.events.on(TtsEventNames.SpeechStart, refreshState)
+  tts?.events.on(TtsEventNames.SpeechPause, refreshState)
+  tts?.events.on(TtsEventNames.SpeechEnd, refreshState)
+  tts?.events.on(TtsEventNames.SpeechCanceled, refreshState)
+  tts?.events.on(TtsEventNames.SpeechLoading, refreshState)
+}
+
+const unbindTts = (tts: ITextToSpeech | null | undefined) => {
+  tts?.events.off(TtsEventNames.SpeechStart, refreshState)
+  tts?.events.off(TtsEventNames.SpeechPause, refreshState)
+  tts?.events.off(TtsEventNames.SpeechEnd, refreshState)
+  tts?.events.off(TtsEventNames.SpeechCanceled, refreshState)
+  tts?.events.off(TtsEventNames.SpeechLoading, refreshState)
+}
+
+watch(
+  () => props.tts,
+  (tts, previous) => {
+    unbindTts(previous)
+    bindTts(tts)
+    refreshState()
+  },
+)
+
+onMounted(() => {
+  bindTts(props.tts)
+  refreshState()
+})
+
+onBeforeUnmount(() => {
+  unbindTts(props.tts)
+})
+</script>
+
+<template>
+  <div
+    class="pointer-events-auto flex px-1 py-3"
+    :class="plain
+      ? 'items-center gap-1'
+      : ['gap-1 rounded-full border bg-background shadow-md', layout === 'vertical' ? 'flex-col w-[var(--chrome-rail-float)] ' : 'flex-row']"
+    data-id="tts-session-controls"
+  >
+    <Button
+      :size="plain ? 'icon-sm' : 'icon'"
+      variant="ghost"
+      type="button"
+      :class="plain ? 'hover:text-foreground' : 'rounded-full'"
+      data-id="tts-toggle"
+      :title="isLoading()
+        ? t('reader.ttsStop', 'Stop reading')
+        : speaking
+          ? t('reader.ttsPause', 'Pause')
+          : t('reader.ttsPlay', 'Play')"
+      @click="onPrimary"
+    >
+      <span
+        v-if="isLoading()"
+        class="inline-flex size-4 shrink-0 [transform:translateZ(0)]"
+      >
+        <span class="inline-flex size-full animate-spin">
+          <LoaderCircle :stroke-width="strokeWidth ?? 2" class="size-4" />
+        </span>
+      </span>
+      <Pause
+        v-else-if="speaking"
+        :stroke-width="strokeWidth ?? 2" class="size-4"
+      />
+      <Play
+        v-else
+        :stroke-width="strokeWidth ?? 2" class="size-4"
+      />
+    </Button>
+    <Button
+      :size="plain ? 'icon-sm' : 'icon'"
+      variant="ghost"
+      type="button"
+      :class="plain ? 'hover:text-foreground' : 'rounded-full'"
+      data-id="tts-session-settings"
+      :title="t('reader.ttsSettings', 'Read-aloud settings')"
+      @click="emit('settings')"
+    >
+      <Settings :stroke-width="strokeWidth ?? 2" class="size-4" />
+    </Button>
+  </div>
+</template>

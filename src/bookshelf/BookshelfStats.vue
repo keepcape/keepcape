@@ -1,0 +1,142 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ChevronRight } from '@lucide/vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { useHistoryLayer } from '@/composables'
+import { useLocale } from '@/i18n'
+import { computeBookshelfStats } from './bookshelfStats'
+import type { BookshelfShelfFilter } from './types'
+import { useBookshelfStore } from './useBookshelfStore'
+
+const props = defineProps<{
+  inMenu?: boolean
+}>()
+
+const { t } = useLocale()
+const bookshelf = useBookshelfStore()
+const isStatusOpen = ref(false)
+
+useHistoryLayer(
+  () => !props.inMenu && isStatusOpen.value,
+  () => {
+    isStatusOpen.value = false
+  },
+)
+
+const stats = computed(() => computeBookshelfStats(bookshelf.resources))
+
+const readItems = computed(() => [
+  {
+    id: 'total',
+    status: 'all' as const,
+    label: t('bookshelf.statTotalCount', 'All {count}', { count: stats.value.total }),
+    title: t('bookshelf.statTotal', 'Documents'),
+  },
+  {
+    id: 'reading',
+    status: 'reading' as const,
+    label: t('bookshelf.statReadingCount', 'Reading {count}', { count: stats.value.reading }),
+    title: t('bookshelf.statReading', 'Reading'),
+  },
+  {
+    id: 'unread',
+    status: 'unread' as const,
+    label: t('bookshelf.statUnreadCount', 'Unread {count}', { count: stats.value.unread }),
+    title: t('bookshelf.statUnread', 'Unread'),
+  },
+  {
+    id: 'read',
+    status: 'read' as const,
+    label: t('bookshelf.statReadCount', 'Finished {count}', { count: stats.value.read }),
+    title: t('bookshelf.statRead', 'Finished'),
+  },
+])
+
+const syncItems = computed(() => [
+  {
+    id: 'synced',
+    status: 'synced' as const,
+    label: t('bookshelf.statSyncedCount', 'Synced {count}', { count: stats.value.synced }),
+    title: t('bookshelf.synced', 'Synced'),
+  },
+  {
+    id: 'unsynced',
+    status: 'unsynced' as const,
+    label: t('bookshelf.statUnsyncedCount', 'Unsynced {count}', { count: stats.value.unsynced }),
+    title: t('bookshelf.unsynced', 'Unsynced'),
+  },
+])
+
+const items = computed(() => [...readItems.value, ...syncItems.value])
+
+const currentItem = computed(
+  () => items.value.find((item) => item.status === bookshelf.shelfFilter) ?? items.value[0],
+)
+
+const onSelect = (status: BookshelfShelfFilter) => {
+  bookshelf.setShelfFilter(status)
+  isStatusOpen.value = false
+}
+</script>
+
+<template>
+  <div
+    class="flex min-w-0 items-center justify-start gap-1 text-sm text-muted-foreground"
+    :class="props.inMenu ? 'w-full' : ''"
+    data-id="bookshelf-stats"
+  >
+    <PopoverRoot v-model:open="isStatusOpen">
+      <PopoverTrigger as-child>
+        <button
+          class="inline-flex h-8 items-center gap-0.5 rounded-md px-2 tabular-nums hover:bg-accent hover:text-foreground"
+          :class="[
+            isStatusOpen || bookshelf.shelfFilter !== 'all' ? 'bg-accent text-foreground' : '',
+            props.inMenu ? 'w-full justify-between' : '',
+          ]"
+          type="button"
+          data-id="bookshelf-stat-current"
+          :title="currentItem.title"
+          :aria-expanded="isStatusOpen"
+        >
+          {{ currentItem.label }}
+          <ChevronRight class="size-3.5 rtl:-scale-x-100" />
+        </button>
+      </PopoverTrigger>
+      <PopoverPortal>
+        <PopoverContent
+          align="start"
+          :side-offset="6"
+          class="z-50 w-max min-w-40 rounded-md border bg-popover px-3 py-2 flex flex-col gap-1 text-popover-foreground shadow-md"
+          data-id="bookshelf-status-menu"
+        >
+          <button
+            v-for="item in readItems"
+            :key="item.id"
+            class="flex h-8 w-full items-center whitespace-nowrap rounded-md px-2 text-start text-sm tabular-nums hover:bg-accent"
+            :class="bookshelf.shelfFilter === item.status ? 'bg-accent text-primary' : ''"
+            type="button"
+            :data-id="`bookshelf-status-${item.status}`"
+            @click="onSelect(item.status)"
+          >
+            {{ item.label }}
+          </button>
+          <div
+            class="my-1 h-px bg-border"
+            role="separator"
+          />
+          <button
+            v-for="item in syncItems"
+            :key="item.id"
+            class="flex h-8 w-full items-center whitespace-nowrap rounded-md px-2 text-start text-sm tabular-nums hover:bg-accent"
+            :class="bookshelf.shelfFilter === item.status ? 'bg-accent text-primary' : ''"
+            type="button"
+            :data-id="`bookshelf-status-${item.status}`"
+            @click="onSelect(item.status)"
+          >
+            {{ item.label }}
+          </button>
+        </PopoverContent>
+      </PopoverPortal>
+    </PopoverRoot>
+  </div>
+</template>

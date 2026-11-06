@@ -1,0 +1,53 @@
+import type { IDisposable } from '@foxycape/core/kernal'
+
+export type IOPFSWorker = IDisposable & {
+  /**
+   * Save a file into OPFS.
+   * @param filePath Relative OPFS path
+   * @param data File bytes (transferred)
+   * @param mimetype MIME type
+   */
+  saveFile: (filePath: string, data: ArrayBuffer, mimetype: string) => Promise<{ filePath: string }>
+
+  /**
+   * Read a file from OPFS.
+   */
+  readFile: (filePath: string) => Promise<Blob>
+
+  /**
+   * Delete a file from OPFS.
+   */
+  deleteFile: (filePath: string) => Promise<void>
+
+  /**
+   * Move a file onto its final cache path after a successful download.
+   */
+  moveFile: (fromPath: string, toPath: string) => Promise<{ filePath: string }>
+
+  /**
+   * Check whether a file exists in OPFS.
+   */
+  fileExists: (filePath: string) => Promise<boolean>
+
+  /**
+   * Get file size in bytes.
+   */
+  getFileSize: (filePath: string) => Promise<number>
+
+  /**
+   * List files in a directory (non-recursive).
+   * @param dirPath Directory path; omit or empty for OPFS root
+   */
+  listFiles: (dirPath?: string) => Promise<string[]>
+
+  /**
+   * Delete a directory recursively. Empty path clears the OPFS root.
+   */
+  deleteDirectory: (dirPath: string) => Promise<void>
+
+  /**
+   * Get directory size in bytes (recursive).
+   * @param dirPath Directory path; omit or empty for OPFS root
+   */
+  getDirectorySize: (dirPath?: string) => Promise<number>
+}

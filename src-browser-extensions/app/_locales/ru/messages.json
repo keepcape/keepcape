@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI Ридер"
+  },
+  "extensionDescription": {
+    "message": "Помогаем дочитать начатое. Даже трудные места не остановят."
+  },
+  "scoreForPlugin": {
+    "message": "Оцените расширение"
+  },
+  "tryOnlineVersion": {
+    "message": "Попробуйте онлайн-версию"
+  }
+}

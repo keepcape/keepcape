@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI โปรแกรมอ่าน"
+  },
+  "extensionDescription": {
+    "message": "อ่านหนังสือที่เปิดไว้ให้จบ เจอตอนยาก ก็อ่านต่อได้"
+  },
+  "scoreForPlugin": {
+    "message": "ให้คะแนนส่วนขยาย"
+  },
+  "tryOnlineVersion": {
+    "message": "ลองใช้เวอร์ชันออนไลน์"
+  }
+}

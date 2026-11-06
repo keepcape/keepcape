@@ -1,0 +1,541 @@
+import { BrowserCapabilities, type IDevice, type IEventEmitter, type IFontLoader, type ILocale } from "@foxycape/core/kernal";
+import type { ICrypto } from "@foxycape/core/kernal/crypto/ICrypto";
+import type { IHttpClient } from "@foxycape/core/kernal/network/IHttpClient";
+import type { IInternalUrlBuilder } from "@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder";
+import type { IFileUrlParser } from "@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser";
+import type { ISimpleIdProvider } from "@foxycape/core/kernal/services/identity/ISimpleIdProvider";
+import { initializeMediaTypeDefaults } from "./mediaTypes/registerAll";
+import { AppConstants } from "./AppConstants";
+import { createRuntimeApiSettings, loadAppConfig } from "./config/appConfig";
+import type { IFileImporter } from "./bookshelf/import";
+import type { IFileVisitor, IOPFSWorker } from "./fileVisitor";
+import { supportFilePicker } from "./fileVisitor";
+import { getHostContext, hasHostContext, setHostContext, type HostContext, type HostServices } from "./hostContext";
+import { AppSettings, applyAppColorScheme, type AppearanceField, type SettingsChange } from "./settings";
+import { applyReaderThemeToAll, resolveReaderThemeName } from "./theme/apply-reader-theme";
+import type { IStorage } from "./storage/IStorage";
+import { DeviceService } from "./api/DeviceService";
+import { isNotLoginResponse } from "./network/ApiConstants";
+import { DomNotifier } from "./notifier/DomNotifier";
+import { Account, AccessToken, AiQuota, VerifyCode, WebOauthAuthorize, WebPassport, type IOauthAuthorize } from "./account";
+import type { AppConfigFile } from "./config/appConfig";
+import { SimpleLocale } from "./i18n/SimpleLocale";
+import { bindUserSession } from "./user/userQueries";
+import { requestLogin } from "./user/UserEventNames";
+import type { IGlobalWorker } from "./workers";
+import type { IAppWindow } from "./window/IAppWindow";
+import { getAppNotifier } from "./notifier/getAppNotifier";
+import { FontLoader, type FontLoaderDependencies } from "./services/font/FontLoader";
+import { WebPayment } from "./payment/WebPayment";
+import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsyncIterator";
+
+export type { HostContext } from "./hostContext";
+
+//prevent multiple calls to start()
+let startPromise: Promise<HostContext> | undefined;
+
+/**
+ * Platform-agnostic app host bootstrap.
+ * Other hosts (Electron / native / Obsidian) should extend this class
+ * and override storage, http, device, or locale factories.
+ */
+export abstract class AppHost {
+    private httpClient: IHttpClient;
+    private internalUrlBuilder: IInternalUrlBuilder;
+    private device: IDevice;
+    private locale: ILocale;
+    private storage: IStorage;
+    private events: IEventEmitter;
+    private crypto: ICrypto;
+
+    protected async getHttpClient() {
+        if (!this.httpClient) {
+            const { HttpClient } = await import("@foxycape/core/kernal/network/HttpClient");
+            this.httpClient = new HttpClient();
+        }
+        return this.httpClient;
+    }
+
+    protected async getDevice() {
+        if (!this.device) {
+            const { WebBrowser } = await import("@foxycape/core/kernal/device/WebBrowser");
+            this.device = new WebBrowser();
+        }
+        return this.device;
+    }
+
+    protected async getEvents() {
+        if (!this.events) {
+            const { EventEmitter } = await import("@foxycape/core/kernal");
+            this.events = new EventEmitter();
+        }
+        return this.events;
+    }
+
+    protected async getStorage() {
+        if (!this.storage) {
+            const { WebStorage } = await import("@/storage/WebStorage");
+            this.storage = new WebStorage({ dbName: AppConstants.dbName, });
+        }
+        return this.storage;
+    }
+
+    protected async getCrypto() {
+        if (!this.crypto) {
+            const { WebCrypto } = await import("@foxycape/core/kernal/crypto/WebCrypto");
+            this.crypto = new WebCrypto();
+        }
+        return this.crypto;
+    }
+
+    protected async getInternalUrlBuilder(baseUrl: string, preventCacheHash?: string) {
+        if (!this.internalUrlBuilder) {
+            const { DefaultInternalUrlBuilder } = await import(
+                "@foxycape/core/kernal/services/internalUrlBuilder/DefaultInternalUrlBuilder"
+            );
+            this.internalUrlBuilder = new DefaultInternalUrlBuilder(baseUrl, preventCacheHash ?? "");
+        }
+        return this.internalUrlBuilder;
+    }
+
+    protected async getBaseUrl() {
+        const { getAbsoluteDir, getCurrentBaseUrl } = await import("@foxycape/core/kernal/common/url");
+        return getCurrentBaseUrl() + getAbsoluteDir(window.location.href);
+    }
+
+    protected getPreventCacheHash() {
+        return AppConstants.preventCacheHash;
+    }
+
+    protected async createLocale(device: IDevice, httpClient: IHttpClient): Promise<ILocale> {
+        const { SimpleLocale } = await import("./i18n/SimpleLocale");
+        return new SimpleLocale(device, httpClient);
+    }
+
+    protected async createGlobalWorker(): Promise<IGlobalWorker> {
+        const { GlobalWorker } = await import("./workers");
+        const WorkerCtor = (await import("./workers/global.worker.ts?worker")).default;
+        return new GlobalWorker(new WorkerCtor());
+    }
+
+    protected async createOpfsWorker(): Promise<IOPFSWorker> {
+        const { OPFSWorker } = await import("./fileVisitor");
+        const WorkerCtor = (await import("./fileVisitor/opfs.worker.ts?worker")).default;
+        return new OPFSWorker(new WorkerCtor());
+    }
+
+    protected async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
+        const { WebFileVisitor } = await import("./fileVisitor");
+        return new WebFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker());
+    }
+
+    protected async createFileImporter(
+        fileVisitor: IFileVisitor,
+        simpleIdProvider: ISimpleIdProvider,
+    ): Promise<IFileImporter> {
+        const { WebFileImporter } = await import("./bookshelf/import");
+        return new WebFileImporter(fileVisitor, simpleIdProvider);
+    }
+
+    protected async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+        const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
+        return new WebFileUrlParser(services.httpClient, services.internalUrlBuilder, services.locale);
+    }
+
+    /**
+     * Whether the host can pick local directories.
+     * Web defaults to File System Access API (`showDirectoryPicker`).
+     * Electron / native hosts should override this to `true`.
+     */
+    protected supportChooseDirectories() {
+        return supportFilePicker();
+    }
+
+    /**
+     * Font catalog for the whole app.
+     * Browser-extension hosts override this to use `chrome.fontSettings`.
+     */
+    protected createFontLoader(dependencies: FontLoaderDependencies): IFontLoader {
+        return new FontLoader(dependencies);
+    }
+
+    protected createAppWindow(): IAppWindow | undefined {
+        return undefined;
+    }
+
+    protected async isWXAppInstalled() {
+        return true;
+    }
+
+    protected async setSystemMenuDisabled(_disabled: boolean) {
+        return;
+    }
+
+    protected createCopyImageToClipboard(): HostContext["copyImageToClipboard"] {
+        return undefined;
+    }
+
+    protected createRequestReview(): HostContext["requestReview"] {
+        return undefined;
+    }
+
+    protected createGoogleDrivePicker(): HostContext["pickGoogleDriveFiles"] {
+        return undefined;
+    }
+
+    protected usesEmbeddedOauth() {
+        return false;
+    }
+
+    protected createOauthAuthorize(deps: {
+        apiClient: HostServices["apiClient"]
+        account: HostServices["account"]
+        events: HostServices["events"]
+        notifier: DomNotifier
+        registerDevice?: () => Promise<void>
+        fileConfig: AppConfigFile
+    }): IOauthAuthorize {
+        return new WebOauthAuthorize({
+            apiClient: deps.apiClient,
+            account: deps.account,
+            events: deps.events,
+            openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
+        });
+    }
+
+    protected createTtsFactory(): HostContext["createTts"] {
+        return undefined;
+    }
+
+    protected createPayment(services: HostServices): HostContext["payment"] {
+        const pay = new WebPayment({
+            apiClient: services.apiClient,
+            account: services.account,
+            appConfig: services.appConfig,
+        });
+        return {
+            purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
+            cancel: () => pay.cancel(),
+            restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+        };
+    }
+
+    protected async onStarted(_context: HostContext) {
+        return;
+    }
+
+    protected async getContext(): Promise<HostServices> {
+        BrowserCapabilities.setBrowserName(await this.getBrowserName());
+        const baseUrl = await this.getBaseUrl();
+        const preventCacheHash = this.getPreventCacheHash();
+        const httpClient = await this.getHttpClient();
+        const device = await this.getDevice();
+        this.applyHandheldDefaults(device);
+        const events = await this.getEvents();
+        const rawStorage = await this.getStorage();
+        const internalUrlBuilder = await this.getInternalUrlBuilder(baseUrl, preventCacheHash);
+        if (!this.locale) {
+            this.locale = await this.createLocale(device, httpClient);
+        }
+        const fileConfig = await loadAppConfig(httpClient, internalUrlBuilder);
+        const crypto = await this.getCrypto();
+        const { ApiClient } = await import("./network/ApiClient");
+        const apiSettings = await createRuntimeApiSettings(
+            fileConfig.apiSettings,
+            internalUrlBuilder,
+            async () => device.getId(),
+        );
+        const apiClient = new ApiClient(httpClient, device, crypto, apiSettings);
+        const locale = this.locale;
+        const deviceService = new DeviceService({
+            apiClient,
+            device,
+            getCurrentLanguage: () => locale.getCurrentLanguage(),
+        });
+        apiClient.setEnsureDeviceRegistered(() => deviceService.ensureRegistered());
+        const registerDevice = () => deviceService.ensureRegistered();
+        const notifier = new DomNotifier();
+        const account = new Account({
+            apiClient,
+            storage: rawStorage.kv,
+            events,
+        });
+        const verifyCode = new VerifyCode(apiClient);
+        const accessToken = new AccessToken(account);
+        const aiQuota = new AiQuota({
+            apiClient,
+            account,
+            locale: this.locale,
+            notifier,
+        });
+        const oauthAuthorize = this.createOauthAuthorize({
+            apiClient,
+            account,
+            events,
+            notifier,
+            registerDevice,
+            fileConfig,
+        });
+        const passport = new WebPassport({
+            apiClient,
+            account,
+            crypto,
+            events,
+            locale: this.locale,
+            notifier,
+            registerDevice,
+            oauthAuthorize,
+        });
+        apiClient.requestHandler = async (data, options) => {
+            if (options?.requestBodyType === "raw" || !Array.isArray(data)) {
+                await accessToken.appendAccessToken(data, options);
+            }
+        };
+        apiClient.responseHandler = async (response) => {
+            if (isNotLoginResponse(response)) {
+                requestLogin(events);
+            }
+        };
+        const { VueStorage } = await import("./stores/VueStorage");
+        const vueStorage = new VueStorage(rawStorage, {
+            events,
+            account,
+        });
+        return {
+            httpClient,
+            apiClient,
+            storage: vueStorage,
+            account,
+            passport,
+            verifyCode,
+            aiQuota,
+            events,
+            internalUrlBuilder,
+            device,
+            locale: this.locale,
+            crypto,
+            baseUrl,
+            preventCacheHash,
+            isWXAppInstalled: () => this.isWXAppInstalled(),
+            appConfig: fileConfig,
+            registerDevice,
+        };
+    }
+
+    async start(): Promise<HostContext> {
+        if (hasHostContext()) {
+            return getHostContext();
+        }
+        if (!startPromise) {
+            startPromise = this.boot().catch((error) => {
+                startPromise = undefined;
+                throw error;
+            });
+        }
+        return startPromise;
+    }
+
+    private async boot(): Promise<HostContext> {
+        ensureReadableStreamAsyncIterator();
+        const services = await this.getContext();
+        await services.locale.changeLanguage(services.device.getLanguage());
+
+        const settings = new AppSettings(services.storage.kv);
+        await settings.hydrate({
+            supportedLanguages: services.locale.getSupportedLanguages().map((item) => item.code),
+        });
+
+        const globalWorker = await this.createGlobalWorker();
+        const fileVisitor = await this.createFileVisitor(services);
+        const fileUrlParser = await this.createFileUrlParser(services);
+        const { SimpleIdProvider } = await import("./mediaTypes/SimpleIdProvider");
+        const simpleIdProvider = new SimpleIdProvider(fileUrlParser, globalWorker);
+        const fileImporter = await this.createFileImporter(fileVisitor, simpleIdProvider);
+        const fontLoader = this.createFontLoader({
+            notifier: {
+                error: (message, options) => getAppNotifier().error(message, options),
+            },
+            locale: services.locale,
+            device: services.device,
+            storage: services.storage.kv,
+            fileVisitor,
+        });
+        await fontLoader.initialize();
+        const { OssUploader } = await import("./oss");
+        const { OfficialObjectBackend } = await import("./object-store");
+        const { CloudSyncSettingsStore, CloudDataSynchronizer } = await import("./cloud");
+        const oss = new OssUploader({
+            apiClient: services.apiClient,
+            globalWorker,
+        });
+        const objectBackend = new OfficialObjectBackend(oss);
+        const cloudSyncSettings = new CloudSyncSettingsStore(services.storage.kv);
+        const cloudSynchronizer = new CloudDataSynchronizer({
+            events: services.events,
+            apiClient: services.apiClient,
+            httpClient: services.httpClient,
+            storage: services.storage,
+            account: services.account,
+            objectBackend,
+            fileVisitor,
+            globalWorker,
+            settings: cloudSyncSettings,
+        });
+        const context: HostContext = {
+            ...services,
+            settings,
+            globalWorker,
+            fileVisitor,
+            fileImporter,
+            fileUrlParser,
+            oss,
+            objectBackend,
+            cloudSyncSettings,
+            cloudSynchronizer,
+            supportChooseDirectories: () => this.supportChooseDirectories(),
+            fontLoader,
+            appWindow: this.createAppWindow(),
+            setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),
+            copyImageToClipboard: this.createCopyImageToClipboard(),
+            createTts: this.createTtsFactory(),
+            requestReview: this.createRequestReview(),
+            usesEmbeddedOauth: this.usesEmbeddedOauth(),
+            pickGoogleDriveFiles: this.createGoogleDrivePicker(),
+            payment: this.createPayment(services),
+        };
+        await this.applyAppearance(context);
+        settings.subscribe((change) => {
+            void this.applyAppearance(context, change);
+        });
+        bindUserSession(services.events);
+        const accountReady = services.account.initialize();
+        setHostContext(context);
+        void services.registerDevice().catch((error: unknown) => {
+            console.warn("device registration failed", error);
+        });
+        void accountReady.then(() => cloudSynchronizer.initialize()).catch(() => undefined);
+        await this.onStarted(context);
+        return context;
+    }
+
+    protected async applyAppearance(context: HostContext, change?: SettingsChange) {
+        if (change?.namespace === "tabs" || change?.namespace === "reader") {
+            return;
+        }
+        const keys = change?.keys;
+        const shouldApplyLanguage = !keys || keys.includes("language");
+        if (shouldApplyLanguage) {
+            const language = context.settings.appearance.language || context.device.getLanguage();
+            if (context.locale instanceof SimpleLocale) {
+                await context.locale.stageLanguage(language);
+            }
+            this.applyDocumentLanguage(context);
+            await context.locale.changeLanguage(language);
+        }
+        this.applyColorScheme(context, keys);
+        void this.applyReaderTheme(context, keys);
+    }
+
+    protected applyDocumentLanguage(context: HostContext) {
+        if (typeof document === "undefined") {
+            return;
+        }
+        const root = document.documentElement;
+        // Fonts follow the device language (`html:lang(zh)`), not the UI locale.
+        root.lang = context.device.getLanguage(context.locale.getCurrentLanguage(true), true);
+        const uiLanguage = context.locale.getCurrentLanguage();
+        const language = context.locale
+            .getSupportedLanguages()
+            .find((item) => item.code?.toLowerCase() === uiLanguage.toLowerCase());
+        if (language?.dir?.toLowerCase() === "rtl") {
+            root.setAttribute("dir", "rtl");
+            return;
+        }
+        root.removeAttribute("dir");
+    }
+
+    private systemColorSchemeQuery?: MediaQueryList
+    private systemColorSchemeHandler?: () => void
+
+    protected applyColorScheme(context: HostContext, keys?: AppearanceField[]) {
+        const shouldApplyApp =
+            !keys ||
+            keys.includes("colorScheme") ||
+            keys.includes("zoomFactor");
+        if (typeof document !== "undefined" && shouldApplyApp) {
+            const { appearance } = context.settings;
+            const isDark = context.settings.getResolvedColorScheme(context.device.getOSThemeName()) === "dark";
+            applyAppColorScheme(document.documentElement, {
+                zoomFactor: appearance.zoomFactor,
+                isDark,
+            });
+        }
+        this.syncSystemColorSchemeListener(context);
+    }
+
+    private applyReaderTheme(context: HostContext, keys?: AppearanceField[]) {
+        const shouldApply =
+            !keys ||
+            keys.includes("followSystemReaderTheme") ||
+            keys.includes("readerThemeName") ||
+            keys.includes("colorScheme");
+        if (!shouldApply) {
+            return;
+        }
+        void applyReaderThemeToAll(this.resolveReaderThemeName(context));
+    }
+
+    private resolveReaderThemeName(context: HostContext) {
+        const { followSystemReaderTheme, readerThemeName } = context.settings.appearance;
+        return resolveReaderThemeName(
+            followSystemReaderTheme,
+            readerThemeName,
+            context.settings.getResolvedColorScheme(context.device.getOSThemeName()),
+        );
+    }
+
+    private syncSystemColorSchemeListener(context: HostContext) {
+        if (typeof window === "undefined" || !window.matchMedia) {
+            return;
+        }
+        const { appearance } = context.settings;
+        const shouldListen = appearance.colorScheme === "system";
+        if (!shouldListen) {
+            this.unbindSystemColorScheme();
+            return;
+        }
+        if (this.systemColorSchemeQuery) {
+            return;
+        }
+        this.systemColorSchemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+        this.systemColorSchemeHandler = () => {
+            if (context.settings.appearance.colorScheme !== "system") {
+                return;
+            }
+            this.applyColorScheme(context, ["colorScheme"]);
+            this.applyReaderTheme(context, ["colorScheme"]);
+        };
+        this.systemColorSchemeQuery.addEventListener("change", this.systemColorSchemeHandler);
+    }
+
+    private unbindSystemColorScheme() {
+        if (this.systemColorSchemeQuery && this.systemColorSchemeHandler) {
+            this.systemColorSchemeQuery.removeEventListener("change", this.systemColorSchemeHandler);
+        }
+        this.systemColorSchemeQuery = undefined;
+        this.systemColorSchemeHandler = undefined;
+    }
+
+    private applyHandheldDefaults(device: IDevice) {
+        const deviceType = device.getDeviceType();
+        const isHandheld = deviceType !== "desktop";
+        initializeMediaTypeDefaults(deviceType);
+        if (typeof document !== "undefined") {
+            document.documentElement.classList.toggle("is-mobile", isHandheld);
+        }
+    }
+
+    protected getBrowserName(): Promise<string> {
+        return Promise.resolve(BrowserCapabilities.getBrowserName());
+    }
+}

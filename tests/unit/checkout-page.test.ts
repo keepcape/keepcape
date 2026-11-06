@@ -1,0 +1,271 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import CheckoutPage from '@/user-center/plans/CheckoutPage.vue'
+import { setHostContext } from '@/hostContext'
+import { useHomeShellStore } from '@/stores'
+import { useCheckoutStore } from '@/user-center/plans/useCheckout'
+import type { PlanSku } from '@/user-center/plans/planTypes'
+
+vi.mock('qrcode', () => ({
+  default: {
+    toCanvas: vi.fn(async () => undefined),
+  },
+}))
+
+const purchase = vi.fn(async () => ({ status: 'pending', from: 'web', type: 'sdk' }))
+
+const sku: PlanSku = {
+  id: 'pro-month',
+  goodsId: '4',
+  planId: 'keepcape.pro.month',
+  title: 'Pro',
+  currentPrice: 18,
+  currencySymbol: '¥',
+  currency: 'CNY',
+  membershipType: 1,
+  type: 2,
+  serviceKind: 'pro',
+}
+
+const mountCheckout = () => {
+  const pinia = createPinia()
+  const home = useHomeShellStore(pinia)
+  const checkout = useCheckoutStore(pinia)
+  home.openUserSection('checkout')
+  checkout.pendingSku = sku
+  return {
+    pinia,
+    home,
+    checkout,
+    wrapper: mount(CheckoutPage, {
+      attachTo: document.body,
+      global: {
+        plugins: [pinia],
+      },
+    }),
+  }
+}
+
+describe('CheckoutPage', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+    setHostContext(undefined as never)
+    purchase.mockClear()
+  })
+
+  it('waits for confirm before starting PayPal and then hides loading', async () => {
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-page"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="user-center-checkout-summary"]').text()).toContain('Pro')
+    expect(wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('¥18')
+    await wrapper.get('[data-id="user-center-checkout-paypal"]').trigger('click')
+    await flushPromises()
+    expect(purchase).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(purchase).toHaveBeenCalledWith(
+      'paypal',
+      '4',
+      'pro-month',
+      expect.objectContaining({
+        paypalButtonContainer: '#user-center-paypal-button-container',
+      }),
+    )
+    expect(wrapper.get('[data-id="user-center-checkout-pay-view"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-checkout-loading"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Loading PayPal')
+  })
+
+  it('returns to platform selection from the PayPal page', async () => {
+    setHostContext({
+      payment: { purchase, cancel: vi.fn() },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-paypal"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-back"]').trigger('click')
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-checkout-methods"]').exists()).toBe(true)
+  })
+
+  it('opens an Alipay window when confirming checkout', async () => {
+    const payWindow = { location: { href: '' }, close: vi.fn() }
+    vi.stubGlobal('open', vi.fn(() => payWindow))
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['alipay'] } },
+      settings: { appearance: { language: 'zh-CN' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(window.open).toHaveBeenCalled()
+    expect(purchase).toHaveBeenCalledWith(
+      'alipay',
+      '4',
+      'pro-month',
+      expect.objectContaining({ payWindow }),
+    )
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('keeps native checkout open and skips the Alipay popup', async () => {
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    purchase.mockResolvedValue({ status: 'pending', from: 'native' })
+    setHostContext({
+      payment: { purchase, isNative: true },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['alipay'] } },
+      settings: { appearance: { language: 'zh-CN' } },
+    } as never)
+    const { wrapper, checkout } = mountCheckout()
+    checkout.catalogSkus = [sku]
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(open).not.toHaveBeenCalled()
+    expect(purchase).toHaveBeenCalledWith(
+      'alipay',
+      '4',
+      'pro-month',
+      expect.objectContaining({
+        payWindow: null,
+        productId: 'keepcape.pro.month',
+        buyType: 'subscription',
+        products: [
+          {
+            productId: 'keepcape.pro.month',
+            buyType: 'subscription',
+            useType: 'consumable',
+          },
+        ],
+      }),
+    )
+    expect(checkout.pendingSku?.id).toBe('pro-month')
+    expect(wrapper.get('[data-id="user-center-checkout-waiting"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('hides Apple Pay branding and labels the button as subscribe or buy', async () => {
+    setHostContext({
+      payment: { purchase, isNative: true },
+      device: { getOS: () => 'ios' },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper, checkout } = mountCheckout()
+    await flushPromises()
+    expect(wrapper.find('[data-id="user-center-checkout-applepay"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Apple Pay')
+    expect(wrapper.text()).not.toContain('Pay with Apple')
+    expect(wrapper.text()).not.toContain('Choose a payment method')
+    expect(wrapper.get('[data-id="user-center-checkout-confirm"]').text()).toContain('Subscribe')
+    checkout.pendingSku = { ...sku, type: 1 }
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-confirm"]').text()).toContain('Buy')
+  })
+
+  it('shows a thrown checkout error on the payment method list', async () => {
+    const payWindow = { location: { href: '' }, close: vi.fn() }
+    vi.stubGlobal('open', vi.fn(() => payWindow))
+    purchase.mockRejectedValueOnce(new Error('Failed to prepare order'))
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['alipay'] } },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(payWindow.close).toHaveBeenCalled()
+    expect(wrapper.get('[data-id="user-center-checkout-failed"]').text()).toContain('Failed to prepare order')
+    expect(document.body.textContent).toContain('Failed to prepare order')
+    vi.unstubAllGlobals()
+  })
+
+  it('shows an object error from the payment callback on the pay view', async () => {
+    purchase.mockImplementationOnce(async (_platform, _goodsId, _skuId, options) => {
+      await options?.onError?.({ message: 'Card declined' })
+      return { status: 'pending', from: 'web', type: 'sdk' }
+    })
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-paypal"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-pay-view"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="user-center-checkout-failed"]').text()).toContain('Card declined')
+  })
+
+  it('shows a failed result description and falls back when it is missing', async () => {
+    const payWindow = { location: { href: '' }, close: vi.fn() }
+    vi.stubGlobal('open', vi.fn(() => payWindow))
+    purchase.mockResolvedValueOnce({ status: 'failed', description: 'Order expired' })
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['alipay'] } },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-failed"]').text()).toContain('Order expired')
+
+    purchase.mockResolvedValueOnce({ status: 'failed' })
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-failed"]').text()).toContain('Could not start checkout')
+    vi.unstubAllGlobals()
+  })
+
+  it('shows the popup-blocked reason on the payment method list', async () => {
+    vi.stubGlobal('open', vi.fn(() => null))
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['alipay'] } },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(purchase).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-id="user-center-checkout-failed"]').text()).toContain(
+      'Please allow pop-ups to continue with Alipay.',
+    )
+    vi.unstubAllGlobals()
+  })
+})

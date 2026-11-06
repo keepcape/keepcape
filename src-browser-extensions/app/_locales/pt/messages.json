@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape Leitor IA"
+  },
+  "extensionDescription": {
+    "message": "Acaba os livros que começas. Lê para além das partes difíceis."
+  },
+  "scoreForPlugin": {
+    "message": "Avalie a extensão"
+  },
+  "tryOnlineVersion": {
+    "message": "Experimente a versão online"
+  }
+}

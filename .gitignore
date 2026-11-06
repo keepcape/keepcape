@@ -1,0 +1,28 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# TypeScript
+*.tsbuildinfo
+
+# Test / coverage
+coverage/
+test-results/
+playwright-report/
+
+# Local env
+.env
+.env.local
+.env.*.local
+
+# core is maintained at ../core, not as a vendored checkout
+vendor/core/
+
+# browser extension pack output
+src-browser-extensions/dist/
+src-browser-extensions/packages/
+src-browser-extensions/node_modules/

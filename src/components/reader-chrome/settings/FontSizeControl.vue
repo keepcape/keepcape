@@ -1,0 +1,24 @@
+<script setup lang="ts">
+import { useLocale } from '@/i18n'
+import SettingSlider from './SettingSlider.vue'
+
+defineProps<{
+  defaultValue: number
+}>()
+
+const model = defineModel<number>({ required: true })
+
+const { t } = useLocale()
+</script>
+
+<template>
+  <SettingSlider
+    v-model="model"
+    :label="t('reader.fontSize', 'Font size')"
+    :min="12"
+    :max="60"
+    :step="1"
+    :default-value="defaultValue"
+    :default-label="t('reader.resetToDefault', 'Default')"
+  />
+</template>

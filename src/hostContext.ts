@@ -1,0 +1,111 @@
+import type { IDevice, IEventEmitter, IFontLoader, ILocale } from '@foxycape/core/kernal'
+import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
+import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import type { IFileImporter } from './bookshelf/import'
+import type { IFileVisitor } from './fileVisitor'
+import type { IApiClient } from './network/IApiClient'
+import type { AppSettings } from './settings'
+import type { IStorage } from './storage/IStorage'
+import type { AiQuota, IAccount, IPassport, VerifyCode } from './account'
+import type { IGlobalWorker } from './workers'
+import type { IOssUploader } from './oss'
+import type { IObjectBackend } from './object-store'
+import type { CloudDataSynchronizer, CloudSyncSettingsStore } from './cloud'
+import type { IAppWindow } from './window/IAppWindow'
+import type { ITextToSpeech } from './services/tts/ITextToSpeech'
+import type { AppConfigFile } from './config/appConfig'
+import type { PaymentCatalogProduct, PaymentPurchaseOptions } from './payment/types'
+
+export interface HostServices {
+  httpClient: IHttpClient
+  apiClient: IApiClient
+  storage: IStorage
+  account: IAccount
+  passport: IPassport
+  verifyCode: VerifyCode
+  aiQuota: AiQuota
+  events: IEventEmitter
+  internalUrlBuilder: IInternalUrlBuilder
+  device: IDevice
+  locale: ILocale
+  crypto: ICrypto
+  baseUrl: string
+  preventCacheHash: string
+  isWXAppInstalled: () => Promise<boolean>
+  appConfig: AppConfigFile
+  registerDevice: () => Promise<void>
+}
+
+export interface HostContext extends HostServices {
+  settings: AppSettings
+  globalWorker: IGlobalWorker
+  fileVisitor: IFileVisitor
+  fileImporter: IFileImporter
+  fileUrlParser: IFileUrlParser
+  /** Whether the host can pick local directories (web: File System Access API). */
+  supportChooseDirectories: () => boolean
+  /** Shared font catalog. Usage scenarios keep their own current font. */
+  fontLoader: IFontLoader
+  /** Native window chrome. Present only in desktop hosts such as Electron. */
+  appWindow?: IAppWindow
+  /** Hide or restore the OS text-selection menu (native hosts). */
+  setSystemMenuDisabled?: (disabled: boolean) => Promise<void>
+  /** Copy an image onto the system clipboard (native hosts). */
+  copyImageToClipboard?: (data: Blob) => Promise<void>
+  /** Host-specific TTS factory (native player + notification metadata). */
+  createTts?: () => Promise<ITextToSpeech>
+  /** Native in-app review (Play / App Store). Store URL fallback is handled in JS. */
+  requestReview?: () => Promise<void>
+  /** Native shells authorize netdisk accounts in the in-app WebView. */
+  usesEmbeddedOauth?: boolean
+  /**
+   * Opens the Google Drive file picker in the system in-app browser,
+   * outside the app WebView.
+   * Resolves to the picked documents, or null when the user leaves without choosing.
+   */
+  pickGoogleDriveFiles?: (
+    accessToken: string,
+  ) => Promise<{ id?: string; name?: string; sizeBytes?: number | string }[] | null>
+  oss: IOssUploader
+  objectBackend: IObjectBackend
+  cloudSyncSettings: CloudSyncSettingsStore
+  cloudSynchronizer: CloudDataSynchronizer
+  /** Host payment adapter (web wallets or native IAP). */
+  payment?: {
+    purchase: (
+      platform: string,
+      goodsId: string,
+      skuId: string,
+      options?: PaymentPurchaseOptions,
+    ) => Promise<unknown>
+    cancel?: () => void
+    restoreCompletedTransactions?: (products?: PaymentCatalogProduct[]) => Promise<boolean>
+    isNative?: boolean
+  }
+}
+
+let currentContext: HostContext | undefined
+
+export const getHostContext = () => {
+  if (!currentContext) {
+    throw new Error('AppHost has not been started. Call start() first.')
+  }
+  return currentContext
+}
+
+export const hasHostContext = () => currentContext != null
+
+export const setHostContext = (context: HostContext) => {
+  currentContext = context
+}
+
+export const joinHostAssetUrl = (path: string) => {
+  if (!hasHostContext()) {
+    return path.replace(/^\//, '')
+  }
+  const baseUrl = getHostContext().baseUrl
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  return `${normalizedBase}${path.replace(/^\//, '')}`
+}

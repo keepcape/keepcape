@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI 閱讀器"
+  },
+  "extensionDescription": {
+    "message": "把難懂的地方講明白的閱讀器。外文、文獻、難書，卡住就選中，弄懂接著讀。"
+  },
+  "scoreForPlugin": {
+    "message": "給外掛評分"
+  },
+  "tryOnlineVersion": {
+    "message": "體驗線上版"
+  }
+}

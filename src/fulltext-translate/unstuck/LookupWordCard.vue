@@ -1,0 +1,709 @@
+<script setup lang="ts">
+import type { Reader } from '@foxycape/core/kernal'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChevronLeft, ChevronsUpDown, LoaderCircle, Pause, Settings, Share2, Volume2 } from '@lucide/vue'
+import type { DocumentCitation } from '@/ai/chat'
+import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
+import { CustomError, getLlm } from '@/ai/llm'
+import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
+import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
+import { Button } from '@/components/ui/button'
+import { useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useLocale } from '@/i18n'
+import { useWorkspaceStore } from '@/stores'
+import { getTts } from '@/services/tts/createTts'
+import TtsVoices from '@/services/tts/ui/TtsVoices.vue'
+import type { TtsVoice } from '@/services/tts/TtsSettings'
+import { formatVoiceTitle } from '@/services/tts/ui/voiceDisplay'
+import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import {
+  buildDeeperLookupPrompt,
+  lookupWord,
+  type LookupWordBookContext,
+  type LookupWordDetail,
+} from './lookupWord'
+import { findCachedLookup, upsertLookupWord } from './lookupStore'
+import { loadLookupWordPrefs, saveLookupWordPrefs } from './lookupPrefs'
+import {
+  createLookupSpeaker,
+  loadLookupSpeakVoice,
+  resolveLookupSpeakVoice,
+  saveLookupSpeakVoice,
+  type LookupVoice,
+} from './speakLookup'
+
+const props = defineProps<{
+  sourceText: string
+  markId?: string
+  simpleId?: string
+  citation?: DocumentCitation | null
+  reader?: Reader
+  bookTitle?: string
+  author?: string
+  chapterTitle?: string
+  abstract?: string
+  backgroundInfo?: string
+  nearbyText?: string
+  active: boolean
+}>()
+
+const emit = defineEmits<{
+  back: []
+  deeper: [prompt: string]
+  layout: []
+  quotaExhausted: []
+  openModelSettings: []
+  openLanguageSettings: []
+  share: [text: string]
+}>()
+
+const { t, language } = useLocale()
+const workspace = useWorkspaceStore()
+const text = ref('')
+const isLoading = ref(true)
+const speakPhase = ref<'idle' | 'loading' | 'playing'>('idle')
+let speakSeq = 0
+let speakVoiceSeq = 0
+const speaker = createLookupSpeaker({
+  onEnded: () => {
+    speakPhase.value = 'idle'
+  },
+})
+const detail = ref<LookupWordDetail>('brief')
+const settingsOpen = ref(false)
+const detailOpen = ref(false)
+const voiceOpen = ref(false)
+const voices = ref<TtsVoice[]>([])
+const bookVoice = ref<LookupVoice | undefined>()
+const ttsVoice = ref<LookupVoice | undefined>()
+const settingsTriggerEl = ref<HTMLElement | null>(null)
+const settingsMenuEl = ref<HTMLElement | null>(null)
+const detailTriggerEl = ref<HTMLElement | null>(null)
+const detailMenuEl = ref<HTMLElement | null>(null)
+let abort: AbortController | null = null
+let requestSeq = 0
+let inputSyncSeq = 0
+let appliedModelKey = ''
+let appliedLanguageCode = ''
+let inputsReady = false
+let removeInuseModelListener: (() => void) | undefined
+
+const bookContext = (): LookupWordBookContext => ({
+  bookTitle: props.bookTitle,
+  author: props.author,
+  chapterTitle: props.chapterTitle,
+  abstract: props.abstract,
+  backgroundInfo: props.backgroundInfo,
+  nearbyText: props.nearbyText,
+})
+
+const detailOptions = [
+  { value: 'brief' as const, label: () => t('reader.lookupWordBrief', 'Brief') },
+  { value: 'detailed' as const, label: () => t('reader.lookupWordDetailed', 'Detailed') },
+]
+
+const detailLabel = () =>
+  detailOptions.find((option) => option.value === detail.value)?.label() ?? detail.value
+
+const inuseModelLabel = ref('')
+const replyLanguageTitle = ref('')
+
+const refreshModelLabel = async () => {
+  try {
+    inuseModelLabel.value = await resolveInuseModelLabel()
+  } catch {
+    inuseModelLabel.value = ''
+  }
+}
+
+const resolveReplyLanguage = async () => {
+  try {
+    const replyLanguage = await loadAiReplyLanguage()
+    replyLanguageTitle.value = replyLanguage.title || replyLanguage.code
+    return replyLanguage.code || language.value || 'zh-cn'
+  } catch {
+    replyLanguageTitle.value = ''
+    return language.value || 'zh-cn'
+  }
+}
+
+const readModelKey = async () => {
+  try {
+    const llm = await getLlm()
+    const inuse = await llm.modelProvider.getInuseModel()
+    return `${inuse.platformId}\0${inuse.model}`
+  } catch {
+    return appliedModelKey
+  }
+}
+
+const requestLayout = async () => {
+  await nextTick()
+  emit('layout')
+}
+
+const closeMenus = () => {
+  settingsOpen.value = false
+  detailOpen.value = false
+}
+
+const closeVoiceMenu = () => {
+  if (!voiceOpen.value) {
+    return
+  }
+  voiceOpen.value = false
+  void requestLayout()
+}
+
+const onHeaderBack = () => {
+  if (voiceOpen.value) {
+    closeVoiceMenu()
+    return
+  }
+  emit('back')
+}
+
+useHistoryLayer(settingsOpen, closeMenus)
+useHistoryLayer(detailOpen, () => {
+  detailOpen.value = false
+})
+useHistoryLayer(voiceOpen, closeVoiceMenu)
+
+useDismissOnOutside({
+  isOpen: settingsOpen,
+  getRoots: () => [settingsTriggerEl.value, settingsMenuEl.value],
+  onDismiss: () => {
+    closeMenus()
+  },
+})
+
+useDismissOnOutside({
+  isOpen: detailOpen,
+  getRoots: () => [detailTriggerEl.value, detailMenuEl.value],
+  onDismiss: () => {
+    detailOpen.value = false
+  },
+})
+
+const lookupFailureText = (reason?: string) => {
+  const headline = t('reader.lookupWordFailed', 'Could not look this up.')
+  const detailText =
+    reason?.split('\n').map((line) => line.trim()).find(Boolean)
+    || t('reader.lookupWordNoContent', 'The model returned no content.')
+  return `${headline}\n${detailText}`
+}
+
+const readErrorReason = (error: unknown) => {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message
+  }
+  return ''
+}
+
+const runLookup = async (options?: { bypassCache?: boolean }) => {
+  abort?.abort()
+  abort = new AbortController()
+  const seq = ++requestSeq
+  const simpleId = props.simpleId?.trim() ?? ''
+  const markId = props.markId?.trim() ?? ''
+  if (markId && !options?.bypassCache) {
+    const cached = await findCachedLookup(markId, detail.value)
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    if (cached) {
+      text.value = cached
+      isLoading.value = false
+      await requestLayout()
+      return
+    }
+  }
+  isLoading.value = true
+  await requestLayout()
+  try {
+    const responseLanguage = await resolveReplyLanguage()
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    const result = await lookupWord({
+      passage: props.sourceText,
+      responseLanguage,
+      detail: detail.value,
+      signal: abort.signal,
+      ...bookContext(),
+    })
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    text.value = result || lookupFailureText()
+    if (result && simpleId && markId) {
+      await upsertLookupWord({
+        markId,
+        simpleId,
+        text: props.sourceText,
+        detail: detail.value,
+        lookup: result,
+        citation: props.citation,
+        chapterTitle: props.chapterTitle,
+        reader: props.reader,
+      })
+    }
+  } catch (error) {
+    if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    if (error instanceof CustomError && error.code === 'no-ai-token') {
+      emit('quotaExhausted')
+      return
+    }
+    text.value = lookupFailureText(readErrorReason(error))
+  } finally {
+    if (seq === requestSeq && !abort.signal.aborted) {
+      isLoading.value = false
+      await requestLayout()
+    }
+  }
+}
+
+const toggleSettings = () => {
+  settingsOpen.value = !settingsOpen.value
+  if (!settingsOpen.value) {
+    detailOpen.value = false
+  } else {
+    voiceOpen.value = false
+    void refreshModelLabel()
+    void resolveReplyLanguage()
+  }
+  void requestLayout()
+}
+
+const closeSettings = () => {
+  settingsOpen.value = false
+  detailOpen.value = false
+}
+
+const openModelSettings = () => {
+  closeSettings()
+  emit('openModelSettings')
+}
+
+const openLanguageSettings = () => {
+  closeSettings()
+  emit('openLanguageSettings')
+}
+
+const toggleDetailMenu = () => {
+  detailOpen.value = !detailOpen.value
+  void requestLayout()
+}
+
+const onPickDetail = async (next: LookupWordDetail) => {
+  detailOpen.value = false
+  settingsOpen.value = false
+  if (detail.value === next) {
+    void requestLayout()
+    return
+  }
+  detail.value = next
+  await saveLookupWordPrefs({ detail: next })
+  await runLookup()
+}
+
+const onInputsChanged = async () => {
+  if (!props.active || !inputsReady) {
+    return
+  }
+  const seq = ++inputSyncSeq
+  const [model, languageCode] = await Promise.all([readModelKey(), resolveReplyLanguage()])
+  if (seq !== inputSyncSeq || !props.active) {
+    return
+  }
+  await refreshModelLabel()
+  if (seq !== inputSyncSeq || !props.active) {
+    return
+  }
+  if (model === appliedModelKey && languageCode === appliedLanguageCode) {
+    return
+  }
+  appliedModelKey = model
+  appliedLanguageCode = languageCode
+  await runLookup({ bypassCache: true })
+}
+
+watch(
+  () => workspace.showAiLanguageSettings,
+  (isOpen, wasOpen) => {
+    if (wasOpen && !isOpen) {
+      void onInputsChanged()
+    }
+  },
+)
+
+watch(
+  () => props.active,
+  (active) => {
+    if (active) {
+      void onInputsChanged()
+    }
+  },
+)
+
+const speakVoice = computed(() => resolveLookupSpeakVoice({
+  bookVoice: bookVoice.value,
+  ttsVoice: ttsVoice.value,
+}))
+
+const speakVoiceLabel = computed(() => {
+  const current = voices.value.find((item) => item.name === speakVoice.value.voiceName)
+  return formatVoiceTitle(current?.displayName) || current?.displayName || speakVoice.value.voiceName
+})
+
+const refreshSpeakVoice = async () => {
+  const seq = ++speakVoiceSeq
+  const simpleId = props.simpleId
+  const [stored, current] = await Promise.all([
+    loadLookupSpeakVoice(simpleId),
+    (async (): Promise<{ voices: TtsVoice[]; voice?: LookupVoice }> => {
+      try {
+        const tts = await getTts()
+        const listed = await tts.getVoices()
+        return {
+          voices: listed,
+          voice: {
+            voiceName: tts.voiceSettings.voiceName,
+            lang: tts.voiceSettings.lang,
+          },
+        }
+      } catch {
+        return { voices: [] }
+      }
+    })(),
+  ])
+  if (seq !== speakVoiceSeq) {
+    return
+  }
+  voices.value = current.voices
+  bookVoice.value = stored
+  ttsVoice.value = current.voice
+}
+
+const speakLabel = () =>
+  speakPhase.value === 'playing'
+    ? t('reader.lookupWordSpeakStop', 'Stop')
+    : t('reader.lookupWordSpeak', 'Pronounce')
+
+const stopSpeak = () => {
+  speakSeq += 1
+  speaker.stop()
+  speakPhase.value = 'idle'
+}
+
+const toggleSpeak = async () => {
+  if (speakPhase.value !== 'idle') {
+    stopSpeak()
+    return
+  }
+  const source = props.sourceText.trim()
+  if (!source) {
+    return
+  }
+  const seq = ++speakSeq
+  speakPhase.value = 'loading'
+  const result = await speaker.play(source, speakVoice.value)
+  if (seq !== speakSeq) {
+    return
+  }
+  if (result !== 'playing') {
+    speakPhase.value = 'idle'
+    if (result === 'failed') {
+      props.reader?.notifier?.info(t('reader.lookupWordSpeakFailed', 'Could not pronounce this.'))
+    }
+    return
+  }
+  speakPhase.value = 'playing'
+}
+
+const toggleVoiceMenu = () => {
+  voiceOpen.value = !voiceOpen.value
+  if (voiceOpen.value) {
+    settingsOpen.value = false
+    detailOpen.value = false
+  }
+  void requestLayout()
+}
+
+const onPickSpeakVoice = async (voice: TtsVoice) => {
+  const next = { voiceName: voice.name, lang: voice.lang }
+  bookVoice.value = next
+  voiceOpen.value = false
+  if (speakPhase.value !== 'idle') {
+    stopSpeak()
+  }
+  await saveLookupSpeakVoice(props.simpleId, next)
+  void requestLayout()
+}
+
+watch(
+  () => props.sourceText,
+  () => {
+    if (speakPhase.value !== 'idle') {
+      stopSpeak()
+    }
+  },
+)
+
+watch(
+  () => props.simpleId,
+  () => {
+    void refreshSpeakVoice()
+  },
+)
+
+const onDeeper = async () => {
+  emit(
+    'deeper',
+    buildDeeperLookupPrompt({
+      passage: props.sourceText,
+      language: await resolveReplyLanguage(),
+      briefLookup: isLoading.value ? '' : text.value,
+      ...bookContext(),
+    }),
+  )
+}
+
+onMounted(async () => {
+  await requestLayout()
+  void refreshSpeakVoice()
+  const prefs = await loadLookupWordPrefs()
+  detail.value = prefs.detail
+  const [model, languageCode] = await Promise.all([
+    readModelKey(),
+    resolveReplyLanguage(),
+    refreshModelLabel(),
+  ])
+  appliedModelKey = model
+  appliedLanguageCode = languageCode
+  inputsReady = true
+  removeInuseModelListener = onInuseModelChange(() => {
+    void onInputsChanged()
+  })
+  await runLookup()
+})
+
+onBeforeUnmount(() => {
+  speakSeq += 1
+  speaker.dispose()
+  removeInuseModelListener?.()
+  removeInuseModelListener = undefined
+  abort?.abort()
+})
+</script>
+
+<template>
+  <div
+    data-lookup-word-panel
+    class="flex max-h-[min(70vh,480px)] w-full flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
+    :class="voiceOpen
+      ? 'min-h-[min(50vh,20rem)] overflow-hidden'
+      : settingsOpen || detailOpen
+        ? 'overflow-visible'
+        : 'overflow-hidden'"
+    :aria-busy="isLoading"
+    @pointerdown.stop
+  >
+    <div class="relative z-20 grid min-h-10 grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 py-1">
+      <div class="flex items-center">
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="size-7 text-muted-foreground"
+          :aria-label="voiceOpen ? t('reader.back', 'Back') : t('reader.backToToolbar', 'Back')"
+          :title="voiceOpen ? t('reader.back', 'Back') : t('reader.backToToolbar', 'Back')"
+          @click.stop="onHeaderBack"
+        >
+          <ChevronLeft class="size-4 rtl:-scale-x-100" />
+        </Button>
+      </div>
+      <span class="text-center text-[13px] font-normal leading-[1.4]">
+        {{ voiceOpen ? t('reader.lookupWordSpeakVoice', 'Voice') : t('reader.lookupWord', 'Look up') }}
+      </span>
+      <div class="flex items-center justify-end">
+        <div
+          v-show="!voiceOpen"
+          ref="settingsTriggerEl"
+          class="relative"
+        >
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="size-7 text-muted-foreground"
+            :aria-label="t('reader.lookupWordSettings', 'Lookup settings')"
+            :title="t('reader.lookupWordSettings', 'Lookup settings')"
+            :aria-expanded="settingsOpen"
+            @click.stop="toggleSettings"
+          >
+            <Settings class="size-3.5" />
+          </Button>
+          <Transition name="pop-scale">
+          <div
+            v-if="settingsOpen"
+            ref="settingsMenuEl"
+            class="pop-scale pop-origin-top-end absolute end-0 top-full z-20 mt-0.5 w-64 overflow-visible rounded-md border border-border bg-popover py-1.5 shadow-md"
+            @pointerdown.stop
+          >
+            <div class="flex items-center justify-between gap-3 px-2.5 py-1.5">
+              <span class="min-w-0 text-sm">
+                {{ t('reader.lookupWordDetail', 'Default detail') }}
+              </span>
+              <div class="relative shrink-0">
+                <button
+                  ref="detailTriggerEl"
+                  type="button"
+                  class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-accent"
+                  :aria-expanded="detailOpen"
+                  @click.stop="toggleDetailMenu"
+                >
+                  <span class="min-w-0 whitespace-nowrap">{{ detailLabel() }}</span>
+                  <ChevronsUpDown class="size-3 shrink-0 opacity-70" />
+                </button>
+                <Transition name="pop-scale">
+                <div
+                  v-if="detailOpen"
+                  ref="detailMenuEl"
+                  class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
+                  @pointerdown.stop
+                >
+                  <button
+                    v-for="option in detailOptions"
+                    :key="option.value"
+                    type="button"
+                    class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
+                    :class="detail === option.value ? 'bg-accent' : ''"
+                    :aria-selected="detail === option.value"
+                    @click.stop="onPickDetail(option.value)"
+                  >
+                    {{ option.label() }}
+                  </button>
+                </div>
+                </Transition>
+              </div>
+            </div>
+            <div class="my-1 h-px bg-border" />
+            <StackedChoiceButton
+              :label="t('reader.modelConfig', 'Model configuration')"
+              :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
+              @click.stop="openModelSettings"
+            />
+            <StackedChoiceButton
+              :label="t('reader.replyLanguage', 'Reply language')"
+              :value="replyLanguageTitle || t('reader.replyLanguage', 'Reply language')"
+              @click.stop="openLanguageSettings"
+            />
+          </div>
+          </Transition>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-if="voiceOpen"
+      class="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-2"
+    >
+      <TtsVoices
+        :voices="voices"
+        :current-voice-name="speakVoice.voiceName"
+        @select="onPickSpeakVoice"
+      />
+    </div>
+    <div
+      v-else
+      class="flex flex-col gap-1.5 overflow-hidden px-3 pb-2"
+    >
+      <div class="flex min-w-0 items-center gap-0.5">
+        <p
+          class="m-0 min-w-0 truncate text-sm font-medium leading-6 text-foreground"
+          :title="sourceText.trim()"
+        >
+          {{ sourceText.trim() }}
+        </p>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="size-7 shrink-0"
+          :class="speakPhase === 'playing' ? 'text-foreground' : 'text-muted-foreground'"
+          :disabled="!sourceText.trim()"
+          :aria-pressed="speakPhase === 'playing'"
+          :aria-label="speakLabel()"
+          :title="speakLabel()"
+          @click.stop="toggleSpeak"
+        >
+          <LoaderCircle
+            v-if="speakPhase === 'loading'"
+            class="size-3.5 animate-spin"
+          />
+          <Pause
+            v-else-if="speakPhase === 'playing'"
+            class="size-3.5"
+          />
+          <Volume2
+            v-else
+            class="size-3.5"
+          />
+        </Button>
+        <button
+          type="button"
+          class="inline-flex h-7 max-w-28 min-w-0 shrink-0 items-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-accent"
+          :aria-expanded="voiceOpen"
+          :aria-label="t('reader.lookupWordSpeakVoice', 'Voice')"
+          :title="speakVoiceLabel"
+          @click.stop="toggleVoiceMenu"
+        >
+          <span class="min-w-0 truncate">{{ speakVoiceLabel }}</span>
+          <ChevronsUpDown
+            class="size-3 shrink-0 opacity-70"
+          />
+        </button>
+      </div>
+      <p
+        v-if="isLoading"
+        class="m-0 flex items-center gap-2 text-sm leading-6 text-muted-foreground"
+      >
+        <LoaderCircle class="size-4 shrink-0 animate-spin" />
+        {{ t('reader.lookupWordLoading', 'Looking this up…') }}
+      </p>
+      <p
+        v-else
+        class="m-0 whitespace-pre-wrap break-words text-sm max-h-[250px] leading-6 text-foreground [overflow-wrap:anywhere] overflow-auto"
+        :class="[THIN_SCROLLBAR_CLASS]"
+      >
+        {{ text }}
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="size-7 text-muted-foreground"
+          :disabled="isLoading || !text.trim()"
+          :aria-label="t('reader.share', 'Share')"
+          :title="t('reader.share', 'Share')"
+          @click.stop="emit('share', text)"
+        >
+          <Share2 class="size-3.5" />
+        </Button>
+        <Button
+          type="button"
+          size="xs"
+          class="px-3 py-2"
+          :disabled="isLoading"
+          @click.stop="onDeeper"
+        >
+          {{ t('reader.lookupWordDeeper', 'Learn more') }}
+        </Button>
+      </div>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,83 @@
+import type { Resource } from '@/bookshelf/types'
+import type { IKVStorage } from '@/storage/IKVStorage'
+import type { IResourceStorage } from '@/storage/IResourceStorage'
+import type { StorageOrigin } from '@/storage/IStorage'
+import {
+  clearSyncingData,
+  emitTableChange,
+  stampLocalSyncMeta,
+  toStorageValue,
+  type VueStorageOptions,
+} from './vueStorageShared'
+import { resourceLocalKey } from '@/cloud/resourceSyncKey'
+import { TableNames } from '../TableNames'
+
+/**
+ * Vue-aware {@link IResourceStorage} decorator.
+ * Unwraps reactive proxies, stamps local sync metadata, and emits table change events.
+ */
+export class VueResourceStorage implements IResourceStorage {
+  constructor(
+    private readonly storage: IResourceStorage,
+    private readonly kv: IKVStorage,
+    private readonly options: VueStorageOptions = {},
+  ) {}
+
+  add = async (ownerId: string, resource: Resource, from?: StorageOrigin) => {
+    const payload = toStorageValue(resource)
+    if (from !== 'server') {
+      await stampLocalSyncMeta(payload, this.options.account)
+    }
+    const saved = await this.storage.add(payload.ownerId || ownerId, payload, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.ResourceTableName,
+      'set',
+      { key: resourceLocalKey(saved) ?? '', content: saved },
+      from,
+    )
+    return saved
+  }
+
+  get = (ownerId: string, id: number) => this.storage.get(ownerId, id)
+
+  getBySimpleId = (ownerId: string, simpleId: string) =>
+    this.storage.getBySimpleId(ownerId, simpleId)
+
+  getByResourceId = (ownerId: string, resourceId: string) =>
+    this.storage.getByResourceId(ownerId, resourceId)
+
+  list = (ownerId: string) => this.storage.list(ownerId)
+
+  update = async (ownerId: string, resource: Resource, from?: StorageOrigin) => {
+    const payload = toStorageValue(resource)
+    if (from !== 'server') {
+      await stampLocalSyncMeta(payload, this.options.account)
+      await clearSyncingData(
+        this.kv,
+        TableNames.ResourceTableName,
+        resourceLocalKey(payload) ?? '',
+      )
+    }
+    await this.storage.update(ownerId, payload, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.ResourceTableName,
+      'set',
+      { key: resourceLocalKey(payload) ?? '', content: payload },
+      from,
+    )
+  }
+
+  delete = async (ownerId: string, id: number, from?: StorageOrigin) => {
+    const existing = await this.storage.get(ownerId, id)
+    await this.storage.delete(ownerId, id, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.ResourceTableName,
+      'delete',
+      { key: resourceLocalKey(existing) ?? '', resource: existing },
+      from,
+    )
+  }
+}

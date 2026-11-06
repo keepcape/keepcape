@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+      <!-- Add this dict entry to the array if the PrivacyInfo file already exists -->
+      <dict>
+        <key>NSPrivacyAccessedAPIType</key>
+        <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+        <key>NSPrivacyAccessedAPITypeReasons</key>
+        <array>
+          <string>C617.1</string>
+        </array>
+      </dict>
+        <dict>
+          <key>NSPrivacyCollectedDataType</key>
+          <string>EmailAddress</string>
+          <key>NSPrivacyCollectedDataTypeLinked</key>
+          <true/>
+          <key>NSPrivacyCollectedDataTypeTracking</key>
+          <false/>
+        </dict>
+        <dict>
+          <key>NSPrivacyCollectedDataType</key>
+          <string>Name</string>
+          <key>NSPrivacyCollectedDataTypeLinked</key>
+          <true/>
+          <key>NSPrivacyCollectedDataTypeTracking</key>
+          <false/>
+        </dict>
+        <dict>
+          <key>NSPrivacyCollectedDataType</key>
+          <string>UserID</string>
+          <key>NSPrivacyCollectedDataTypeLinked</key>
+          <true/>
+          <key>NSPrivacyCollectedDataTypeTracking</key>
+          <false/>
+        </dict>
+        <dict>
+          <key>NSPrivacyCollectedDataType</key>
+          <string>FriendsList</string>
+          <key>NSPrivacyCollectedDataTypeLinked</key>
+          <true/>
+          <key>NSPrivacyCollectedDataTypeTracking</key>
+          <false/>
+        </dict>
+    </array>
+  </dict>
+</plist>

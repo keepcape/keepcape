@@ -1,0 +1,238 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { Button } from '@/components/ui/button'
+import { resolveOverlayRoot, useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useLocale } from '@/i18n'
+import { useWorkspaceStore } from '@/stores'
+import BookshelfSettingsPanel from './BookshelfSettingsPanel.vue'
+import BookshelfStats from './BookshelfStats.vue'
+import type { BookshelfSortField } from './types'
+import { useBookshelfStore } from './useBookshelfStore'
+
+const props = defineProps<{
+  isNarrowToolbar: boolean
+}>()
+
+const { t } = useLocale()
+const bookshelf = useBookshelfStore()
+const workspace = useWorkspaceStore()
+const isMoreOpen = ref(false)
+const morePanel = ref<'root' | 'sort' | 'settings'>('root')
+const moreTriggerEl = ref<HTMLElement | null>(null)
+const moreMenuEl = ref<HTMLElement | null>(null)
+const maskRef = ref<HTMLButtonElement | null>(null)
+const moreItemClass =
+  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-accent'
+
+const closeMoreMenu = () => {
+  isMoreOpen.value = false
+}
+
+const isMaskEvent = (event: Event) => {
+  const original =
+    event instanceof CustomEvent
+      ? ((event.detail as { originalEvent?: Event } | undefined)?.originalEvent ?? event)
+      : event
+  const target = original.target
+  return target instanceof Node && !!maskRef.value && maskRef.value.contains(target)
+}
+
+const onPointerDownOutside = (event: Event) => {
+  if (isMaskEvent(event)) {
+    event.preventDefault()
+  }
+}
+
+const sortFields = computed(() => [
+  { value: 'lastReadDate' as const, label: t('bookshelf.sortLastReadDate', 'Last read') },
+  { value: 'importDate' as const, label: t('bookshelf.sortImportDate', 'Imported') },
+  { value: 'progress' as const, label: t('bookshelf.sortProgress', 'Progress') },
+  { value: 'fileName' as const, label: t('bookshelf.sortFileName', 'File name') },
+  { value: 'title' as const, label: t('bookshelf.sortTitle', 'Title') },
+])
+
+watch(isMoreOpen, (isOpen) => {
+  if (!isOpen) {
+    morePanel.value = 'root'
+  }
+})
+
+watch(
+  () => workspace.view,
+  (view) => {
+    if (view !== 'home') {
+      closeMoreMenu()
+    }
+  },
+)
+
+useDismissOnOutside({
+  isOpen: isMoreOpen,
+  getRoots: () => [
+    moreTriggerEl.value,
+    moreMenuEl.value,
+    maskRef.value,
+    document.querySelector<HTMLElement>('[data-id="bookshelf-more"]'),
+    document.querySelector<HTMLElement>('[data-id="bookshelf-more-menu"]'),
+    document.querySelector<HTMLElement>('[data-id="bookshelf-more-mask"]'),
+    document.querySelector<HTMLElement>('[data-id="bookshelf-status-menu"]'),
+  ],
+  onDismiss: closeMoreMenu,
+})
+
+useHistoryLayer(isMoreOpen, closeMoreMenu)
+useHistoryLayer(
+  () => morePanel.value !== 'root',
+  () => {
+    morePanel.value = 'root'
+  },
+)
+
+const onStartEdit = () => {
+  closeMoreMenu()
+  bookshelf.setEditing(true)
+}
+
+const onOpenFolders = () => {
+  closeMoreMenu()
+  bookshelf.setMobileFolderSheetOpen(true)
+}
+
+const onSort = (field: BookshelfSortField) => {
+  bookshelf.changeSort(field)
+}
+</script>
+
+<template>
+  <Teleport :to="resolveOverlayRoot()">
+    <button
+      v-if="isMoreOpen"
+      ref="maskRef"
+      type="button"
+      class="fixed inset-0 z-40 cursor-default border-0 bg-transparent p-0 outline-none focus-visible:outline-none"
+      data-id="bookshelf-more-mask"
+      :aria-label="t('reader.close', 'Close')"
+      @click.stop.prevent="closeMoreMenu"
+    />
+  </Teleport>
+  <PopoverRoot v-model:open="isMoreOpen">
+    <PopoverTrigger as-child>
+      <Button
+        ref="moreTriggerEl"
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        data-id="bookshelf-more"
+        :class="props.isNarrowToolbar ? '' : 'ms-0'"
+        :title="t('bookshelf.more', 'More')"
+        :aria-expanded="isMoreOpen"
+      >
+        <MoreHorizontal />
+      </Button>
+    </PopoverTrigger>
+    <PopoverPortal>
+      <PopoverContent
+        ref="moreMenuEl"
+        align="start"
+        :side-offset="6"
+        class="z-50 min-w-60 max-w-[min(22rem,90vw)] rounded-md border bg-popover px-3 py-3 gap-1 text-popover-foreground shadow-md"
+        data-id="bookshelf-more-menu"
+        @pointer-down-outside="onPointerDownOutside"
+        @focus-outside="onPointerDownOutside"
+      >
+        <template v-if="morePanel === 'root'">
+          <BookshelfStats
+            v-if="props.isNarrowToolbar"
+            class="mb-1 w-full"
+            in-menu
+          />
+          <button
+            v-if="props.isNarrowToolbar"
+            :class="moreItemClass"
+            type="button"
+            data-id="bookshelf-folder-menu"
+            @click="onOpenFolders"
+          >
+            {{ t('bookshelf.folders', 'Folders') }}
+          </button>
+          <button
+            :class="moreItemClass"
+            type="button"
+            data-id="bookshelf-edit"
+            @click="onStartEdit"
+          >
+            {{ t('bookshelf.editSelect', 'Select · Edit') }}
+          </button>
+          <button
+            :class="moreItemClass"
+            type="button"
+            data-id="bookshelf-sort"
+            @click="morePanel = 'sort'"
+          >
+            {{ t('bookshelf.sort', 'Sort') }}
+            <ChevronRight class="ms-auto size-3.5 text-muted-foreground rtl:-scale-x-100" />
+          </button>
+          <button
+            :class="moreItemClass"
+            type="button"
+            data-id="bookshelf-settings"
+            @click="morePanel = 'settings'"
+          >
+            {{ t('bookshelf.settings', 'Settings') }}
+            <ChevronRight class="ms-auto size-3.5 text-muted-foreground rtl:-scale-x-100" />
+          </button>
+        </template>
+        <template v-else-if="morePanel === 'sort'">
+          <button
+            :class="moreItemClass"
+            type="button"
+            data-id="bookshelf-sort-back"
+            @click="morePanel = 'root'"
+          >
+            <ChevronLeft class="size-3.5 text-muted-foreground rtl:-scale-x-100" />
+            {{ t('bookshelf.sort', 'Sort') }}
+          </button>
+          <div data-id="bookshelf-sort-menu">
+            <button
+              v-for="field in sortFields"
+              :key="field.value"
+              class="flex w-full items-center justify-between gap-3 rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
+              :class="bookshelf.sortField === field.value ? 'text-primary' : ''"
+              type="button"
+              :data-id="`bookshelf-sort-${field.value}`"
+              @click="onSort(field.value)"
+            >
+              <span>{{ field.label }}</span>
+              <span class="flex items-center">
+                <ArrowDown
+                  class="size-3.5"
+                  :class="
+                    bookshelf.sortField === field.value && bookshelf.sortType === 'desc'
+                      ? 'text-primary'
+                      : 'text-muted-foreground/50'
+                  "
+                />
+                <ArrowUp
+                  class="size-3.5"
+                  :class="
+                    bookshelf.sortField === field.value && bookshelf.sortType === 'asc'
+                      ? 'text-primary'
+                      : 'text-muted-foreground/50'
+                  "
+                />
+              </span>
+            </button>
+          </div>
+        </template>
+        <BookshelfSettingsPanel
+          v-else
+          :item-class="moreItemClass"
+          :is-narrow-toolbar="props.isNarrowToolbar"
+          @back="morePanel = 'root'"
+        />
+      </PopoverContent>
+    </PopoverPortal>
+  </PopoverRoot>
+</template>

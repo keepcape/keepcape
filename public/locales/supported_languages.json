@@ -1,0 +1,128 @@
+[
+  {
+    "code": "zh-cn",
+    "title": "简体中文",
+    "nativeTitle": "简体中文",
+    "dir": "ltr"
+  },
+  {
+    "code": "zh-tw",
+    "title": "Chinese (Traditional)",
+    "nativeTitle": "繁體中文",
+    "dir": "ltr"
+  },
+  {
+    "code": "en-us",
+    "title": "English",
+    "nativeTitle": "English",
+    "dir": "ltr"
+  },
+  {
+    "code": "ar",
+    "title": "Arabic",
+    "nativeTitle": "العربية",
+    "dir": "rtl"
+  },
+  {
+    "code": "de",
+    "title": "German",
+    "nativeTitle": "Deutsch",
+    "dir": "ltr"
+  },
+  {
+    "code": "es",
+    "title": "Spanish",
+    "nativeTitle": "Español",
+    "dir": "ltr"
+  },
+  {
+    "code": "fr",
+    "title": "French",
+    "nativeTitle": "Français",
+    "dir": "ltr"
+  },
+  {
+    "code": "hi",
+    "title": "Hindi",
+    "nativeTitle": "हिन्दी",
+    "dir": "ltr"
+  },
+  {
+    "code": "id",
+    "title": "Indonesian",
+    "nativeTitle": "Bahasa Indonesia",
+    "dir": "ltr"
+  },
+  {
+    "code": "it",
+    "title": "Italian",
+    "nativeTitle": "Italiano",
+    "dir": "ltr"
+  },
+  {
+    "code": "ja",
+    "title": "Japanese",
+    "nativeTitle": "日本語",
+    "dir": "ltr"
+  },
+  {
+    "code": "ko",
+    "title": "Korean",
+    "nativeTitle": "한국어",
+    "dir": "ltr"
+  },
+  {
+    "code": "nl",
+    "title": "Dutch",
+    "nativeTitle": "Nederlands",
+    "dir": "ltr"
+  },
+  {
+    "code": "pl",
+    "title": "Polish",
+    "nativeTitle": "Polski",
+    "dir": "ltr"
+  },
+  {
+    "code": "pt",
+    "title": "Portuguese",
+    "nativeTitle": "Português",
+    "dir": "ltr"
+  },
+  {
+    "code": "pt-br",
+    "title": "Portuguese (Brazil)",
+    "nativeTitle": "Português (Brasil)",
+    "dir": "ltr"
+  },
+  {
+    "code": "ru",
+    "title": "Russian",
+    "nativeTitle": "Русский",
+    "dir": "ltr"
+  },
+  {
+    "code": "th",
+    "title": "Thai",
+    "nativeTitle": "ไทย",
+    "dir": "ltr"
+  },
+  {
+    "code": "tr",
+    "title": "Turkish",
+    "nativeTitle": "Türkçe",
+    "dir": "ltr"
+  },
+  {
+    "code": "uk",
+    "title": "Ukrainian",
+    "nativeTitle": "Українська",
+    "dir": "ltr"
+  },
+  {
+    "code": "vi",
+    "title": "Vietnamese",
+    "nativeTitle": "Tiếng Việt",
+    "dir": "ltr"
+  }
+]

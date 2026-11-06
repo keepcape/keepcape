@@ -1,0 +1,61 @@
+import type { IAccount } from '@/account'
+import type { Resource } from '@/bookshelf/types'
+import type { IStorage } from '@/storage/IStorage'
+import { indexAllowSync, lookupAllowSync } from '@/storage/resourceSettings'
+import { isBookInSyncSet, type BookSyncScope } from './bookSyncScope'
+
+export class BookSyncResolver {
+  private resources: Resource[] = []
+  private allowSync = new Map<string, boolean>()
+
+  constructor(
+    private readonly storage: IStorage,
+    private readonly account: IAccount,
+  ) {}
+
+  refresh = async () => {
+    const ownerId = await this.account.getOwnerId()
+    this.resources = await this.storage.resource.list(ownerId)
+    this.allowSync = await indexAllowSync(this.storage.kv)
+  }
+
+  findByAnyId = (id?: string | number) => {
+    if (id == null || id === '') {
+      return undefined
+    }
+    const resourceId = String(id)
+    return this.resources.find(
+      (item) => item.resourceId === resourceId || item.simpleId === resourceId,
+    )
+  }
+
+  /** Shelf row for a pulled resource. Identity is simpleId. */
+  findSyncedResource = (simpleId?: string) => {
+    const localId = simpleId?.trim()
+    if (!localId) {
+      return undefined
+    }
+    return this.resources.find((item) => item.simpleId === localId)
+  }
+
+  isIncluded = (resource: Resource | undefined, scope: BookSyncScope) => {
+    if (!resource) {
+      return false
+    }
+    return isBookInSyncSet(
+      lookupAllowSync(this.allowSync, resource.simpleId),
+      scope,
+    )
+  }
+
+  isIdIncluded = (id: string | number | undefined, scope: BookSyncScope) =>
+    this.isIncluded(this.findByAnyId(id), scope)
+
+  hasBookMissingCloudFile = (scope: BookSyncScope) =>
+    this.resources.some(
+      (resource) =>
+        this.isIncluded(resource, scope) &&
+        !resource.remoteResourceId?.trim() &&
+        !resource.customFileId?.trim(),
+    )
+}

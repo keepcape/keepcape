@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape KI-Reader"
+  },
+  "extensionDescription": {
+    "message": "Bring die Bücher zu Ende, die du anfängst. Auch bei schwierigen Stellen weiterlesen."
+  },
+  "scoreForPlugin": {
+    "message": "Bewerten Sie die Erweiterung"
+  },
+  "tryOnlineVersion": {
+    "message": "Probieren Sie die Online-Version aus"
+  }
+}

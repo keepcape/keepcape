@@ -1,0 +1,4 @@
+/* Localized versions of Info.plist keys */
+CFBundleDisplayName = "Keepcape";
+NSPhotoLibraryAddUsageDescription = "Precisamos de acesso à sua biblioteca de fotos para salvar imagens";
+NSPhotoLibraryUsageDescription = "Precisamos de acesso à sua biblioteca de fotos para salvar imagens";

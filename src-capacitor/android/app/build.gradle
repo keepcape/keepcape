@@ -1,0 +1,165 @@
+apply plugin: 'com.android.application'
+// Java Properties treats backslash as an escape, so H:\tiefeiying becomes a broken path.
+def loadPlainProperties = { File file ->
+    def props = new Properties()
+    file.eachLine('UTF-8') { line ->
+        def trimmed = line.trim()
+        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('!')) {
+            return
+        }
+        def separator = trimmed.indexOf('=')
+        if (separator < 0) {
+            separator = trimmed.indexOf(':')
+        }
+        if (separator <= 0) {
+            return
+        }
+        props.setProperty(trimmed.substring(0, separator).trim(), trimmed.substring(separator + 1).trim())
+    }
+    return props
+}
+def localKeystorePropertiesFile = rootProject.file("../keystore.properties")
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = null
+if (localKeystorePropertiesFile.exists()) {
+    def localProps = loadPlainProperties(localKeystorePropertiesFile)
+    if (localProps['ANDROID_KEYSTORE_PROPERTIES']) {
+        keystorePropertiesFile = new File(localProps['ANDROID_KEYSTORE_PROPERTIES'])
+    } else {
+        keystorePropertiesFile = localKeystorePropertiesFile
+    }
+}
+def hasReleaseKeystore = keystorePropertiesFile != null && keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystoreProperties = loadPlainProperties(keystorePropertiesFile)
+}
+android {
+    namespace rootProject.ext.packageName
+    compileSdk rootProject.ext.compileSdkVersion
+    if (hasReleaseKeystore) {
+        signingConfigs {
+            release {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storePassword keystoreProperties['storePassword']
+                def storeFilePath = keystoreProperties['storeFile']
+                storeFile storeFilePath.matches(/^[A-Za-z]:[\\\/].*/) || storeFilePath.startsWith('/')
+                    ? file(storeFilePath)
+                    : new File(keystorePropertiesFile.parentFile, storeFilePath)
+            }
+        }
+    }
+    defaultConfig {
+        applicationId rootProject.ext.packageName
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode rootProject.ext.versionCode
+        versionName rootProject.ext.versionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+            // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+            // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            // signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // applicationVariants.all { variant ->
+            //     variant.outputs.all { output ->
+            //         def fileName = "keepcape-reader-v${variant.versionName}-${variant.baseName}-${releaseTime()}.apk"
+            //         def outFile = output.outputFile
+            //         if (outFile != null && outFile.name.endsWith('.apk')) {
+            //             outputFileName = fileName
+            //         }
+            //     }
+            // }
+            // 在mergeAssets任务前删除
+            applicationVariants.all { variant ->
+                // 针对每个构建变体
+                def mergeAssetsTask = variant.mergeAssetsProvider.get()
+                mergeAssetsTask.doLast {
+                    // 在合并assets之前删除不需要的目录
+                    def assetsDir = mergeAssetsTask.outputDir.get().asFile
+                    deleteAssetsDirectories(assetsDir, ["pdfjs"])
+                }
+            }
+        }
+        debug {
+            minifyEnabled false
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+            // applicationVariants.all { variant ->
+            //     variant.outputs.all { output ->
+            //         def fileName = "app-debug.apk"
+            //         def outFile = output.outputFile
+            //         if (outFile != null && outFile.name.endsWith('.apk')) {
+            //             outputFileName = fileName
+            //         }
+            //     }
+            // }
+        }
+    }
+    // 打包时排除不支持的 ABI
+    packagingOptions {
+       exclude 'lib/x86/**'
+       exclude 'lib/x86_64/**'
+    }
+}
+repositories {
+    flatDir {
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+    implementation 'com.tencent.mm.opensdk:wechat-sdk-android:+'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-process:2.6.2'
+}
+configurations.all {
+    exclude group: 'com.google.androidbrowserhelper', module: 'androidbrowserhelper'
+    resolutionStrategy.force 'androidx.lifecycle:lifecycle-runtime:2.6.2'
+    resolutionStrategy.force 'androidx.lifecycle:lifecycle-viewmodel:2.6.2'
+    resolutionStrategy.force 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2'
+    resolutionStrategy.force 'androidx.lifecycle:lifecycle-livedata-ktx:2.6.2'
+    resolutionStrategy.force 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
+    resolutionStrategy.force 'androidx.lifecycle:lifecycle-process:2.6.2'
+}
+apply from: 'capacitor.build.gradle'
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch (Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+def static releaseTime() {
+    return new Date().format("yyyyMMdd", TimeZone.getTimeZone("GMT+8"))
+}
+// 通用函数
+def deleteAssetsDirectories(File baseDir, List<String> dirNames) {
+    dirNames.each { dirName ->
+        File dir = new File(baseDir, dirName)
+        logger.info("Deleting assets directory: ${dir.path}")
+        if (dir.exists() && dir.isDirectory()) {
+            logger.info("Deleted assets directory: ${dir.path}")
+            dir.deleteDir()
+        }
+    }
+}

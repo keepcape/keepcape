@@ -1,0 +1,144 @@
+import type { Reader } from '@foxycape/core/kernal'
+import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
+import { createSelectionCitation, type DocumentCitation } from '@/ai/chat'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { getSimpleId } from '@/mediaTypes/relatedId'
+import type { Resource } from '@/bookshelf/types'
+import { clipNearbyText, type ExplainPassageBookContext } from './explainPassage'
+
+const pickText = (...values: Array<string | undefined>) => {
+  for (const value of values) {
+    const text = value?.trim()
+    if (text) {
+      return text
+    }
+  }
+  return ''
+}
+
+export const pickBookBlurb = (resource?: Resource | null, fileDescription?: string) => ({
+  abstract: pickText(resource?.abstract, resource?.aiMetadata?.abstract, fileDescription),
+  backgroundInfo: pickText(resource?.backgroundInfo, resource?.aiMetadata?.backgroundInfo),
+})
+
+const loadBookshelfResource = async (simpleId?: string): Promise<Resource | undefined> => {
+  const id = simpleId?.trim()
+  if (!id || !hasHostContext()) {
+    return undefined
+  }
+  try {
+    const { storage, account } = getHostContext()
+    const ownerId = await account.getOwnerId()
+    if (!ownerId) {
+      return undefined
+    }
+    return await storage.resource.getBySimpleId(ownerId, id)
+  } catch {
+    return undefined
+  }
+}
+
+const resolveChapterTitle = async (reader: Reader): Promise<string> => {
+  const renderer = reader.getRenderer() as
+    | { navPointProvider?: { getCurrentNavPoint?: () => Promise<{ title?: string } | null> } }
+    | undefined
+  try {
+    const navPoint = await renderer?.navPointProvider?.getCurrentNavPoint?.()
+    return navPoint?.title?.trim() || ''
+  } catch {
+    return ''
+  }
+}
+
+const resolveNearbyText = (range: Range | null, contentRoot?: Element | null) => {
+  const root =
+    contentRoot ?? (range?.startContainer.ownerDocument?.body as Element | undefined)
+  if (!range || !root) {
+    return ''
+  }
+  const start = getTextOffsetInElement(root, range.startContainer, range.startOffset)
+  const end = getTextOffsetInElement(root, range.endContainer, range.endOffset)
+  return clipNearbyText(root.textContent ?? '', start, end)
+}
+
+const resolveContentDocument = (reader: Reader, range: Range | null) => {
+  const renderer = reader.getRenderer()
+  const docs = renderer?.getLoadedDocuments?.() ?? renderer?.getDocuments?.() ?? []
+  const ownerDocument = range?.startContainer.ownerDocument
+  const doc =
+    docs.find((item) => item.getContentContainer()?.ownerDocument === ownerDocument) ??
+    renderer?.getFirstVisibleDocument?.()
+  const contentRoot =
+    doc && typeof doc.getContentContainer === 'function' ? doc.getContentContainer() : undefined
+  return { doc, contentRoot }
+}
+
+const resolveFileIndex = async (reader: Reader, url?: string) => {
+  if (!url) {
+    return undefined
+  }
+  try {
+    const documents = await reader.getFileParser()?.getTextDocuments()
+    const index = documents?.findIndex((item) => item.url === url)
+    return index != null && index >= 0 ? index : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export const collectExplainContext = async (input: {
+  reader: Reader
+  passage: string
+  range: Range | null
+  untitledTitle: string
+}): Promise<{
+  book: ExplainPassageBookContext
+  citation?: DocumentCitation
+}> => {
+  const context = input.reader.context
+  const { doc, contentRoot } = resolveContentDocument(input.reader, input.range)
+  const resource = await loadBookshelfResource(context?.id)
+  const blurb = pickBookBlurb(resource, context?.metadata?.description)
+  const renderer = input.reader.getRenderer()
+  const currentPage =
+    renderer && 'currentPage' in renderer
+      ? Number((renderer as { currentPage?: number }).currentPage)
+      : undefined
+  const offsets =
+    input.range && contentRoot
+      ? {
+          startTextOffset: getTextOffsetInElement(
+            contentRoot,
+            input.range.startContainer,
+            input.range.startOffset,
+          ),
+          endTextOffset: getTextOffsetInElement(
+            contentRoot,
+            input.range.endContainer,
+            input.range.endOffset,
+          ),
+        }
+      : {}
+  const bookTitle = context?.getTitle?.()?.trim() || ''
+  const chapterTitle = await resolveChapterTitle(input.reader)
+  return {
+    book: {
+      bookTitle,
+      author: (context?.metadata?.author ?? []).filter(Boolean).join(' / '),
+      chapterTitle,
+      abstract: blurb.abstract,
+      backgroundInfo: blurb.backgroundInfo,
+      nearbyText: resolveNearbyText(input.range, contentRoot),
+    },
+    citation: createSelectionCitation({
+      simpleId: getSimpleId(input.reader),
+      resourceTitle: bookTitle || input.untitledTitle,
+      url: doc?.url,
+      selectedText: input.passage,
+      pageNumber: Number.isFinite(currentPage) ? currentPage : undefined,
+      fileIndex: await resolveFileIndex(input.reader, doc?.url),
+      navPointTitle: chapterTitle || undefined,
+      ...offsets,
+    }),
+  }
+}

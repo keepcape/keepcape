@@ -1,0 +1,76 @@
+.markdown-body {
+  --fgColor-default: var(--foreground);
+  --fgColor-muted: var(--muted-foreground);
+  --fgColor-accent: var(--primary);
+  --fgColor-success: var(--primary);
+  --fgColor-attention: var(--foreground);
+  --fgColor-danger: var(--destructive);
+  --fgColor-done: var(--primary);
+  --bgColor-default: transparent;
+  --bgColor-muted: var(--muted);
+  --bgColor-neutral-muted: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --bgColor-attention-muted: color-mix(in srgb, var(--primary) 12%, transparent);
+  --borderColor-default: var(--border);
+  --borderColor-muted: var(--border);
+  --borderColor-neutral-muted: var(--border);
+  --borderColor-accent-emphasis: var(--primary);
+  --borderColor-success-emphasis: var(--primary);
+  --borderColor-attention-emphasis: var(--muted-foreground);
+  --borderColor-danger-emphasis: var(--destructive);
+  --borderColor-done-emphasis: var(--primary);
+  --focus-outlineColor: var(--ring);
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+.dark .markdown-body {
+  --fgColor-default: var(--foreground);
+  --fgColor-muted: var(--muted-foreground);
+  --fgColor-accent: var(--primary);
+  --bgColor-muted: var(--muted);
+  --borderColor-default: var(--border);
+}
+
+.markdown-body a.internal-text-location {
+  background: var(--muted) !important;
+  border-radius: 25px !important;
+  padding-inline: 6px !important;
+  padding-block: 2px !important;
+  color: var(--muted-foreground) !important;
+  font-size: 0.75em;
+  margin-inline-start: 5px;
+  text-decoration: none !important;
+  cursor: pointer;
+}
+
+.markdown-body a.internal-text-location:hover {
+  color: var(--foreground) !important;
+  text-decoration: none !important;
+}
+
+.markdown-body .hljs {
+  color: var(--foreground);
+  background: transparent;
+}
+
+.markdown-body .hljs-comment,
+.markdown-body .hljs-quote {
+  color: var(--muted-foreground);
+}
+
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal {
+  color: var(--primary);
+}
+
+.markdown-body .hljs-string,
+.markdown-body .hljs-attr,
+.markdown-body .hljs-number {
+  color: var(--foreground);
+}
+
+.markdown-body.markdown-body--reasoning {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}

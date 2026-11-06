@@ -1,0 +1,89 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import CloudSyncSettings from '@/cloud/CloudSyncSettings.vue'
+import { setHostContext } from '@/hostContext'
+import { useHomeShellStore } from '@/stores/useHomeShellStore'
+import { setCurrentUser } from '@/user'
+import type { User } from '@/user/types'
+
+const signedIn = (overrides: Partial<User> = {}): User =>
+  ({
+    accessToken: 'tok',
+    accessTokenExpirationTime: new Date(Date.now() + 60_000),
+    refreshToken: 'ref',
+    refreshTokenExpirationTime: new Date(Date.now() + 60_000),
+    enableCloudDataSync: true,
+    currentFileLength: 100,
+    maxFileLength: 100,
+    ...overrides,
+  }) as User
+
+const host = {
+  cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
+  cloudSynchronizer: { state: 'idle' },
+  settings: {},
+  storage: {},
+  events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
+  passport: { updateSyncState: vi.fn() },
+}
+
+const mountSettings = () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  return {
+    wrapper: mount(CloudSyncSettings, {
+      global: { plugins: [pinia] },
+    }),
+    homeShell: useHomeShellStore(),
+  }
+}
+
+describe('CloudSyncSettings paid sync', () => {
+  afterEach(() => {
+    setHostContext(undefined as never)
+    setCurrentUser(undefined)
+  })
+
+  it('sends a signed-in free user to plans instead of enabling sync', async () => {
+    setHostContext(host as never)
+    setCurrentUser(signedIn({ isVip: 0, enableCloudDataSync: false }))
+    const { wrapper, homeShell } = mountSettings()
+    await flushPromises()
+    await wrapper.get('[data-id="cloud-sync-enable"] [role="switch"]').trigger('click')
+    expect(homeShell.userSection).toBe('plans')
+    expect(wrapper.get('[data-id="cloud-sync-enable"] [role="switch"]').attributes('aria-checked')).toBe(
+      'false',
+    )
+  })
+
+  it('lets a Basic subscriber keep the usage bar and upgrade when storage is full', async () => {
+    setHostContext(host as never)
+    setCurrentUser(
+      signedIn({
+        isVip: 1,
+        vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
+      }),
+    )
+    const { wrapper, homeShell } = mountSettings()
+    await flushPromises()
+    expect(wrapper.find('[data-id="cloud-sync-open-plans"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="cloud-sync-open-plans"]').text()).toContain('Get Pro')
+    await wrapper.get('[data-id="cloud-sync-open-plans"]').trigger('click')
+    expect(homeShell.userSection).toBe('plans')
+  })
+
+  it('does not sell storage packs to Pro subscribers', async () => {
+    setHostContext(host as never)
+    setCurrentUser(
+      signedIn({
+        isVip: 1,
+        planTier: 'pro',
+        vipState: { purchasetype: 2, expired: false, serviceKind: 'pro' },
+      }),
+    )
+    const { wrapper } = mountSettings()
+    await flushPromises()
+    expect(wrapper.get('[data-id="cloud-sync-open-plans"]').text()).toContain('View plans')
+  })
+})

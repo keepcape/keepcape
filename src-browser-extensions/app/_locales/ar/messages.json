@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Keepcape AI قارئ"
+  },
+  "extensionDescription": {
+    "message": "أكمل الكتب التي بدأتها. تجاوز الأجزاء الصعبة واستمر."
+  },
+  "scoreForPlugin": {
+    "message": "قيّم الإضافة"
+  },
+  "tryOnlineVersion": {
+    "message": "جرّب النسخة عبر الإنترنت"
+  }
+}

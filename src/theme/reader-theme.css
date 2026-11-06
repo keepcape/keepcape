@@ -1,0 +1,186 @@
+/* Reader chrome Tailwind tokens. Content-area Theme vars live in themes.json. */
+html [data-reader-theme='default'] {
+  color-scheme: light;
+  --background: #fbfbfb;
+  --foreground: oklch(0.145 0 0);
+  --brand-primary: #14ae5c;
+  --brand-primary-foreground: #fff;
+  --card: #fff;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: #fff;
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #14ae5c;
+  --primary-foreground: #fff;
+  --secondary: #f1f1f1;
+  --secondary-foreground: oklch(0.145 0 0);
+  --muted: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --muted-foreground: #737373;
+  --accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --accent-foreground: oklch(0.145 0 0);
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.08);
+  --ring: #14ae5c;
+  --sidebar: #fff;
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #14ae5c;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: rgba(0, 0, 0, 0.08);
+  --sidebar-ring: #14ae5c;
+}
+
+html [data-reader-theme='blue'] {
+  color-scheme: light;
+  --background: #dbecf1;
+  --foreground: oklch(0.145 0 0);
+  --brand-primary: #0099cc;
+  --brand-primary-foreground: #fff;
+  --card: #e2eff3;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: #e2eff3;
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #0099cc;
+  --primary-foreground: #fff;
+  --secondary: #cfe4eb;
+  --secondary-foreground: oklch(0.145 0 0);
+  --muted: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --muted-foreground: #5f7a82;
+  --accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --accent-foreground: oklch(0.145 0 0);
+  --border: rgba(0, 153, 204, 0.18);
+  --input: rgba(0, 153, 204, 0.18);
+  --ring: #0099cc;
+  --sidebar: #e2eff3;
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #0099cc;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: rgba(0, 153, 204, 0.18);
+  --sidebar-ring: #0099cc;
+}
+
+html [data-reader-theme='orange'] {
+  color-scheme: light;
+  --background: #f1e1b9;
+  --foreground: oklch(0.145 0 0);
+  --brand-primary: #db995e;
+  --brand-primary-foreground: #fff;
+  --card: rgb(243, 228, 191);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: rgb(243, 228, 191);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #db995e;
+  --primary-foreground: #fff;
+  --secondary: #ead6a8;
+  --secondary-foreground: oklch(0.145 0 0);
+  --muted: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --muted-foreground: #7a6540;
+  --accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --accent-foreground: oklch(0.145 0 0);
+  --border: #e7d4a6;
+  --input: #dac89d;
+  --ring: #db995e;
+  --sidebar: rgb(243, 228, 191);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #db995e;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: #dac89d;
+  --sidebar-ring: #db995e;
+}
+
+html [data-reader-theme='green'] {
+  color-scheme: light;
+  --background: #c4e3c7;
+  --foreground: oklch(0.145 0 0);
+  --brand-primary: #339933;
+  --brand-primary-foreground: #fff;
+  --card: #cce8cf;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: #cce8cf;
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #339933;
+  --primary-foreground: #fff;
+  --secondary: #b6d8ba;
+  --secondary-foreground: oklch(0.145 0 0);
+  --muted: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --muted-foreground: #4d6b4f;
+  --accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --accent-foreground: oklch(0.145 0 0);
+  --border: rgba(51, 153, 51, 0.18);
+  --input: rgba(51, 153, 51, 0.18);
+  --ring: #339933;
+  --sidebar: #cce8cf;
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #339933;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: rgba(51, 153, 51, 0.18);
+  --sidebar-ring: #339933;
+}
+
+html [data-reader-theme='pink'] {
+  color-scheme: light;
+  --background: #f7dcdc;
+  --foreground: oklch(0.145 0 0);
+  --brand-primary: #ff5c8e;
+  --brand-primary-foreground: #fff;
+  --card: #f5e4e4;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: #f5e4e4;
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #ff5c8e;
+  --primary-foreground: #fff;
+  --secondary: #efcccc;
+  --secondary-foreground: oklch(0.145 0 0);
+  --muted: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --muted-foreground: #7a5555;
+  --accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --accent-foreground: oklch(0.145 0 0);
+  --border: #ebd2da;
+  --input: rgba(255, 92, 142, 0.18);
+  --ring: #ff5c8e;
+  --sidebar: #f5e4e4;
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #ff5c8e;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 6%, var(--card));
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: rgba(255, 92, 142, 0.18);
+  --sidebar-ring: #ff5c8e;
+}
+
+html [data-reader-theme='dark'] {
+  color-scheme: dark;
+  --background: #0f1112;
+  --foreground: oklch(0.985 0 0);
+  --brand-primary: #14ae5c;
+  --brand-primary-foreground: #fff;
+  --card: #1a1c1e;
+  --card-foreground: oklch(0.985 0 0);
+  --popover: #1a1c1e;
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: #14ae5c;
+  --primary-foreground: #fff;
+  --secondary: #25282b;
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: color-mix(in srgb, var(--foreground) 8%, var(--card));
+  --muted-foreground: #a3a3a3;
+  --accent: color-mix(in srgb, var(--foreground) 8%, var(--card));
+  --accent-foreground: oklch(0.985 0 0);
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #14ae5c;
+  --sidebar: #1a1c1e;
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: #14ae5c;
+  --sidebar-primary-foreground: #0f1112;
+  --sidebar-accent: color-mix(in srgb, var(--foreground) 8%, var(--card));
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: rgba(255, 255, 255, 0.12);
+  --sidebar-ring: #14ae5c;
+}

@@ -1,0 +1,126 @@
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table) {
+  --thin-scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
+}
+
+.thin-scrollbar,
+.markdown-body table {
+  --thin-scrollbar-size: 5px;
+  --thin-scrollbar-padding: 2px;
+}
+
+.ultra-thin-scrollbar {
+  --thin-scrollbar-size: 3px;
+  --thin-scrollbar-padding: 1px;
+}
+
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar {
+  width: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
+  height: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
+  background: transparent;
+}
+
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:start:decrement,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:end:increment {
+  display: block;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:vertical:start:increment,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:vertical:end:decrement,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:horizontal:start:increment,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:horizontal:end:decrement,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-corner {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-track,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-track:hover {
+  background: transparent;
+}
+
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:hover,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:active,
+:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:window-inactive {
+  border: var(--thin-scrollbar-padding) solid transparent;
+  border-radius: 9999px;
+  background-color: var(--thin-scrollbar-thumb);
+  background-clip: padding-box;
+  box-shadow: none;
+}
+
+@-moz-document url-prefix() {
+  :is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--thin-scrollbar-thumb) transparent;
+  }
+}
+
+.small-scrollbar {
+  --small-scrollbar-size: var(--scrollbar-size, 10px);
+  --small-scrollbar-border: var(--scrollbar-border, 1px);
+  --small-scrollbar-radius: var(--scrollbar-radius, 4px);
+  --small-scrollbar-thumb: var(
+    --scrollbar-thumb-color,
+    color-mix(in oklch, var(--accent-foreground) 55%, transparent)
+  );
+  --small-scrollbar-thumb-hover: var(
+    --scrollbar-thumb-hover-color,
+    color-mix(in oklch, var(--accent-foreground) 80%, transparent)
+  );
+  --small-scrollbar-track: var(--scrollbar-track-color, transparent);
+}
+
+@media (any-pointer: fine) {
+  .small-scrollbar::-webkit-scrollbar {
+    width: var(--small-scrollbar-size);
+    height: var(--small-scrollbar-size);
+  }
+
+  .small-scrollbar::-webkit-scrollbar-button:start:decrement,
+  .small-scrollbar::-webkit-scrollbar-button:end:increment {
+    display: block;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  .small-scrollbar::-webkit-scrollbar-button:vertical:start:increment,
+  .small-scrollbar::-webkit-scrollbar-button:vertical:end:decrement,
+  .small-scrollbar::-webkit-scrollbar-button:horizontal:start:increment,
+  .small-scrollbar::-webkit-scrollbar-button:horizontal:end:decrement,
+  .small-scrollbar::-webkit-scrollbar-corner {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .small-scrollbar::-webkit-scrollbar-thumb {
+    min-width: 40px;
+    min-height: 40px;
+    border: var(--small-scrollbar-border) solid transparent;
+    border-radius: var(--small-scrollbar-radius);
+    background-color: var(--small-scrollbar-thumb);
+    background-clip: padding-box;
+  }
+
+  .small-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: var(--small-scrollbar-thumb-hover);
+  }
+
+  .small-scrollbar::-webkit-scrollbar-track {
+    border-radius: var(--small-scrollbar-radius);
+    background: var(--small-scrollbar-track);
+  }
+
+  @-moz-document url-prefix() {
+    .small-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: var(--small-scrollbar-thumb) var(--small-scrollbar-track);
+    }
+  }
+}

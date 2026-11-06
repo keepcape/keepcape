@@ -1,0 +1,1197 @@
+<script setup lang="ts">
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { ReaderHub } from '@foxycape/core/ReaderHub'
+import { ChevronLeft, MoreHorizontal, X } from '@lucide/vue'
+import {
+  loadAiReplyLanguage,
+  orderChatMessages,
+  type ChatPreprocessState,
+  type DocumentCitation,
+  type LlmChat,
+  type LlmMessage,
+  type ResourceRef,
+} from '@/ai/chat'
+import { resolveShelfBookTitle, tabBookIds } from '@/ai/bookIdentity'
+import { abortError, isSummaryAbortError } from '@/ai/summary/abort'
+import {
+  allowLongTextAnalysis,
+  ensureBookSegmentSummaries,
+  isLongTextAnalysisDeclined,
+  longTextDeclinedCharCount,
+  takeLongTextDeclineHint,
+} from '@/ai/summary'
+import { getChatService } from '@/ai/chat/getChatService'
+import { activateWorkspaceTabForResource, findOpenedReader, gotoDocumentCitation } from '@/ai/chat/gotoCitation'
+import { openBookshelfResource } from '@/bookshelf/openBookshelfResource'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { Button } from '@/components/ui/button'
+import { useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useLocale } from '@/i18n'
+import { BOOK_TEXT_DIR_KEY } from '../textDirection'
+import { useWorkspaceStore } from '@/stores'
+import AiChatList from './AiChatList.vue'
+import AiCitationPopup from './AiCitationPopup.vue'
+import AiComposer from './AiComposer.vue'
+import AiMessageList from './AiMessageList.vue'
+import AiMoreMenu from './AiMoreMenu.vue'
+import AiPreprocessOverlay from './AiPreprocessOverlay.vue'
+import AiLongTextConsent from './AiLongTextConsent.vue'
+
+const props = withDefaults(
+  defineProps<{
+    hideClose?: boolean
+    showBack?: boolean
+    scrollHeader?: boolean
+    contentReady?: boolean
+  }>(),
+  {
+    hideClose: false,
+    showBack: false,
+    scrollHeader: false,
+    contentReady: true,
+  },
+)
+
+const { t } = useLocale()
+const workspace = useWorkspaceStore()
+const { aiDraft, aiDraftRevision } = storeToRefs(workspace)
+const inputText = ref('')
+const pendingQuote = ref<DocumentCitation | undefined>()
+const pendingImageContext = ref('')
+const imageSeed = ref<string[]>([])
+const imageSeedRevision = ref(0)
+const chat = ref<LlmChat | undefined>()
+const chatBooks = ref<ResourceRef[]>([])
+const messages = ref<LlmMessage[]>([])
+const inflightChatIds = ref(new Set<string>())
+const preprocessByChat = ref<Record<string, ChatPreprocessState>>({})
+const suppressedPreprocess = new Set<string>()
+const consentByChat = ref<
+  Record<string, { charCount: number; resolve: (accepted: boolean) => void; reject: (error: unknown) => void }>
+>({})
+const isLoading = ref(false)
+const moreOpen = ref(false)
+const isBodyScrolled = ref(false)
+const moreMenuEl = ref<HTMLElement | null>(null)
+const panelEl = ref<HTMLElement | null>(null)
+const citationPopup = ref<{ citation: DocumentCitation; anchor: HTMLElement } | undefined>()
+let followGeneration = 0
+let isCreatingChat = false
+
+const isViewGenerating = computed(() => {
+  const id = chat.value?.id
+  return !!id && inflightChatIds.value.has(id)
+})
+
+const analyzePreprocess = ref<ChatPreprocessState>({ phase: 'idle' })
+const analysisDeclined = ref(false)
+const isAnalyzingBook = ref(false)
+let analyzeAbort: AbortController | undefined
+
+const applyPreprocess = (chatId: string, state: ChatPreprocessState) => {
+  if (state.phase === 'idle') {
+    suppressedPreprocess.delete(chatId)
+  } else if (suppressedPreprocess.has(chatId)) {
+    return
+  }
+  preprocessByChat.value = { ...preprocessByChat.value, [chatId]: state }
+}
+const menuConsentOpen = ref(false)
+const menuCharCount = ref(0)
+
+const viewPreprocess = computed<ChatPreprocessState>(() => {
+  if (analyzePreprocess.value.phase !== 'idle') {
+    return analyzePreprocess.value
+  }
+  const id = chat.value?.id
+  return (id && preprocessByChat.value[id]) || { phase: 'idle' }
+})
+
+const viewConsent = computed(() => {
+  const id = chat.value?.id
+  return id ? consentByChat.value[id] : undefined
+})
+
+const headerChatTitle = computed(() => {
+  const title = chat.value?.title?.trim()
+  if (!title || messages.value.length === 0) {
+    return ''
+  }
+  return title
+})
+
+const focusedTab = computed(() => {
+  const column = workspace.activeColumn
+  return column?.activeTabId ? workspace.tabs[column.activeTabId] : undefined
+})
+
+const focusedResource = computed<ResourceRef | undefined>(() => {
+  const tab = focusedTab.value
+  const simpleId = tabBookIds(tab)[0] ?? ''
+  if (!simpleId) {
+    return undefined
+  }
+  return {
+    simpleId,
+    title: tab?.title || t('reader.currentDocument', 'This document'),
+    cover: typeof tab?.cover === 'string' ? tab.cover : undefined,
+  }
+})
+
+const focusedReader = computed(() => {
+  const simpleId = focusedResource.value?.simpleId
+  if (!simpleId) {
+    return undefined
+  }
+  return findOpenedReader(simpleId)
+})
+
+const shelfTitleById = ref<Record<string, string>>({})
+const shelfTitleRequests = new Map<string, Promise<string>>()
+
+const loadShelfTitle = (simpleId: string) => {
+  const id = simpleId.trim()
+  if (!id) {
+    return Promise.resolve('')
+  }
+  const pending = shelfTitleRequests.get(id)
+  if (pending) {
+    return pending
+  }
+  const request = resolveShelfBookTitle(id).then((title) => {
+    const next = title ?? ''
+    shelfTitleById.value = { ...shelfTitleById.value, [id]: next }
+    return next
+  })
+  shelfTitleRequests.set(id, request)
+  return request
+}
+
+const titledResource = (simpleId: string, cover?: string, fallbackTitle = ''): ResourceRef => ({
+  simpleId,
+  title: shelfTitleById.value[simpleId] || fallbackTitle,
+  cover,
+})
+
+const candidates = computed<ResourceRef[]>(() => {
+  const items: ResourceRef[] = []
+  for (const tab of Object.values(workspace.tabs)) {
+    const simpleId = tabBookIds(tab)[0] ?? ''
+    if (!simpleId || items.some((item) => item.simpleId === simpleId)) {
+      continue
+    }
+    items.push({
+      simpleId,
+      title: tab.title || simpleId,
+      cover: typeof tab.cover === 'string' ? tab.cover : undefined,
+    })
+  }
+  const focused = focusedResource.value
+  if (focused && !items.some((item) => item.simpleId === focused.simpleId)) {
+    items.unshift(focused)
+  }
+  return items
+})
+
+const panelResource = computed<ResourceRef | undefined>(() => {
+  const bound = chatBooks.value[0]
+  if (bound) {
+    return bound
+  }
+  const scoped = chat.value?.scope?.simpleIds?.find(Boolean)
+  const focused = focusedResource.value
+  if (!scoped) {
+    if (!focused) {
+      return undefined
+    }
+    return titledResource(focused.simpleId, focused.cover, focused.title)
+  }
+  if (focused && focused.simpleId === scoped) {
+    return titledResource(scoped, focused.cover, focused.title)
+  }
+  const openTitle = candidates.value.find((item) => item.simpleId === scoped)?.title
+  return titledResource(scoped, undefined, openTitle)
+})
+const panelDir = inject(BOOK_TEXT_DIR_KEY, computed(() => 'ltr' as const))
+
+const emptyDocument = computed(() => {
+  const book = panelResource.value
+  if (!book || !props.contentReady) {
+    return undefined
+  }
+  const focusedCover =
+    focusedResource.value?.simpleId === book.simpleId ? focusedTab.value?.cover : undefined
+  return {
+    title: book.title,
+    cover: book.cover ?? focusedCover,
+  }
+})
+
+useHistoryLayer(moreOpen, () => {
+  moreOpen.value = false
+})
+
+useDismissOnOutside({
+  isOpen: moreOpen,
+  getRoots: () => [
+    moreMenuEl.value,
+    ...document.querySelectorAll<HTMLElement>('[data-reader-overlay]'),
+  ],
+  onDismiss: () => {
+    moreOpen.value = false
+  },
+})
+
+const toggleMore = () => {
+  moreOpen.value = !moreOpen.value
+}
+
+const originFromEvent = (event: MouseEvent) => {
+  const target = event.currentTarget
+  if (target instanceof HTMLElement) {
+    const rect = target.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  }
+  return { x: event.clientX, y: event.clientY }
+}
+
+const closeMoreThen = async (open: () => void) => {
+  moreOpen.value = false
+  await nextTick()
+  open()
+}
+
+const onOpenModelSettings = (event: MouseEvent) => {
+  const origin = originFromEvent(event)
+  void closeMoreThen(() => workspace.openAiModelSettings(origin))
+}
+
+const onOpenLanguageSettings = (event: MouseEvent) => {
+  const origin = originFromEvent(event)
+  void closeMoreThen(() => workspace.openAiLanguageSettings(origin))
+}
+
+const persistLast = async (next: LlmChat) => {
+  const simpleIds = [...new Set((next.scope?.simpleIds ?? []).filter(Boolean))]
+  if (simpleIds.length === 0) {
+    return
+  }
+  const service = await getChatService()
+  await Promise.all(simpleIds.map((simpleId) => service.saveLastChatId(simpleId, next.id)))
+}
+
+const syncChatBooks = async (current: LlmChat | undefined) => {
+  const ids = [...new Set((current?.scope?.simpleIds ?? []).filter(Boolean))]
+  if (!current || ids.length === 0) {
+    chatBooks.value = []
+    return
+  }
+  const chatId = current.id
+  const resolved = await Promise.all(
+    ids.map(async (simpleId) => {
+      const title = await loadShelfTitle(simpleId)
+      const open = candidates.value.find((item) => item.simpleId === simpleId)
+      return {
+        simpleId,
+        title: title || open?.title || '',
+        cover: open?.cover,
+      }
+    }),
+  )
+  if (chat.value?.id === chatId) {
+    chatBooks.value = resolved
+  }
+}
+
+const boundSimpleId = () =>
+  chatBooks.value[0]?.simpleId ||
+  chat.value?.scope?.simpleIds?.find(Boolean) ||
+  focusedResource.value?.simpleId
+
+const refreshAnalysisDeclined = async () => {
+  const simpleId = boundSimpleId()
+  analysisDeclined.value = simpleId ? await isLongTextAnalysisDeclined(simpleId) : false
+}
+
+const notifyInfo = (message: string) => {
+  const notifier =
+    ReaderHub.getFocusReader()?.notifier ??
+    ReaderHub.getActiveReader()?.notifier ??
+    ReaderHub.readers[0]?.notifier
+  notifier?.info(message)
+}
+
+const openAnalyzeConsent = async () => {
+  const simpleId = boundSimpleId()
+  if (!simpleId || isAnalyzingBook.value || isViewGenerating.value || viewConsent.value) {
+    return
+  }
+  moreOpen.value = false
+  menuCharCount.value = await longTextDeclinedCharCount(simpleId)
+  menuConsentOpen.value = true
+}
+
+const runAnalyzeCurrentBook = async () => {
+  const simpleId = boundSimpleId()
+  if (!simpleId || isAnalyzingBook.value) {
+    return
+  }
+  isAnalyzingBook.value = true
+  const abort = new AbortController()
+  analyzeAbort = abort
+  try {
+    await allowLongTextAnalysis(simpleId)
+    await ensureBookSegmentSummaries({
+      simpleId,
+      askLongTextConsent: async () => true,
+      signal: abort.signal,
+      onExtractProgress: (progress) => {
+        if (abort.signal.aborted) {
+          return
+        }
+        analyzePreprocess.value = {
+          phase: 'extract',
+          total: progress.total,
+          index: progress.index,
+          text: progress.text,
+        }
+      },
+      onSummarizeProgress: (progress) => {
+        if (abort.signal.aborted) {
+          return
+        }
+        analyzePreprocess.value = { phase: 'summarize', progress }
+      },
+    })
+  } catch (error) {
+    if (!isSummaryAbortError(error)) {
+      throw error
+    }
+  } finally {
+    if (analyzeAbort === abort) {
+      analyzeAbort = undefined
+    }
+    analyzePreprocess.value = { phase: 'idle' }
+    isAnalyzingBook.value = false
+    await refreshAnalysisDeclined()
+  }
+}
+
+const settleMenuConsent = (accepted: boolean) => {
+  menuConsentOpen.value = false
+  if (accepted) {
+    void runAnalyzeCurrentBook()
+  }
+}
+
+const chatMatchesResource = (current: LlmChat | undefined, simpleId?: string) => {
+  if (!current || !simpleId) {
+    return false
+  }
+  return (current.scope?.simpleIds ?? []).includes(simpleId)
+}
+
+const openBookById = async (simpleId: string) => {
+  if (activateWorkspaceTabForResource(workspace, simpleId)) {
+    return true
+  }
+  if (!hasHostContext()) {
+    return false
+  }
+  const { storage, account } = getHostContext()
+  const ownerId = await account.getOwnerId()
+  const stored = await storage.resource.getBySimpleId(ownerId, simpleId)
+  if (!stored) {
+    return false
+  }
+  const opened = await openBookshelfResource(stored)
+  return opened.ok === true
+}
+
+const waitForReader = async (simpleId: string) => {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (findOpenedReader(simpleId)) {
+      return true
+    }
+    await new Promise((resolve) => {
+      window.setTimeout(resolve, 150)
+    })
+  }
+  return false
+}
+
+const clearQuoteIfNotFor = (simpleId?: string) => {
+  const quote = pendingQuote.value
+  if (!quote) {
+    return
+  }
+  if (!simpleId || quote.simpleId !== simpleId) {
+    pendingQuote.value = undefined
+  }
+}
+
+const markInflight = (chatId: string) => {
+  const next = new Set(inflightChatIds.value)
+  next.add(chatId)
+  inflightChatIds.value = next
+}
+
+const clearInflight = (chatId: string) => {
+  const next = new Set(inflightChatIds.value)
+  next.delete(chatId)
+  inflightChatIds.value = next
+  const { [chatId]: _preprocess, ...restPreprocess } = preprocessByChat.value
+  preprocessByChat.value = restPreprocess
+  const { [chatId]: leftoverConsent, ...restConsent } = consentByChat.value
+  consentByChat.value = restConsent
+  leftoverConsent?.resolve(false)
+}
+
+const isCurrentChat = (message: LlmMessage) => message.chatId === chat.value?.id
+
+const ensureChat = async (titleHint?: string) => {
+  if (chat.value) {
+    return chat.value
+  }
+  const simpleId = focusedResource.value?.simpleId
+  if (!simpleId) {
+    throw new Error('No document to chat with')
+  }
+  const service = await getChatService()
+  const created = await service.createChat({
+    scope: { simpleIds: [simpleId] },
+    title: titleHint?.trim() || inputText.value,
+  })
+  chat.value = created
+  await persistLast(created)
+  return created
+}
+
+const loadChat = async (chatId: string, generation = followGeneration) => {
+  isLoading.value = true
+  try {
+    const service = await getChatService()
+    const loaded = await service.getChat(chatId)
+    if (generation !== followGeneration) {
+      return
+    }
+    chat.value = loaded
+    messages.value = loaded ? await service.loadMessages(loaded.id) : []
+    if (generation !== followGeneration) {
+      return
+    }
+    if (loaded) {
+      await persistLast(loaded)
+      await syncChatBooks(loaded)
+    } else {
+      chatBooks.value = []
+    }
+  } finally {
+    if (generation === followGeneration) {
+      isLoading.value = false
+    }
+  }
+}
+
+const followFocusedResource = async () => {
+  const generation = ++followGeneration
+  const simpleId = focusedResource.value?.simpleId
+  closeCitationPopup()
+  clearQuoteIfNotFor(simpleId)
+  if (!simpleId) {
+    chat.value = undefined
+    chatBooks.value = []
+    messages.value = []
+    return
+  }
+  if (chatMatchesResource(chat.value, simpleId)) {
+    await syncChatBooks(chat.value)
+    return
+  }
+  const service = await getChatService()
+  const lastId = await service.getLastChatId(simpleId)
+  if (generation !== followGeneration) {
+    return
+  }
+  if (lastId) {
+    await loadChat(lastId, generation)
+    return
+  }
+  chat.value = undefined
+  chatBooks.value = []
+  messages.value = []
+}
+
+const resolveResponseLanguage = async () => {
+  try {
+    const replyLanguage = await loadAiReplyLanguage()
+    return replyLanguage.code
+  } catch {
+    return ''
+  }
+}
+
+const applyMessageCallbacks = {
+  onUser: (message: LlmMessage) => {
+    if (!isCurrentChat(message)) {
+      return
+    }
+    messages.value = orderChatMessages([...messages.value.filter((item) => item.id !== message.id), message])
+  },
+  onAssistant: (message: LlmMessage) => {
+    if (!isCurrentChat(message)) {
+      return
+    }
+    const existing = messages.value.find((item) => item.id === message.id)
+    const next = existing ? { ...existing, ...message } : message
+    messages.value = orderChatMessages([...messages.value.filter((item) => item.id !== message.id), next])
+  },
+  onChat: (next: LlmChat) => {
+    if (chat.value?.id !== next.id) {
+      return
+    }
+    chat.value = next
+  },
+}
+
+const resolveSearchSimpleIds = () => {
+  const scoped = chat.value?.scope?.simpleIds?.filter(Boolean) ?? []
+  if (scoped.length > 0) {
+    return [...new Set(scoped)]
+  }
+  return focusedResource.value?.simpleId ? [focusedResource.value.simpleId] : []
+}
+
+const documentsForIds = (ids: string[]) => {
+  const byId = new Map<string, ResourceRef>()
+  for (const item of [...chatBooks.value, ...candidates.value]) {
+    byId.set(item.simpleId, item)
+  }
+  const book = panelResource.value
+  return ids.map(
+    (simpleId) =>
+      byId.get(simpleId) ?? {
+        simpleId,
+        title: book?.simpleId === simpleId ? book.title : simpleId,
+        cover: book?.simpleId === simpleId ? book.cover : undefined,
+      },
+  )
+}
+
+const askLongTextConsent = (chatId: string) => (charCount: number) =>
+  new Promise<boolean>((resolve, reject) => {
+    consentByChat.value = {
+      ...consentByChat.value,
+      [chatId]: { charCount, resolve, reject },
+    }
+  })
+
+const settleLongText = (accepted: boolean) => {
+  const id = chat.value?.id
+  if (!id) {
+    return
+  }
+  const pending = consentByChat.value[id]
+  if (!pending) {
+    return
+  }
+  const { [id]: _removed, ...rest } = consentByChat.value
+  consentByChat.value = rest
+  pending.resolve(accepted)
+  if (!accepted) {
+    analysisDeclined.value = true
+    const simpleId = boundSimpleId()
+    if (simpleId) {
+      void takeLongTextDeclineHint(simpleId).then((show) => {
+        if (show) {
+          notifyInfo(t('reader.analyzeBookInMenu', 'You can analyze this book from the More menu at the top right.'))
+        }
+      })
+    }
+  }
+}
+
+useHistoryLayer(
+  () => !!viewConsent.value || menuConsentOpen.value,
+  () => {
+    if (menuConsentOpen.value) {
+      settleMenuConsent(false)
+      return
+    }
+    settleLongText(false)
+  },
+)
+
+const sendMessage = async (
+  text: string,
+  images: string[] = [],
+  quote?: DocumentCitation,
+  displayInput?: string,
+  imageContext?: string,
+) => {
+  if ((!text && images.length === 0) || isViewGenerating.value || !boundSimpleId()) {
+    return
+  }
+  const current = await ensureChat(displayInput)
+  markInflight(current.id)
+  try {
+    const service = await getChatService()
+    const simpleIds = resolveSearchSimpleIds()
+    const responseLanguage = await resolveResponseLanguage()
+    await service.send(
+      {
+        chatId: current.id,
+        text,
+        images,
+        quote,
+        displayInput,
+        imageContext,
+        simpleIds: simpleIds,
+        documents: documentsForIds(simpleIds),
+        responseLanguage: responseLanguage || undefined,
+      },
+      {
+        ...applyMessageCallbacks,
+        onPreprocess: (state) => {
+          applyPreprocess(current.id, state)
+        },
+        askLongTextConsent: askLongTextConsent(current.id),
+      },
+    )
+  } finally {
+    clearInflight(current.id)
+    await refreshAnalysisDeclined()
+  }
+}
+
+const applyDraft = () => {
+  const draft = aiDraft.value
+  if (!draft) {
+    return
+  }
+  aiDraft.value = null
+  const citation = draft.citation
+  if (draft.images?.length) {
+    pendingQuote.value = undefined
+    imageSeed.value = draft.images
+    pendingImageContext.value = draft.imageContext?.trim() ?? ''
+    imageSeedRevision.value += 1
+  } else if (citation) {
+    pendingQuote.value = citation
+    if (citation.simpleId && citation.simpleId !== focusedResource.value?.simpleId) {
+      activateWorkspaceTabForResource(workspace, citation.simpleId)
+    }
+  }
+  if (draft.autoSend && draft.text?.trim()) {
+    const quote = citation ?? pendingQuote.value
+    pendingQuote.value = undefined
+    void sendMessage(draft.text.trim(), [], quote, draft.displayInput)
+  }
+}
+
+const submit = async (images: string[] = []) => {
+  const text = inputText.value.trim()
+  if ((!text && images.length === 0) || isViewGenerating.value || !boundSimpleId()) {
+    return
+  }
+  const quote = pendingQuote.value
+  const imageContext = pendingImageContext.value.trim() || undefined
+  inputText.value = ''
+  pendingQuote.value = undefined
+  pendingImageContext.value = ''
+  await sendMessage(text, images, quote, undefined, imageContext)
+}
+
+const askRelated = async (question: string) => {
+  const text = question.trim()
+  if (!text || isViewGenerating.value) {
+    return
+  }
+  await sendMessage(text)
+}
+
+const deleteMessage = async (message: LlmMessage) => {
+  if (!chat.value || isViewGenerating.value) {
+    return
+  }
+  const service = await getChatService()
+  await service.deleteMessage(chat.value.id, message.id)
+  const removed = new Set([message.id])
+  if (message.role === 'user') {
+    for (const item of messages.value) {
+      if (item.role === 'assistant' && item.inputMessageId === message.id && item.state !== 'done') {
+        removed.add(item.id)
+      }
+    }
+  }
+  messages.value = messages.value.filter((item) => !removed.has(item.id))
+}
+
+const regenerate = async (message: LlmMessage) => {
+  if (!chat.value || isViewGenerating.value) {
+    return
+  }
+  const chatId = chat.value.id
+  markInflight(chatId)
+  try {
+    const service = await getChatService()
+    const responseLanguage = await resolveResponseLanguage()
+    await service.regenerate(
+      {
+        chatId,
+        messageId: message.id,
+        simpleIds: resolveSearchSimpleIds(),
+        documents: documentsForIds(resolveSearchSimpleIds()),
+        responseLanguage: responseLanguage || undefined,
+      },
+      {
+        ...applyMessageCallbacks,
+        onPreprocess: (state) => {
+          applyPreprocess(chatId, state)
+        },
+        askLongTextConsent: askLongTextConsent(chatId),
+      },
+    )
+  } finally {
+    clearInflight(chatId)
+    await refreshAnalysisDeclined()
+  }
+}
+
+const stop = async () => {
+  if (analyzeAbort && !analyzeAbort.signal.aborted) {
+    analyzeAbort.abort()
+    analyzePreprocess.value = { phase: 'idle' }
+  }
+  const chatId = chat.value?.id
+  if (!chatId) {
+    return
+  }
+  const preprocess = preprocessByChat.value[chatId]
+  if (preprocess && preprocess.phase !== 'idle') {
+    suppressedPreprocess.add(chatId)
+    preprocessByChat.value = { ...preprocessByChat.value, [chatId]: { phase: 'idle' } }
+  }
+  const pending = consentByChat.value[chatId]
+  if (pending) {
+    const { [chatId]: _removed, ...rest } = consentByChat.value
+    consentByChat.value = rest
+    pending.reject(abortError())
+  }
+  const service = await getChatService()
+  await service.cancelChat(chatId)
+}
+
+const createNew = async () => {
+  const simpleId = focusedResource.value?.simpleId
+  if (!simpleId || isCreatingChat) {
+    return
+  }
+  isCreatingChat = true
+  try {
+    if (messages.value.length === 0 && chatMatchesResource(chat.value, simpleId)) {
+      clearQuoteIfNotFor(simpleId)
+      moreOpen.value = false
+      closeCitationPopup()
+      return
+    }
+    clearQuoteIfNotFor(simpleId)
+    const service = await getChatService()
+    const created = await service.createChat({
+      scope: {
+        simpleIds: [simpleId],
+      },
+    })
+    chat.value = created
+    messages.value = []
+    await syncChatBooks(created)
+    moreOpen.value = false
+    closeCitationPopup()
+    await persistLast(created)
+  } finally {
+    isCreatingChat = false
+  }
+}
+
+const messageListRef = ref<{
+  holdFollow: () => void
+  releaseFollow: () => void
+  scrollToStart: () => Promise<void>
+  scrollToHit: (messageId: string, keyword: string, occurrence: number) => Promise<boolean>
+} | null>(null)
+const historyAlive = ref(false)
+const historyOpen = ref(false)
+
+const closeHistory = () => {
+  historyOpen.value = false
+}
+
+const openHistory = () => {
+  moreOpen.value = false
+  closeCitationPopup()
+  historyAlive.value = true
+  historyOpen.value = true
+}
+
+const toggleHistory = () => {
+  if (historyOpen.value) {
+    moreOpen.value = false
+    closeHistory()
+    return
+  }
+  openHistory()
+}
+
+useHistoryLayer(historyOpen, closeHistory)
+
+const keepQuoteForChat = (item: LlmChat) => {
+  const quote = pendingQuote.value
+  if (!quote?.simpleId) {
+    return
+  }
+  const kept = item.scope.simpleIds.some((id) => id === quote.simpleId)
+  if (!kept) {
+    pendingQuote.value = undefined
+  }
+}
+
+const revealHistoryTarget = async (
+  target: { type: 'start' } | { type: 'hit'; messageId: string; keyword: string; occurrence: number },
+) => {
+  await nextTick()
+  if (target.type === 'start') {
+    await messageListRef.value?.scrollToStart()
+    return
+  }
+  const jump = () =>
+    messageListRef.value?.scrollToHit(target.messageId, target.keyword, target.occurrence)
+  const jumped = await jump()
+  if (jumped) {
+    return
+  }
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+  await jump()
+}
+
+const onSelectChat = async (item: LlmChat) => {
+  moreOpen.value = false
+  closeHistory()
+  closeCitationPopup()
+  keepQuoteForChat(item)
+  messageListRef.value?.holdFollow()
+  try {
+    await loadChat(item.id)
+    await revealHistoryTarget({ type: 'start' })
+  } finally {
+    messageListRef.value?.releaseFollow()
+  }
+}
+
+const onSelectHit = async (payload: {
+  chat: LlmChat
+  messageId: string
+  occurrence: number
+  keyword: string
+}) => {
+  moreOpen.value = false
+  closeHistory()
+  closeCitationPopup()
+  keepQuoteForChat(payload.chat)
+  messageListRef.value?.holdFollow()
+  try {
+    if (chat.value?.id !== payload.chat.id) {
+      await loadChat(payload.chat.id)
+    }
+    await revealHistoryTarget({
+      type: 'hit',
+      messageId: payload.messageId,
+      keyword: payload.keyword,
+      occurrence: payload.occurrence,
+    })
+  } finally {
+    messageListRef.value?.releaseFollow()
+  }
+}
+
+const onDeletedChat = (chatId: string) => {
+  void getChatService().then((service) => service.cancelChat(chatId))
+  clearInflight(chatId)
+  if (chat.value?.id === chatId) {
+    chat.value = undefined
+    chatBooks.value = []
+    messages.value = []
+  }
+}
+
+const closeCitationPopup = () => {
+  citationPopup.value = undefined
+}
+
+const jumpToCitation = async (citation: DocumentCitation) => {
+  if (props.showBack) {
+    // Full-screen sheet: closeAi pops the history stack through the citation layer.
+    workspace.closeAi()
+  } else {
+    closeCitationPopup()
+  }
+  let result = await gotoDocumentCitation(citation, workspace)
+  if ((result === 'other-document' || result === 'no-reader') && citation.simpleId) {
+    const opened = await openBookById(citation.simpleId)
+    if (opened && (await waitForReader(citation.simpleId))) {
+      result = await gotoDocumentCitation(citation, workspace)
+    }
+  }
+  if (result === 'other-document' || result === 'no-reader') {
+    const notifier =
+      ReaderHub.getFocusReader()?.notifier ??
+      ReaderHub.getActiveReader()?.notifier ??
+      ReaderHub.readers[0]?.notifier
+    notifier?.info(
+      t('reader.openDocumentToJump', 'Open “{title}” first to jump to this location', {
+        title: citation.resourceTitle || citation.simpleId,
+      }),
+    )
+  }
+}
+
+const onCite = async (citation: DocumentCitation, anchor?: HTMLElement) => {
+  if (!anchor) {
+    await jumpToCitation(citation)
+    return
+  }
+  const current = citationPopup.value
+  if (current?.citation.id === citation.id && current.anchor === anchor) {
+    closeCitationPopup()
+    return
+  }
+  citationPopup.value = { citation, anchor }
+}
+
+watch(aiDraftRevision, () => {
+  if (!props.contentReady) {
+    return
+  }
+  applyDraft()
+})
+
+const syncFocusedChat = async () => {
+  if (!props.contentReady) {
+    return
+  }
+  const shouldSendDraft = !!aiDraft.value?.autoSend
+  if (!shouldSendDraft) {
+    applyDraft()
+  }
+  await followFocusedResource()
+  if (shouldSendDraft) {
+    applyDraft()
+  }
+}
+
+watch(
+  () => boundSimpleId(),
+  () => {
+    void refreshAnalysisDeclined()
+  },
+  { immediate: true },
+)
+
+watch(
+  () => focusedResource.value?.simpleId,
+  (simpleId) => {
+    if (simpleId) {
+      void loadShelfTitle(simpleId)
+    }
+    if (!props.contentReady) {
+      return
+    }
+    void followFocusedResource()
+  },
+)
+
+watch(
+  () => props.contentReady,
+  (ready) => {
+    if (!ready) {
+      isBodyScrolled.value = false
+      return
+    }
+    void syncFocusedChat()
+  },
+)
+
+onMounted(() => {
+  void syncFocusedChat()
+})
+</script>
+
+<template>
+  <aside
+    ref="panelEl"
+    class="relative flex h-full min-h-0 flex-col bg-card"
+    :dir="panelDir"
+    data-ai-panel
+    data-ai-type
+  >
+    <header
+      class="relative z-40 flex h-11 shrink-0 items-center gap-0.5 px-1"
+      :class="showBack || scrollHeader ? (isBodyScrolled ? 'shadow-[0_6px_8px_-6px_rgba(0,0,0,0.1)]' : '') : 'border-b'"
+    >
+      <Button
+        v-if="showBack"
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        :title="t('reader.back', 'Back')"
+        :aria-label="t('reader.back', 'Back')"
+        @click="workspace.closeAi()"
+      >
+        <ChevronLeft class="size-4 rtl:-scale-x-100" />
+      </Button>
+      <div
+        v-if="panelResource && (headerChatTitle || panelResource.title)"
+        class="absolute inset-x-16 flex min-w-0 flex-col items-center justify-center px-2 py-0.5"
+      >
+        <template v-if="headerChatTitle">
+          <span class="w-full truncate text-center text-sm">{{ headerChatTitle }}</span>
+          <span
+            v-if="panelResource.title"
+            class="w-full truncate text-center text-xs leading-tight text-muted-foreground"
+          >
+            {{ panelResource.title }}
+          </span>
+        </template>
+        <span
+          v-else
+          class="w-full truncate text-center text-sm"
+        >
+          {{ panelResource.title }}
+        </span>
+      </div>
+      <div
+        v-else-if="!panelResource"
+        class="absolute inset-x-16 truncate px-2 text-center text-sm text-muted-foreground"
+      >
+        {{ t('reader.openBookToChat', 'Open a book to ask questions') }}
+      </div>
+      <div class="ms-auto flex items-center gap-0.5">
+        <div
+          ref="moreMenuEl"
+          class="relative"
+        >
+          <Button
+            type="button"
+            size="icon-sm"
+            :variant="moreOpen ? 'secondary' : 'ghost'"
+            :title="t('reader.more', 'More')"
+            @click="toggleMore"
+          >
+            <MoreHorizontal class="size-4" />
+          </Button>
+          <Transition name="pop-scale">
+          <div
+            v-if="moreOpen"
+            class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1"
+          >
+            <AiMoreMenu
+              :show-analyze-book="analysisDeclined"
+              :history-open="historyOpen"
+              @new-chat="createNew"
+              @open-history="toggleHistory"
+              @analyze-book="openAnalyzeConsent"
+              @open-model="onOpenModelSettings"
+              @open-language="onOpenLanguageSettings"
+            />
+          </div>
+          </Transition>
+        </div>
+        <Button
+          v-if="!hideClose"
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          :title="t('reader.close', 'Close')"
+          @click="workspace.closeAi()"
+        >
+          <X class="size-4" />
+        </Button>
+      </div>
+    </header>
+
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <AiMessageList
+        v-if="contentReady"
+        ref="messageListRef"
+        :messages="messages"
+        :loading="isLoading"
+        :generating="isViewGenerating"
+        :empty-document="emptyDocument"
+        :empty-hint="
+          panelResource
+            ? undefined
+            : t('reader.openBookToChat', 'Open a book to ask questions')
+        "
+        @cite="onCite"
+        @scrolled="isBodyScrolled = $event"
+        @retry="regenerate"
+        @regenerate="regenerate"
+        @delete="deleteMessage"
+        @ask="askRelated"
+      />
+      <div
+        v-else
+        class="min-h-0 flex-1"
+      />
+      <div
+        v-if="historyAlive"
+        v-show="historyOpen"
+        class="pointer-events-none absolute inset-4 z-30 flex items-start justify-end"
+      >
+        <AiChatList
+          class="pointer-events-auto h-auto max-h-full w-full max-w-[300px] min-h-0 self-start overflow-hidden rounded-xl border shadow-xl"
+          :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
+          :current-chat-id="chat?.id"
+          :visible="historyOpen"
+          @select="onSelectChat"
+          @select-hit="onSelectHit"
+          @deleted="onDeletedChat"
+          @close="closeHistory"
+        />
+      </div>
+    </div>
+    <AiComposer
+      v-model="inputText"
+      :generating="isViewGenerating"
+      :disabled="!panelResource"
+      :quote="pendingQuote"
+      :seed-images="imageSeed"
+      :seed-revision="imageSeedRevision"
+      @submit="submit"
+      @stop="stop"
+      @clear-quote="pendingQuote = undefined"
+      @goto-quote="onCite"
+      @book-image-cleared="pendingImageContext = ''"
+    />
+    <AiPreprocessOverlay
+      :state="viewPreprocess"
+      @cancel="stop"
+    />
+    <AiLongTextConsent
+      :open="!!viewConsent || menuConsentOpen"
+      :char-count="viewConsent?.charCount ?? menuCharCount"
+      @yes="viewConsent ? settleLongText(true) : settleMenuConsent(true)"
+      @no="viewConsent ? settleLongText(false) : settleMenuConsent(false)"
+    />
+    <AiCitationPopup
+      :open="!!citationPopup"
+      :citation="citationPopup?.citation"
+      :anchor="citationPopup?.anchor"
+      :owner="panelEl"
+      @close="closeCitationPopup"
+      @goto="jumpToCitation"
+    />
+  </aside>
+</template>
