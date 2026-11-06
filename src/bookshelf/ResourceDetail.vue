@@ -400,7 +400,7 @@ const defaultCoverSrc = computed(() => {
 })
 const emptyHint = computed(() => t('bookshelf.detailEmpty', 'None'))
 const editIconClass =
-  'invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible'
+  'size-8 invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible'
 </script>
 
 <template>
@@ -412,7 +412,7 @@ const editIconClass =
       :class="[THIN_SCROLLBAR_CLASS, hasResumeHook ? 'pb-44' : 'pb-20']"
       class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
     >
-      <div class="flex flex-col gap-3 px-4 pt-4 pb-2">
+      <div class="flex flex-col gap-3 px-4 pt-2 pb-2">
         <div class="flex items-start gap-4">
           <div class="relative h-[133px] w-[100px] shrink-0 overflow-hidden rounded-lg">
             <img
@@ -449,7 +449,7 @@ const editIconClass =
             >
           </div>
           <div class="flex min-w-0 flex-1 flex-col gap-2">
-            <div class="group flex items-start gap-1 text-start text-[16px] leading-snug font-semibold">
+            <div class="group flex items-center gap-1 text-start text-[16px] leading-snug font-semibold ">
               <span class="min-w-0 break-words">{{ displayTitle }}</span>
               <Button
                 type="button"
@@ -595,7 +595,7 @@ const editIconClass =
               type="button"
               size="icon-xs"
               variant="ghost"
-              class="shrink-0 text-muted-foreground"
+              class="shrink-0 text-muted-foreground size-8"
               data-id="resource-detail-enrich-settings"
               :title="t('bookshelf.autoEnrichSettings', 'Auto-enrich settings')"
               @click="bookshelf.openAutoEnrichSettings()"
@@ -607,7 +607,7 @@ const editIconClass =
               type="button"
               size="icon-xs"
               variant="ghost"
-              class="shrink-0"
+              class="shrink-0 size-8"
               :class="{
                 'text-muted-foreground': enrichStatusKind === 'running' || hasSucceededEnrich,
                 'text-destructive': enrichStatusKind === 'failed' && !hasSucceededEnrich,

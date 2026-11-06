@@ -57,7 +57,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
           type="button"
           size="icon-sm"
           variant="ghost"
-          class="size-7 text-muted-foreground hover:text-foreground"
+          class="size-8 text-muted-foreground hover:text-foreground"
           data-id="resource-detail-back"
           :title="t('reader.back', 'Back')"
           @click="emit('back')"
@@ -87,7 +87,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
   >
     <button
       v-if="floating"
-      class="absolute inset-0 bg-black/40"
+      class="absolute inset-0 bg-black/40 size-8"
       type="button"
       data-id="resource-detail-backdrop"
       :aria-label="t('reader.close', 'Close')"
@@ -107,7 +107,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
         </h2>
         <div class="flex shrink-0 items-center">
           <PanelPinButtons
-            class="text-muted-foreground hover:text-foreground"
+            class="size-8 text-muted-foreground hover:text-foreground"
             :fixed="bookshelf.isResourceDetailPinned"
             :show-pin="showPin"
             @toggle-fixed="bookshelf.setResourceDetailPinned(!bookshelf.isResourceDetailPinned)"
@@ -116,7 +116,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
             type="button"
             size="icon-sm"
             variant="ghost"
-            class="size-7 text-muted-foreground hover:text-foreground"
+            class="size-8 text-muted-foreground hover:text-foreground"
             data-id="resource-detail-close"
             :title="t('reader.close', 'Close')"
             @click="emit('close')"

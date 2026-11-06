@@ -329,35 +329,41 @@ watch(tabs, () => {
         </div>
         <div
           v-if="canScrollLeft"
-          class="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center bg-gradient-to-r from-card from-40% to-transparent"
+          class="pointer-events-none absolute inset-y-0 left-0 z-20 flex"
         >
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            class="pointer-events-auto size-7 text-muted-foreground"
-            :title="t('reader.marksTabsScrollLeft', 'Show previous tabs')"
-            :aria-label="t('reader.marksTabsScrollLeft', 'Show previous tabs')"
-            @click="revealTabAtEdge('left')"
-          >
-            <ChevronLeft class="size-3.5" />
-          </Button>
+          <div class="flex items-center bg-card pr-0.5">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              class="pointer-events-auto size-7 bg-transparent text-muted-foreground"
+              :title="t('reader.marksTabsScrollLeft', 'Show previous tabs')"
+              :aria-label="t('reader.marksTabsScrollLeft', 'Show previous tabs')"
+              @click="revealTabAtEdge('left')"
+            >
+              <ChevronLeft class="size-3.5" />
+            </Button>
+          </div>
+          <div class="w-3 bg-gradient-to-r from-card to-transparent" aria-hidden="true" />
         </div>
         <div
           v-if="canScrollRight"
-          class="pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-end bg-gradient-to-l from-card from-40% to-transparent"
+          class="pointer-events-none absolute inset-y-0 right-0 z-20 flex"
         >
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            class="pointer-events-auto size-7 text-muted-foreground"
-            :title="t('reader.marksTabsScrollRight', 'Show more tabs')"
-            :aria-label="t('reader.marksTabsScrollRight', 'Show more tabs')"
-            @click="revealTabAtEdge('right')"
-          >
-            <ChevronRight class="size-3.5" />
-          </Button>
+          <div class="w-3 bg-gradient-to-l from-card to-transparent" aria-hidden="true" />
+          <div class="flex items-center justify-end bg-card pl-0.5">
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              class="pointer-events-auto size-7 bg-transparent text-muted-foreground"
+              :title="t('reader.marksTabsScrollRight', 'Show more tabs')"
+              :aria-label="t('reader.marksTabsScrollRight', 'Show more tabs')"
+              @click="revealTabAtEdge('right')"
+            >
+              <ChevronRight class="size-3.5" />
+            </Button>
+          </div>
         </div>
       </div>
       <PanelPinButtons
