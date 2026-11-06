@@ -13,6 +13,7 @@ import type { IAppWindow } from '@/window/IAppWindow'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { ApiBridgeKeys } from './ApiBridgeKeys'
+import { CustomUrlOpener } from './CustomUrlOpener'
 import { ElectronAppWindow } from './ElectronAppWindow'
 import { ElectronDevice } from './ElectronDevice'
 import { ElectronFileImporter } from './ElectronFileImporter'
@@ -76,6 +77,10 @@ export class ElectronAppHost extends AppHost {
 
   protected override createAppWindow(): IAppWindow {
     return new ElectronAppWindow()
+  }
+
+  protected override createUrlOpener() {
+    return new CustomUrlOpener()
   }
 
   protected override createPayment(services: HostServices): HostContext['payment'] {

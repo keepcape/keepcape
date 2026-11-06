@@ -22,6 +22,7 @@ import type { PaymentPlatformName } from '@/payment/types'
 import { NativePay } from './NativePay'
 import { createNativeTts } from './createNativeTts'
 import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
+import { NativeUrlOpener } from './NativeUrlOpener'
 
 const incomingFileOpenWindowMs = 3000
 
@@ -140,6 +141,10 @@ export class NativeAppHost extends AppHost {
 
   protected override createTtsFactory(): HostContext['createTts'] {
     return () => createNativeTts(this.fileVisitor ?? new NativeFileVisitor())
+  }
+
+  protected override createUrlOpener() {
+    return new NativeUrlOpener()
   }
 
   protected override createRequestReview(): HostContext['requestReview'] {

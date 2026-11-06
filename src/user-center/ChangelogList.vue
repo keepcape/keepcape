@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatDisplayDate } from '@/lib/formatDisplayDate'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { linkifyUpgradeLine, splitUpgradeLines, type UpgradeLog } from './upgradeLog'
 
@@ -9,6 +10,14 @@ const props = defineProps<{
 }>()
 
 const { t, language } = useLocale()
+
+const onOpenLink = (href: string) => {
+  if (!hasHostContext()) {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+  void getHostContext().urlOpener.openUrl(href)
+}
 
 const items = computed(() =>
   props.logs.map((log) => {
@@ -65,6 +74,7 @@ const items = computed(() =>
             :href="part.href"
             target="_blank"
             rel="noopener noreferrer"
+            @click.prevent="onOpenLink(part.href)"
           >{{ part.text }}</a>
           <span v-else>{{ part.text }}</span>
         </template>

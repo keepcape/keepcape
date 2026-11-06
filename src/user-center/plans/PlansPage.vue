@@ -32,6 +32,14 @@ import {
 const { t, language } = useLocale()
 const { isCoarsePointer } = useAdaptiveChrome()
 const legalHrefs = computed(() => legalDocHrefs(language.value))
+
+const onOpenLegalDoc = (href: string) => {
+  if (!hasHostContext()) {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+  void getHostContext().urlOpener.openUrl(href)
+}
 const homeShell = useHomeShellStore()
 const checkout = useCheckout()
 const skus = ref<PlanSku[]>([])
@@ -329,6 +337,7 @@ onMounted(async () => {
           target="_blank"
           rel="noopener noreferrer"
           data-id="user-center-plans-membership-agreement"
+          @click.prevent="onOpenLegalDoc(legalHrefs.membershipAgreement)"
         >
           <span>{{ t('userCenter.membershipAgreement', 'Membership agreement') }}</span>
           <ExternalLink class="size-3 shrink-0" />
@@ -339,6 +348,7 @@ onMounted(async () => {
           target="_blank"
           rel="noopener noreferrer"
           data-id="user-center-plans-auto-renewal"
+          @click.prevent="onOpenLegalDoc(legalHrefs.autoRenewal)"
         >
           <span>{{ t('userCenter.autoRenewalAgreement', 'Automatic renewal agreement') }}</span>
           <ExternalLink class="size-3 shrink-0" />
@@ -348,6 +358,7 @@ onMounted(async () => {
           :href="legalHrefs.privacyPolicy"
           target="_blank"
           rel="noopener noreferrer"
+          @click.prevent="onOpenLegalDoc(legalHrefs.privacyPolicy)"
         >
           <span>{{ t('userCenter.privacyPolicy', 'Privacy policy') }}</span>
           <ExternalLink class="size-3 shrink-0" />
@@ -357,6 +368,7 @@ onMounted(async () => {
           :href="legalHrefs.termsOfService"
           target="_blank"
           rel="noopener noreferrer"
+          @click.prevent="onOpenLegalDoc(legalHrefs.termsOfService)"
         >
           <span>{{ t('userCenter.termsOfService', 'Terms of service') }}</span>
           <ExternalLink class="size-3 shrink-0" />

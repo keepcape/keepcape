@@ -4,8 +4,13 @@ import {
   iOSViewStyle,
   ToolbarPosition,
 } from '@capacitor/inappbrowser'
+import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
 
-export class NativeUrlOpener {
+export class NativeUrlOpener implements IUrlOpener {
+  get isBrowser() {
+    return true
+  }
+
   openUrl = async (url: string) => {
     await InAppBrowser.openInWebView({
       url,

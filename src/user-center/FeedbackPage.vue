@@ -68,6 +68,10 @@ const onOpenChannel = (channel: ContactChannel) => {
     }
     return
   }
+  if (/^https?:/i.test(href) && hasHostContext()) {
+    void getHostContext().urlOpener.openUrl(href)
+    return
+  }
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 

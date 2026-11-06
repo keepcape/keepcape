@@ -17,6 +17,7 @@ import type { IAppWindow } from './window/IAppWindow'
 import type { ITextToSpeech } from './services/tts/ITextToSpeech'
 import type { AppConfigFile } from './config/appConfig'
 import type { PaymentCatalogProduct, PaymentPurchaseOptions } from './payment/types'
+import type { IUrlOpener } from './urlHandlers/IUrlOpener'
 
 export interface HostServices {
   httpClient: IHttpClient
@@ -72,6 +73,8 @@ export interface HostContext extends HostServices {
   objectBackend: IObjectBackend
   cloudSyncSettings: CloudSyncSettingsStore
   cloudSynchronizer: CloudDataSynchronizer
+  /** Opens http(s) pages. Each host supplies its own implementation. */
+  urlOpener: IUrlOpener
   /** Host payment adapter (web wallets or native IAP). */
   payment?: {
     purchase: (

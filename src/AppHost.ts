@@ -28,6 +28,8 @@ import { getAppNotifier } from "./notifier/getAppNotifier";
 import { FontLoader, type FontLoaderDependencies } from "./services/font/FontLoader";
 import { WebPayment } from "./payment/WebPayment";
 import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsyncIterator";
+import type { IUrlOpener } from "./urlHandlers/IUrlOpener";
+import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
 
 export type { HostContext } from "./hostContext";
 
@@ -181,6 +183,10 @@ export abstract class AppHost {
 
     protected createGoogleDrivePicker(): HostContext["pickGoogleDriveFiles"] {
         return undefined;
+    }
+
+    protected createUrlOpener(): IUrlOpener {
+        return new DefaultUrlOpener();
     }
 
     protected usesEmbeddedOauth() {
@@ -402,6 +408,7 @@ export abstract class AppHost {
             usesEmbeddedOauth: this.usesEmbeddedOauth(),
             pickGoogleDriveFiles: this.createGoogleDrivePicker(),
             payment: this.createPayment(services),
+            urlOpener: this.createUrlOpener(),
         };
         await this.applyAppearance(context);
         settings.subscribe((change) => {

@@ -64,6 +64,14 @@ const isAvatarCropOpen = computed(() => avatarCropFile.value != null)
 
 const legalHrefs = computed(() => legalDocHrefs(language.value))
 
+const onOpenLegalDoc = (href: string) => {
+  if (!hasHostContext()) {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+  void getHostContext().urlOpener.openUrl(href)
+}
+
 const section = computed(() => homeShell.userSection)
 
 const title = computed(() => {
@@ -624,6 +632,7 @@ const onAvatarCropped = async (blob: Blob) => {
         target="_blank"
         rel="noopener noreferrer"
         data-id="user-center-privacy-policy"
+        @click.prevent="onOpenLegalDoc(legalHrefs.privacyPolicy)"
       >
         <span class="min-w-0 flex-1 truncate">{{ t('userCenter.privacyPolicy', 'Privacy policy') }}</span>
         <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
@@ -634,6 +643,7 @@ const onAvatarCropped = async (blob: Blob) => {
         target="_blank"
         rel="noopener noreferrer"
         data-id="user-center-terms-of-service"
+        @click.prevent="onOpenLegalDoc(legalHrefs.termsOfService)"
       >
         <span class="min-w-0 flex-1 truncate">{{ t('userCenter.termsOfService', 'Terms of service') }}</span>
         <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
@@ -644,6 +654,7 @@ const onAvatarCropped = async (blob: Blob) => {
         target="_blank"
         rel="noopener noreferrer"
         data-id="user-center-membership-agreement"
+        @click.prevent="onOpenLegalDoc(legalHrefs.membershipAgreement)"
       >
         <span class="min-w-0 flex-1 truncate">{{ t('userCenter.membershipAgreement', 'Membership agreement') }}</span>
         <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
@@ -654,6 +665,7 @@ const onAvatarCropped = async (blob: Blob) => {
         target="_blank"
         rel="noopener noreferrer"
         data-id="user-center-auto-renewal"
+        @click.prevent="onOpenLegalDoc(legalHrefs.autoRenewal)"
       >
         <span class="min-w-0 flex-1 truncate">{{ t('userCenter.autoRenewalAgreement', 'Automatic renewal agreement') }}</span>
         <ExternalLink class="size-4 shrink-0 text-muted-foreground" />
