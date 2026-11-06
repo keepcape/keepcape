@@ -84,7 +84,7 @@ export class PdfThemeColorRemapper implements IDisposable {
     }
 
     const bg = new LabColor(bgRaw)
-    const fg = new LabColor(fgRaw)
+    const fg = new LabColor(fgRaw).over(bg)
     this.gradient = bg.range(fg)
     this.isRemapActive = this.resolveIsRemapActive()
   }

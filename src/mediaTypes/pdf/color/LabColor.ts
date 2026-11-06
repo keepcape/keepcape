@@ -81,6 +81,29 @@ export class LabColor {
     )
   }
 
+  /**
+   * Opaque sRGB composite of this color over `background`.
+   * Matches CSS `rgba()` painting: `fg * alpha + bg * (1 - alpha)`.
+   * Fully opaque colors are returned unchanged.
+   */
+  over = (background: LabColor): LabColor => {
+    const alpha = this._alpha
+    if (alpha >= 1) {
+      return this
+    }
+    if (alpha <= 0) {
+      return background
+    }
+    const fg = this.rgb
+    const bg = background.rgb
+    const mix = (channel: number, under: number) => channel * alpha + under * (1 - alpha)
+    return new LabColor([
+      mix(fg[0] ?? 0, bg[0] ?? 0),
+      mix(fg[1] ?? 0, bg[1] ?? 0),
+      mix(fg[2] ?? 0, bg[2] ?? 0),
+    ])
+  }
+
   /** Lab interpolation from this → other; p in [0, 1]. */
   range = (other: LabColor): ((p: number) => LabColor) => {
     const interpolate = (start: number, end: number, p: number) => {
