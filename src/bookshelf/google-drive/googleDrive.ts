@@ -4,7 +4,6 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { releaseUnusedOauthPopup } from '@/account/oauthPopup'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
-import { waitUntilLoggedIn } from '../import/waitUntilLoggedIn'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
 import {
@@ -140,11 +139,6 @@ const authorizeGoogleDrive = async () => {
 }
 
 const ensureGoogleDriveAccessToken = async (): Promise<GoogleDrivePickResult | string> => {
-  const loggedIn = await waitUntilLoggedIn()
-  if (!loggedIn) {
-    releaseUnusedOauthPopup()
-    return { ok: false, reason: 'need-login' }
-  }
   const existing = await googleDriveAccessToken()
   if (existing) {
     releaseUnusedOauthPopup()

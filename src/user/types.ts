@@ -55,9 +55,11 @@ export interface VipState {
 export interface Oauth {
   id?: string
   accessToken?: string
-  accessTokenExpiry?: Date
+  accessTokenExpiry?: Date | string
   platformName?: string
   scopeType?: string
+  /** Device key for refreshing a netdisk token. The provider refresh token stays on the server. */
+  clientToken?: string
 }
 
 export type OauthPlatform = 'google' | 'microsoft' | 'dropbox' | 'baidu' | string

@@ -10,6 +10,7 @@ import { isLoggedIn, setCurrentUser } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { AccountActionResult, IAccount, UserProfilePatch } from './IAccount'
 import { asApiResult, parseUser, readJwtUserId } from './apiResult'
+import { omitNetdiskOauths } from './omitNetdiskOauths'
 
 export type AccountDeps = {
   apiClient: IApiClient
@@ -116,6 +117,7 @@ export class Account implements IAccount {
     if (!value) {
       return
     }
+    value = omitNetdiskOauths(value)
     const user = await this.getUser()
     if (user?.refreshToken && user.refreshTokenExpirationTime) {
       if (!value.refreshToken && !value.refreshTokenExpirationTime) {

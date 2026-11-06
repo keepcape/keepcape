@@ -8,12 +8,13 @@ import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import type { IAccount, AuthorizeCallbacks } from '@/account'
 import { asApiResult, parseUser } from '@/account/apiResult'
+import { rememberNetdiskOauth, takeNetdiskHandoff } from '@/account/netdiskCredentials'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { IApiClient } from '@/network/IApiClient'
 import type { INotifier } from '@foxycape/core/kernal'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import type { User } from '@/user/types'
+import type { Oauth, User } from '@/user/types'
 import { NativeUrlOpener } from './NativeUrlOpener'
 
 export type NativeOauthSettings = {
@@ -225,17 +226,30 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     const parameters = await this.deps.apiClient.sign({
       accessToken,
       platform,
-      ...(isNetdisk ? { isNetdisk: true } : {}),
+      ...(isNetdisk ? { isNetdisk: true, localNetdisk: true } : {}),
     })
     const result = asApiResult<User>(
       await this.deps.apiClient.post('/reader/passport/RegistOauthUser', parameters),
     )
     if (result?.success && result.data) {
+      if (isNetdisk) {
+        const oauth = result.data as Oauth
+        const saved = await rememberNetdiskOauth({
+          ...oauth,
+          platformName: oauth.platformName || platform,
+          scopeType: 'netdisk',
+        })
+        if (!saved) {
+          this.deps.notifier?.error('Could not authorize Google Drive. Try again.')
+          await callbacks?.failed?.()
+          return false
+        }
+        await callbacks?.success?.()
+        return true
+      }
       const user = parseUser(result.data) ?? result.data
       await this.deps.account.saveUser(user)
-      if (!isNetdisk) {
-        this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
-      }
+      this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
       await callbacks?.success?.()
       return true
     }
@@ -289,6 +303,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       customToken: this.customToken,
       netdisk,
       picker: netdisk && oauthName.toLowerCase() === 'google',
+      ...(netdisk ? { localNetdisk: true } : {}),
     })
     const url = `${combineUrlSegments(
       this.deps.apiClient.apiSettings.endPoint,
@@ -317,25 +332,28 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       await this.resetBrowser()
       return
     }
-    const user = await this.deps.account.fetchUser(this.customToken!, 'disposableToken')
-    const isNormalLogin = !!user && !this.netdisk
-    const isCurrentNetdiskUser =
-      !!user &&
-      this.netdisk &&
-      !!user.oauths?.find(
-        (item) =>
-          item.platformName?.toLowerCase() === this.oauthName?.toLowerCase() &&
-          item.scopeType === 'netdisk',
+    if (this.netdisk) {
+      const saved = await takeNetdiskHandoff(
+        this.deps.apiClient,
+        this.customToken!,
+        this.oauthName ?? '',
       )
-    if (isNormalLogin || isCurrentNetdiskUser) {
-      this.customToken = undefined
-      await this.deps.account.saveUser(user!)
-      if (isNormalLogin) {
-        this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
+      if (saved) {
+        this.customToken = undefined
+        await this.pendingCallbacks?.success?.()
+        await this.resetBrowser()
+        return
       }
-      await this.pendingCallbacks?.success?.()
-      await this.resetBrowser()
-      return
+    } else {
+      const user = await this.deps.account.fetchUser(this.customToken!, 'disposableToken')
+      if (user) {
+        this.customToken = undefined
+        await this.deps.account.saveUser(user)
+        this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
+        await this.pendingCallbacks?.success?.()
+        await this.resetBrowser()
+        return
+      }
     }
     if (!stopTimer) {
       this.scheduleCheck()

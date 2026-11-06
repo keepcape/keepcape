@@ -5,10 +5,11 @@ import {
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { IApiClient } from '@/network/IApiClient'
-import type { User } from '@/user/types'
+import type { Oauth, User } from '@/user/types'
 import { isLoggedIn } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IAccount } from './IAccount'
+import { rememberNetdiskOauth } from './netdiskCredentials'
 import { takeReservedOauthPopup, watchOauthPopupClosed } from './oauthPopup'
 import type { AuthorizeCallbacks } from './IPassport'
 
@@ -90,6 +91,7 @@ export class WebOauthAuthorize implements IOauthAuthorize {
         netdisk,
         message: true,
         picker: netdisk && oauthName.toLowerCase() === 'google',
+        ...(netdisk ? { localNetdisk: true } : {}),
       })
     } catch (error) {
       stopWatch()
@@ -120,17 +122,32 @@ export class WebOauthAuthorize implements IOauthAuthorize {
       if (message?.type === 'login-success') {
         const loginObj = this.authorizeMap.get(channelId)
         if (loginObj) {
-          const user = message.user as User
-          const isNormalLogin = user && !loginObj.netdisk
-          const isCurrentNetdiskUser =
-            user &&
-            loginObj.netdisk &&
-            user.oauths?.find(
-              (item) =>
-                item.platformName?.toLowerCase() === loginObj.oauthName.toLowerCase() &&
-                item.scopeType === 'netdisk',
+          if (loginObj.netdisk) {
+            const oauth = message.oauth as Oauth | undefined
+            const saved = oauth
+              ? await rememberNetdiskOauth({
+                  ...oauth,
+                  platformName: oauth.platformName || loginObj.oauthName,
+                  scopeType: 'netdisk',
+                })
+              : false
+            if (!saved) {
+              return
+            }
+            loginObj.stopWatch?.()
+            this.authorizeMap.delete(channelId)
+            event.source?.postMessage(
+              { type: 'finish', channelId },
+              { targetOrigin: event.origin },
             )
-          if (isNormalLogin || isCurrentNetdiskUser) {
+            loginObj.authorizeWindow?.close()
+            if (loginObj.successCallback) {
+              await loginObj.successCallback()
+            }
+            return
+          }
+          const user = message.user as User
+          if (user) {
             await this.deps.account.saveUser(user)
             loginObj.stopWatch?.()
             this.authorizeMap.delete(channelId)

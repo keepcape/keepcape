@@ -4,7 +4,6 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { resourceExtensions } from '../bookExtensions'
-import { waitUntilLoggedIn } from '../import/waitUntilLoggedIn'
 import { getBookExtension } from '../chooseBookFiles'
 import { oneDriveAccount, type OneDriveAccountKind } from './catalog'
 import {
@@ -73,10 +72,6 @@ export const connectOneDrive = async (kind: OneDriveAccountKind): Promise<OneDri
   const account = oneDriveAccount(kind)
   if (!account.supported) {
     return 'not-supported'
-  }
-  const loggedIn = await waitUntilLoggedIn()
-  if (!loggedIn) {
-    return 'need-login'
   }
   const existing = await oneDriveAccessToken(kind)
   if (existing) {

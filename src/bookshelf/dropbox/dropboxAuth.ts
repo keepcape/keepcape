@@ -1,8 +1,7 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { OauthBinding } from '@/account/OauthBinding'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { readNetdiskAccessToken } from '@/account/netdiskCredentials'
+import { hasHostContext } from '@/hostContext'
 import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
-import { findOauth } from '@/user/userQueries'
 
 export class DropboxAuthError extends Error {
   constructor() {
@@ -50,19 +49,12 @@ export const isDropboxInsufficientScope = (body: unknown) => {
   return typeof record.error_summary === 'string' && record.error_summary.startsWith('insufficient_scope')
 }
 
-/** Access token for the signed-in account. The refresh token stays on the server. */
+/** Access token stored on this device. The refresh token stays on the server. */
 export const dropboxAccessToken = async (forceRefresh = false) => {
   if (!hasHostContext()) {
     return ''
   }
-  const { apiClient, account } = getHostContext()
-  const previous = findOauth('dropbox', 'netdisk')?.accessToken ?? ''
-  if (!previous) {
-    return ''
-  }
-  const binding = new OauthBinding({ apiClient, account })
-  await binding.checkNetdiskAuthorized('dropbox', forceRefresh)
-  return findOauth('dropbox', 'netdisk')?.accessToken || previous
+  return readNetdiskAccessToken('dropbox', forceRefresh)
 }
 
 export const isDropboxShelfFile = async (options?: FileUrlParserOptions) => {

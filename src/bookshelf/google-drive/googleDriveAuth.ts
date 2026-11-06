@@ -1,8 +1,7 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { OauthBinding } from '@/account/OauthBinding'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { readNetdiskAccessToken } from '@/account/netdiskCredentials'
+import { hasHostContext } from '@/hostContext'
 import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
-import { findOauth } from '@/user/userQueries'
 
 export class GoogleDriveAuthError extends Error {
   constructor() {
@@ -23,20 +22,12 @@ export const isGoogleDriveUnauthorized = (error: unknown) => {
   return /status:\s*401\b/.test(message)
 }
 
-/** Access token for the signed-in account. The refresh token stays on the server. */
+/** Access token stored on this device. The refresh token stays on the server. */
 export const googleDriveAccessToken = async (forceRefresh = false) => {
   if (!hasHostContext()) {
     return ''
   }
-  const { apiClient, account } = getHostContext()
-  const binding = new OauthBinding({ apiClient, account })
-  const previous = findOauth('google', 'netdisk')?.accessToken ?? ''
-  if (!previous) {
-    await binding.loadNetdiskOauth('google')
-    return findOauth('google', 'netdisk')?.accessToken ?? ''
-  }
-  await binding.checkNetdiskAuthorized('google', forceRefresh)
-  return findOauth('google', 'netdisk')?.accessToken || previous
+  return readNetdiskAccessToken('google', forceRefresh)
 }
 
 export const googleDriveRequestOptions = (

@@ -1,8 +1,9 @@
+import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IApiClient } from '@/network/IApiClient'
-import type { Oauth, OauthPlatform, OauthScopeType } from '@/user/types'
-import { findOauth } from '@/user/userQueries'
+import type { OauthPlatform, OauthScopeType } from '@/user/types'
 import type { IAccount } from './IAccount'
 import { asApiResult } from './apiResult'
+import { readNetdiskAccessToken, removeNetdiskCredential } from './netdiskCredentials'
 
 export type OauthBindingDeps = {
   apiClient: IApiClient
@@ -13,6 +14,13 @@ export class OauthBinding {
   constructor(private readonly deps: OauthBindingDeps) {}
 
   removeOauth = async (platformName: OauthPlatform, scopeType: OauthScopeType) => {
+    if (scopeType === 'netdisk') {
+      if (!hasHostContext()) {
+        return
+      }
+      await removeNetdiskCredential(this.deps.apiClient, getHostContext().storage.kv, platformName)
+      return
+    }
     const user = await this.deps.account.getUser()
     if (!user) {
       return
@@ -32,93 +40,19 @@ export class OauthBinding {
       await this.deps.apiClient.post('/reader/passport/removeoauth', { dataJson }, true),
     )
     if (result?.success) {
-      user.oauths.splice(index, 1)
+      user.oauths?.splice(index, 1)
       await this.deps.account.saveUser(user)
     }
   }
 
-  /** Read the server netdisk oauth even when this device has not stored an access token yet. */
+  /** Read a netdisk access token into the device store. */
   loadNetdiskOauth = async (platformName: OauthPlatform) => {
-    const user = await this.deps.account.getUser()
-    if (!user?.refreshToken) {
-      return false
-    }
-    const dataJson = JSON.stringify({
-      refreshToken: user.refreshToken,
-      platformName,
-    })
-    const result = asApiResult<Oauth>(
-      await this.deps.apiClient.post('/reader/passport/getoauth', { dataJson }, true),
-    )
-    if (!result?.success || !result.data?.accessToken) {
-      return false
-    }
-    const latest = await this.deps.account.getUser()
-    if (!latest) {
-      return false
-    }
-    const next: Oauth = {
-      ...result.data,
-      platformName,
-      scopeType: 'netdisk',
-    }
-    const oauths = latest.oauths ? [...latest.oauths] : []
-    const index = oauths.findIndex(
-      (item) => item.platformName === platformName && item.scopeType === 'netdisk',
-    )
-    if (index >= 0) {
-      oauths.splice(index, 1, { ...oauths[index], ...next })
-    } else {
-      oauths.push(next)
-    }
-    await this.deps.account.saveUser({ ...latest, oauths })
-    return true
+    const accessToken = await readNetdiskAccessToken(platformName, true)
+    return !!accessToken
   }
 
-  checkNetdiskAuthorized = async (
-    platformName: OauthPlatform,
-    forceRefresh?: boolean,
-    abortController?: AbortController,
-  ) => {
-    const user = await this.deps.account.getUser()
-    const oauth = findOauth(platformName, 'netdisk')
-    if (!oauth?.accessToken || !oauth.platformName || !oauth.accessTokenExpiry) {
-      return false
-    }
-    const accessTokenExpiry =
-      typeof oauth.accessTokenExpiry === 'string'
-        ? new Date(oauth.accessTokenExpiry)
-        : oauth.accessTokenExpiry
-    if (forceRefresh || accessTokenExpiry.getTime() <= Date.now() - 120 * 1000) {
-      const dataJson = JSON.stringify({
-        refreshToken: user?.refreshToken,
-        platformName: oauth.platformName,
-      })
-      const result = asApiResult<Oauth>(
-        await this.deps.apiClient.post(
-          '/reader/passport/getoauth',
-          { dataJson },
-          true,
-          undefined,
-          { abortController },
-        ),
-      )
-      if (!result?.success) {
-        return false
-      }
-      const newOauth = result.data
-      const latest = await this.deps.account.getUser()
-      let index = latest?.oauths?.findIndex((item) => item.id != null && item.id === newOauth?.id)
-      if ((index == null || index < 0) && latest?.oauths && newOauth) {
-        index = latest.oauths.findIndex(
-          (item) => item.platformName === platformName && item.scopeType === 'netdisk',
-        )
-      }
-      if (latest && newOauth && index != null && index >= 0) {
-        latest.oauths.splice(index, 1, newOauth)
-        await this.deps.account.saveUser(latest)
-      }
-    }
-    return true
+  checkNetdiskAuthorized = async (platformName: OauthPlatform, forceRefresh?: boolean) => {
+    const accessToken = await readNetdiskAccessToken(platformName, forceRefresh)
+    return !!accessToken
   }
 }

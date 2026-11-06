@@ -1,8 +1,7 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { OauthBinding } from '@/account/OauthBinding'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { readNetdiskAccessToken } from '@/account/netdiskCredentials'
+import { hasHostContext } from '@/hostContext'
 import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
-import { findOauth } from '@/user/userQueries'
 import { oneDriveAccount, oneDriveKindForSource, type OneDriveAccountKind } from './catalog'
 
 export class OneDriveAuthError extends Error {
@@ -30,14 +29,7 @@ export const oneDriveAccessToken = async (kind: OneDriveAccountKind, forceRefres
   if (!account.supported || !hasHostContext()) {
     return ''
   }
-  const { apiClient, account: userAccount } = getHostContext()
-  const previous = findOauth(account.platform, 'netdisk')?.accessToken ?? ''
-  if (!previous) {
-    return ''
-  }
-  const binding = new OauthBinding({ apiClient, account: userAccount })
-  await binding.checkNetdiskAuthorized(account.platform, forceRefresh)
-  return findOauth(account.platform, 'netdisk')?.accessToken || previous
+  return readNetdiskAccessToken(account.platform, forceRefresh)
 }
 
 export const oneDriveRequestOptions = (

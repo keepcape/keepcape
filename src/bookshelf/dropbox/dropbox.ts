@@ -4,7 +4,6 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { resourceExtensions } from '../bookExtensions'
-import { waitUntilLoggedIn } from '../import/waitUntilLoggedIn'
 import { getBookExtension } from '../chooseBookFiles'
 import {
   DROPBOX_LIST_FOLDER_CONTINUE_URL,
@@ -82,10 +81,6 @@ const authorizeDropbox = async () => {
 
 /** `force` starts a new Dropbox consent, including when the current token cannot list files. */
 export const connectDropbox = async (force = false): Promise<DropboxConnectResult> => {
-  const loggedIn = await waitUntilLoggedIn()
-  if (!loggedIn) {
-    return 'need-login'
-  }
   if (!force) {
     const existing = await dropboxAccessToken()
     if (existing) {
