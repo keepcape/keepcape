@@ -142,7 +142,7 @@ const DEFAULT_PREFS: BookshelfPrefs = {
   isFolderDrawerOpen: false,
   isResourceDetailPinned: true,
   resourceDetailWidth: RESOURCE_DETAIL_WIDTH,
-  autoEnrichBookDetails: true,
+  autoEnrichBookDetails: false,
 }
 
 const isSortField = (value: unknown): value is BookshelfSortField =>
@@ -197,7 +197,7 @@ const readPrefs = (): BookshelfPrefs => {
       resourceDetailWidth: clampResourceDetailWidth(
         typeof parsed.resourceDetailWidth === 'number' ? parsed.resourceDetailWidth : DEFAULT_PREFS.resourceDetailWidth,
       ),
-      autoEnrichBookDetails: parsed.autoEnrichBookDetails !== false,
+      autoEnrichBookDetails: parsed.autoEnrichBookDetails === true,
     }
   } catch {
     return { ...DEFAULT_PREFS }
