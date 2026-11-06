@@ -597,7 +597,7 @@ onBeforeUnmount(() => {
           :disabled="bookshelf.isImporting"
           @click="onHeaderBack"
         >
-          <ArrowLeft class="size-4" />
+          <ArrowLeft class="size-4 rtl:-scale-x-100" />
         </Button>
         <div class="min-w-0 flex-1">
           <nav

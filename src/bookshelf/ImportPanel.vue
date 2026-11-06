@@ -276,7 +276,7 @@ const onDrop = async (event: DragEvent) => {
             :title="t('bookshelf.importBack', 'Back')"
             @click="onBack"
           >
-            <ArrowLeft class="size-4" />
+            <ArrowLeft class="size-4 rtl:-scale-x-100" />
           </Button>
           <div class="min-w-0 flex-1 pt-0.5">
             <h2

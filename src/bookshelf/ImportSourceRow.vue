@@ -35,7 +35,7 @@ withDefaults(
     </span>
     <ChevronRight
       v-if="showChevron"
-      class="mt-2.5 size-4 shrink-0 text-muted-foreground"
+      class="mt-2.5 size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
     />
   </button>
 </template>
