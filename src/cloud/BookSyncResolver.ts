@@ -58,4 +58,8 @@ export class BookSyncResolver {
         !resource.remoteResourceId?.trim() &&
         !resource.customFileId?.trim(),
     )
+
+  /** An included row still needs a push. Local file upload clears `serverTime` after the id is saved. */
+  hasUnpushedResource = (scope: BookSyncScope) =>
+    this.resources.some((resource) => this.isIncluded(resource, scope) && !resource.serverTime)
 }

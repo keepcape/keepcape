@@ -1,6 +1,6 @@
 import type { Resource } from '@/bookshelf/types'
 import { TableNames } from '@/stores/TableNames'
-import type { CloudAssistant } from './CloudAssistant'
+import { needsOfficialFileUpload, type CloudAssistant } from './CloudAssistant'
 import type { BookSyncResolver } from './BookSyncResolver'
 import type { BookSyncScope } from './bookSyncScope'
 import { resourceSyncKey } from './resourceSyncKey'
@@ -132,6 +132,13 @@ export class SynchronizedDataConvert implements ISynchronizedDataConvert {
     if (included) {
       resource = await this.deps.cloudAssistant.synchronizeResource(resource)
       if (!resourceSyncKey(resource)) {
+        return null
+      }
+      if (needsOfficialFileUpload(resource)) {
+        resource = await this.deps.cloudAssistant.uploadOfficialFile(resource)
+      }
+      // A local file without a cloud id cannot be opened on another device.
+      if (!resource.remoteResourceId?.trim() && !resource.customFileId?.trim()) {
         return null
       }
     } else if (!resourceSyncKey(resource)) {

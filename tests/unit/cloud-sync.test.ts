@@ -414,6 +414,48 @@ describe('isBookInSyncSet', () => {
   })
 })
 
+describe('BookSyncResolver pending rows', () => {
+  it('forces a push when an included book has no serverTime', async () => {
+    const pending = createBook({
+      simpleId: 'pending',
+      serverTime: null,
+      remoteResourceId: 'oss-1',
+    })
+    const synced = createBook({
+      id: 2,
+      simpleId: 'synced',
+      serverTime: '2026-01-01T00:00:00.000Z',
+      remoteResourceId: 'oss-2',
+    })
+    const storage = createStorage(new MemoryKVStorage(), [pending, synced])
+    const resolver = new BookSyncResolver(storage, createAccount({ id: 'user-1' }))
+    await resolver.refresh()
+
+    expect(resolver.hasUnpushedResource('all')).toBe(true)
+    expect(resolver.hasUnpushedResource('selected')).toBe(false)
+  })
+
+  it('includes a selected book whose cloud id has not been pushed', async () => {
+    const book = createBook({ serverTime: null, remoteResourceId: 'oss-9' })
+    const storage = createStorage(new MemoryKVStorage(), [book])
+    await patchResourceSettings(storage.kv, { simpleId: book.simpleId }, 'sync', { allowSync: true })
+    const resolver = new BookSyncResolver(storage, createAccount({ id: 'user-1' }))
+    await resolver.refresh()
+
+    expect(resolver.hasUnpushedResource('selected')).toBe(true)
+  })
+
+  it('ignores an opted-out book with an empty serverTime', async () => {
+    const book = createBook({ serverTime: null, remoteResourceId: 'oss-1' })
+    const storage = createStorage(new MemoryKVStorage(), [book])
+    await patchResourceSettings(storage.kv, { simpleId: book.simpleId }, 'sync', { allowSync: false })
+    const resolver = new BookSyncResolver(storage, createAccount({ id: 'user-1' }))
+    await resolver.refresh()
+
+    expect(resolver.hasUnpushedResource('all')).toBe(false)
+  })
+})
+
 describe('checkRequireSync', () => {
   it('requires a missing serverTime and a matching owner', () => {
     expect(checkRequireSync({ ownerId: 'user-1' }, 'user-1')).toBe(true)
@@ -490,16 +532,16 @@ describe('DeletedDataStorage', () => {
 })
 
 describe('SynchronizedDataConvert', () => {
-  it('pushes shelf metadata before an official file exists', async () => {
-    const book = createBook()
+  it('does not push a local book when the file upload does not return a cloud id', async () => {
+    const book = createBook({ handle: 'book.epub' })
     const storage = createStorage(new MemoryKVStorage(), [book])
     const resolver = new BookSyncResolver(storage, createAccount({ id: 'user-1' }))
     await resolver.refresh()
-    const upload = vi.fn()
+    const uploadOfficialFile = vi.fn(async (resource: Resource) => resource)
     const convert = new SynchronizedDataConvert({
       cloudAssistant: {
         synchronizeResource: async (resource: Resource) => resource,
-        uploadOfficialFile: upload,
+        uploadOfficialFile,
       } as unknown as CloudAssistant,
       bookResolver: resolver,
       getScope: () => 'all',
@@ -507,22 +549,25 @@ describe('SynchronizedDataConvert', () => {
 
     const payload = await convert.localToServerData(TableNames.ResourceTableName, 'book-1', book)
 
-    expect(payload).toMatchObject({ simpleId: 'book-1', title: 'Foxy' })
-    expect(upload).not.toHaveBeenCalled()
+    expect(uploadOfficialFile).toHaveBeenCalledWith(book)
+    expect(payload).toBeNull()
   })
 
-  it('uploads through OSS before pushing a book in the sync set', async () => {
-    const book = createBook()
+  it('uploads this book through OSS before pushing its metadata', async () => {
+    const book = createBook({ handle: 'book.epub' })
     const storage = createStorage(new MemoryKVStorage(), [book])
     const resolver = new BookSyncResolver(storage, createAccount({ id: 'user-1' }))
     await resolver.refresh()
     const synchronizeResource = vi.fn(async (resource: Resource) => ({
       ...resource,
-      remoteResourceId: 'oss-9',
       remoteCover: 'https://cdn.example/cover.jpg',
     }))
+    const uploadOfficialFile = vi.fn(async (resource: Resource) => ({
+      ...resource,
+      remoteResourceId: 'oss-9',
+    }))
     const convert = new SynchronizedDataConvert({
-      cloudAssistant: { synchronizeResource } as unknown as CloudAssistant,
+      cloudAssistant: { synchronizeResource, uploadOfficialFile } as unknown as CloudAssistant,
       bookResolver: resolver,
       getScope: () => 'all',
     })
@@ -534,7 +579,9 @@ describe('SynchronizedDataConvert', () => {
     )) as Resource
 
     expect(synchronizeResource).toHaveBeenCalled()
+    expect(uploadOfficialFile).toHaveBeenCalled()
     expect(payload.remoteResourceId).toBe('oss-9')
+    expect(payload.remoteCover).toBe('https://cdn.example/cover.jpg')
     expect(payload.handle).toBeNull()
     expect(payload.opfs).toBeUndefined()
     expect(payload).not.toHaveProperty('id')
@@ -625,12 +672,16 @@ describe('SynchronizedDataConvert', () => {
       await convert.serverToLocalData(TableNames.ResourceTableName, 'missing', { title: 'No id' }),
     ).toBeUndefined()
     expect(
-      await convert.localToServerData(TableNames.ResourceTableName, 'book-1', createBook({ resourceId: '' })),
-    ).toMatchObject({ simpleId: 'book-1' })
+      await convert.localToServerData(
+        TableNames.ResourceTableName,
+        'book-1',
+        createBook({ resourceId: '', remoteResourceId: 'oss-1' }),
+      ),
+    ).toMatchObject({ simpleId: 'book-1', resourceId: '', remoteResourceId: 'oss-1' })
   })
 
   it('syncs shelf metadata without waiting for a file hash', async () => {
-    const book = createBook({ resourceId: '', handle: 'book.epub' })
+    const book = createBook({ resourceId: '', handle: 'book.epub', remoteResourceId: 'oss-1' })
     const storage = createStorage(new MemoryKVStorage(), [book])
     const resolver = new BookSyncResolver(storage, createAccount({ id: 'user-1' }))
     await resolver.refresh()
@@ -650,7 +701,7 @@ describe('SynchronizedDataConvert', () => {
     expect(synchronizeResource).toHaveBeenCalled()
     expect(payload.simpleId).toBe('book-1')
     expect(payload.resourceId).toBe('')
-    expect(payload.remoteResourceId).toBeUndefined()
+    expect(payload.remoteResourceId).toBe('oss-1')
   })
 
   it('stringifies Date issueDate fields pulled from the server', async () => {

@@ -521,17 +521,17 @@ const backLabel = computed(() =>
         class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-8 text-center"
         data-id="menu-panel-brand"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1">
           <img
             :src="logoSrc"
             alt=""
-            class="size-10 shrink-0"
+            class="size-5 shrink-0"
             aria-hidden="true"
           >
           <span class="text-lg font-medium">{{ t('app.title', 'Keepcape') }}</span>
         </div>
         <p class="max-w-xs text-sm leading-relaxed text-muted-foreground">
-          {{ t('app.slogan', 'A reader that makes the hard parts clear.') }}
+          {{ t('app.slogan', 'Make the hard parts clear.') }}
         </p>
       </div>
       <div

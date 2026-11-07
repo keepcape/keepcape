@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
+import { currentUser } from '@/user'
 import { computeBookshelfStats } from './bookshelfStats'
 import type { BookshelfShelfFilter } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -23,7 +25,8 @@ useHistoryLayer(
   },
 )
 
-const stats = computed(() => computeBookshelfStats(bookshelf.resources))
+const bookSyncScope = computed(() => asBookSyncScope(currentUser.value?.bookSyncScope))
+const stats = computed(() => computeBookshelfStats(bookshelf.resources, bookSyncScope.value))
 
 const readItems = computed(() => [
   {

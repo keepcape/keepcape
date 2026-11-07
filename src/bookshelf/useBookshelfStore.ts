@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 import { EventNames } from '@foxycape/core/kernal'
 import { getExtension } from '@foxycape/core/kernal/common/path'
-import { CloudAssistant, isBookInSyncSet } from '@/cloud'
-import { UserEventNames } from '@/user'
+import { CloudAssistant, asBookSyncScope, isBookInSyncSet } from '@/cloud'
+import { UserEventNames, currentUser } from '@/user'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
@@ -419,9 +419,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return collectDescendantIds(folders.value, id)
   })
 
+  const bookSyncScope = computed(() => asBookSyncScope(currentUser.value?.bookSyncScope))
+
   const preFolderMatchedResources = computed(() =>
     resources.value.filter((item) =>
-      matchesPreFolderFilters(item, keyword.value, shelfFilter.value),
+      matchesPreFolderFilters(item, keyword.value, shelfFilter.value, bookSyncScope.value),
     ),
   )
 
@@ -446,6 +448,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       shelfFilter.value,
       resolvedFolderId.value,
       selectedFolderDescendantIds.value,
+      bookSyncScope.value,
     )
     return [...matched].sort((a, b) =>
       compareResources(a, b, sortField.value, sortType.value),

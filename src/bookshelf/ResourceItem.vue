@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, LoaderCircle, MoreHorizontal, Sparkles } from '@lucide/vue'
 import { getExtension } from '@foxycape/core/kernal/common/path'
+import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { Button } from '@/components/ui/button'
+import { currentUser } from '@/user'
 import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatLocaleDate } from '@/lib/formatDisplayDate'
@@ -86,7 +88,8 @@ const hookHintClass =
   'pointer-events-none z-10 hidden truncate text-start text-[11px] leading-4 text-white [@media(hover:hover)]:peer-hover:block'
 const coverSrc = computed(() => bookshelf.coverSrc(props.resource))
 const isExtracting = computed(() => bookshelf.isCoverExtracting(props.resource))
-const isUnsynced = computed(() => isUnsyncedResource(props.resource))
+const bookSyncScope = computed(() => asBookSyncScope(currentUser.value?.bookSyncScope))
+const isUnsynced = computed(() => isUnsyncedResource(props.resource, bookSyncScope.value))
 const syncBadgeText = computed(() =>
   isUnsynced.value ? t('bookshelf.unsynced', 'Unsynced') : t('bookshelf.synced', 'Synced'),
 )

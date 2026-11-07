@@ -131,7 +131,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="bookshelf-empty-or"]').text()).toContain('OR')
     expect(wrapper.find('[data-id="bookshelf-empty-sample"]').text()).toContain('Try a sample')
     expect(wrapper.text()).toContain('Keepcape')
-    expect(wrapper.text()).toContain('A reader that makes the hard parts clear.')
+    expect(wrapper.text()).toContain('Make the hard parts clear.')
     expect(wrapper.find('[data-id="bookshelf-stats"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-stat-current"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-folder-toggle"]').exists()).toBe(false)

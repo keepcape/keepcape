@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/logo.svg" alt="Keepcape" width="64" height="64" />
   <h1>Keepcape</h1>
-  <p><strong>把难懂的地方讲明白的阅读器。</strong></p>
+  <p><strong>把难懂的地方讲明白。</strong></p>
   <p>读到不懂的地方，先停在这一段。</p>
 </div>
 

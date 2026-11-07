@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, type BookshelfItem } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { setHostContext } from '@/hostContext'
+import { setCurrentUser } from '@/user'
+import type { User } from '@/user/types'
 
 const memoryLocalStorage = () => {
   const store = new Map<string, string>()
@@ -25,6 +27,7 @@ const book = (overrides: Partial<BookshelfItem>): BookshelfItem => ({
 
 describe('bookshelf filters', () => {
   afterEach(() => {
+    setCurrentUser(undefined)
     setHostContext(undefined as never)
     vi.unstubAllGlobals()
   })
@@ -91,6 +94,35 @@ describe('bookshelf filters', () => {
 
     bookshelf.setShelfFilter('reading')
     expect(ids()).toEqual(['cloud', 'reading'])
+  })
+
+  it('hides unmarked netdisk books from synced while scope is selected', () => {
+    setCurrentUser({ bookSyncScope: 'selected' } as User)
+    const bookshelf = useBookshelfStore()
+    bookshelf.resources = [
+      book({ id: 1, simpleId: 'local', fileName: 'local.epub' }),
+      book({
+        id: 2,
+        simpleId: 'drive',
+        fileName: 'drive.epub',
+        from: 'googledrive',
+        customFileId: 'drive-1',
+      }),
+      book({
+        id: 3,
+        simpleId: 'picked',
+        fileName: 'picked.epub',
+        from: 'googledrive',
+        customFileId: 'drive-2',
+        allowSync: true,
+      }),
+    ]
+
+    bookshelf.setShelfFilter('unsynced')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId).sort()).toEqual(['drive', 'local'])
+
+    bookshelf.setShelfFilter('synced')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['picked'])
   })
 
   it('persists shelf filter and folder in bookshelf prefs', () => {

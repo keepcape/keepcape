@@ -7,9 +7,20 @@ describe('isUnsyncedResource', () => {
     expect(isUnsyncedResource({ from: 'local' })).toBe(true)
   })
 
-  it('treats cloud sources as synced for display', () => {
+  it('treats cloud sources as synced when every book is in scope', () => {
     expect(isUnsyncedResource({ from: 'googledrive' })).toBe(false)
-    expect(isUnsyncedResource({ from: 'onedrive' })).toBe(false)
+    expect(isUnsyncedResource({ from: 'onedrive' }, 'all')).toBe(false)
+  })
+
+  it('treats an unmarked netdisk book as unsynced in selected scope', () => {
+    expect(isUnsyncedResource({ from: 'googledrive', customFileId: 'drive-1' }, 'selected')).toBe(true)
+    expect(
+      isUnsyncedResource({ from: 'googledrive', customFileId: 'drive-1', allowSync: true }, 'selected'),
+    ).toBe(false)
+  })
+
+  it('treats an opted-out book as unsynced even when a cloud file exists', () => {
+    expect(isUnsyncedResource({ from: 'local', remoteResourceId: 'oss-9', allowSync: false }, 'all')).toBe(true)
   })
 
   it('treats a local book with an official OSS id as synced', () => {

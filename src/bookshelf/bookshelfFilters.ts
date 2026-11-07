@@ -1,14 +1,19 @@
+import type { BookSyncScope } from '@/cloud/bookSyncScope'
 import { matchesSelectedFolder } from './folderTree'
 import { matchesReadStatus } from './readStatus'
 import { isUnsyncedResource } from './syncStatus'
 import type { BookshelfItem, BookshelfShelfFilter } from './types'
 
-export const matchesShelfFilter = (resource: BookshelfItem, filter: BookshelfShelfFilter) => {
+export const matchesShelfFilter = (
+  resource: BookshelfItem,
+  filter: BookshelfShelfFilter,
+  scope: BookSyncScope = 'all',
+) => {
   if (filter === 'synced') {
-    return !isUnsyncedResource(resource)
+    return !isUnsyncedResource(resource, scope)
   }
   if (filter === 'unsynced') {
-    return isUnsyncedResource(resource)
+    return isUnsyncedResource(resource, scope)
   }
   return matchesReadStatus(resource, filter)
 }
@@ -28,11 +33,12 @@ export const matchesPreFolderFilters = (
   resource: BookshelfItem,
   keyword: string,
   shelfFilter: BookshelfShelfFilter,
+  scope: BookSyncScope = 'all',
 ) => {
   if (!matchesBookshelfKeyword(resource, keyword)) {
     return false
   }
-  return matchesShelfFilter(resource, shelfFilter)
+  return matchesShelfFilter(resource, shelfFilter, scope)
 }
 
 export const filterBookshelfResources = (
@@ -41,9 +47,10 @@ export const filterBookshelfResources = (
   shelfFilter: BookshelfShelfFilter,
   selectedFolderId: string,
   descendantIds: ReadonlySet<string>,
+  scope: BookSyncScope = 'all',
 ) =>
   resources.filter(
     (item) =>
-      matchesPreFolderFilters(item, keyword, shelfFilter) &&
+      matchesPreFolderFilters(item, keyword, shelfFilter, scope) &&
       matchesSelectedFolder(item, selectedFolderId, descendantIds),
   )

@@ -5,7 +5,9 @@ import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { formatDate } from '@foxycape/core/kernal/common/date'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { Button } from '@/components/ui/button'
+import { currentUser } from '@/user'
 import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
 import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
@@ -322,12 +324,14 @@ const recommendedBooks = computed((): RecommendedBook[] => {
   return raw.filter((book) => book && (book.title?.trim() || book.author?.trim() || book.introduction?.trim()))
 })
 const coverSrc = computed(() => bookshelf.coverSrc(props.resource))
+const bookSyncScope = computed(() => asBookSyncScope(currentUser.value?.bookSyncScope))
 const syncSource = computed(() => ({
   from: props.resource.from ?? fullResource.value?.from,
   remoteResourceId: props.resource.remoteResourceId,
   customFileId: props.resource.customFileId,
+  allowSync: props.resource.allowSync,
 }))
-const isUnsynced = computed(() => isUnsyncedResource(syncSource.value))
+const isUnsynced = computed(() => isUnsyncedResource(syncSource.value, bookSyncScope.value))
 const syncBadgeText = computed(() =>
   isUnsynced.value ? t('bookshelf.unsynced', 'Unsynced') : t('bookshelf.synced', 'Synced'),
 )

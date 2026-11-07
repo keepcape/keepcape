@@ -43,7 +43,7 @@ const onOpenSample = async () => {
           {{ t('app.title', 'Keepcape') }}
         </p>
         <p class="mt-1 text-sm text-muted-foreground">
-          {{ t('app.slogan', 'A reader that makes the hard parts clear.') }}
+          {{ t('app.slogan', 'Make the hard parts clear.') }}
         </p>
       </div>
       <div class="flex w-full flex-col gap-3">

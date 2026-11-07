@@ -1,3 +1,4 @@
+import { isBookInSyncSet, type BookSyncScope } from '@/cloud/bookSyncScope'
 import type { BookshelfItem } from './types'
 
 const hasText = (value?: string) => Boolean(value?.trim())
@@ -13,8 +14,12 @@ export const officialCloudFileSize = (resource: Pick<BookshelfItem, 'remoteResou
 }
 
 export const isUnsyncedResource = (
-  resource: Pick<BookshelfItem, 'from' | 'customFileId' | 'remoteResourceId'>,
+  resource: Pick<BookshelfItem, 'from' | 'customFileId' | 'remoteResourceId' | 'allowSync'>,
+  scope: BookSyncScope = 'all',
 ) => {
+  if (!isBookInSyncSet(resource.allowSync, scope)) {
+    return true
+  }
   if (hasText(resource.remoteResourceId) || hasText(resource.customFileId)) {
     return false
   }

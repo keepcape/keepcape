@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
         {{ t('app.title', 'Keepcape') }}
       </p> 
       <p class="mt-1 text-sm text-muted-foreground">
-        {{ t('app.slogan', 'A reader that makes the hard parts clear.') }}
+        {{ t('app.slogan', 'Make the hard parts clear.') }}
       </p>
       <p class="mt-3 text-xs text-muted-foreground">
         {{ t('app.version', 'Version {version}', { version: AppConstants.version }) }}

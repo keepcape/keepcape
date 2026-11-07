@@ -12,7 +12,7 @@ import { TableNames } from '@/stores/TableNames'
 import { UserEventNames } from '@/user/UserEventNames'
 import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
 import { BookSyncResolver } from './BookSyncResolver'
-import { CloudAssistant, needsOfficialFileUpload } from './CloudAssistant'
+import { CloudAssistant } from './CloudAssistant'
 import { CloudSyncEvents } from './CloudSyncEvents'
 import type { CloudSyncSettingsStore } from './CloudSyncSettingsStore'
 import { DeletedDataStorage } from './DeletedDataStorage'
@@ -381,18 +381,6 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     return this.executer
   }
 
-  private uploadPendingOfficialFiles = async () => {
-    const ownerId = await this.deps.account.getOwnerId()
-    const resources = await this.deps.storage.resource.list(ownerId)
-    const scope = this.deps.settings.bookSyncScope
-    for (const resource of resources) {
-      if (!this.bookResolver.isIncluded(resource, scope) || !needsOfficialFileUpload(resource)) {
-        continue
-      }
-      await this.getCloudAssistant().uploadOfficialFile(resource)
-    }
-  }
-
   private synchronizeTables = async (continuation = false) => {
     if (!(await this.getEnableCloudDataSync())) {
       this.deps.events.emit(CloudSyncEvents.FinishCloudDataSynchronize)
@@ -413,10 +401,14 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     const resourceTableName = tableNames.find(
       (name) => name.toLowerCase() === TableNames.ResourceTableName,
     )
+    const scope = this.deps.settings.bookSyncScope
+    const resourceNeedsPush =
+      this.bookResolver.hasBookMissingCloudFile(scope) ||
+      this.bookResolver.hasUnpushedResource(scope)
     if (
       resourceTableName &&
       !requireSyncTableNames.some((name) => name.toLowerCase() === TableNames.ResourceTableName) &&
-      this.bookResolver.hasBookMissingCloudFile(this.deps.settings.bookSyncScope)
+      resourceNeedsPush
     ) {
       requireSyncTableNames.push(resourceTableName)
     }
@@ -429,7 +421,6 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
         return
       }
     }
-    await this.uploadPendingOfficialFiles()
     for (const tableName of requireSyncTableNames) {
       if (!this.dirtyTableNamesDuringSync.has(tableName.toLowerCase())) {
         await this.deps.storage.kv.set(

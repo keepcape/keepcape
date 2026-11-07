@@ -68,6 +68,18 @@ describe('computeBookshelfStats', () => {
       duration: 0,
     })
   })
+
+  it('counts an unmarked netdisk book as unsynced in selected scope', () => {
+    expect(
+      computeBookshelfStats(
+        [
+          book({ from: 'googledrive', customFileId: 'drive-1' }),
+          book({ from: 'googledrive', customFileId: 'drive-2', allowSync: true }),
+        ],
+        'selected',
+      ),
+    ).toMatchObject({ synced: 1, unsynced: 1 })
+  })
 })
 
 describe('formatReadingDuration', () => {

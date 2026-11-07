@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/logo.svg" alt="Keepcape" width="64" height="64" />
   <h1>Keepcape</h1>
-  <p><strong>A reader that makes the hard parts clear.</strong></p>
+  <p><strong>Make the hard parts clear.</strong></p>
   <p>When a passage stops you, stay with it.</p>
 </div>
 

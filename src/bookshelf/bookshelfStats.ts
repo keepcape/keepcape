@@ -1,3 +1,4 @@
+import type { BookSyncScope } from '@/cloud/bookSyncScope'
 import { deriveReadStatus } from './readStatus'
 import { isUnsyncedResource } from './syncStatus'
 import type { BookshelfItem } from './types'
@@ -12,7 +13,10 @@ export type BookshelfStats = {
   duration: number
 }
 
-export const computeBookshelfStats = (resources: readonly BookshelfItem[]): BookshelfStats => {
+export const computeBookshelfStats = (
+  resources: readonly BookshelfItem[],
+  scope: BookSyncScope = 'all',
+): BookshelfStats => {
   let read = 0
   let reading = 0
   let unread = 0
@@ -28,7 +32,7 @@ export const computeBookshelfStats = (resources: readonly BookshelfItem[]): Book
     } else {
       unread += 1
     }
-    if (isUnsyncedResource(resource)) {
+    if (isUnsyncedResource(resource, scope)) {
       unsynced += 1
     } else {
       synced += 1
