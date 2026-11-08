@@ -409,12 +409,12 @@ const editIconClass =
 
 <template>
   <div
-    class="relative flex h-full min-h-0 flex-col"
+    class="relative flex h-full min-h-0 flex-col overflow-hidden"
     data-id="resource-detail"
   >
     <div
       :class="[THIN_SCROLLBAR_CLASS, hasResumeHook ? 'pb-44' : 'pb-20']"
-      class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
+      class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none"
     >
       <div class="flex flex-col gap-3 px-4 pt-2 pb-2">
         <div class="flex items-start gap-4">

@@ -70,6 +70,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
       </header>
     </template>
     <ResourceDetail
+      class="min-h-0 flex-1"
       :resource="resource"
       @open="emit('open')"
       @edit="emit('edit')"

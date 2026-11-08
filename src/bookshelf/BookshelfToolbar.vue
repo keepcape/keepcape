@@ -91,7 +91,7 @@ const onClearSelectedFolder = () => {
       </Button>
       <template v-if="hasSelectedFolder">
         <span
-          class="min-w-0 truncate text-sm text-muted-foreground"
+          class="min-w-0 truncate text-xs text-muted-foreground"
           data-id="bookshelf-selected-folder-name"
           :title="selectedFolderName"
         >
