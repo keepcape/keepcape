@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
       data-id="app-main"
       @pointerdown="onOpenPointerDown"
     >
-      <AppTopBar />
+      <AppTopBar :shell-width="shellWidth" />
       <div class="relative isolate min-h-0 flex-1 ps-safe-l pe-safe-r">
         <BookshelfPage class="absolute inset-0" />
       </div>

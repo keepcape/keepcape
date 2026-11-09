@@ -327,7 +327,7 @@ const onHookClick = () => {
       </span>
       <span
         v-if="bookshelf.showSyncBadge"
-        class="absolute start-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded px-1 py-px text-[10px] leading-4 text-white"
+        class="absolute start-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded-[3px]  px-1 py-px text-[10px] leading-4 text-white"
         :class="isUnsynced ? 'bg-black/65' : 'bg-emerald-700/80'"
         :data-id="isUnsynced ? 'bookshelf-cover-unsynced' : 'bookshelf-cover-synced'"
       >
@@ -365,7 +365,7 @@ const onHookClick = () => {
       </div>
       <div
         v-if="!isListMode"
-        class="col-start-1 row-start-2 min-h-8 min-w-0 truncate text-[12px] leading-8 text-muted-foreground [@media(hover:none)]:hidden"
+        class="col-start-1 row-start-2 min-h-8 min-w-0 pe-1 truncate text-[12px] leading-8 text-muted-foreground [@media(hover:none)]:hidden"
         data-id="bookshelf-item-author"
       >
         {{ authorText }}

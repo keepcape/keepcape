@@ -5,12 +5,10 @@ import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import {
   FOLDER_TREE_BREAKPOINT,
-  IMPORT_LABEL_MIN_WIDTH,
   NARROW_TOOLBAR_MAX_WIDTH,
 } from './bookshelfLayout'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
-import BookshelfAddControls from './BookshelfAddControls.vue'
 import BookshelfMoreMenu from './BookshelfMoreMenu.vue'
 import BookshelfStats from './BookshelfStats.vue'
 
@@ -21,7 +19,6 @@ const props = defineProps<{
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 
-const showImportLabel = computed(() => props.pageWidth === 0 || props.pageWidth >= IMPORT_LABEL_MIN_WIDTH)
 const isNarrowToolbar = computed(() => props.pageWidth > 0 && props.pageWidth < NARROW_TOOLBAR_MAX_WIDTH)
 const selectedUserFolder = computed(() =>
   bookshelf.folders.find((folder) => folder.id === bookshelf.resolvedFolderId),
@@ -173,15 +170,6 @@ const onClearSelectedFolder = () => {
           {{ matchedCount }}
         </span>
       </div>
-    </div>
-    <div
-      v-if="!bookshelf.isEditing && !(hasSelectedFolder && isNarrowToolbar)"
-      class="flex shrink-0 items-center justify-end"
-    >
-      <BookshelfAddControls
-        :is-narrow="isNarrowToolbar"
-        :show-import-label="showImportLabel"
-      />
     </div>
   </header>
 </template>

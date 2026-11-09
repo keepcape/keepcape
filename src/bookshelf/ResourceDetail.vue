@@ -427,7 +427,7 @@ const editIconClass =
             >
             <span
               v-if="bookshelf.showSyncBadge"
-              class="absolute start-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded px-1 py-px text-[10px] leading-4 text-white"
+              class="absolute start-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded-[3px] px-1 py-px text-[10px] leading-4 text-white"
               :class="isUnsynced ? 'bg-black/65' : 'bg-emerald-700/80'"
               :data-id="isUnsynced ? 'resource-detail-cover-unsynced' : 'resource-detail-cover-synced'"
             >
