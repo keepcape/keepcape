@@ -1,7 +1,7 @@
 export const IMPORT_LABEL_MIN_WIDTH = 640
 export const NARROW_TOOLBAR_MAX_WIDTH = 560
 
-export const FOLDER_TREE_BREAKPOINT = 720
+export const FOLDER_TREE_BREAKPOINT = 768
 export const FOLDER_TREE_WIDTH = 200
 export const FOLDER_TREE_MIN_WIDTH = 160
 export const FOLDER_TREE_MAX_WIDTH = 400

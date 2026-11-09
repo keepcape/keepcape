@@ -681,6 +681,7 @@
   "bookshelf.syncStatusHint": "開啟後，在文件封面上顯示同步狀態標籤",
   "bookshelf.statTotal": "文件總數",
   "bookshelf.statTotalCount": "全部 {count}",
+  "bookshelf.narrowStatTotalCount": "書架 {count}",
   "bookshelf.statRead": "已讀",
   "bookshelf.statReadCount": "已讀 {count}",
   "bookshelf.statReading": "在讀",

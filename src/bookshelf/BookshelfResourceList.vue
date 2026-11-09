@@ -76,7 +76,7 @@ const filterEmptyMessage = computed(() =>
 <template>
   <div
     ref="viewportRef"
-    class="h-full min-h-0 min-w-0 overflow-hidden"
+    class="h-full min-h-0 min-w-0 overflow-hidden pt-3"
     :class="bookshelf.isEditing ? 'pb-20' : 'pb-2'"
   >
     <RecycleScroller

@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
+import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 
 const mountMenu = () => {
   const pinia = createPinia()
@@ -45,7 +46,19 @@ describe('BookshelfMoreMenu mask', () => {
   })
 
   it('still runs a menu action', async () => {
-    const wrapper = mountMenu()
+    const pinia = createPinia()
+    useBookshelfStore(pinia).resources = [
+      { id: 1, simpleId: 'demo', from: 'local', fileName: 'demo.epub', title: 'Demo' },
+    ]
+    const wrapper = mount(BookshelfMoreMenu, {
+      attachTo: document.body,
+      props: {
+        isNarrowToolbar: false,
+      },
+      global: {
+        plugins: [pinia],
+      },
+    })
     await flushPromises()
     await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
     await flushPromises()

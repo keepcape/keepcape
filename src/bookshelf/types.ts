@@ -172,7 +172,7 @@ export type BookshelfSortType = 'asc' | 'desc'
 
 export type BookshelfReadStatus = 'all' | 'unread' | 'reading' | 'read'
 
-export type BookshelfShelfFilter = BookshelfReadStatus | 'synced' | 'unsynced'
+export type BookshelfShelfFilter = BookshelfReadStatus | 'synced' | 'unsynced' | 'recent'
 
 export type BookshelfFolder = {
   id: string

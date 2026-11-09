@@ -66,7 +66,7 @@ import {
   type SetAllowSyncResult,
 } from './types'
 import { upsertResourceInList } from './upsertResourceInList'
-import { filterBookshelfResources, matchesPreFolderFilters } from './bookshelfFilters'
+import { filterBookshelfResources, matchesBookshelfKeyword, matchesPreFolderFilters } from './bookshelfFilters'
 import {
   clampFolderTreeWidth,
   clampResourceDetailWidth,
@@ -108,6 +108,7 @@ const SHELF_FILTERS: readonly BookshelfShelfFilter[] = [
   'read',
   'synced',
   'unsynced',
+  'recent',
 ]
 const ALLOWED_COVER_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.bmp'])
 
@@ -342,6 +343,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const coverEpoch = ref(0)
   const extractingSimpleId = ref('')
   const keyword = ref('')
+  const isShelfSearchOpen = ref(false)
   const isLoading = ref(false)
   const hasLoaded = ref(!getResourceStore())
   const isImporting = ref(false)
@@ -380,6 +382,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const isEditing = ref(false)
   const selectedIds = ref<string[]>([])
   const detailKey = ref('')
+  let importKeepsUserFilter = false
 
   const persistPrefs = () => {
     writePrefs({
@@ -442,17 +445,23 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   )
 
   const filteredResources = computed(() => {
-    const matched = filterBookshelfResources(
-      resources.value,
-      keyword.value,
-      shelfFilter.value,
-      resolvedFolderId.value,
-      selectedFolderDescendantIds.value,
-      bookSyncScope.value,
-    )
-    return [...matched].sort((a, b) =>
-      compareResources(a, b, sortField.value, sortType.value),
-    )
+    const matched = isShelfSearchOpen.value
+      ? resources.value.filter((item) => matchesBookshelfKeyword(item, keyword.value))
+      : filterBookshelfResources(
+          resources.value,
+          keyword.value,
+          shelfFilter.value,
+          resolvedFolderId.value,
+          selectedFolderDescendantIds.value,
+          bookSyncScope.value,
+        )
+    const sorted = [...matched]
+    if (!isShelfSearchOpen.value && shelfFilter.value === 'recent') {
+      sorted.sort((left, right) => (right.importDate ?? 0) - (left.importDate ?? 0))
+      return sorted
+    }
+    sorted.sort((left, right) => compareResources(left, right, sortField.value, sortType.value))
+    return sorted
   })
 
   const isInitialLoading = computed(() => !hasLoaded.value)
@@ -718,6 +727,18 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isImportCancelled.value = true
   }
 
+  const beginImportShelfFilter = () => {
+    importKeepsUserFilter = false
+  }
+
+  const adoptImportedShelfFilter = () => {
+    if (importKeepsUserFilter || resources.value.length === 0 || shelfFilter.value === 'recent') {
+      return
+    }
+    shelfFilter.value = 'recent'
+    persistPrefs()
+  }
+
   const closeImportPanel = () => {
     isImportPanelOpen.value = false
     importPanelFolderId.value = null
@@ -731,6 +752,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (handles.length === 0) {
       return { savedCount: 0, cancelled: false }
     }
+    beginImportShelfFilter()
+    adoptImportedShelfFilter()
     closeImportPanel()
     isImportCancelled.value = false
     isImporting.value = true
@@ -834,6 +857,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (!store || !hasHostContext() || isImporting.value || items.length === 0) {
       return { savedCount: 0, failed: 0, cancelled: false, failure: '' }
     }
+    beginImportShelfFilter()
+    adoptImportedShelfFilter()
     closeImportPanel()
     errorMessage.value = ''
     isImportCancelled.value = false
@@ -912,6 +937,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     errorMessage.value = ''
     isImportCancelled.value = false
     let cancelled = false
+    let savedCount = 0
+    beginImportShelfFilter()
     isImporting.value = true
     try {
       const visitor = host.fileVisitor
@@ -926,6 +953,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       }
       importProgress.value = { current: 0, total, fileName: '' }
       if (!cancelled && total > 0) {
+        adoptImportedShelfFilter()
         const rootParentId = parentFolderId ?? null
         for (const directory of directories) {
           if (isImportCancelled.value) {
@@ -947,6 +975,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
               importProgress.value = { current, total, fileName }
               const saved = await importOne(handle, folderId)
               if (saved) {
+                savedCount += 1
                 const item = markRaw(toBookshelfItem(saved))
                 resources.value = upsertResourceInList(resources.value, item)
                 enqueueCoverExtract([item])
@@ -965,7 +994,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       isImportCancelled.value = false
       importProgress.value = null
     }
-    return { savedCount: 0, cancelled }
+    return { savedCount, cancelled }
   }
 
   const importFolders = async (parentFolderId?: string | null) => {
@@ -2007,7 +2036,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     keyword.value = value
   }
 
+  const setShelfSearchOpen = (value: boolean) => {
+    isShelfSearchOpen.value = value
+  }
+
   const setShelfFilter = (value: BookshelfShelfFilter) => {
+    if (isImporting.value) {
+      importKeepsUserFilter = true
+    }
     shelfFilter.value = value
     persistPrefs()
   }
@@ -2292,6 +2328,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     resources,
     extractingSimpleId,
     keyword,
+    isShelfSearchOpen,
+    setShelfSearchOpen,
     isLoading,
     isInitialLoading,
     isImporting,

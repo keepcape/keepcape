@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { currentUser } from '@/user'
+import { FOLDER_TREE_BREAKPOINT } from './bookshelfLayout'
 import { computeBookshelfStats } from './bookshelfStats'
 import type { BookshelfShelfFilter } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -17,6 +18,29 @@ const props = defineProps<{
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const isStatusOpen = ref(false)
+const readViewportWidth = () => {
+  if (typeof window === 'undefined') {
+    return 0
+  }
+  return window.visualViewport?.width ?? window.innerWidth
+}
+const viewportWidth = ref(readViewportWidth())
+const isNarrowViewport = computed(
+  () => viewportWidth.value > 0 && viewportWidth.value < FOLDER_TREE_BREAKPOINT,
+)
+
+onMounted(() => {
+  const onViewportResize = () => {
+    viewportWidth.value = readViewportWidth()
+  }
+  onViewportResize()
+  window.addEventListener('resize', onViewportResize)
+  window.visualViewport?.addEventListener('resize', onViewportResize)
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', onViewportResize)
+    window.visualViewport?.removeEventListener('resize', onViewportResize)
+  })
+})
 
 useHistoryLayer(
   () => !props.inMenu && isStatusOpen.value,
@@ -32,7 +56,9 @@ const readItems = computed(() => [
   {
     id: 'total',
     status: 'all' as const,
-    label: t('bookshelf.statTotalCount', 'All {count}', { count: stats.value.total }),
+    label: isNarrowViewport.value
+      ? `${t('bookshelf.title', 'Bookshelf')} ${stats.value.total}`
+      : t('bookshelf.statTotalCount', 'All {count}', { count: stats.value.total }),
     title: t('bookshelf.statTotal', 'Documents'),
   },
   {
@@ -70,7 +96,18 @@ const syncItems = computed(() => [
   },
 ])
 
-const items = computed(() => [...readItems.value, ...syncItems.value])
+const recentCount = computed(
+  () => bookshelf.resources.filter((item) => item.importDate != null).length,
+)
+
+const recentItem = computed(() => ({
+  id: 'recent',
+  status: 'recent' as const,
+  label: t('bookshelf.recentImportsCount', 'Imported {count}', { count: recentCount.value }),
+  title: t('bookshelf.recentImports', 'Imported'),
+}))
+
+const items = computed(() => [...readItems.value, ...syncItems.value, recentItem.value])
 
 const currentItem = computed(
   () => items.value.find((item) => item.status === bookshelf.shelfFilter) ?? items.value[0],
@@ -92,10 +129,7 @@ const onSelect = (status: BookshelfShelfFilter) => {
       <PopoverTrigger as-child>
         <button
           class="inline-flex h-8 items-center gap-0.5 rounded-md px-2 tabular-nums hover:bg-accent hover:text-foreground"
-          :class="[
-            isStatusOpen || bookshelf.shelfFilter !== 'all' ? 'bg-accent text-foreground' : '',
-            props.inMenu ? 'w-full justify-between' : '',
-          ]"
+          :class="props.inMenu ? 'w-full justify-between' : ''"
           type="button"
           data-id="bookshelf-stat-current"
           :title="currentItem.title"
@@ -137,6 +171,19 @@ const onSelect = (status: BookshelfShelfFilter) => {
             @click="onSelect(item.status)"
           >
             {{ item.label }}
+          </button>
+          <div
+            class="my-1 h-px bg-border"
+            role="separator"
+          />
+          <button
+            class="flex h-8 w-full items-center whitespace-nowrap rounded-md px-2 text-start text-sm tabular-nums hover:bg-accent"
+            :class="bookshelf.shelfFilter === 'recent' ? 'bg-accent text-primary' : ''"
+            type="button"
+            data-id="bookshelf-status-recent"
+            @click="onSelect('recent')"
+          >
+            {{ recentItem.label }}
           </button>
         </PopoverContent>
       </PopoverPortal>

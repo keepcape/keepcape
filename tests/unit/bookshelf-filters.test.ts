@@ -125,6 +125,42 @@ describe('bookshelf filters', () => {
     expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['picked'])
   })
 
+  it('searches every book while the search box is open, then restores the shelf filters', () => {
+    const bookshelf = useBookshelfStore()
+    bookshelf.folders = [{ id: 'notes', parentId: null, name: 'Notes', sortOrder: 0 }]
+    bookshelf.resources = [
+      book({ id: 1, simpleId: 'alpha', fileName: 'alpha.epub', folderId: 'notes', importDate: 1 }),
+      book({
+        id: 2,
+        simpleId: 'beta',
+        fileName: 'beta.epub',
+        progress: 0.4,
+        lastReadDate: 1,
+      }),
+      book({ id: 3, simpleId: 'alpha-read', fileName: 'alpha-read.epub', progress: 1, importDate: 5 }),
+    ]
+    bookshelf.setShelfFilter('recent')
+    bookshelf.setSelectedFolder('notes')
+
+    bookshelf.setShelfSearchOpen(true)
+    expect(bookshelf.filteredResources.map((item) => item.simpleId).sort()).toEqual([
+      'alpha',
+      'alpha-read',
+      'beta',
+    ])
+    bookshelf.setKeyword('alpha')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId).sort()).toEqual([
+      'alpha',
+      'alpha-read',
+    ])
+
+    bookshelf.setShelfSearchOpen(false)
+    bookshelf.setKeyword('')
+    expect(bookshelf.shelfFilter).toBe('recent')
+    expect(bookshelf.selectedFolderId).toBe('notes')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['alpha'])
+  })
+
   it('persists shelf filter and folder in bookshelf prefs', () => {
     const bookshelf = useBookshelfStore()
     bookshelf.setShelfFilter('read')

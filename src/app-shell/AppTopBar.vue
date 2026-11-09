@@ -1,87 +1,191 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Maximize, Minimize, Plus, Settings } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Search, Plus } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
+import { FOLDER_TREE_BREAKPOINT, IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
+import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
+import BookshelfToolbar from '@/bookshelf/BookshelfToolbar.vue'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import logoSrc from '@/assets/logo.svg?url'
 import { useAppWindowControls } from '@/composables'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { useHomeShellStore } from '@/stores'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import AppWindowControls from '@/window/AppWindowControls.vue'
-
-const SITE_URL = 'https://www.keepcape.com'
 
 const props = defineProps<{
   shellWidth: number
 }>()
 
 const { t } = useLocale()
-const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
-const isWideShell = computed(
-  () => props.shellWidth === 0 || props.shellWidth >= IMPORT_LABEL_MIN_WIDTH,
+const isSearchOpen = ref(false)
+const searchInputRef = ref<HTMLInputElement | null>(null)
+const showShelfTools = computed(
+  () => !bookshelf.isInitialLoading && bookshelf.resources.length > 0,
 )
-const { isFullscreen, onCaptionDoubleClick, shouldShowButtons, toggleFullscreen } = useAppWindowControls()
-const showFullscreen = computed(
-  () => hasHostContext() && getHostContext().device.getDeviceType() === 'desktop',
+const isNarrowShell = computed(
+  () => props.shellWidth > 0 && props.shellWidth < IMPORT_LABEL_MIN_WIDTH,
 )
-
-const onOpenSite = () => {
-  if (hasHostContext()) {
-    void getHostContext().urlOpener.openUrl(SITE_URL)
-    return
+const readViewportWidth = () => {
+  if (typeof window === 'undefined') {
+    return 0
   }
-  window.open(SITE_URL, '_blank', 'noopener,noreferrer')
+  return window.visualViewport?.width ?? window.innerWidth
 }
+const viewportWidth = ref(readViewportWidth())
+const isNarrowViewport = computed(
+  () => viewportWidth.value > 0 && viewportWidth.value < FOLDER_TREE_BREAKPOINT,
+)
+const showSearch = computed(() => showShelfTools.value && !bookshelf.isEditing)
+const showShelfActions = computed(() => !isSearchOpen.value && !bookshelf.isEditing)
+const isSearchFill = computed(() => isSearchOpen.value && showSearch.value)
+const isBarFill = computed(() => isSearchFill.value || bookshelf.isEditing)
+const searchPlaceholder = computed(() =>
+  t('bookshelf.filterInFiles', 'Filter in {count} files', { count: bookshelf.resources.length }),
+)
+const hasKeyword = computed(() => bookshelf.keyword.trim() !== '')
+const matchedCount = computed(() => bookshelf.filteredResources.length)
+const { onCaptionDoubleClick } = useAppWindowControls()
+
+const closeSearch = () => {
+  isSearchOpen.value = false
+  bookshelf.setShelfSearchOpen(false)
+  bookshelf.setKeyword('')
+}
+
+const openSearch = async () => {
+  isSearchOpen.value = true
+  bookshelf.setShelfSearchOpen(true)
+  await nextTick()
+  searchInputRef.value?.focus()
+}
+
+const onSearchKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeSearch()
+  }
+}
+
+watch(showShelfTools, (visible) => {
+  if (!visible) {
+    closeSearch()
+  }
+})
+
+onMounted(() => {
+  const onViewportResize = () => {
+    viewportWidth.value = readViewportWidth()
+  }
+  onViewportResize()
+  window.addEventListener('resize', onViewportResize)
+  window.visualViewport?.addEventListener('resize', onViewportResize)
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', onViewportResize)
+    window.visualViewport?.removeEventListener('resize', onViewportResize)
+  })
+})
 </script>
 
 <template>
   <header
-    class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b ps-[max(1rem,var(--safe-l))] pe-safe-r [-webkit-app-region:drag]"
+    class="h-12 shrink-0 items-center gap-2 border-b [-webkit-app-region:drag]"
+    :class="[
+      isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]',
+      isNarrowViewport ? 'ps-3 pe-3' : 'ps-3 pe-3',
+    ]"
     data-id="app-top-bar"
     @dblclick="onCaptionDoubleClick"
   >
+    <template v-if="isSearchFill">
+      <div class="flex min-w-0 flex-1 items-center">
+        <AppWindowCaptionInset />
+      </div>
+      <div class="flex w-full min-w-0 max-w-[768px] items-center gap-2" @dblclick.stop>
+        <div class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted/50 px-2">
+          <Search class="size-4 shrink-0 text-muted-foreground" />
+          <input
+            ref="searchInputRef"
+            class="h-full min-w-0 flex-1 appearance-none bg-transparent text-sm outline-none"
+            type="search"
+            data-id="bookshelf-search"
+            :value="bookshelf.keyword"
+            :placeholder="searchPlaceholder"
+            :aria-label="searchPlaceholder"
+            @input="bookshelf.setKeyword(($event.target as HTMLInputElement).value)"
+            @keydown="onSearchKeydown"
+          >
+          <span
+            v-if="hasKeyword"
+            class="shrink-0 tabular-nums text-xs text-muted-foreground"
+            data-id="bookshelf-search-count"
+          >
+            {{ matchedCount }}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="shrink-0 text-sm text-muted-foreground hover:text-foreground"
+          data-id="bookshelf-search-toggle"
+          @mousedown.prevent
+          @click="closeSearch"
+        >
+          {{ t('bookshelf.cancel', 'Cancel') }}
+        </button>
+      </div>
+      <div class="flex h-full min-w-0 flex-1 items-center justify-end">
+        <AppWindowControls />
+      </div>
+    </template>
+    <template v-else-if="bookshelf.isEditing">
+      <div
+        class="flex min-w-0 items-center"
+        :class="isNarrowShell ? 'shrink-0' : 'flex-1'"
+      >
+        <AppWindowCaptionInset />
+      </div>
+      <BookshelfToolbar
+        class="min-w-0"
+        :class="isNarrowShell ? 'flex-1' : 'w-[400px] max-w-full'"
+        fill
+      />
+      <div
+        class="flex h-full min-w-0 items-center justify-end"
+        :class="isNarrowShell ? 'shrink-0' : 'flex-1'"
+      >
+        <AppWindowControls />
+      </div>
+    </template>
+    <template v-else>
     <div class="flex min-w-0 items-center justify-start">
       <AppWindowCaptionInset />
-      <a
-        v-if="isWideShell"
-        class="flex items-center gap-1.5 text-sm [-webkit-app-region:no-drag]"
-        :href="SITE_URL"
-        data-id="app-brand"
-        @click.prevent="onOpenSite"
-      >
-        <img
-          class="size-4 shrink-0"
-          :src="logoSrc"
-          alt=""
-          aria-hidden="true"
-        >
-        <span class="text-muted-foreground">{{ t('app.title', 'Keepcape') }}</span>
-      </a>
-      <div
-        v-else
-        class="min-w-0 truncate text-sm font-medium"
-        data-id="home-title"
-      >
-        {{ t('bookshelf.title', 'Bookshelf') }}
-      </div>
+      <BookshelfToolbar
+        v-if="showShelfTools"
+        class="min-w-0"
+      />
     </div>
     <div
-      v-if="isWideShell"
-      class="px-2 text-sm font-medium"
+      class="min-w-0 text-sm font-medium"
+      :class="isNarrowViewport ? 'w-0 overflow-hidden px-0' : 'px-2'"
       data-id="home-title"
     >
-      {{ t('bookshelf.title', 'Bookshelf') }}
+      {{ isNarrowViewport ? '' : t('bookshelf.title', 'Bookshelf') }}
     </div>
-    <div v-else />
-    <div
-      class="flex h-full items-center justify-end"
-      :class="showFullscreen && !shouldShowButtons ? 'pe-3' : ''"
-    >
+    <div class="flex h-full items-center justify-end">
       <Button
+        v-if="showShelfActions && showSearch"
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        class="[-webkit-app-region:no-drag]"
+        data-id="bookshelf-search-toggle"
+        :title="t('bookshelf.search', 'Search')"
+        :aria-expanded="false"
+        @click="openSearch"
+      >
+        <Search class="size-4" />
+      </Button>
+      <Button
+        v-if="showShelfActions"
         type="button"
         size="icon-sm"
         variant="ghost"
@@ -93,40 +197,16 @@ const onOpenSite = () => {
         :aria-expanded="bookshelf.isImportPanelOpen"
         @click="bookshelf.openImportPanel()"
       >
-        <Plus class="size-3.5" />
+        <Plus class="size-4" />
       </Button>
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="ghost"
-        class="[-webkit-app-region:no-drag]"
-        data-id="toggle-user-rail"
-        :title="t('app.systemSettings', 'System settings')"
-        :aria-expanded="homeShell.isRailVisible"
-        @click="homeShell.toggleRail()"
-      >
-        <Settings class="size-3.5" />
-      </Button>
-      <Button
-        v-if="showFullscreen"
-        type="button"
-        size="icon-sm"
-        variant="ghost"
-        class="[-webkit-app-region:no-drag]"
-        data-id="app-fullscreen"
-        :aria-pressed="isFullscreen"
-        :title="
-          isFullscreen
-            ? t('reader.exitFullscreen', 'Exit fullscreen')
-            : t('reader.fullscreen', 'Fullscreen')
-        "
-        @click="toggleFullscreen"
-      >
-        <Minimize v-if="isFullscreen" class="size-3.5"/>
-        <Maximize v-else class="size-3.5"/>
-      </Button>
+      <BookshelfMoreMenu
+        v-if="showShelfActions"
+        :is-narrow-toolbar="isNarrowShell"
+        :shell-width="props.shellWidth"
+      />
       <AppWindowControls />
     </div>
+    </template>
   </header>
 </template>
 

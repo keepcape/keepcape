@@ -16,7 +16,6 @@ import StopSyncDialog from './StopSyncDialog.vue'
 import BatchMoveDialog from './BatchMoveDialog.vue'
 import BookshelfBatchBar from './BookshelfBatchBar.vue'
 import BookshelfResourceList from './BookshelfResourceList.vue'
-import BookshelfToolbar from './BookshelfToolbar.vue'
 import EditResourceDetailDialog from './EditResourceDetailDialog.vue'
 import EditResourceDialog from './EditResourceDialog.vue'
 import FolderDrawer from './FolderDrawer.vue'
@@ -576,11 +575,7 @@ watch(menuResource, (resource) => {
       @pointerdown="beginFolderTreeResize"
     />
     <div class="relative flex min-h-0 min-w-0 flex-1">
-      <div class="flex min-h-0 min-w-0 flex-1 flex-col mt-2">
-        <BookshelfToolbar
-          v-if="!bookshelf.isInitialLoading && bookshelf.resources.length > 0"
-          :page-width="pageWidth"
-        />
+      <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           v-if="bookshelf.importProgress"
           class="shrink-0 border-b px-4 py-2"

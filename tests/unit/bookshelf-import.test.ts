@@ -427,4 +427,50 @@ describe('bookshelf import', () => {
     await bookshelf.deleteResource(saved)
     expect(deleted).toContain('cache/simple-1.epub')
   })
+
+  it('keeps the all filter when the first import fills an empty shelf', async () => {
+    const bookshelf = useBookshelfStore()
+    await bookshelf.importFiles()
+    expect(bookshelf.resources.length).toBeGreaterThan(0)
+    expect(bookshelf.shelfFilter).toBe('all')
+  })
+
+  it('switches to recent when importing onto a shelf that already has books', async () => {
+    const bookshelf = useBookshelfStore()
+    await bookshelf.importFiles()
+    bookshelf.setShelfFilter('reading')
+    chooseBookFiles.mockResolvedValue(['three.epub'])
+    await bookshelf.importFiles()
+    expect(bookshelf.shelfFilter).toBe('recent')
+  })
+
+  it('keeps a filter the user picks while an import is running', async () => {
+    const bookshelf = useBookshelfStore()
+    await bookshelf.importFiles()
+    getBookFileName.mockImplementation(async (handle: string) => {
+      if (handle === 'two.epub') {
+        bookshelf.setShelfFilter('reading')
+      }
+      return handle
+    })
+    await bookshelf.importFiles()
+    expect(bookshelf.shelfFilter).toBe('reading')
+  })
+
+  it('switches to recent again on the next import after the user changed the filter', async () => {
+    const bookshelf = useBookshelfStore()
+    await bookshelf.importFiles()
+    getBookFileName.mockImplementation(async (handle: string) => {
+      if (handle === 'two.epub') {
+        bookshelf.setShelfFilter('reading')
+      }
+      return handle
+    })
+    await bookshelf.importFiles()
+    expect(bookshelf.shelfFilter).toBe('reading')
+    getBookFileName.mockImplementation(async (handle: string) => handle)
+    chooseBookFiles.mockResolvedValue(['three.epub'])
+    await bookshelf.importFiles()
+    expect(bookshelf.shelfFilter).toBe('recent')
+  })
 })

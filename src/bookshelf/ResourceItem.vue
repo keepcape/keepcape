@@ -301,7 +301,7 @@ const onHookClick = () => {
           :src="defaultCoverSrc"
           alt=""
           draggable="false"
-          class="h-full w-full object-cover [-webkit-user-drag:none]"
+          class="h-full w-full object-cover  rounded-[3px] [-webkit-user-drag:none]"
         >
       </div>
       <button

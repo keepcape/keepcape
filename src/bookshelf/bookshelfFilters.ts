@@ -15,6 +15,9 @@ export const matchesShelfFilter = (
   if (filter === 'unsynced') {
     return isUnsyncedResource(resource, scope)
   }
+  if (filter === 'recent') {
+    return resource.importDate != null
+  }
   return matchesReadStatus(resource, filter)
 }
 

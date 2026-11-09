@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { loadSampleEpubFile } from '@/reader/openSource'
 import ResourceActionSheet from '@/bookshelf/ResourceActionSheet.vue'
+import AppTopBar from '@/app-shell/AppTopBar.vue'
 import HomePage from '@/pages/HomePage.vue'
 import { resetMobileHistoryStack } from '@/composables'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
@@ -104,6 +105,14 @@ const seedShelfBook = () => {
   ]
 }
 
+const openUserRail = async (wrapper: { get: (selector: string) => { trigger: (event: string) => Promise<void> } }) => {
+  await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
+  await flushPromises()
+  const button = document.querySelector<HTMLButtonElement>('[data-id="toggle-user-rail"]')
+  button?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await flushPromises()
+}
+
 describe('HomePage shell', () => {
   it('renders the app shell with shelf controls', async () => {
     const pinia = createPinia()
@@ -118,7 +127,7 @@ describe('HomePage shell', () => {
     await nextTick()
     expect(wrapper.find('[data-id="app-shell"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="app-top-bar"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="home-title"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="home-mode-study"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="app-more-toggle"]').exists()).toBe(false)
@@ -138,7 +147,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="bookshelf-folder-tree"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="app-top-bar"] [data-id="bookshelf-import"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="bookshelf-add-more"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="bookshelf-edit"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-search"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-read-status"]').exists()).toBe(false)
@@ -217,6 +226,7 @@ describe('HomePage shell', () => {
     expect(document.querySelector('[data-id="bookshelf-sort-menu"]')).toBeTruthy()
     expect(document.querySelector('[data-id="bookshelf-sort-lastReadDate"]')).toBeTruthy()
     await wrapper.get('[data-id="bookshelf-import"]').trigger('click')
+    await nextTick()
     expect(document.querySelector('[data-id="bookshelf-import-panel"]')).toBeTruthy()
     expect(document.querySelector('[data-id="bookshelf-open"]')).toBeFalsy()
     wrapper.unmount()
@@ -336,7 +346,7 @@ describe('HomePage shell', () => {
 
   it('opens the user rail with grouped settings, theme and language selects', async () => {
     const { wrapper } = mountHome()
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-rail-group-sync"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-group-ai"]').exists()).toBe(false)
@@ -362,7 +372,7 @@ describe('HomePage shell', () => {
 
   it('opens the changelog page from the rail', async () => {
     const { wrapper } = mountHome()
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     await wrapper.get('[data-id="user-rail-changelog"]').trigger('click')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-changelog"]').exists()).toBe(true)
@@ -373,7 +383,7 @@ describe('HomePage shell', () => {
 
   it('opens the feedback page with contact channels and a disabled empty submit', async () => {
     const { wrapper } = mountHome()
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     await wrapper.get('[data-id="user-rail-feedback"]').trigger('click')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-feedback"]').exists()).toBe(true)
@@ -393,7 +403,7 @@ describe('HomePage shell', () => {
 
   it('opens the help page from the rail and expands one topic at a time', async () => {
     const { wrapper } = mountHome()
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     await wrapper.get('[data-id="user-rail-help"]').trigger('click')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-help"]').exists()).toBe(true)
@@ -422,7 +432,7 @@ describe('HomePage shell', () => {
     const canRate = vi.spyOn(requestAppReview, 'canRequestAppReview').mockReturnValue(true)
     try {
       const { wrapper } = mountHome()
-      await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+      await openUserRail(wrapper)
       expect(wrapper.find('[data-id="app-review"]').exists()).toBe(true)
       await wrapper.get('[data-id="app-review"]').trigger('click')
       await settleAsyncViews()
@@ -462,7 +472,7 @@ describe('HomePage shell', () => {
   it('toggles the user rail overlay and keeps login in the rail', async () => {
     const { wrapper, homeShell } = mountHome()
     expect(homeShell.isRailVisible).toBe(false)
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     expect(homeShell.isRailVisible).toBe(true)
     expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
     expect(wrapper.get('[data-id="user-rail-panel"]').classes()).toContain('w-full')
@@ -473,7 +483,7 @@ describe('HomePage shell', () => {
 
   it('returns the rail sync button to data-sync when cloud sync is turned off', async () => {
     const { wrapper } = mountHome()
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     const future = new Date(Date.now() + 60_000)
     const signedIn = {
       accessToken: 'tok',
@@ -504,7 +514,7 @@ describe('HomePage shell', () => {
 
   it('opens sync settings from the sync button when signed out', async () => {
     const { wrapper, homeShell } = mountHome()
-    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await openUserRail(wrapper)
     await wrapper.get('[data-id="user-rail-sync"]').trigger('click')
     expect(homeShell.isLoginOpen).toBe(false)
     expect(homeShell.userSection).toBe('syncSettings')
@@ -694,5 +704,122 @@ describe('HomePage shell', () => {
     expect(workspace.view).toBe('home')
     expect(wrapper.find('[data-id="app-shell"]').isVisible()).toBe(true)
     expect(wrapper.find('[data-id="bookshelf-page"]').exists()).toBe(true)
+  })
+
+  it('fills the top bar with the search field and a cancel button beside it', async () => {
+    const pinia = createPinia()
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
+      { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+      { id: 2, simpleId: 'beta', from: 'local', fileName: 'beta.epub', title: 'Beta' },
+    ]
+    const wrapper = mount(AppTopBar, {
+      props: { shellWidth: 400 },
+      global: { plugins: [pinia] },
+    })
+    await wrapper.get('[data-id="bookshelf-search-toggle"]').trigger('click')
+    await nextTick()
+    const bar = wrapper.get('[data-id="app-top-bar"]')
+    expect(bar.classes()).toContain('flex')
+    expect(wrapper.find('[data-id="home-title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="bookshelf-import"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="bookshelf-stats"]').exists()).toBe(false)
+    const searchBox = wrapper.get('[data-id="bookshelf-search"]').element.parentElement
+    const searchRow = searchBox?.parentElement
+    expect(searchRow?.classList.contains('max-w-[768px]')).toBe(true)
+    const barChildren = bar.element.children
+    expect(barChildren[0]?.classList.contains('flex-1')).toBe(true)
+    expect(barChildren[2]?.classList.contains('flex-1')).toBe(true)
+    const cancel = wrapper.get('[data-id="bookshelf-search-toggle"]').element
+    expect(searchBox?.contains(cancel)).toBe(false)
+    expect(cancel.parentElement?.contains(searchBox ?? cancel)).toBe(true)
+    await wrapper.get('[data-id="bookshelf-search"]').setValue('alpha')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['alpha'])
+    expect(wrapper.get('[data-id="bookshelf-search-count"]').text()).toBe('1')
+    wrapper.unmount()
+  })
+
+  it('uses the bookshelf label when the viewport is phone width', async () => {
+    const previousWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    const pinia = createPinia()
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
+      { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+    ]
+    const wrapper = mount(AppTopBar, {
+      props: { shellWidth: 0 },
+      global: { plugins: [pinia] },
+    })
+    await nextTick()
+    expect(wrapper.get('[data-id="home-title"]').text()).toBe('')
+    expect(wrapper.get('[data-id="bookshelf-stat-current"]').text()).toContain('Bookshelf')
+    wrapper.unmount()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+  })
+
+  it('keeps the search results while multi-select is open', async () => {
+    const pinia = createPinia()
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
+      { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+      { id: 2, simpleId: 'beta', from: 'local', fileName: 'beta.epub', title: 'Beta' },
+    ]
+    const wrapper = mount(AppTopBar, {
+      props: { shellWidth: 900 },
+      global: { plugins: [pinia] },
+    })
+    await wrapper.get('[data-id="bookshelf-search-toggle"]').trigger('click')
+    await wrapper.get('[data-id="bookshelf-search"]').setValue('alpha')
+    await nextTick()
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['alpha'])
+
+    bookshelf.setEditing(true)
+    await nextTick()
+    expect(bookshelf.keyword).toBe('alpha')
+    expect(bookshelf.isShelfSearchOpen).toBe(true)
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['alpha'])
+    expect(wrapper.find('[data-id="bookshelf-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="bookshelf-batch"]').exists()).toBe(true)
+
+    bookshelf.setEditing(false)
+    await nextTick()
+    expect(wrapper.get('[data-id="bookshelf-search"]').element).toHaveProperty('value', 'alpha')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['alpha'])
+    wrapper.unmount()
+  })
+
+  it('centers the multi-select bar, filling narrow screens and capping wide screens', () => {
+    const pinia = createPinia()
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
+      { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+    ]
+    bookshelf.setEditing(true)
+    const narrow = mount(AppTopBar, {
+      props: { shellWidth: 400 },
+      global: { plugins: [pinia] },
+    })
+    expect(narrow.get('[data-id="app-top-bar"]').classes()).toContain('flex')
+    expect(narrow.find('[data-id="home-title"]').exists()).toBe(false)
+    expect(narrow.find('[data-id="bookshelf-import"]').exists()).toBe(false)
+    expect(narrow.find('[data-id="toggle-user-rail"]').exists()).toBe(false)
+    expect(narrow.get('[data-id="bookshelf-batch"]').classes()).toContain('justify-between')
+    expect(narrow.get('[data-id="bookshelf-batch"]').element.parentElement?.classList.contains('flex-1')).toBe(true)
+    expect(narrow.find('[data-id="bookshelf-cancel-edit"]').exists()).toBe(true)
+    expect(narrow.find('[data-id="bookshelf-select-all"]').exists()).toBe(true)
+    narrow.unmount()
+
+    const wide = mount(AppTopBar, {
+      props: { shellWidth: 900 },
+      global: { plugins: [pinia] },
+    })
+    expect(wide.find('[data-id="home-title"]').exists()).toBe(false)
+    expect(wide.find('[data-id="bookshelf-import"]').exists()).toBe(false)
+    expect(wide.find('[data-id="toggle-user-rail"]').exists()).toBe(false)
+    const wideBar = wide.get('[data-id="bookshelf-batch"]').element.parentElement
+    expect(wideBar?.classList.contains('w-[400px]')).toBe(true)
+    expect(wideBar?.classList.contains('max-w-full')).toBe(true)
+    wide.unmount()
   })
 })

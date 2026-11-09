@@ -3,21 +3,28 @@ import { computed, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
-import { resolveOverlayRoot, useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useHistoryLayer, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import { useWorkspaceStore } from '@/stores'
+import { useHomeShellStore, useWorkspaceStore } from '@/stores'
+import { FOLDER_TREE_BREAKPOINT } from './bookshelfLayout'
 import BookshelfSettingsPanel from './BookshelfSettingsPanel.vue'
-import BookshelfStats from './BookshelfStats.vue'
 import type { BookshelfSortField } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
 
-const props = defineProps<{
-  isNarrowToolbar: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    isNarrowToolbar: boolean
+    shellWidth?: number
+  }>(),
+  {
+    shellWidth: 0,
+  },
+)
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const homeShell = useHomeShellStore()
 const workspace = useWorkspaceStore()
 const isMoreOpen = ref(false)
 const morePanel = ref<'root' | 'sort'>('root')
@@ -97,6 +104,9 @@ useHistoryLayer(
   },
 )
 
+const canShowInlineTree = computed(() => props.shellWidth >= FOLDER_TREE_BREAKPOINT)
+const hasShelf = computed(() => !bookshelf.isInitialLoading && bookshelf.resources.length > 0)
+
 const onStartEdit = () => {
   closeMoreMenu()
   bookshelf.setEditing(true)
@@ -104,7 +114,16 @@ const onStartEdit = () => {
 
 const onOpenFolders = () => {
   closeMoreMenu()
-  bookshelf.setMobileFolderSheetOpen(true)
+  if (canShowInlineTree.value) {
+    bookshelf.setFolderDrawerOpen(!bookshelf.isFolderDrawerOpen)
+    return
+  }
+  bookshelf.setMobileFolderSheetOpen(!bookshelf.isMobileFolderSheetOpen)
+}
+
+const onOpenSystemSettings = () => {
+  closeMoreMenu()
+  homeShell.toggleRail()
 }
 
 const onSort = (field: BookshelfSortField) => {
@@ -142,7 +161,7 @@ const onSort = (field: BookshelfSortField) => {
     <PopoverPortal>
       <PopoverContent
         ref="moreMenuEl"
-        align="start"
+        align="end"
         :side-offset="6"
         :class="[
           'z-50 max-h-[calc(100vh-6rem)] min-w-60 max-w-[min(22rem,90vw)] gap-1 overflow-y-auto overscroll-contain rounded-md border bg-popover px-3 py-3 text-popover-foreground shadow-md',
@@ -152,55 +171,63 @@ const onSort = (field: BookshelfSortField) => {
         @pointer-down-outside="onPointerDownOutside"
         @focus-outside="onPointerDownOutside"
       >
-        <template v-if="morePanel === 'root'">
-          <BookshelfStats
-            v-if="props.isNarrowToolbar"
-            class="mb-1 w-full"
-            in-menu
-          />
-          <button
-            v-if="props.isNarrowToolbar"
-            :class="moreItemClass"
-            type="button"
-            data-id="bookshelf-folder-menu"
-            @click="onOpenFolders"
-          >
-            {{ t('bookshelf.folders', 'Folders') }}
-          </button>
-          <button
-            :class="moreItemClass"
-            type="button"
-            data-id="bookshelf-edit"
-            @click="onStartEdit"
-          >
-            {{ t('bookshelf.editSelect', 'Select · Edit') }}
-          </button>
-          <button
-            :class="moreItemClass"
-            type="button"
-            data-id="bookshelf-sort"
-            @click="morePanel = 'sort'"
-          >
-            <span>{{ t('bookshelf.sort', 'Sort') }}</span>
-            <span
-              class="ms-auto flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
-              data-id="bookshelf-sort-current"
+        <div v-if="morePanel === 'root'" class="flex flex-col gap-1">
+          <template v-if="hasShelf">
+            <button
+              :class="moreItemClass"
+              type="button"
+              data-id="bookshelf-folder-menu"
+              @click="onOpenFolders"
             >
-              <span class="truncate">{{ currentSortLabel }}</span>
-              <ArrowDown
-                v-if="bookshelf.sortType === 'desc'"
-                class="size-3.5 shrink-0"
-              />
-              <ArrowUp
-                v-else
-                class="size-3.5 shrink-0"
-              />
-            </span>
-            <ChevronRight class="size-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" />
+              {{ t('bookshelf.folders', 'Folders') }}
+            </button>
+            <button
+              :class="moreItemClass"
+              type="button"
+              data-id="bookshelf-edit"
+              @click="onStartEdit"
+            >
+              {{ t('bookshelf.editSelect', 'Select · Edit') }}
+            </button>
+            <button
+              :class="moreItemClass"
+              type="button"
+              data-id="bookshelf-sort"
+              @click="morePanel = 'sort'"
+            >
+              <span>{{ t('bookshelf.sort', 'Sort') }}</span>
+              <span
+                class="ms-auto flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+                data-id="bookshelf-sort-current"
+              >
+                <span class="truncate">{{ currentSortLabel }}</span>
+                <ArrowDown
+                  v-if="bookshelf.sortType === 'desc'"
+                  class="size-3.5 shrink-0"
+                />
+                <ArrowUp
+                  v-else
+                  class="size-3.5 shrink-0"
+                />
+              </span>
+              <ChevronRight class="size-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" />
+            </button>
+          </template>
+          <template v-if="hasShelf">
+            <div class="my-1 border-t" />
+            <BookshelfSettingsPanel :is-narrow-toolbar="props.isNarrowToolbar" />
+            <div class="my-1 border-t" />
+          </template>
+          <button
+            :class="moreItemClass"
+            type="button"
+            data-id="toggle-user-rail"
+            :aria-expanded="homeShell.isRailVisible"
+            @click="onOpenSystemSettings"
+          >
+            {{ t('app.systemSettings', 'System settings') }}
           </button>
-          <div class="my-1 border-t" />
-          <BookshelfSettingsPanel :is-narrow-toolbar="props.isNarrowToolbar" />
-        </template>
+        </div>
         <template v-else-if="morePanel === 'sort'">
           <button
             :class="moreItemClass"
