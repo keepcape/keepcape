@@ -88,7 +88,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
   >
     <button
       v-if="floating"
-      class="absolute inset-0 bg-black/40"
+      class="import-overlay-backdrop absolute inset-0 bg-black/40"
       type="button"
       data-id="resource-detail-backdrop"
       :aria-label="t('reader.close', 'Close')"
@@ -97,7 +97,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
     <aside
       class="flex h-full min-h-0 flex-col bg-background pb-safe-b pe-safe-r"
       :class="floating
-        ? 'absolute inset-y-0 end-0 z-10 shadow-xl'
+        ? 'detail-side-panel absolute inset-y-0 end-0 z-10 shadow-xl'
         : 'min-w-0'"
       :style="{ width: `${props.width}px` }"
       data-id="resource-detail-panel"
@@ -140,3 +140,72 @@ const isSheet = computed(() => props.floating && !props.showPin)
     </aside>
   </div>
 </template>
+
+<style>
+.detail-side-panel {
+  animation: detail-side-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pop-overlay-leave-active:has(.detail-side-panel) {
+  animation-duration: 200ms;
+}
+
+.pop-overlay-leave-active .detail-side-panel {
+  animation: detail-side-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes detail-side-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes detail-side-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes detail-side-in-rtl {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes detail-side-out-rtl {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+[dir='rtl'] .detail-side-panel {
+  animation-name: detail-side-in-rtl;
+}
+
+[dir='rtl'] .pop-overlay-leave-active .detail-side-panel {
+  animation-name: detail-side-out-rtl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detail-side-panel,
+  .pop-overlay-leave-active:has(.detail-side-panel),
+  .pop-overlay-leave-active .detail-side-panel,
+  [dir='rtl'] .detail-side-panel,
+  [dir='rtl'] .pop-overlay-leave-active .detail-side-panel {
+    animation: none;
+  }
+}
+</style>

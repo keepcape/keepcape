@@ -5,6 +5,7 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import { Button } from '@/components/ui/button'
 import { resolveOverlayRoot, useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
+import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useWorkspaceStore } from '@/stores'
 import BookshelfSettingsPanel from './BookshelfSettingsPanel.vue'
 import BookshelfStats from './BookshelfStats.vue'
@@ -19,7 +20,7 @@ const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const workspace = useWorkspaceStore()
 const isMoreOpen = ref(false)
-const morePanel = ref<'root' | 'sort' | 'settings'>('root')
+const morePanel = ref<'root' | 'sort'>('root')
 const moreTriggerEl = ref<HTMLElement | null>(null)
 const moreMenuEl = ref<HTMLElement | null>(null)
 const maskRef = ref<HTMLButtonElement | null>(null)
@@ -53,6 +54,12 @@ const sortFields = computed(() => [
   { value: 'title' as const, label: t('bookshelf.sortTitle', 'Title') },
 ])
 
+const currentSortLabel = computed(
+  () =>
+    sortFields.value.find((field) => field.value === bookshelf.sortField)?.label
+    ?? t('bookshelf.sortLastReadDate', 'Last read'),
+)
+
 watch(isMoreOpen, (isOpen) => {
   if (!isOpen) {
     morePanel.value = 'root'
@@ -84,7 +91,7 @@ useDismissOnOutside({
 
 useHistoryLayer(isMoreOpen, closeMoreMenu)
 useHistoryLayer(
-  () => morePanel.value !== 'root',
+  () => morePanel.value === 'sort',
   () => {
     morePanel.value = 'root'
   },
@@ -137,7 +144,10 @@ const onSort = (field: BookshelfSortField) => {
         ref="moreMenuEl"
         align="start"
         :side-offset="6"
-        class="z-50 min-w-60 max-w-[min(22rem,90vw)] rounded-md border bg-popover px-3 py-3 gap-1 text-popover-foreground shadow-md"
+        :class="[
+          'z-50 max-h-[calc(100vh-6rem)] min-w-60 max-w-[min(22rem,90vw)] gap-1 overflow-y-auto overscroll-contain rounded-md border bg-popover px-3 py-3 text-popover-foreground shadow-md',
+          THIN_SCROLLBAR_CLASS,
+        ]"
         data-id="bookshelf-more-menu"
         @pointer-down-outside="onPointerDownOutside"
         @focus-outside="onPointerDownOutside"
@@ -171,18 +181,25 @@ const onSort = (field: BookshelfSortField) => {
             data-id="bookshelf-sort"
             @click="morePanel = 'sort'"
           >
-            {{ t('bookshelf.sort', 'Sort') }}
-            <ChevronRight class="ms-auto size-3.5 text-muted-foreground rtl:-scale-x-100" />
+            <span>{{ t('bookshelf.sort', 'Sort') }}</span>
+            <span
+              class="ms-auto flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+              data-id="bookshelf-sort-current"
+            >
+              <span class="truncate">{{ currentSortLabel }}</span>
+              <ArrowDown
+                v-if="bookshelf.sortType === 'desc'"
+                class="size-3.5 shrink-0"
+              />
+              <ArrowUp
+                v-else
+                class="size-3.5 shrink-0"
+              />
+            </span>
+            <ChevronRight class="size-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100" />
           </button>
-          <button
-            :class="moreItemClass"
-            type="button"
-            data-id="bookshelf-settings"
-            @click="morePanel = 'settings'"
-          >
-            {{ t('bookshelf.settings', 'Settings') }}
-            <ChevronRight class="ms-auto size-3.5 text-muted-foreground rtl:-scale-x-100" />
-          </button>
+          <div class="my-1 border-t" />
+          <BookshelfSettingsPanel :is-narrow-toolbar="props.isNarrowToolbar" />
         </template>
         <template v-else-if="morePanel === 'sort'">
           <button
@@ -226,12 +243,6 @@ const onSort = (field: BookshelfSortField) => {
             </button>
           </div>
         </template>
-        <BookshelfSettingsPanel
-          v-else
-          :item-class="moreItemClass"
-          :is-narrow-toolbar="props.isNarrowToolbar"
-          @back="morePanel = 'root'"
-        />
       </PopoverContent>
     </PopoverPortal>
   </PopoverRoot>

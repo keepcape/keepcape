@@ -742,6 +742,7 @@
   "tabs.closeSection": "關閉此組分頁",
   "tabs.closeSectionTip": "關閉此組會關閉目前分組中的所有書籍。",
   "tabs.hideTabStrip": "隱藏分頁列",
+  "app.systemSettings": "系統設定",
   "tabs.showSidebar": "顯示側邊欄",
   "tabs.hideSidebar": "隱藏側邊欄",
   "share_loading_text": "載入中...",

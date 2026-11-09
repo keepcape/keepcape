@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ChevronDown, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
@@ -860,7 +860,7 @@ defineExpose({
   >
     <div
       v-if="!hideChrome && !bookshelf.isInitialLoading"
-      class="flex h-10 shrink-0 items-center justify-between gap-1 px-2"
+      class="flex h-10 shrink-0 items-center justify-between gap-1 px-2 pe-1"
     >
       <span class="truncate px-1 text-xs font-medium text-muted-foreground">
         {{ t('bookshelf.folders', 'Folders') }}
@@ -870,11 +870,11 @@ defineExpose({
         size="icon-sm"
         variant="ghost"
         class=" text-muted-foreground hover:bg-accent hover:text-foreground"
-        data-id="bookshelf-new-folder"
-        :title="t('bookshelf.newFolder', 'New folder')"
-        @click="openCreate(createParentId)"
+        data-id="bookshelf-folder-close"
+        :title="t('reader.close', 'Close')"
+        @click="bookshelf.setFolderDrawerOpen(false)"
       >
-        <Plus class="size-4" />
+        <X class="size-4" />
       </Button>
     </div>
     <nav
@@ -1106,6 +1106,20 @@ defineExpose({
       </div>
       </template>
     </nav>
+    <div
+      v-if="variant !== 'pick' && !bookshelf.isInitialLoading"
+      class="shrink-0 border-t px-3 py-2"
+    >
+      <button
+        class="flex w-full items-center justify-center gap-2 rounded px-2 py-2 text-sm hover:bg-accent"
+        type="button"
+        data-id="bookshelf-new-folder"
+        @click="openCreate(createParentId)"
+      >
+        <Plus class="size-4 shrink-0 text-muted-foreground" />
+        {{ t('bookshelf.newFolder', 'New folder') }}
+      </button>
+    </div>
     <DeleteFolderDialog
       :folder-id="pendingDeleteId"
       @close="pendingDeleteId = ''"

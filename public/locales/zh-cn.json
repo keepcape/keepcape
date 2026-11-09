@@ -749,6 +749,7 @@
   "tabs.closeSection": "关闭此组标签",
   "tabs.closeSectionTip": "关闭此组会关闭当前分组中的所有书籍。",
   "tabs.hideTabStrip": "隐藏标签栏",
+  "app.systemSettings": "系统设置",
   "tabs.showSidebar": "显示侧边栏",
   "tabs.hideSidebar": "隐藏侧边栏",
   "share_loading_text": "加载中...",

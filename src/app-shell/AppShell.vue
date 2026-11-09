@@ -159,7 +159,36 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <template v-if="isOverlayVisible">
+    <Transition name="pop-overlay">
+      <div
+        v-if="isOverlayVisible && homeShell.isWide"
+        class="absolute inset-0 z-30"
+        data-id="user-rail-overlay"
+      >
+        <div
+          class="import-overlay-backdrop absolute inset-0 bg-black/40 touch-none"
+          role="button"
+          tabindex="-1"
+          data-id="user-rail-backdrop"
+          :aria-label="t('app.systemSettings', 'System settings')"
+          @click="onBackdropClick"
+          @keydown.enter.prevent="onBackdropClick"
+          @keydown.space.prevent="onBackdropClick"
+          @pointerdown="onClosePointerDown"
+        />
+        <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div
+            class="import-panel pointer-events-auto flex h-[min(40rem,80%)] w-[min(46rem,100%)] overflow-hidden rounded-2xl border bg-background shadow-xl"
+            data-id="user-rail-panel"
+            @pointerdown="onClosePointerDown"
+            @click.capture="onRailClickCapture"
+          >
+            <AppSidebar class="max-h-full min-h-0 w-full flex-auto touch-pan-y" />
+          </div>
+        </div>
+      </div>
+    </Transition>
+    <template v-if="isOverlayVisible && !homeShell.isWide">
       <div
         class="absolute inset-0 z-30 bg-black/40 touch-none"
         :style="backdropStyle"
@@ -173,22 +202,12 @@ onBeforeUnmount(() => {
         @pointerdown="onClosePointerDown"
       />
       <div
-        class="pointer-events-none absolute z-40"
-        :class="
-          homeShell.isWide
-            ? 'inset-0 flex items-center justify-center p-6'
-            : 'inset-y-0 start-0 h-full will-change-transform'
-        "
+        class="pointer-events-none absolute inset-y-0 start-0 z-40 h-full will-change-transform"
         data-id="user-rail-overlay"
-        :style="homeShell.isWide ? undefined : railStyle"
+        :style="railStyle"
       >
         <div
-          class="pointer-events-auto flex overflow-hidden bg-background"
-          :class="
-            homeShell.isWide
-              ? 'h-[min(40rem,80%)] w-[min(46rem,100%)] rounded-2xl border shadow-xl'
-              : 'h-full w-full flex-col'
-          "
+          class="pointer-events-auto flex h-full w-full flex-col overflow-hidden bg-background"
           data-id="user-rail-panel"
           @pointerdown="onClosePointerDown"
           @click.capture="onRailClickCapture"

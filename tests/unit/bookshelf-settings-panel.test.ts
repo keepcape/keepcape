@@ -5,14 +5,11 @@ import { describe, expect, it } from 'vitest'
 import BookshelfSettingsPanel from '@/bookshelf/BookshelfSettingsPanel.vue'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 
-const itemClass = 'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm'
-
 const mountPanel = (isNarrowToolbar = false) => {
   const pinia = createPinia()
   const wrapper = mount(BookshelfSettingsPanel, {
     attachTo: document.body,
     props: {
-      itemClass,
       isNarrowToolbar,
     },
     global: {

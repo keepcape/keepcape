@@ -304,7 +304,7 @@ const onDrop = async (event: DragEvent) => {
     overlay-id="bookshelf-import-overlay"
     :padded="!isCompact"
     :close-on-backdrop="!isCompact"
-    :backdrop-class="isCompact ? 'bg-black/40 slide-from-start-backdrop' : 'bg-black/40'"
+    :backdrop-class="isCompact ? 'bg-black/40 slide-from-start-backdrop' : 'import-overlay-backdrop bg-black/40'"
     :content-class="isCompact ? '' : 'items-center justify-center'"
     animated
     @close="closePanel"
@@ -314,7 +314,7 @@ const onDrop = async (event: DragEvent) => {
       :class="
         isCompact
           ? 'slide-from-start h-full w-full bg-background pt-[var(--safe-t)] pr-[var(--safe-r)] pb-[var(--safe-b)] pl-[var(--safe-l)]'
-          : 'pop-scale pop-origin-center h-[min(640px,100%)] w-[min(480px,100%)] rounded-xl border bg-popover shadow-lg'
+          : 'import-panel h-[min(640px,100%)] w-[min(480px,100%)] rounded-xl border bg-popover shadow-lg'
       "
       data-id="bookshelf-import-panel"
       role="dialog"
@@ -523,3 +523,77 @@ const onDrop = async (event: DragEvent) => {
     </div>
   </AppOverlay>
 </template>
+
+<style>
+.import-overlay-backdrop {
+  animation: import-backdrop-in 220ms ease both;
+}
+
+.import-panel {
+  transform-origin: center;
+  animation: import-panel-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pop-overlay-leave-active:has(.import-panel) {
+  animation-duration: 180ms;
+}
+
+.pop-overlay-leave-active .import-overlay-backdrop {
+  animation: import-backdrop-out 180ms ease both;
+}
+
+.pop-overlay-leave-active .import-panel {
+  animation: import-panel-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes import-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes import-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes import-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes import-panel-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-overlay-backdrop,
+  .import-panel,
+  .pop-overlay-leave-active:has(.import-panel),
+  .pop-overlay-leave-active .import-overlay-backdrop,
+  .pop-overlay-leave-active .import-panel {
+    animation: none;
+  }
+}
+</style>

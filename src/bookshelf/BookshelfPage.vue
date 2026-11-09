@@ -723,8 +723,25 @@ watch(menuResource, (resource) => {
         v-if="detailResource && isDetailDocked"
         @pointerdown="beginResourceDetailResize"
       />
+      <Transition name="pop-overlay">
+        <ResourceDetailSidebar
+          v-if="detailResource && isDetailFloating && canDockDetail"
+          :resource="detailResource"
+          floating
+          show-pin
+          :width="resourceDetailWidth"
+          @close="closeDetail"
+          @back="closeDetail"
+          @open="detailResource && openResource(detailResource)"
+          @edit="onDetailTitleEdit"
+          @move="onDetailMove"
+          @edit-detail="onDetailEdit"
+          @delete="onDetailDelete"
+          @confirm-no-sync="onDetailConfirmNoSync"
+        />
+      </Transition>
       <ResourceDetailSidebar
-        v-if="detailResource"
+        v-if="detailResource && !(isDetailFloating && canDockDetail)"
         :resource="detailResource"
         :floating="isDetailFloating"
         :show-pin="canDockDetail"

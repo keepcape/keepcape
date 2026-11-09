@@ -40,7 +40,7 @@ const onOpenSite = () => {
 
 <template>
   <header
-    class="grid h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b ps-[max(1rem,var(--safe-l))] pe-safe-r [-webkit-app-region:drag]"
+    class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b ps-[max(1rem,var(--safe-l))] pe-safe-r [-webkit-app-region:drag]"
     data-id="app-top-bar"
     @dblclick="onCaptionDoubleClick"
   >
@@ -83,10 +83,9 @@ const onOpenSite = () => {
     >
       <Button
         type="button"
-        :size="isWideShell ? 'sm' : 'icon-sm'"
-        :variant="isWideShell ? 'default' : 'ghost'"
+        size="icon-sm"
+        variant="ghost"
         class="[-webkit-app-region:no-drag]"
-        :class="isWideShell ? 'me-1 h-auto rounded-full bg-muted py-1 text-muted-foreground shadow-none hover:bg-accent hover:text-foreground' : ''"
         data-id="bookshelf-import"
         :disabled="bookshelf.isImporting"
         :title="t('bookshelf.import', 'Import')"
@@ -94,8 +93,7 @@ const onOpenSite = () => {
         :aria-expanded="bookshelf.isImportPanelOpen"
         @click="bookshelf.openImportPanel()"
       >
-        <Plus :class="isWideShell ? 'size-4.5' : 'size-3.5'" />
-        <span v-if="isWideShell">{{ t('bookshelf.import', 'Import') }}</span>
+        <Plus class="size-3.5" />
       </Button>
       <Button
         type="button"
@@ -103,11 +101,7 @@ const onOpenSite = () => {
         variant="ghost"
         class="[-webkit-app-region:no-drag]"
         data-id="toggle-user-rail"
-        :title="
-          homeShell.isRailVisible
-            ? t('tabs.hideSidebar', 'Hide sidebar')
-            : t('tabs.showSidebar', 'Show sidebar')
-        "
+        :title="t('app.systemSettings', 'System settings')"
         :aria-expanded="homeShell.isRailVisible"
         @click="homeShell.toggleRail()"
       >
