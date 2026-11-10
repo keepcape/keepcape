@@ -25,6 +25,7 @@ export const useBottomSheetDrag = (options: {
   const closeTranslateY = ref(0)
   let closeTimer = 0
   let shouldSuppressClick = false
+  let ownsPull = false
 
   const getClientY = (event: TouchEvent | MouseEvent) =>
     'touches' in event ? event.touches[0]?.clientY ?? 0 : event.clientY
@@ -73,6 +74,7 @@ export const useBottomSheetDrag = (options: {
   }
 
   const resetGesture = () => {
+    ownsPull = false
     isPointerDown.value = false
     isDragging.value = false
     swipeCloseGestureAxis.value = 'undecided'
@@ -85,6 +87,7 @@ export const useBottomSheetDrag = (options: {
       return
     }
     shouldSuppressClick = false
+    ownsPull = false
     touchStartY.value = getClientY(event)
     touchStartX.value = getClientX(event)
     touchCurrentY.value = touchStartY.value
@@ -104,6 +107,25 @@ export const useBottomSheetDrag = (options: {
     const deltaX = clientX - touchStartX.value
 
     if (swipeCloseGestureAxis.value === 'horizontal') {
+      return
+    }
+
+    if (canSwipeToClose.value && deltaY > Math.abs(deltaX)) {
+      ownsPull = true
+    }
+
+    if (ownsPull) {
+      if ('touches' in event) {
+        event.preventDefault()
+      }
+      swipeCloseGestureAxis.value = 'vertical'
+      if (deltaY > 0 && (deltaY >= AXIS_LOCK_THRESHOLD_PX || isDragging.value)) {
+        isDragging.value = true
+        touchCurrentY.value = clientY
+        return
+      }
+      touchCurrentY.value = touchStartY.value
+      isDragging.value = false
       return
     }
 

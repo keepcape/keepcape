@@ -387,7 +387,7 @@ const onMenuAction = (action: () => void) => {
 const menuItemClass =
   'flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-accent'
 const menuItemActiveClass = 'bg-secondary text-secondary-foreground hover:bg-secondary'
-const menuIconClass = 'size-4 shrink-0'
+const menuIconClass = 'size-4 shrink-0 stroke-[2] text-foreground/70'
 const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-foreground'
 </script>
 
@@ -549,7 +549,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             data-id="toggle-fulltext-translate"
             @click="openFulltextSettings"
           >
-            <Languages :stroke-width="2" :class="menuIconClass" />
+            <Languages :class="menuIconClass" />
             <span class="min-w-0 truncate" :title="t('reader.fulltextTranslate', 'Full-text translate')">
               {{ t('reader.fulltextTranslate', 'Full-text translate') }}
             </span>
@@ -573,7 +573,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             data-id="toggle-ai"
             @click="onMenuAction(() => emit('ai'))"
           >
-            <Astroid :stroke-width="2" :class="menuIconClass" />
+            <Astroid :class="menuIconClass" />
             <span class="min-w-0 truncate" :title="t('reader.ai', 'AI')">
               {{ t('reader.ai', 'AI') }}
             </span>

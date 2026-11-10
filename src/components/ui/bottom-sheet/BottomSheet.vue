@@ -174,8 +174,8 @@ const onBackdropClick = () => {
         </div>
         <div
           ref="scrollContentRef"
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3"
-          :class="fill ? 'flex flex-col' : ''"
+          class="min-h-0 flex-1 pb-3"
+          :class="fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'"
         >
           <slot />
         </div>
@@ -243,8 +243,8 @@ const onBackdropClick = () => {
       </div>
       <div
         ref="scrollContentRef"
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3"
-        :class="fill ? 'flex flex-col' : ''"
+        class="min-h-0 flex-1 pb-3"
+        :class="fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain'"
       >
         <slot />
       </div>

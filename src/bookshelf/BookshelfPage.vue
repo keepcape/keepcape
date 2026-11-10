@@ -102,6 +102,7 @@ const isAutoEnrichSettingsOpen = computed(() => bookshelf.isAutoEnrichSettingsOp
 const continueReading = computed(() =>
   bookshelf.isEditing ||
   bookshelf.isInitialLoading ||
+  bookshelf.isShelfSearchOpen ||
   !bookshelf.showContinueReading ||
   bookshelf.isMobileFolderBrowse
     ? null
@@ -714,7 +715,7 @@ watch(menuResource, (resource) => {
             />
           </div>
           <div
-            v-else-if="showContinueReadingDismissHint && !bookshelf.isMobileFolderBrowse"
+            v-else-if="showContinueReadingDismissHint && !bookshelf.isMobileFolderBrowse && !bookshelf.isShelfSearchOpen"
             class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
           >
             <p

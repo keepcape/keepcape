@@ -226,7 +226,7 @@ const onInteractOutside = (event: Event) => {
           type="button"
           @click.stop="onOverflowClick(item.onClick)"
         >
-          <span class="inline-flex size-4 shrink-0 items-center justify-center">
+          <span class="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground">
             <Highlighter
               v-if="item.id === 'markPen'"
               class="size-4"
@@ -245,23 +245,23 @@ const onInteractOutside = (event: Event) => {
             />
             <Volume2
               v-else-if="item.id === 'tts'"
-              class="size-4 opacity-90"
+              class="size-4"
             />
             <Languages
               v-else-if="item.id === 'translate'"
-              class="size-4 opacity-90"
+              class="size-4"
             />
             <MessageCircleQuestionMark
               v-else-if="item.id === 'explain'"
-              class="size-4 opacity-90"
+              class="size-4"
             />
             <BookA
               v-else-if="item.id === 'lookup'"
-              class="size-4 opacity-90"
+              class="size-4"
             />
             <Astroid
               v-else
-              class="size-4 opacity-90"
+              class="size-4"
             />
           </span>
           {{ item.label }}
@@ -271,7 +271,7 @@ const onInteractOutside = (event: Event) => {
           type="button"
           @click.stop="onShare"
         >
-          <Share2 class="size-4 opacity-90" />
+          <Share2 class="size-4 shrink-0 text-muted-foreground" />
           {{ t('reader.share', 'Share') }}
         </button>
         <div
@@ -283,7 +283,7 @@ const onInteractOutside = (event: Event) => {
           type="button"
           @click.stop="onOpenSettings"
         >
-          <Settings class="size-4 opacity-90" />
+          <Settings class="size-4 shrink-0 text-muted-foreground" />
           {{ t('reader.settings', 'Settings') }}
         </button>
       </PopoverContent>

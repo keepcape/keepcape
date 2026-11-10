@@ -69,99 +69,102 @@ const onConfirmRevoke = () => {
     ]"
   >
     <div class="flex w-full items-start gap-1 px-3 py-3" @click="onSelect">
-      <button
-        class="flex min-w-0 flex-1 items-start gap-3 text-start"
-        type="button"
-        :disabled="disabled"
-      >
-        <span
-          class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-medium text-muted-foreground"
+      <div class="flex min-w-0 flex-1 flex-col">
+        <button
+          class="flex min-w-0 items-start gap-3 text-start"
+          type="button"
+          :disabled="disabled"
         >
-          <slot name="icon" />
-        </span>
-        <span class="min-w-0 flex-1">
-          <span class="flex min-w-0 items-center gap-2">
-            <span class="truncate text-sm font-medium">{{ title }}</span>
-            <span
-              v-if="authorized"
-              class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
-              :data-id="sourceId ? `bookshelf-import-authorized-${sourceId}` : undefined"
-            >
-              {{ t('bookshelf.importCloudAuthorized', 'Authorized') }}
-            </span>
+          <span
+            class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-medium text-muted-foreground"
+          >
+            <slot name="icon" />
           </span>
-          <span class="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{{
-            description
-          }}</span>
-        </span>
-      </button>
-      <PopoverRoot v-if="authorized" v-model:open="confirming">
-        <PopoverTrigger as-child>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            class="mt-1 shrink-0 text-muted-foreground hover:bg-background hover:text-foreground"
-            data-netdisk-revoke=""
-            :data-id="sourceId ? `bookshelf-import-revoke-${sourceId}` : 'bookshelf-import-revoke'"
-            :title="t('bookshelf.importCloudRevoke', 'Remove authorization')"
-            :aria-label="t('bookshelf.importCloudRevoke', 'Remove authorization')"
-            :disabled="disabled || revoking"
-            @click.stop
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium">{{ title }}</span>
+            <span class="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{{
+              description
+            }}</span>
+          </span>
+        </button>
+        <div v-if="authorized" class="flex items-center gap-1 ps-[3.25rem]">
+          <span
+            class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
+            :data-id="sourceId ? `bookshelf-import-authorized-${sourceId}` : undefined"
           >
-            <Unlink class="size-3.5" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverPortal>
-          <PopoverContent
-            side="bottom"
-            align="end"
-            :side-offset="6"
-            class="z-[60] w-64 rounded-md border bg-popover p-3 text-popover-foreground shadow-md"
-            data-netdisk-revoke=""
-            :data-id="
-              sourceId
-                ? `bookshelf-import-revoke-confirm-${sourceId}`
-                : 'bookshelf-import-revoke-confirm'
-            "
-            @click.stop
-          >
-            <p class="text-xs leading-5 text-muted-foreground">
-              {{
-                t(
-                  'bookshelf.importCloudRevokeHint',
-                  'You will need to authorize again before browsing this drive.',
-                )
-              }}
-            </p>
-            <div class="mt-2 flex justify-end gap-2">
+            {{ t('bookshelf.importCloudAuthorized', 'Authorized') }}
+          </span>
+          <PopoverRoot v-model:open="confirming">
+            <PopoverTrigger as-child>
               <Button
                 type="button"
-                size="xs"
+                size="icon-sm"
                 variant="ghost"
-                :disabled="revoking"
-                @click="onCancelRevoke"
+                class="shrink-0 text-muted-foreground hover:bg-background hover:text-foreground"
+                data-netdisk-revoke=""
+                :data-id="
+                  sourceId ? `bookshelf-import-revoke-${sourceId}` : 'bookshelf-import-revoke'
+                "
+                :title="t('bookshelf.importCloudRevoke', 'Remove authorization')"
+                :aria-label="t('bookshelf.importCloudRevoke', 'Remove authorization')"
+                :disabled="disabled || revoking"
+                @click.stop
               >
-                {{ t('bookshelf.cancel', 'Cancel') }}
+                <Unlink class="size-3.5" />
               </Button>
-              <Button
-                type="button"
-                size="xs"
-                variant="destructive"
-                :disabled="revoking"
+            </PopoverTrigger>
+            <PopoverPortal>
+              <PopoverContent
+                side="bottom"
+                align="end"
+                :side-offset="6"
+                class="z-[60] w-64 rounded-md border bg-popover p-3 text-popover-foreground shadow-md"
+                data-netdisk-revoke=""
                 :data-id="
                   sourceId
-                    ? `bookshelf-import-revoke-submit-${sourceId}`
-                    : 'bookshelf-import-revoke-submit'
+                    ? `bookshelf-import-revoke-confirm-${sourceId}`
+                    : 'bookshelf-import-revoke-confirm'
                 "
-                @click="onConfirmRevoke"
+                @click.stop
               >
-                {{ t('bookshelf.importCloudRevokeConfirm', 'Remove authorization') }}
-              </Button>
-            </div>
-          </PopoverContent>
-        </PopoverPortal>
-      </PopoverRoot>
+                <p class="text-xs leading-5 text-muted-foreground">
+                  {{
+                    t(
+                      'bookshelf.importCloudRevokeHint',
+                      'You will need to authorize again before browsing this drive.',
+                    )
+                  }}
+                </p>
+                <div class="mt-2 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    :disabled="revoking"
+                    @click="onCancelRevoke"
+                  >
+                    {{ t('bookshelf.cancel', 'Cancel') }}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="destructive"
+                    :disabled="revoking"
+                    :data-id="
+                      sourceId
+                        ? `bookshelf-import-revoke-submit-${sourceId}`
+                        : 'bookshelf-import-revoke-submit'
+                    "
+                    @click="onConfirmRevoke"
+                  >
+                    {{ t('bookshelf.importCloudRevokeConfirm', 'Remove authorization') }}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </PopoverPortal>
+          </PopoverRoot>
+        </div>
+      </div>
       <button
         v-if="showChevron"
         class="mt-2.5 shrink-0 text-muted-foreground rtl:-scale-x-100"

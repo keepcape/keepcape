@@ -312,6 +312,53 @@ describe('HomePage shell', () => {
     wrapper.unmount()
   })
 
+  it('hides the continue-reading card while shelf search is open', async () => {
+    const pinia = createPinia()
+    const wrapper = mount(HomePage, {
+      attachTo: document.body,
+      global: {
+        plugins: [pinia],
+      },
+    })
+    await flushPromises()
+    await nextTick()
+    const bookshelf = useBookshelfStore()
+    bookshelf.resources = [
+      {
+        id: 1,
+        simpleId: 'demo',
+        from: 'local',
+        fileName: 'demo.epub',
+        title: 'Demo',
+        progress: 0.4,
+        lastReadDate: 10,
+      },
+    ]
+    await nextTick()
+    expect(wrapper.find('[data-id="bookshelf-continue-reading"]').exists()).toBe(true)
+
+    bookshelf.setShelfSearchOpen(true)
+    await nextTick()
+    expect(bookshelf.showContinueReading).toBe(true)
+    expect(wrapper.find('[data-id="bookshelf-continue-reading"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="bookshelf-continue-reading-dismiss-hint"]').exists()).toBe(false)
+
+    bookshelf.setShelfSearchOpen(false)
+    await nextTick()
+    expect(wrapper.find('[data-id="bookshelf-continue-reading"]').exists()).toBe(true)
+
+    await wrapper.get('[data-id="bookshelf-continue-reading-close"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-id="bookshelf-continue-reading-dismiss-hint"]').exists()).toBe(true)
+    bookshelf.setShelfSearchOpen(true)
+    await nextTick()
+    expect(wrapper.find('[data-id="bookshelf-continue-reading-dismiss-hint"]').exists()).toBe(false)
+    bookshelf.setShelfSearchOpen(false)
+    await nextTick()
+    expect(wrapper.find('[data-id="bookshelf-continue-reading-dismiss-hint"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('shows the book title on the mobile action sheet', async () => {
     const pinia = createPinia()
     const wrapper = mount(ResourceActionSheet, {

@@ -16,7 +16,7 @@ const { t } = useLocale()
 
 <template>
   <div
-    class="flex w-max max-w-[min(28rem,100%)] items-center rounded-full border border-border bg-popover/95 ps-1 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
+    class="flex w-max max-w-[min(28rem,100%)] items-center rounded-full border border-border bg-popover/95 px-2.5 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
     data-id="bookshelf-folder-capsule"
   >
     <button

@@ -412,7 +412,7 @@ const editIconClass =
     data-id="resource-detail"
   >
     <div
-      :class="[THIN_SCROLLBAR_CLASS, hasResumeHook ? 'pb-44' : 'pb-20']"
+      :class="[isCoarsePointer ? '' : THIN_SCROLLBAR_CLASS, hasResumeHook ? 'pb-44' : 'pb-20']"
       class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none"
     >
       <div class="flex flex-col gap-3 px-4 pt-2 pb-2">
