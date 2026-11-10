@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { asBookSyncScope } from '@/cloud/bookSyncScope'
-import { useHistoryLayer } from '@/composables'
+import { resolveOverlayRoot, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { currentUser } from '@/user'
 import { FOLDER_TREE_BREAKPOINT } from './bookshelfLayout'
@@ -18,6 +18,8 @@ const props = defineProps<{
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const isStatusOpen = ref(false)
+const maskRef = ref<HTMLButtonElement | null>(null)
+const showStatusMask = computed(() => !props.inMenu && isStatusOpen.value)
 const readViewportWidth = () => {
   if (typeof window === 'undefined') {
     return 0
@@ -113,9 +115,28 @@ const currentItem = computed(
   () => items.value.find((item) => item.status === bookshelf.shelfFilter) ?? items.value[0],
 )
 
+const closeStatusMenu = () => {
+  isStatusOpen.value = false
+}
+
+const isMaskEvent = (event: Event) => {
+  const original =
+    event instanceof CustomEvent
+      ? ((event.detail as { originalEvent?: Event } | undefined)?.originalEvent ?? event)
+      : event
+  const target = original.target
+  return target instanceof Node && !!maskRef.value && maskRef.value.contains(target)
+}
+
+const onPointerDownOutside = (event: Event) => {
+  if (isMaskEvent(event)) {
+    event.preventDefault()
+  }
+}
+
 const onSelect = (status: BookshelfShelfFilter) => {
   bookshelf.setShelfFilter(status)
-  isStatusOpen.value = false
+  closeStatusMenu()
 }
 </script>
 
@@ -125,6 +146,17 @@ const onSelect = (status: BookshelfShelfFilter) => {
     :class="props.inMenu ? 'w-full' : ''"
     data-id="bookshelf-stats"
   >
+    <Teleport :to="resolveOverlayRoot()">
+      <button
+        v-if="showStatusMask"
+        ref="maskRef"
+        type="button"
+        class="fixed inset-0 z-40 cursor-default border-0 bg-transparent p-0 outline-none focus-visible:outline-none"
+        data-id="bookshelf-status-mask"
+        :aria-label="t('reader.close', 'Close')"
+        @click.stop.prevent="closeStatusMenu"
+      />
+    </Teleport>
     <PopoverRoot v-model:open="isStatusOpen">
       <PopoverTrigger as-child>
         <button
@@ -145,6 +177,8 @@ const onSelect = (status: BookshelfShelfFilter) => {
           :side-offset="6"
           class="z-50 w-max min-w-40 rounded-md border bg-popover px-3 py-2 flex flex-col gap-1 text-popover-foreground shadow-md"
           data-id="bookshelf-status-menu"
+          @pointer-down-outside="onPointerDownOutside"
+          @focus-outside="onPointerDownOutside"
         >
           <button
             v-for="item in readItems"
