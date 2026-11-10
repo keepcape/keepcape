@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, LoaderCircle, MoreHorizontal, Sparkles } from '@lucide/vue'
+import { Check, Feather, LoaderCircle, MoreHorizontal } from '@lucide/vue'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { Button } from '@/components/ui/button'
@@ -82,10 +82,12 @@ const showHookIcon = computed(
 )
 const showCoverHook = computed(() => showHookIcon.value && !isListMode.value)
 const showListHook = computed(() => showHookIcon.value && isListMode.value)
-const hookIconClass =
-  'peer z-10 flex size-5 shrink-0 items-center justify-center rounded-full bg-black/40 text-amber-100 shadow-[0_0_12px_rgba(251,191,36,0.9)] backdrop-blur-sm'
+const hookIconBaseClass =
+  'peer z-10 flex size-4 shrink-0 items-center justify-center'
+const coverHookIconClass = `${hookIconBaseClass} text-white/70 drop-shadow-[0_1px_1px_rgba(0,0,0,0.4)]`
+const listHookIconClass = `${hookIconBaseClass} text-muted-foreground/50`
 const hookHintClass =
-  'pointer-events-none z-10 hidden truncate text-start text-[11px] leading-4 text-white [@media(hover:hover)]:peer-hover:block'
+  'pointer-events-none z-10 hidden truncate text-start text-[10px] leading-4 text-white/80 [@media(hover:hover)]:peer-hover:block'
 const coverSrc = computed(() => bookshelf.coverSrc(props.resource))
 const isExtracting = computed(() => bookshelf.isCoverExtracting(props.resource))
 const bookSyncScope = computed(() => asBookSyncScope(currentUser.value?.bookSyncScope))
@@ -307,19 +309,19 @@ const onHookClick = () => {
       <button
         v-if="showCoverHook"
         type="button"
-        :class="[hookIconClass, 'absolute bottom-1 end-1']"
+        :class="[coverHookIconClass, 'absolute bottom-1 end-1']"
         data-id="bookshelf-item-resume-hook"
         :aria-label="t('bookshelf.resumeHookNext', 'Up next')"
         @click.stop="onHookClick"
       >
-        <Sparkles
-          class="size-3 fill-amber-200"
-          stroke-width="1.75"
+        <Feather
+          class="size-3.5"
+          stroke-width="1.5"
         />
       </button>
       <span
         v-if="showCoverHook"
-        :class="[hookHintClass, 'absolute inset-x-1 bottom-8 rounded bg-black/70 px-1.5 py-0.5']"
+        :class="[hookHintClass, 'absolute inset-x-1 bottom-7 rounded bg-black/40 px-1.5 py-0.5']"
         data-id="bookshelf-item-resume-hook-hint"
         aria-hidden="true"
       >
@@ -381,26 +383,26 @@ const onHookClick = () => {
         <button
           v-if="showListHook"
           type="button"
-          :class="hookIconClass"
+          :class="listHookIconClass"
           data-id="bookshelf-item-resume-hook"
           :aria-label="t('bookshelf.resumeHookNext', 'Up next')"
           @click.stop="onHookClick"
         >
-          <Sparkles
-            class="size-3 fill-amber-200"
-            stroke-width="1.75"
+          <Feather
+            class="size-3.5"
+            stroke-width="1.5"
           />
         </button>
         <span
           v-if="showListHook"
-          :class="[hookHintClass, 'absolute end-full top-1/2 me-1 max-w-48 -translate-y-1/2 rounded bg-black/70 px-1.5 py-0.5']"
+          :class="[hookHintClass, 'absolute end-full top-1/2 me-1 max-w-48 -translate-y-1/2 rounded bg-black/40 px-1.5 py-0.5']"
           data-id="bookshelf-item-resume-hook-hint"
           aria-hidden="true"
         >
           {{ hookLineText }}
         </span>
         <span
-          class="tabular-nums text-[12px] leading-6 text-muted-foreground"
+          class="tabular-nums text-[12px] leading-6 text-muted-foreground min-w-8 text-center"
           :class="[
             isMenuOpen ? '[@media(hover:hover)]:invisible' : '[@media(hover:hover)]:group-hover:invisible',
             isListMode ? '[@media(hover:none)]:hidden' : '',

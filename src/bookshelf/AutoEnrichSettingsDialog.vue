@@ -111,7 +111,7 @@ const onOpenLanguageSettings = (event: MouseEvent) => {
         <X class="size-4" />
       </Button>
       <h2 class="mb-4 pe-8 text-sm font-medium ps-2">
-        {{ t('bookshelf.autoEnrichSettings', 'Auto-enrich settings') }}
+        {{ t('bookshelf.autoEnrichSettings', 'Enrich settings') }}
       </h2>
       <div class="flex flex-col gap-3">
         <div class="flex items-start gap-3 ps-2">

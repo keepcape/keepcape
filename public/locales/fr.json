@@ -636,6 +636,7 @@
   "bookshelf.resumeHookClose": "Fermer",
   "bookshelf.resumeHookChapter": "La dernière fois, vous étiez à {chapter}.",
   "bookshelf.resumeHookFallback": "Vous pouvez reprendre là où vous vous êtes arrêté.",
+  "bookshelf.enrichDetails": "Compléter les infos",
   "bookshelf.autoEnrichDetails": "Enrichir les détails auto.",
   "bookshelf.autoEnrichSettings": "Réglages d’enrichissement",
   "bookshelf.autoEnrichHint": "Autoriser l’AI à remplir automatiquement les infos de base du livre.",

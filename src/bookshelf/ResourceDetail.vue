@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { BookOpen, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
+import { Astroid, BookOpen, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -139,10 +139,13 @@ const enrichStatusTitle = computed(() => {
   if (enrichStatusKind.value === 'running') {
     return t('bookshelf.stopEnrich', 'Stop')
   }
+  if (enrichStatusKind.value === 'failed') {
+    return t('bookshelf.retryEnrich', 'Retry')
+  }
   if (hasSucceededEnrich.value) {
     return t('bookshelf.regenerateEnrich', 'Regenerate')
   }
-  return t('bookshelf.retryEnrich', 'Retry')
+  return t('bookshelf.enrichDetails', 'Enrich details')
 })
 
 const startReading = () => {
@@ -552,7 +555,7 @@ const editIconClass =
           </div>
           <div class="group flex flex-wrap items-start gap-x-2 gap-y-1">
             <span class="font-semibold">{{ t('bookshelf.classification', 'Folder') }}</span>
-            <div class="flex min-w-0 flex-1 flex-wrap gap-2">
+            <div class="flex items-center min-w-0 flex-1 flex-wrap gap-2">
               <span
                 v-if="folderTitle"
                 class="rounded-full bg-muted px-2 py-0.5 text-xs"
@@ -591,43 +594,42 @@ const editIconClass =
       <div class="flex flex-col gap-5 px-4 pt-2 pb-5">
         <div class="flex flex-col gap-2">
           <div class="flex min-w-0 items-center gap-2">
-            <span class="min-w-0 flex-1 text-start text-[13px] leading-5">
-              {{ t('bookshelf.autoEnrichDetails', 'Auto-enrich details') }}
-            </span>
             <Button
               type="button"
-              size="icon-xs"
-              variant="ghost"
-              class="shrink-0 text-muted-foreground size-8"
-              data-id="resource-detail-enrich-settings"
-              :title="t('bookshelf.autoEnrichSettings', 'Auto-enrich settings')"
-              @click="bookshelf.openAutoEnrichSettings()"
-            >
-              <Settings2 class="size-4" />
-            </Button>
-            <Button
-              v-if="enrichStatusKind !== 'hidden'"
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              class="shrink-0 size-8"
-              :class="{
-                'text-muted-foreground': enrichStatusKind === 'running' || hasSucceededEnrich,
-                'text-destructive': enrichStatusKind === 'failed' && !hasSucceededEnrich,
-              }"
-              data-id="resource-detail-enrich-status"
+              size="sm"
+              variant="outline"
+              class="shrink-0"
+              data-id="resource-detail-enrich"
               :title="enrichStatusTitle"
               @click="onEnrichStatusClick"
             >
               <LoaderCircle
                 v-if="enrichStatusKind === 'running'"
-                class="size-3.5 animate-spin"
+                class="animate-spin"
               />
               <RefreshCw
-                v-else
-                class="size-3.5"
+                v-else-if="enrichStatusKind === 'failed'"
+                :class="hasSucceededEnrich ? undefined : 'text-destructive'"
               />
+              <Astroid v-else />
+              {{ t('bookshelf.enrichDetails', 'Enrich details') }}
             </Button>
+            <div class="ms-auto flex min-w-0 items-center">
+              <span class="min-w-0 truncate text-start text-[13px] leading-5">
+                {{ t('bookshelf.autoEnrichSettings', 'Enrich settings') }}
+              </span>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                class="shrink-0 text-muted-foreground size-8"
+                data-id="resource-detail-enrich-settings"
+                :title="t('bookshelf.autoEnrichSettings', 'Enrich settings')"
+                @click="bookshelf.openAutoEnrichSettings()"
+              >
+                <Settings2 class="size-4" />
+              </Button>
+            </div>
           </div>
 
           <section class="group flex min-w-0 flex-col gap-2">
