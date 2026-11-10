@@ -24,12 +24,13 @@ import ResourceActionSheet from './ResourceActionSheet.vue'
 import ResourceDetailSidebar from './ResourceDetailSidebar.vue'
 import ResourceItemMorePopover from './ResourceItemMorePopover.vue'
 import ContinueReadingStrip from './ContinueReadingStrip.vue'
+import FolderBrowseCapsule from './FolderBrowseCapsule.vue'
 import ImportPanel from './ImportPanel.vue'
 import ResumeHookViewer from './ResumeHookViewer.vue'
 import { useResumeHookStore } from './resumeHook/useResumeHookStore'
 import { pickContinueReading } from './continueReading'
 import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } from './types'
-import { resourceKey } from './types'
+import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, resourceKey } from './types'
 import { collectOfficialCloudTargets } from './syncStatus'
 import { useBookshelfPageLayout } from './useBookshelfPageLayout'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -99,10 +100,22 @@ const isDetailEditOpen = computed(() => detailEditType.value != null && detailRe
 const isMobileDetailOpen = computed(() => isDetailOpen.value && !canDockDetail.value)
 const isAutoEnrichSettingsOpen = computed(() => bookshelf.isAutoEnrichSettingsOpen)
 const continueReading = computed(() =>
-  bookshelf.isEditing || bookshelf.isInitialLoading || !bookshelf.showContinueReading
+  bookshelf.isEditing ||
+  bookshelf.isInitialLoading ||
+  !bookshelf.showContinueReading ||
+  bookshelf.isMobileFolderBrowse
     ? null
     : pickContinueReading(bookshelf.resources),
 )
+const showFolderBrowseCapsule = computed(
+  () => bookshelf.isMobileFolderBrowse && !bookshelf.isEditing,
+)
+const mobileFolderBrowseName = computed(() => {
+  if (bookshelf.resolvedFolderId === UNCATEGORIZED_FOLDER_ID) {
+    return t('bookshelf.folderUncategorized', 'Uncategorized')
+  }
+  return bookshelf.folders.find((folder) => folder.id === bookshelf.resolvedFolderId)?.name ?? ''
+})
 const hookSpotlightId = computed(
   () => pickContinueReading(bookshelf.resources)?.latest.simpleId ?? '',
 )
@@ -210,6 +223,32 @@ useHistoryLayer(
   closeHookViewer,
 )
 useHistoryLayer(isFolderDrawerVisible, () => bookshelf.setMobileFolderSheetOpen(false))
+let keepFolderOnBrowseExit = false
+onBeforeUnmount(() => {
+  keepFolderOnBrowseExit = true
+})
+const requestExitMobileFolderBrowse = (keepFolder: boolean) => {
+  keepFolderOnBrowseExit = keepFolder
+  if (bookshelf.isMobileFolderBrowse) {
+    bookshelf.isMobileFolderBrowse = false
+  }
+  bookshelf.endMobileFolderBrowse(keepFolder)
+}
+useHistoryLayer(
+  () => bookshelf.isMobileFolderBrowse,
+  () => {
+    const keepFolder = keepFolderOnBrowseExit
+    keepFolderOnBrowseExit = false
+    bookshelf.endMobileFolderBrowse(keepFolder)
+  },
+)
+const isNarrowShelf = computed(() => pageWidth.value > 0 && !canShowInlineTree.value)
+const onOpenFolderBrowse = () => {
+  bookshelf.setMobileFolderSheetOpen(true)
+}
+const onCloseFolderBrowse = () => {
+  requestExitMobileFolderBrowse(false)
+}
 useHistoryLayer(isActionSheetOpen, () => {
   sheetResource.value = null
 })
@@ -516,6 +555,26 @@ watch(() => bookshelf.selectedFolderId, () => {
 })
 
 watch(
+  () => [isNarrowShelf.value, bookshelf.selectedFolderId, bookshelf.resolvedFolderId] as const,
+  ([narrow, folderId, resolved]) => {
+    if (narrow && resolved !== ALL_FOLDER_ID) {
+      bookshelf.beginMobileFolderBrowse()
+      return
+    }
+    if (!bookshelf.isMobileFolderBrowse) {
+      return
+    }
+    if (!narrow) {
+      requestExitMobileFolderBrowse(true)
+      return
+    }
+    if (folderId === ALL_FOLDER_ID) {
+      requestExitMobileFolderBrowse(false)
+    }
+  },
+)
+
+watch(
   () => bookshelf.isEditing,
   (isEditing) => {
     if (!isEditing) {
@@ -623,7 +682,7 @@ watch(menuResource, (resource) => {
         <div class="relative min-h-0 flex-1">
           <BookshelfResourceList
             :open-menu-key="menuKey"
-            :has-continue-reading="!!continueReading"
+            :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
             :hook-spotlight-id="hookSpotlightId"
             :page-width="pageWidth"
             @actions="onItemActions"
@@ -632,7 +691,18 @@ watch(menuResource, (resource) => {
             @open="openResource"
           />
           <div
-            v-if="continueReading"
+            v-if="showFolderBrowseCapsule"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
+          >
+            <FolderBrowseCapsule
+              class="pointer-events-auto"
+              :name="mobileFolderBrowseName"
+              @open="onOpenFolderBrowse"
+              @close="onCloseFolderBrowse"
+            />
+          </div>
+          <div
+            v-else-if="continueReading"
             class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
           >
             <ContinueReadingStrip
@@ -644,7 +714,7 @@ watch(menuResource, (resource) => {
             />
           </div>
           <div
-            v-else-if="showContinueReadingDismissHint"
+            v-else-if="showContinueReadingDismissHint && !bookshelf.isMobileFolderBrowse"
             class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
           >
             <p

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
+import { ArrowLeft, Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { FOLDER_TREE_BREAKPOINT, IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
 import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
 import BookshelfToolbar from '@/bookshelf/BookshelfToolbar.vue'
+import { UNCATEGORIZED_FOLDER_ID } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useAppWindowControls } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -37,7 +38,18 @@ const viewportWidth = ref(readViewportWidth())
 const isNarrowViewport = computed(
   () => viewportWidth.value > 0 && viewportWidth.value < FOLDER_TREE_BREAKPOINT,
 )
-const showSearch = computed(() => showShelfTools.value && !bookshelf.isEditing)
+const showSearch = computed(
+  () => showShelfTools.value && !bookshelf.isEditing && !bookshelf.isMobileFolderBrowse,
+)
+const mobileFolderBrowseName = computed(() => {
+  if (bookshelf.resolvedFolderId === UNCATEGORIZED_FOLDER_ID) {
+    return t('bookshelf.folderUncategorized', 'Uncategorized')
+  }
+  return bookshelf.folders.find((folder) => folder.id === bookshelf.resolvedFolderId)?.name ?? ''
+})
+const onFolderBrowseBack = () => {
+  window.history.back()
+}
 const showShelfActions = computed(() => !isSearchOpen.value && !bookshelf.isEditing)
 const isSearchFill = computed(() => isSearchOpen.value && showSearch.value)
 const isBarFill = computed(() => isSearchFill.value || bookshelf.isEditing)
@@ -73,6 +85,15 @@ watch(showShelfTools, (visible) => {
     closeSearch()
   }
 })
+
+watch(
+  () => bookshelf.isMobileFolderBrowse,
+  (active) => {
+    if (active) {
+      closeSearch()
+    }
+  },
+)
 
 onMounted(() => {
   const onViewportResize = () => {
@@ -160,8 +181,33 @@ onMounted(() => {
     <template v-else>
     <div class="flex min-w-0 items-center justify-start">
       <AppWindowCaptionInset />
+      <div
+        v-if="bookshelf.isMobileFolderBrowse"
+        class="flex min-w-0 items-center"
+        data-id="bookshelf-folder-browse"
+      >
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="[-webkit-app-region:no-drag]"
+          data-id="bookshelf-folder-back"
+          :title="t('reader.back', 'Back')"
+          :aria-label="t('reader.back', 'Back')"
+          @click="onFolderBrowseBack"
+        >
+          <ArrowLeft class="size-4 stroke-[1.5] rtl:-scale-x-100" />
+        </Button>
+        <span
+          class="min-w-0 truncate text-sm font-normal"
+          data-id="bookshelf-folder-name"
+          :title="mobileFolderBrowseName"
+        >
+          {{ mobileFolderBrowseName }}
+        </span>
+      </div>
       <BookshelfToolbar
-        v-if="showShelfTools"
+        v-else-if="showShelfTools"
         class="min-w-0"
       />
     </div>

@@ -373,6 +373,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const expandedFolderIds = ref<string[]>([])
   const isFolderDrawerOpen = ref(initialPrefs.isFolderDrawerOpen)
   const isMobileFolderSheetOpen = ref(false)
+  const isMobileFolderBrowse = ref(false)
+  let shelfFilterBeforeFolderBrowse: BookshelfShelfFilter | null = null
   const isResourceDetailPinned = ref(initialPrefs.isResourceDetailPinned)
   const resourceDetailWidth = ref(initialPrefs.resourceDetailWidth)
   const autoEnrichBookDetails = ref(initialPrefs.autoEnrichBookDetails)
@@ -2096,6 +2098,39 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isMobileFolderSheetOpen.value = value
   }
 
+  const beginMobileFolderBrowse = () => {
+    if (isMobileFolderBrowse.value) {
+      return
+    }
+    shelfFilterBeforeFolderBrowse = shelfFilter.value
+    if (shelfFilter.value !== 'all') {
+      shelfFilter.value = 'all'
+    }
+    isMobileFolderBrowse.value = true
+  }
+
+  const endMobileFolderBrowse = (keepFolder = false) => {
+    const previous = shelfFilterBeforeFolderBrowse
+    const hadSession = previous != null || isMobileFolderBrowse.value
+    if (!hadSession) {
+      return
+    }
+    shelfFilterBeforeFolderBrowse = null
+    isMobileFolderBrowse.value = false
+    let changed = false
+    if (!keepFolder && selectedFolderId.value !== ALL_FOLDER_ID) {
+      selectedFolderId.value = ALL_FOLDER_ID
+      changed = true
+    }
+    if (previous != null && shelfFilter.value !== previous) {
+      shelfFilter.value = previous
+      changed = true
+    }
+    if (changed) {
+      persistPrefs()
+    }
+  }
+
   const setResourceDetailPinned = (value: boolean, persist = true) => {
     isResourceDetailPinned.value = value
     if (persist) {
@@ -2355,6 +2390,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     expandedFolderIds,
     isFolderDrawerOpen,
     isMobileFolderSheetOpen,
+    isMobileFolderBrowse,
+    beginMobileFolderBrowse,
+    endMobileFolderBrowse,
     isResourceDetailPinned,
     resourceDetailWidth,
     autoEnrichBookDetails,
