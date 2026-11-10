@@ -44,12 +44,15 @@ describe('compact chrome follows book direction', () => {
     expect(header.classes().join(' ')).not.toContain('ps-[')
     expect(header.classes().join(' ')).not.toContain('pe-[')
     expect(header.element.firstElementChild).toBe(inset.element)
+    const back = header.get('[data-id="reader-compact-back"]')
+    expect(inset.element.nextElementSibling).toBe(back.element)
+    expect(back.element.nextElementSibling).toBe(tools.element)
+    expect(back.attributes('title')).toBe('Back')
     expect(tools.get('[data-id="toggle-sidebar"]').element.nextElementSibling?.className).toContain(
       'flex-1',
     )
-    expect(tools.get('[data-id="reader-compact-more"]').element.nextElementSibling).toBe(
-      tools.get('[title="Close"]').element,
-    )
+    expect(tools.get('[data-id="reader-compact-more"]').element.nextElementSibling).toBeNull()
+    expect(tools.find('[title="Close"]').exists()).toBe(false)
     wrapper.unmount()
   })
 

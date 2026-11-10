@@ -9,6 +9,8 @@ export const ITEM_SIZE_SLACK_REM = 0.5
 export const LIST_ITEM_SIZE_SLACK_REM = 0.25
 /** List cover height (`h-33`). */
 export const LIST_ROW_BODY_HEIGHT_REM = 8.25
+/** Scroller `#before` spacer (`h-3`), matching the old viewport `pt-3`. */
+export const BOOKSHELF_SCROLL_LEADING_REM = 0.75
 export const MIN_TWO_COLUMN_WIDTH = 200
 export const MIN_THREE_COLUMN_WIDTH = 375
 
@@ -178,10 +180,11 @@ export const captureBookshelfScrollAnchor = (
   scrollTop: number,
   itemSize: number,
   columnCount: number,
+  leading = 0,
 ): BookshelfScrollAnchor => {
   const size = Math.max(1, itemSize)
   const columns = Math.max(1, columnCount)
-  const rowProgress = Math.max(0, scrollTop) / size
+  const rowProgress = Math.max(0, scrollTop - Math.max(0, leading)) / size
   const rowIndex = Math.floor(rowProgress)
   return {
     itemIndex: rowIndex * columns,
@@ -193,12 +196,13 @@ export const scrollTopForBookshelfAnchor = (
   anchor: BookshelfScrollAnchor,
   itemSize: number,
   columnCount: number,
+  leading = 0,
 ): number => {
   const size = Math.max(1, itemSize)
   const columns = Math.max(1, columnCount)
   const rowIndex = Math.floor(Math.max(0, anchor.itemIndex) / columns)
   const fraction = Math.min(1, Math.max(0, anchor.rowFraction))
-  return Math.max(0, (rowIndex + fraction) * size)
+  return Math.max(0, (rowIndex + fraction) * size + Math.max(0, leading))
 }
 
 export const groupIntoRows = <T>(items: readonly T[], columnCount: number): BookshelfRow<T>[] => {

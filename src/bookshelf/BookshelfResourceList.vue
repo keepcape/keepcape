@@ -76,7 +76,7 @@ const filterEmptyMessage = computed(() =>
 <template>
   <div
     ref="viewportRef"
-    class="h-full min-h-0 min-w-0 overflow-hidden pt-3"
+    class="h-full min-h-0 min-w-0 overflow-hidden"
     :class="bookshelf.isEditing ? 'pb-20' : 'pb-2'"
   >
     <RecycleScroller
@@ -92,6 +92,12 @@ const filterEmptyMessage = computed(() =>
       :skip-hover="true"
       key-field="id"
     >
+      <template #before>
+        <div
+          class="h-3"
+          aria-hidden="true"
+        />
+      </template>
       <template #default="{ item: row }">
         <div
           class="bookshelf-grid__row"
@@ -141,6 +147,12 @@ const filterEmptyMessage = computed(() =>
       :skip-hover="true"
       key-field="id"
     >
+      <template #before>
+        <div
+          class="h-3"
+          aria-hidden="true"
+        />
+      </template>
       <template #default="{ item: row }">
         <div
           class="bookshelf-list__row"

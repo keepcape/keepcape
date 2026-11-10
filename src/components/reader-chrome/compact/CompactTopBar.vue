@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { MoreHorizontal, X } from '@lucide/vue'
+import { ArrowLeft, MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -43,6 +43,18 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
     dir="ltr"
   >
     <AppWindowCaptionInset :visible="isLeadingColumn" />
+    <Button
+      size="icon"
+      variant="ghost"
+      type="button"
+      data-id="reader-compact-back"
+      :class="['[-webkit-app-region:no-drag]', isCloseClickGuarded ? 'pointer-events-none' : '']"
+      :title="t('reader.back', 'Back')"
+      :aria-label="t('reader.back', 'Back')"
+      @click="emit('close')"
+    >
+      <ArrowLeft class="size-4 stroke-[1.5] rtl:-scale-x-100" />
+    </Button>
     <div
       class="flex min-w-0 flex-1 items-center gap-1"
       :dir="toolsDir"
@@ -85,16 +97,6 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
         </Button>
         <slot />
       </div>
-      <Button
-        size="icon"
-        variant="ghost"
-        type="button"
-        :class="['[-webkit-app-region:no-drag]', isCloseClickGuarded ? 'pointer-events-none' : '']"
-        :title="t('reader.close', 'Close')"
-        @click="emit('close')"
-      >
-        <X />
-      </Button>
     </div>
   </div>
 </template>

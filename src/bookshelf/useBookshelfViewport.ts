@@ -2,6 +2,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { subscribeOverlayPointerLock } from '@/components/ui/panel-resizer/overlayPointerLock'
 import {
   applyFrozenGridLayout,
+  BOOKSHELF_SCROLL_LEADING_REM,
   captureBookshelfScrollAnchor,
   computeBookshelfGridLayout,
   computeBookshelfListColumnCount,
@@ -9,6 +10,7 @@ import {
   computeBookshelfListRowGap,
   groupIntoRows,
   readRootFontSize,
+  remToPx,
   ROOT_FONT_SIZE_FALLBACK,
   scrollTopForBookshelfAnchor,
   snapshotBookshelfScroller,
@@ -74,6 +76,7 @@ export const useBookshelfViewport = () => {
   const isListMode = computed(() => bookshelf.displayMode === 'list')
   const hasItems = computed(() => bookshelf.filteredResources.length > 0)
   const listItemSize = computed(() => frozenScroller.value?.listItemSize ?? liveListItemSize.value)
+  const scrollLeading = computed(() => remToPx(BOOKSHELF_SCROLL_LEADING_REM, rootFontSize.value))
   const layoutState = computed(() => ({
     isList: isListMode.value,
     columnCount: isListMode.value ? listColumnCount.value : gridLayout.value.columnCount,
@@ -89,7 +92,12 @@ export const useBookshelfViewport = () => {
 
   const applyScrollAnchor = (anchor: BookshelfScrollAnchor) => {
     const layout = layoutState.value
-    const nextTop = scrollTopForBookshelfAnchor(anchor, layout.itemSize, layout.columnCount)
+    const nextTop = scrollTopForBookshelfAnchor(
+      anchor,
+      layout.itemSize,
+      layout.columnCount,
+      scrollLeading.value,
+    )
     if (scrollerRef.value?.scrollToPosition) {
       scrollerRef.value.scrollToPosition(nextTop)
       return
@@ -191,7 +199,12 @@ export const useBookshelfViewport = () => {
     }
     const scroller = getScrollerEl()
     const anchor = scroller
-      ? captureBookshelfScrollAnchor(scroller.scrollTop, prev.itemSize, prev.columnCount)
+      ? captureBookshelfScrollAnchor(
+          scroller.scrollTop,
+          prev.itemSize,
+          prev.columnCount,
+          scrollLeading.value,
+        )
       : null
     await nextTick()
     measureViewport()

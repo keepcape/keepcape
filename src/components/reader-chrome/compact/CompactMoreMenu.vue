@@ -21,7 +21,7 @@ const menuIconClass = 'size-4 shrink-0'
 </script>
 
 <template>
-  <div class="flex w-[fit-content] flex-col gap-1 rounded-md border bg-popover p-2.5 shadow-md">
+  <div class="flex w-[fit-content] flex-col gap-1 rounded-md border bg-popover p-2.5 py-3 shadow-md">
     <button
       v-if="canSearch"
       :class="[menuItemClass, showSearch ? menuItemActiveClass : '']"

@@ -136,7 +136,7 @@ const onSelect = (status: BookshelfShelfFilter) => {
           :aria-expanded="isStatusOpen"
         >
           {{ currentItem.label }}
-          <ChevronRight class="size-3.5 rtl:-scale-x-100" />
+          <ChevronRight class="size-3.5 text-muted-foreground/50 rtl:-scale-x-100" />
         </button>
       </PopoverTrigger>
       <PopoverPortal>

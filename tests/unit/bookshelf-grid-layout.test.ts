@@ -176,4 +176,12 @@ describe('bookshelf scroll anchor', () => {
     expect(anchor.rowFraction).toBeCloseTo(0.25)
     expect(scrollTopForBookshelfAnchor(anchor, 100, 2)).toBeCloseTo(2.25 * 100)
   })
+
+  it('keeps the same row when a leading spacer sits above the first item', () => {
+    const leading = 12
+    const anchor = captureBookshelfScrollAnchor(leading + 5.95 * 200, 200, 4, leading)
+    expect(anchor.itemIndex).toBe(20)
+    expect(anchor.rowFraction).toBeCloseTo(0.95)
+    expect(scrollTopForBookshelfAnchor(anchor, 120, 1, leading)).toBeCloseTo(leading + 20.95 * 120)
+  })
 })
