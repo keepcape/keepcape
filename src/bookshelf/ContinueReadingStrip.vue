@@ -19,7 +19,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   open: []
   detail: []
-  hook: []
   close: []
 }>()
 
@@ -77,11 +76,11 @@ watch(
 
 <template>
   <div
-    class="flex w-max max-w-[min(28rem,100%)] items-center rounded-full border border-border bg-popover/95 py-2 ps-3 pe-3 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
+    class="flex w-max max-w-[min(28rem,100%)] items-center rounded-full border border-border bg-popover/95 px-2 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
     data-id="bookshelf-continue-reading"
   >
     <button
-      class="flex min-w-0 items-center gap-3 rounded-full px-2 py-1 text-start hover:bg-accent"
+      class="flex min-w-0 items-center gap-3 rounded-full py-2 ps-3 pe-2 text-start hover:bg-accent"
       type="button"
       data-id="bookshelf-continue-reading-open"
       @click="emit('open')"
@@ -96,16 +95,14 @@ watch(
         <span class="block truncate text-sm font-medium">
           {{ t('bookshelf.continueReadingTitle', 'Continue {title}', { title }) }}
         </span>
-        <button
+        <span
           v-if="metaText"
-          type="button"
-          class="mt-1 block w-full text-start text-xs leading-4 text-muted-foreground"
-          :class="canOpenHook ? 'line-clamp-2 underline-offset-2 hover:underline' : 'truncate'"
-          :data-id="canOpenHook ? 'bookshelf-continue-reading-hook' : 'bookshelf-continue-reading-meta'"
-          @click.stop="canOpenHook ? emit('hook') : undefined"
+          class="mt-1 block text-start text-xs leading-4 text-muted-foreground"
+          :class="canOpenHook ? 'line-clamp-2' : 'truncate'"
+          data-id="bookshelf-continue-reading-meta"
         >
           {{ metaText }}
-        </button>
+        </span>
       </span>
     </button>
     <button

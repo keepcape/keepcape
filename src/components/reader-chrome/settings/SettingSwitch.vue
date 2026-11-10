@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue'
+import { computed, useAttrs, type Component } from 'vue'
 import { cn } from '@/lib/utils'
 import type { ClassValue } from 'clsx'
 
@@ -10,6 +10,7 @@ const props = defineProps<{
   description?: string
   badge?: string
   disabled?: boolean
+  icon?: Component
   class?: ClassValue
 }>()
 
@@ -37,18 +38,25 @@ const toggle = () => {
     v-bind="attrs"
     :class="rootClass"
   >
-    <span class="min-w-0">
-      <span class="block text-sm">
-        {{ label }}
-        <sup
-          v-if="badge"
-          class="ms-0.5 text-[0.65em] font-semibold tracking-wide text-primary"
-        >{{ badge }}</sup>
+    <span class="flex min-w-0 items-center gap-2">
+      <component
+        v-if="icon"
+        :is="icon"
+        class="size-4 shrink-0 text-muted-foreground"
+      />
+      <span class="min-w-0">
+        <span class="block text-sm">
+          {{ label }}
+          <sup
+            v-if="badge"
+            class="ms-0.5 text-[0.65em] font-semibold tracking-wide text-primary"
+          >{{ badge }}</sup>
+        </span>
+        <span
+          v-if="description"
+          class="mt-0.5 block text-xs text-muted-foreground"
+        >{{ description }}</span>
       </span>
-      <span
-        v-if="description"
-        class="mt-0.5 block text-xs text-muted-foreground"
-      >{{ description }}</span>
     </span>
     <button
       class="relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors"

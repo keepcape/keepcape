@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronLeft } from '@lucide/vue'
+import {
+  Astroid,
+  Baseline,
+  BookA,
+  ChevronLeft,
+  Highlighter,
+  Languages,
+  MessageCircleQuestionMark,
+  SpellCheck2,
+  SquarePen,
+  Volume2,
+} from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import { useLocale } from '@/i18n'
@@ -89,46 +100,55 @@ const displayAi = createVisibilityModel('displayAiInToolbar')
       <SettingSwitch
         v-model="displayMarkPen"
         class="px-2"
+        :icon="Highlighter"
         :label="labels.markPen()"
       />
       <SettingSwitch
         v-model="displayWavy"
         class="px-2"
+        :icon="SpellCheck2"
         :label="labels.wavy()"
       />
       <SettingSwitch
         v-model="displayUnderline"
         class="px-2"
+        :icon="Baseline"
         :label="labels.underline()"
       />
       <SettingSwitch
         v-model="displayNote"
         class="px-2"
+        :icon="SquarePen"
         :label="labels.note()"
       />
       <SettingSwitch
         v-model="displayTts"
         class="px-2"
+        :icon="Volume2"
         :label="t('reader.tts', 'Read aloud')"
       />
       <SettingSwitch
         v-model="displayTranslate"
         class="px-2"
+        :icon="Languages"
         :label="labels.translate()"
       />
       <SettingSwitch
         v-model="displayExplain"
         class="px-2"
+        :icon="MessageCircleQuestionMark"
         :label="labels.explainPassage()"
       />
       <SettingSwitch
         v-model="displayLookup"
         class="px-2"
+        :icon="BookA"
         :label="labels.lookupWord()"
       />
       <SettingSwitch
         v-model="displayAi"
         class="px-2"
+        :icon="Astroid"
         :label="labels.askAi()"
       />
     </div>

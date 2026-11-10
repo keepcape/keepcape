@@ -121,7 +121,7 @@ const onSelect = (status: BookshelfShelfFilter) => {
 
 <template>
   <div
-    class="flex min-w-0 items-center justify-start gap-1 text-sm text-muted-foreground"
+    class="flex min-w-0 items-center justify-start gap-1 text-sm text-foreground/80"
     :class="props.inMenu ? 'w-full' : ''"
     data-id="bookshelf-stats"
   >

@@ -2,13 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { BookOpen, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
-import { formatDate } from '@foxycape/core/kernal/common/date'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { Button } from '@/components/ui/button'
 import { currentUser } from '@/user'
-import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
+import { useAdaptiveChrome, useDisplayDate, useHistoryLayer } from '@/composables'
 import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatLocaleDate } from '@/lib/formatDisplayDate'
@@ -275,12 +274,9 @@ const showFileNameRow = computed(() => {
   const title = usableBookTitle(pickMetaText('title')) || usableBookTitle(props.resource.title)
   return !!(title && fileName.value && title !== fileName.value)
 })
-const lastReadText = computed(() => {
+const lastRead = useDisplayDate(() => {
   const value = props.resource.lastReadDate ?? fullResource.value?.lastReadDate
-  if (!value) {
-    return '—'
-  }
-  return formatDate(new Date(value), false)
+  return value ? value : undefined
 })
 const issueDateText = computed(() => {
   const raw = pickMetaText('issueDate')
@@ -404,7 +400,7 @@ const defaultCoverSrc = computed(() => {
 })
 const emptyHint = computed(() => t('bookshelf.detailEmpty', 'None'))
 const editIconClass =
-  'size-8 invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible'
+  'size-6 invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible'
 </script>
 
 <template>
@@ -542,7 +538,10 @@ const editIconClass =
           </div>
           <div class="flex flex-wrap gap-x-2 gap-y-1">
             <span class="font-semibold">{{ t('bookshelf.recentReading', 'Last read') }}</span>
-            <span class="text-muted-foreground">{{ lastReadText }}</span>
+            <span
+              class="text-muted-foreground"
+              :title="lastRead.title || undefined"
+            >{{ lastRead.label || '—' }}</span>
           </div>
           <div
             v-if="issueDateText"

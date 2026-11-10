@@ -344,12 +344,6 @@ const onItemHook = (resource: BookshelfItem) => {
   hookResource.value = resource
 }
 
-const onContinueReadingHook = () => {
-  if (continueReading.value) {
-    hookResource.value = continueReading.value.latest
-  }
-}
-
 const continueFromHook = () => {
   const resource = hookResource.value
   closeHookViewer()
@@ -646,7 +640,6 @@ watch(menuResource, (resource) => {
               :pick="continueReading"
               @open="onContinueReading"
               @detail="onContinueReadingDetail"
-              @hook="onContinueReadingHook"
               @close="onCloseContinueReading"
             />
           </div>

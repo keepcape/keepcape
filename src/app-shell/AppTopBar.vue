@@ -184,7 +184,7 @@ onMounted(() => {
         :aria-expanded="false"
         @click="openSearch"
       >
-        <Search class="size-4" />
+        <Search class="size-3.5" />
       </Button>
       <Button
         v-if="showShelfActions"
@@ -199,7 +199,7 @@ onMounted(() => {
         :aria-expanded="bookshelf.isImportPanelOpen"
         @click="bookshelf.openImportPanel()"
       >
-        <Plus class="size-4.5" />
+        <Plus class="size-4" />
       </Button>
       <BookshelfMoreMenu
         v-if="showShelfActions && (isNarrowViewport || showShelfTools)"
@@ -223,7 +223,7 @@ onMounted(() => {
         :aria-expanded="homeShell.isRailVisible"
         @click="homeShell.toggleRail()"
       >
-        <Settings class="size-4" />
+        <Settings class="size-3.5" />
       </Button>
       <Button
         v-if="showShelfActions && !isNarrowViewport"
@@ -236,8 +236,8 @@ onMounted(() => {
         :title="isFullscreen ? t('reader.exitFullscreen', 'Exit fullscreen') : t('reader.fullscreen', 'Fullscreen')"
         @click="toggleFullscreen"
       >
-        <Minimize v-if="isFullscreen" class="size-4" />
-        <Maximize v-else class="size-4" />
+        <Minimize v-if="isFullscreen" class="size-3.5" />
+        <Maximize v-else class="size-3.5" />
       </Button>
       <AppWindowControls />
     </div>
