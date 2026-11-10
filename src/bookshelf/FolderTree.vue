@@ -1057,7 +1057,7 @@ defineExpose({
         </PopoverRoot>
         <div
           v-else
-          class="relative flex min-h-8 w-full items-center gap-0.5"
+          class="relative z-10 flex min-h-8 w-full items-center gap-0.5 rounded-md"
           :class="faceClass(row.node)"
         >
           <button
@@ -1111,7 +1111,7 @@ defineExpose({
       class="shrink-0 border-t px-3 py-2"
     >
       <button
-        class="flex w-full items-center justify-center gap-2 rounded px-2 py-2 text-sm hover:bg-accent"
+        class="flex w-full items-center justify-center gap-2 rounded-md bg-background px-2 py-2 text-sm hover:bg-accent/70"
         type="button"
         data-id="bookshelf-new-folder"
         @click="openCreate(createParentId)"
