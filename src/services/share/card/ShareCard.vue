@@ -20,7 +20,6 @@ const palette = computed(() => {
       background: '#161311',
       ink: '#f6f1e8',
       muted: '#a8a29e',
-      accent: '#5eead4',
       rule: 'rgba(246, 241, 232, 0.16)',
       resultSurface: '#221e1b',
     }
@@ -29,7 +28,6 @@ const palette = computed(() => {
     background: '#f3eee4',
     ink: '#1c1917',
     muted: '#78716c',
-    accent: '#0f766e',
     rule: 'rgba(28, 25, 23, 0.12)',
     resultSurface: '#fbf8f2',
   }
@@ -60,8 +58,6 @@ const cardStyle = computed(() => ({
         </section>
       </template>
       <section v-else class="share-quote">
-        <span class="share-mark text-[length:calc(var(--spacing)*35)]" :style="{ color: palette.accent }"
-          aria-hidden="true">“</span>
         <p class="share-quote-text text-[length:calc(var(--spacing)*16)]">
           {{ sourceText }}
         </p>
@@ -146,15 +142,6 @@ const cardStyle = computed(() => ({
 
 .share-quote {
   margin: 0;
-}
-
-.share-mark {
-  display: block;
-  margin: 0 0 0px -5rem;
-  font-weight: 650;
-  line-height: 0.5;
-  text-align: left;
-  font-family: sans-serif !important;
 }
 
 .share-quote-text {

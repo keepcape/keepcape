@@ -3,7 +3,6 @@ import type { ShareCardPrefs, ShareFontChoice } from './types'
 
 const TABLE = 'share-card'
 const KEY = 'editor'
-const INTRO_KEY = 'intro-seen'
 export const SHARE_FONT_LIMIT = 8
 
 export const fallbackShareFont = (): ShareFontChoice => ({
@@ -62,28 +61,6 @@ export const loadShareCardPrefs = async (): Promise<ShareCardPrefs> => {
     return normalize(stored)
   } catch {
     return defaultPrefs()
-  }
-}
-
-export const loadShareIntroSeen = async (): Promise<boolean> => {
-  if (!hasHostContext()) {
-    return false
-  }
-  try {
-    return (await getHostContext().storage.kv.get<boolean>(TABLE, INTRO_KEY)) === true
-  } catch {
-    return false
-  }
-}
-
-export const markShareIntroSeen = async (): Promise<void> => {
-  if (!hasHostContext()) {
-    return
-  }
-  try {
-    await getHostContext().storage.kv.set(TABLE, INTRO_KEY, true)
-  } catch {
-    // The tip can show again if this write does not stick.
   }
 }
 

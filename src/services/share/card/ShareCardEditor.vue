@@ -5,7 +5,6 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
 import { Button } from '@/components/ui/button'
-import { AppModal } from '@/components/ui/overlay'
 import AppOverlay from '@/components/ui/overlay/AppOverlay.vue'
 import FontFamilyPicker from '@/components/reader-chrome/settings/FontFamilyPicker.vue'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
@@ -22,8 +21,6 @@ import type { ShareCommentRequest } from './generateShareComment'
 import {
   fallbackShareFont,
   loadShareCardPrefs,
-  loadShareIntroSeen,
-  markShareIntroSeen,
   rememberShareFont,
   saveShareCardPrefs,
 } from './shareCardPrefs'
@@ -58,10 +55,6 @@ const overlayOpen = computed(() => props.open && !settingsCovering.value)
 type Panel = 'none' | 'fonts' | 'fontPicker' | 'comment' | 'more'
 
 const panel = ref<Panel>('none')
-const showToolbar = ref(false)
-const showIntro = ref(false)
-let introChecked = false
-let introAlive = true
 const theme = ref<ShareCardTheme>('light')
 const showQr = ref(true)
 const comment = ref('')
@@ -236,23 +229,16 @@ const loadFonts = async () => {
 }
 
 const onCardClick = () => {
-  if (panel.value !== 'none' || showToolbar.value) {
-    commentExpanded.value = false
-    aiMenuOpen.value = false
-    panel.value = 'none'
-    showToolbar.value = false
+  if (panel.value === 'none') {
     return
   }
-  showToolbar.value = true
+  commentExpanded.value = false
+  aiMenuOpen.value = false
+  panel.value = 'none'
 }
 
 const closeEditor = () => {
   emit('close')
-}
-
-const acknowledgeIntro = () => {
-  showIntro.value = false
-  void markShareIntroSeen()
 }
 
 const openFonts = () => {
@@ -281,7 +267,6 @@ const confirmComment = () => {
   comment.value = commentDraft.value.trim()
   commentExpanded.value = false
   panel.value = 'none'
-  showToolbar.value = false
 }
 
 const toggleCommentExpand = () => {
@@ -429,7 +414,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  introAlive = false
   commentAbort?.abort()
   measureObserver?.disconnect()
 })
@@ -465,23 +449,6 @@ watch(
   () => {
     void refreshShareImage()
   },
-)
-
-watch(
-  overlayOpen,
-  (visible) => {
-    if (!visible || introChecked) {
-      return
-    }
-    introChecked = true
-    void loadShareIntroSeen().then((seen) => {
-      if (!introAlive || seen) {
-        return
-      }
-      showIntro.value = true
-    })
-  },
-  { immediate: true },
 )
 
 watch(overlayOpen, async (visible) => {
@@ -552,7 +519,7 @@ watch(overlayOpen, async (visible) => {
           >
             <div
               ref="previewHostEl"
-              class="absolute top-0 left-0 cursor-pointer"
+              class="absolute top-0 left-0"
               :style="previewStyle"
               @click="onCardClick"
             >
@@ -565,12 +532,10 @@ watch(overlayOpen, async (visible) => {
       <div class="shrink-0">
         <div
           v-if="panel === 'none'"
-          class="relative mx-auto w-full max-w-[768px] px-3 pt-2 pb-4"
+          class="mx-auto w-full max-w-[768px] px-3 pt-2 pb-4"
         >
-          <div
-            class="flex h-14 items-center justify-center"
-            :inert="showToolbar"
-          >
+          <!--
+          <div class="flex h-14 items-center justify-center">
             <Button
               type="button"
               class="h-11 rounded-full px-6! min-w-[10rem]"
@@ -588,12 +553,8 @@ watch(overlayOpen, async (visible) => {
               {{ t('reader.share', 'Share') }}
             </Button>
           </div>
-          <div
-            class="absolute inset-x-3 bottom-0 pb-4 transition-transform duration-200 ease-out motion-reduce:transition-none"
-            :class="showToolbar ? 'translate-y-0' : 'pointer-events-none translate-y-full'"
-            :inert="!showToolbar"
-          >
-            <div class="flex items-center justify-around rounded-full bg-popover px-2 py-1.5 text-popover-foreground shadow-md">
+          -->
+          <div class="flex items-center justify-around rounded-full bg-popover px-2 py-1.5 text-popover-foreground shadow-md">
               <button
                 v-for="action in [
                   { id: 'share', label: t('reader.share', 'Share'), icon: 'share' },
@@ -630,7 +591,6 @@ watch(overlayOpen, async (visible) => {
                   class="size-5"
                 />
               </button>
-            </div>
           </div>
         </div>
 
@@ -843,6 +803,7 @@ watch(overlayOpen, async (visible) => {
               </div>
             </div>
             <SettingSwitch
+             class="px-4"
               v-model="showQr"
               :label="t('reader.shareShowQr', 'Show QR code')"
             />
@@ -859,22 +820,4 @@ watch(overlayOpen, async (visible) => {
       </div>
     </div>
   </AppOverlay>
-  <AppModal
-    :open="showIntro && overlayOpen"
-    overlay-class="z-[100]"
-    overlay-id="share-card-intro"
-    panel-class="w-[min(320px,100%)]"
-    :close-on-backdrop="false"
-  >
-    <p class="text-sm leading-6">
-      {{ t('reader.shareIntro', 'Tap the card to change the font, write a note, or adjust the theme and QR code.') }}
-    </p>
-    <Button
-      type="button"
-      class="mt-4 h-11 w-full"
-      @click="acknowledgeIntro"
-    >
-      {{ t('reader.shareIntroGotIt', 'Got it') }}
-    </Button>
-  </AppModal>
 </template>
