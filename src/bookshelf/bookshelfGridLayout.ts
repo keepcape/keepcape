@@ -1,6 +1,8 @@
 export const COVER_ASPECT = 4 / 3
 export const MAX_ITEM_WIDTH = 160
 export const TARGET_ITEM_WIDTH = 140
+/** Smallest cover width that is still worth an extra column instead of side padding. */
+export const MIN_FILL_CELL_WIDTH = 110
 export const ROOT_FONT_SIZE_FALLBACK = 16
 /** Grid title + author + padding (`pt-1.5` + `leading-4` + `min-h-8` + `pb-1`). */
 export const CARD_CHROME_HEIGHT_REM = 3.625
@@ -244,7 +246,19 @@ export const computeBookshelfGridLayout = (
     1,
     Math.floor((available + base.colGap) / (TARGET_ITEM_WIDTH + base.colGap)),
   )
-  const columnCount = Math.max(minColumnCount(width), fitted)
+  const cellWidthAt = (columns: number) => {
+    if (columns <= 1) {
+      return available
+    }
+    return (available - base.colGap * (columns - 1)) / columns
+  }
+  let columnCount = Math.max(minColumnCount(width), fitted)
+  while (
+    cellWidthAt(columnCount) > MAX_ITEM_WIDTH &&
+    cellWidthAt(columnCount + 1) >= MIN_FILL_CELL_WIDTH
+  ) {
+    columnCount += 1
+  }
   const gapCount = Math.max(0, columnCount - 1)
   const minGaps = base.colGap * gapCount
   const stretched = columnCount === 1 ? available : (available - minGaps) / columnCount

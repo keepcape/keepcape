@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { formatDate } from '@foxycape/core/kernal/common/date'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { ArrowLeft, Check, FileText, Folder, LoaderCircle, Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useMobileHistoryStack, type HistoryTarget } from '@/composables/useMobileHistoryStack'
+import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
+import { formatLocaleDate } from '@/lib/formatDisplayDate'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/account/oauthPopup'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { cloudSearchCanRequest, ONEDRIVE_SEARCH_MAX_PAGES } from '../import/cloudSearchLimit'
+import { formatFileIconPath } from '../bookExtensions'
 import { useBookshelfStore } from '../useBookshelfStore'
 import CloudFileSearch from '../import/CloudFileSearch.vue'
 import { connectOneDrive, listOneDriveDirectory, searchOneDrive, type OneDrivePickedFile } from './oneDrive'
@@ -40,7 +42,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { t } = useLocale()
+const { t, language } = useLocale()
 const { pushHistoryState, historyBack } = useMobileHistoryStack()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
@@ -127,15 +129,11 @@ const isAbortError = (error: unknown) => error instanceof Error && error.name ==
 const sizeLabel = (entry: OneDriveDirectoryEntry) =>
   entry.isFolder || entry.size <= 0 ? '' : formatFileSize(entry.size)
 
-const modifiedLabel = (value: string) => {
-  if (!value) {
-    return ''
-  }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-  return formatDate(date, false)
+const modifiedLabel = (value: string) => formatLocaleDate(value, language.value)
+
+const fileIconSrc = (name: string) => {
+  const path = formatFileIconPath(name)
+  return path ? joinHostAssetUrl(path) : ''
 }
 
 const metaLabel = (entry: OneDriveDirectoryEntry) =>
@@ -769,6 +767,12 @@ onBeforeUnmount(() => {
             <Folder
               v-if="entry.isFolder"
               class="size-5 text-muted-foreground"
+            />
+            <img
+              v-else-if="fileIconSrc(entry.name)"
+              :src="fileIconSrc(entry.name)"
+              alt=""
+              class="size-5 object-contain"
             />
             <FileText
               v-else

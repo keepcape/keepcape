@@ -8,6 +8,7 @@ import BookshelfToolbar from '@/bookshelf/BookshelfToolbar.vue'
 import { UNCATEGORIZED_FOLDER_ID } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useAppWindowControls } from '@/composables'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
@@ -59,6 +60,10 @@ const searchPlaceholder = computed(() =>
 const hasKeyword = computed(() => bookshelf.keyword.trim() !== '')
 const matchedCount = computed(() => bookshelf.filteredResources.length)
 const { onCaptionDoubleClick, isFullscreen, toggleFullscreen } = useAppWindowControls()
+// Phones, tablets, and native shells are already edge-to-edge. Only a desktop can toggle fullscreen.
+const canShowShelfFullscreen = computed(
+  () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
+)
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -272,7 +277,7 @@ onMounted(() => {
         <Settings class="size-3.5" />
       </Button>
       <Button
-        v-if="showShelfActions && !isNarrowViewport"
+        v-if="showShelfActions && !isNarrowViewport && canShowShelfFullscreen"
         type="button"
         size="icon-sm"
         variant="ghost"

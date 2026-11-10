@@ -46,7 +46,7 @@ const onOpenSample = async () => {
           {{ t('app.slogan', 'Make the hard parts clear.') }}
         </p>
       </div>
-      <div class="flex w-full flex-col gap-3">
+      <div class="flex w-full flex-col gap-6">
         <button
           class="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-4 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
           type="button"

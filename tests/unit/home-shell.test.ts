@@ -9,6 +9,7 @@ import AppTopBar from '@/app-shell/AppTopBar.vue'
 import HomePage from '@/pages/HomePage.vue'
 import { resetMobileHistoryStack } from '@/composables'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
+import { setHostContext, type HostContext } from '@/hostContext'
 import { setCurrentUser, type User } from '@/user'
 import * as requestAppReview from '@/app-review/requestAppReview'
 
@@ -800,6 +801,59 @@ describe('HomePage shell', () => {
     await flushPromises()
     expect(document.querySelector('[data-id="bookshelf-more-menu"] [data-id="toggle-user-rail"]')).toBeNull()
     wrapper.unmount()
+  })
+
+  it('hides fullscreen when the device is not desktop', async () => {
+    const previousWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+    setHostContext({
+      storage: {},
+      device: { getDeviceType: () => 'mobileAndroid', getOS: () => 'android' },
+    } as unknown as HostContext)
+    try {
+      const pinia = createPinia()
+      const bookshelf = useBookshelfStore(pinia)
+      bookshelf.resources = [
+        { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+      ]
+      const wrapper = mount(AppTopBar, {
+        props: { shellWidth: 900 },
+        global: { plugins: [pinia] },
+      })
+      await nextTick()
+      expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(false)
+      expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(true)
+      wrapper.unmount()
+    } finally {
+      setHostContext(undefined as unknown as HostContext)
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+    }
+  })
+
+  it('shows fullscreen on a wide desktop shelf', async () => {
+    const previousWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+    setHostContext({
+      storage: {},
+      device: { getDeviceType: () => 'desktop', getOS: () => 'windows' },
+    } as unknown as HostContext)
+    try {
+      const pinia = createPinia()
+      const bookshelf = useBookshelfStore(pinia)
+      bookshelf.resources = [
+        { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+      ]
+      const wrapper = mount(AppTopBar, {
+        props: { shellWidth: 900 },
+        global: { plugins: [pinia] },
+      })
+      await nextTick()
+      expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(true)
+      wrapper.unmount()
+    } finally {
+      setHostContext(undefined as unknown as HostContext)
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+    }
   })
 
   it('keeps the search results while multi-select is open', async () => {

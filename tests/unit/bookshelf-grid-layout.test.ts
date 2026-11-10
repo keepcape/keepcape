@@ -8,6 +8,7 @@ import {
   computeBookshelfListItemSize,
   computeBookshelfListRowGap,
   COVER_ASPECT,
+  MAX_ITEM_WIDTH,
   groupIntoRows,
   ITEM_SIZE_SLACK_REM,
   LIST_ITEM_SIZE_SLACK_REM,
@@ -48,8 +49,8 @@ describe('computeBookshelfGridLayout', () => {
   it('enforces minimum columns by width', () => {
     expect(computeBookshelfGridLayout(199).columnCount).toBe(1)
     expect(computeBookshelfGridLayout(200).columnCount).toBeGreaterThanOrEqual(2)
-    expect(computeBookshelfGridLayout(374).columnCount).toBeGreaterThanOrEqual(2)
-    expect(computeBookshelfGridLayout(374).columnCount).toBeLessThan(3)
+    expect(computeBookshelfGridLayout(371).columnCount).toBe(2)
+    expect(computeBookshelfGridLayout(374).columnCount).toBe(3)
     expect(computeBookshelfGridLayout(375).columnCount).toBeGreaterThanOrEqual(3)
     expect(computeBookshelfGridLayout(768).columnCount).toBeGreaterThanOrEqual(3)
   })
@@ -60,6 +61,39 @@ describe('computeBookshelfGridLayout', () => {
     expect(wide.colGap).toBeGreaterThan(compact.colGap)
     expect(wide.rowGap).toBeGreaterThan(compact.rowGap)
     expect(wide.columnCount).toBeGreaterThan(compact.columnCount)
+  })
+
+  it('adds a column at 768px so side padding stays at the designed inset', () => {
+    const layout = computeBookshelfGridLayout(768)
+    expect(layout.columnCount).toBe(5)
+    expect(layout.cellWidth).toBeCloseTo(139.2)
+    expect(layout.padX).toBeCloseTo(16)
+    expect(layout.colGap).toBeCloseTo(10)
+  })
+
+  it('adds a column at 600px instead of leaving wide side gaps', () => {
+    const layout = computeBookshelfGridLayout(600)
+    const base = resolveBookshelfGaps(600)
+    expect(layout.columnCount).toBe(4)
+    expect(layout.padX).toBeCloseTo(base.padX)
+    expect(layout.cellWidth).toBeLessThanOrEqual(MAX_ITEM_WIDTH)
+  })
+
+  it('keeps the 1920px column count when covers already fit under the max width', () => {
+    const layout = computeBookshelfGridLayout(1920)
+    expect(layout.columnCount).toBe(10)
+    expect(layout.colGap).toBeCloseTo(36)
+    expect(layout.padX).toBeCloseTo(28)
+    expect(layout.cellWidth).toBeCloseTo(154)
+  })
+
+  it('keeps side padding on the designed curve from the three-column minimum upward', () => {
+    for (let width = 375; width <= 2600; width += 1) {
+      const layout = computeBookshelfGridLayout(width)
+      const base = resolveBookshelfGaps(width)
+      expect(layout.cellWidth).toBeLessThanOrEqual(MAX_ITEM_WIDTH)
+      expect(layout.padX).toBeCloseTo(base.padX)
+    }
   })
 
   it('keeps column count when rem grows and sizes the row for the current root font', () => {
