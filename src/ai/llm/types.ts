@@ -66,6 +66,8 @@ export type LlmCompleteRequest = {
   purpose?: LlmPurpose
   /** How to surface official quota exhaustion (420). Defaults to `dialog`. */
   quotaNotice?: 'dialog' | 'toast' | 'none'
+  /** How to surface a missing login (34). Defaults to `dialog`. */
+  loginNotice?: 'dialog' | 'none'
   signal?: AbortSignal
 }
 

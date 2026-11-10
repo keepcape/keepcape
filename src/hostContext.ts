@@ -59,6 +59,8 @@ export interface HostContext extends HostServices {
   appWindow?: IAppWindow
   /** Hide or restore the OS text-selection menu (native hosts). */
   setSystemMenuDisabled?: (disabled: boolean) => Promise<void>
+  /** Hide or restore the OS status bar while reading (native hosts). */
+  setSystemStatusBarHidden?: (hidden: boolean) => Promise<void>
   /** Copy an image onto the system clipboard (native hosts). */
   copyImageToClipboard?: (data: Blob) => Promise<void>
   /** Host-specific TTS factory (native player + notification metadata). */

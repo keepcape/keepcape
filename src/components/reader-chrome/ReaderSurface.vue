@@ -52,6 +52,7 @@ import SidebarToggleIcon from './SidebarToggleIcon.vue'
 import TitleBar from './TitleBar.vue'
 import { bindReaderClick } from './composables/useReaderClick'
 import { createReaderChromeState } from './composables/useReaderChromeState'
+import { useReadingStatusBar } from './composables/useReadingStatusBar'
 import { useFlipPageButtons } from './composables/useFlipPageButtons'
 import { usePanelResize } from './composables/usePanelResize'
 import type { AiDraft } from '@/ai/chat/types'
@@ -145,6 +146,23 @@ const isSidebarOpen = computed(() =>
   props.columnId ? workspace.isSidebarOpen(props.columnId) : false,
 )
 const isLeadingColumn = computed(() => workspace.isLeadingColumn(props.columnId))
+const isActiveSurface = computed(() => {
+  if (!props.columnId || !props.tabId) {
+    return true
+  }
+  if (workspace.activeColumnId !== props.columnId) {
+    return false
+  }
+  return workspace.getColumn(props.columnId)?.activeTabId === props.tabId
+})
+const statusBarHidden = computed(
+  () =>
+    workspace.view === 'workspace' &&
+    isActiveSurface.value &&
+    !isEmpty.value &&
+    !(chrome.isCompact.value && chrome.showFloatMenus.value),
+)
+useReadingStatusBar(statusBarHidden)
 
 const closeFloatMenus = () => {
   chrome.setFloatMenus(false)

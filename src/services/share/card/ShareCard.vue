@@ -94,7 +94,7 @@ const cardStyle = computed(() => ({
   width: 1080px;
   min-height: 1440px;
   flex-direction: column;
-  padding: 88px 80px 40px;
+  padding: 88px 80px 72px;
 }
 
 .share-card-body {
@@ -210,7 +210,6 @@ const cardStyle = computed(() => ({
   align-items: center;
   justify-content: center;
   margin-inline-end: -28px;
-  margin-bottom: -8px;
   border-radius: 12px;
   background: #f4efe6;
   padding: 6px;

@@ -173,6 +173,10 @@ export abstract class AppHost {
         return;
     }
 
+    protected async setSystemStatusBarHidden(_hidden: boolean) {
+        return;
+    }
+
     protected createCopyImageToClipboard(): HostContext["copyImageToClipboard"] {
         return undefined;
     }
@@ -402,6 +406,7 @@ export abstract class AppHost {
             fontLoader,
             appWindow: this.createAppWindow(),
             setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),
+            setSystemStatusBarHidden: (hidden) => this.setSystemStatusBarHidden(hidden),
             copyImageToClipboard: this.createCopyImageToClipboard(),
             createTts: this.createTtsFactory(),
             requestReview: this.createRequestReview(),

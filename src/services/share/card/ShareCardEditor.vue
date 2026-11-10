@@ -69,6 +69,7 @@ const isExporting = ref(false)
 const readyBlob = ref<Blob | null>(null)
 let captureToken = 0
 const isGenerating = ref(false)
+const commentError = ref('')
 const frameWidth = ref(320)
 const cardHeight = ref(1440)
 const frameEl = ref<HTMLElement | null>(null)
@@ -294,6 +295,20 @@ const closePanel = () => {
   panel.value = 'none'
 }
 
+const commentErrorMessage = (error: unknown) => {
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? (error as { code?: unknown }).code
+      : undefined
+  if (code === 'no-ai-token') {
+    return t('share_insufficient_ai_tokens', 'Official quota is used up')
+  }
+  if (code === 34 || code === '34') {
+    return t('share_require_login', 'Please log in to use this feature')
+  }
+  return t('reader.shareCommentFailed', 'Could not write a comment')
+}
+
 const onGenerateComment = async () => {
   if (!props.generateComment || isGenerating.value) {
     return
@@ -301,6 +316,7 @@ const onGenerateComment = async () => {
   commentAbort?.abort()
   const abort = new AbortController()
   commentAbort = abort
+  commentError.value = ''
   isGenerating.value = true
   try {
     commentDraft.value = await props.generateComment({
@@ -310,14 +326,12 @@ const onGenerateComment = async () => {
       resultText: props.resultText,
       signal: abort.signal,
     })
+    commentError.value = ''
   } catch (error) {
     if (abort.signal.aborted) {
       return
     }
-    if (isNoAiToken(error)) {
-      return
-    }
-    emit('notify', { level: 'error', message: t('reader.shareCommentFailed', 'Could not write a comment') })
+    commentError.value = commentErrorMessage(error)
   } finally {
     if (commentAbort === abort) {
       isGenerating.value = false
@@ -325,8 +339,11 @@ const onGenerateComment = async () => {
   }
 }
 
-const isNoAiToken = (error: unknown) =>
-  !!error && typeof error === 'object' && (error as { code?: string }).code === 'no-ai-token'
+watch(panel, (next, previous) => {
+  if (previous === 'comment' && next !== 'comment') {
+    commentError.value = ''
+  }
+})
 
 const refreshShareImage = async () => {
   const token = ++captureToken
@@ -701,69 +718,78 @@ watch(overlayOpen, async (visible) => {
               :placeholder="t('reader.shareCommentPlaceholder', 'Write how this passage feels')"
               :disabled="isGenerating"
             />
-            <div v-if="generateComment" class="mt-3 flex items-center gap-2">
-              <div class="flex overflow-hidden rounded-md bg-secondary text-secondary-foreground">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  class="rounded-none shadow-none"
-                  :disabled="isGenerating"
-                  @click="onGenerateComment"
-                >
-                  <LoaderCircle
-                    v-if="isGenerating"
-                    class="size-4 animate-spin"
-                  />
-                  {{ t('reader.shareGenerateComment', 'Write with AI') }}
-                </Button>
-                <PopoverRoot v-model:open="aiMenuOpen">
-                  <PopoverTrigger as-child>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="icon"
-                      class="rounded-none border-s border-border shadow-none"
-                      :aria-label="t('reader.shareAiOptions', 'AI options')"
-                      :aria-expanded="aiMenuOpen"
-                      :disabled="isGenerating"
-                    >
-                      <ChevronDown class="size-4" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverPortal>
-                    <PopoverContent
-                      align="start"
-                      :side-offset="6"
-                      class="z-[90] flex w-max min-w-40 flex-col gap-1 rounded-md border bg-popover px-2 py-2 text-popover-foreground shadow-md"
-                      @pointerdown.stop
-                    >
-                      <button
+            <div v-if="generateComment" class="mt-3 flex flex-col gap-2">
+              <div class="flex items-center gap-2">
+                <div class="flex overflow-hidden rounded-md bg-secondary text-secondary-foreground">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    class="rounded-none shadow-none"
+                    :disabled="isGenerating"
+                    @click="onGenerateComment"
+                  >
+                    <LoaderCircle
+                      v-if="isGenerating"
+                      class="size-4 animate-spin"
+                    />
+                    {{ t('reader.shareGenerateComment', 'Write with AI') }}
+                  </Button>
+                  <PopoverRoot v-model:open="aiMenuOpen">
+                    <PopoverTrigger as-child>
+                      <Button
                         type="button"
-                        class="rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
-                        @click="openAiChoice('model')"
+                        variant="secondary"
+                        size="icon"
+                        class="rounded-none border-s border-border shadow-none"
+                        :aria-label="t('reader.shareAiOptions', 'AI options')"
+                        :aria-expanded="aiMenuOpen"
+                        :disabled="isGenerating"
                       >
-                        {{ t('reader.modelConfig', 'Model configuration') }}
-                      </button>
-                      <button
-                        type="button"
-                        class="rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
-                        @click="openAiChoice('language')"
+                        <ChevronDown class="size-4" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverPortal>
+                      <PopoverContent
+                        align="start"
+                        :side-offset="6"
+                        class="z-[90] flex w-max min-w-40 flex-col gap-1 rounded-md border bg-popover px-2 py-2 text-popover-foreground shadow-md"
+                        @pointerdown.stop
                       >
-                        {{ t('reader.replyLanguage', 'Reply language') }}
-                      </button>
-                    </PopoverContent>
-                  </PopoverPortal>
-                </PopoverRoot>
+                        <button
+                          type="button"
+                          class="rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
+                          @click="openAiChoice('model')"
+                        >
+                          {{ t('reader.modelConfig', 'Model configuration') }}
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
+                          @click="openAiChoice('language')"
+                        >
+                          {{ t('reader.replyLanguage', 'Reply language') }}
+                        </button>
+                      </PopoverContent>
+                    </PopoverPortal>
+                  </PopoverRoot>
+                </div>
+                <div class="ms-auto flex items-center gap-2">
+                  <Button
+                    type="button"
+                    :disabled="isGenerating"
+                    @click="confirmComment"
+                  >
+                    {{ t('reader.shareCommentConfirm', 'Done') }}
+                  </Button>
+                </div>
               </div>
-              <div class="ms-auto flex items-center gap-2">
-                <Button
-                  type="button"
-                  :disabled="isGenerating"
-                  @click="confirmComment"
-                >
-                  {{ t('reader.shareCommentConfirm', 'Done') }}
-                </Button>
-              </div>
+              <p
+                v-if="commentError"
+                class="text-sm text-destructive"
+                role="alert"
+              >
+                {{ commentError }}
+              </p>
             </div>
           </div>
 

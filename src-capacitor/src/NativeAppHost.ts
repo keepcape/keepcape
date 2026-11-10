@@ -1,4 +1,5 @@
 import { App as CapacitorApp } from '@capacitor/app'
+import { SystemBarType, SystemBars } from '@capacitor/core'
 import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
 import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
@@ -89,6 +90,11 @@ export class NativeAppHost extends AppHost {
 
   protected override async setSystemMenuDisabled(disabled: boolean) {
     await KeepcapeCapacitor.setSystemMenuDisabled({ disabled }).catch(() => undefined)
+  }
+
+  protected override async setSystemStatusBarHidden(hidden: boolean) {
+    const options = { bar: SystemBarType.StatusBar }
+    await (hidden ? SystemBars.hide(options) : SystemBars.show(options)).catch(() => undefined)
   }
 
   protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {

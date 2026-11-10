@@ -59,7 +59,8 @@ export const generateShareComment = async (input: ShareCommentRequest): Promise<
     model: inuseModel.model,
     purpose: 'chat',
     responseLanguage: language.code,
-    quotaNotice: 'dialog',
+    quotaNotice: 'none',
+    loginNotice: 'none',
     signal: input.signal,
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },

@@ -5,7 +5,7 @@ import { parseNumber } from '@foxycape/core/kernal/common/number'
 import type { ILlmClient } from './ILlmClient'
 import { detectModelCapability } from './ILlmClient'
 import type { ContentPart, LlmToolCall } from './contentParts'
-import { extractErrorPayload, throwError } from './error'
+import { CustomError, extractErrorPayload, throwError } from './error'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse, ResponseCode } from '@/network/ApiConstants'
@@ -417,7 +417,7 @@ export class LlmClient implements ILlmClient {
     if (isOfficial) {
       const accessToken = (await this.deps.account.getUser())?.accessToken ?? ''
       if (isNullOrWhiteSpace(accessToken)) {
-        throwError(JSON.stringify(loginRequiredPayload('officialAi')))
+        this.throwLoginRequired(request, loginRequiredPayload('officialAi'))
       }
     }
     let completion: Awaited<ReturnType<typeof openai.chat.completions.create>>
@@ -479,7 +479,7 @@ export class LlmClient implements ILlmClient {
               description:
                 typeof payload === 'string' ? payload : loginRequiredPayload().description,
             }
-      throwError(JSON.stringify(loginError))
+      this.throwLoginRequired(request, loginError)
     }
     if (isOfficial && (isOutOfAvailableAITokenResponse(payload) || isOutOfAvailableAITokenResponse(error))) {
       await this.deps.aiQuota.markExhausted?.()
@@ -490,6 +490,13 @@ export class LlmClient implements ILlmClient {
       throwError(JSON.stringify(quotaExhaustedPayload()), 'no-ai-token')
     }
     throw error
+  }
+
+  private throwLoginRequired = (request: LlmCompleteRequest, payload: unknown): never => {
+    if (request.loginNotice === 'none') {
+      throw new CustomError(getLoginRequiredDescription(), String(LOGIN_REQUIRED_CODE))
+    }
+    throwError(JSON.stringify(payload))
   }
 
   private mergeTokenUsage = (
