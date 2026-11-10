@@ -462,6 +462,11 @@ watch(tabs, () => {
   display: none;
 }
 
+.marks-panel__tab-indicator {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
 .marks-panel__tab-indicator--animate {
   transition:
     transform var(--marks-tab-slide-ms, 300ms) ease,

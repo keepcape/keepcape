@@ -256,11 +256,24 @@ const onBackdropClick = () => {
 .bottom-sheet-panel {
   animation: bottom-sheet-up 0.28s cubic-bezier(0.4, 0, 0.2, 1);
   touch-action: pan-x pan-y;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .bottom-sheet-panel.is-entered,
 .bottom-sheet-panel.is-dragging {
   animation: none;
+}
+
+/* Keep the compositing layer after enter so the first drag does not promote it. */
+.bottom-sheet-panel.is-entered {
+  transform: translate3d(0, 0, 0);
+}
+
+.bottom-sheet-panel :deep(.vue-recycle-scroller__item-view) {
+  will-change: auto;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .bottom-sheet-panel.is-dragging {

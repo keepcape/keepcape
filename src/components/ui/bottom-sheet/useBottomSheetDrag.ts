@@ -241,7 +241,6 @@ export const useBottomSheetDrag = (options: {
         : isDragging.value
           ? 'none'
           : 'transform 0.2s ease-out',
-      willChange: isDragging.value || isClosing.value ? 'transform' : undefined,
     }
   })
 
