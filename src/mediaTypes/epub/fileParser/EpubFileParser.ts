@@ -85,7 +85,7 @@ export class EpubFileParser extends HtmlFileParser {
   }
 
   override async load(): Promise<void> {
-    const result = await this.parseUrl(this.url, { requireFullFile: false })
+    const result = await this.parseUrl(this.url, { requireMaterializedFile: false })
     this.base = ''
     if (!result.isMultiFiles && result.byteSource) {
       this.byteSource = result.byteSource

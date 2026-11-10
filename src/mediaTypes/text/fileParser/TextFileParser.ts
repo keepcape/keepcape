@@ -14,7 +14,7 @@ export class TextFileParser extends HtmlFileParser {
   private readonly splitors = ['\r', '\n']
 
   override async load(): Promise<void> {
-    const result = await this.parseUrl(this.url, { requireFullFile: true })
+    const result = await this.parseUrl(this.url, { requireMaterializedFile: true })
     const spineFiles = result.spineFiles ?? []
     //for text file, we need to build the spine files
     result.spineFiles.splice(0)

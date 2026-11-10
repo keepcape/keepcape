@@ -27,7 +27,7 @@ export class Fb2FileParser extends HtmlFileParser {
   }
 
   override async load(): Promise<void> {
-    const result = await this.parseUrl(this.url, { requireFullFile: true })
+    const result = await this.parseUrl(this.url, { requireMaterializedFile: true })
     if (!result.isMultiFiles && result.data) {
       this.book = await makeFB2(new Blob([result.data]))
       if (!result.metadata) {

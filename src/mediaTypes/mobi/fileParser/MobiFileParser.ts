@@ -30,7 +30,7 @@ export class MobiFileParser extends HtmlFileParser {
   }
 
   override async load(): Promise<void> {
-    const result = await this.parseUrl(this.url, { requireFullFile: true })
+    const result = await this.parseUrl(this.url, { requireMaterializedFile: true })
     const currentExtension = result.mainUrl
       ? getExtension(result.mainUrl, true)
       : (this.url?.extension ?? '.mobi')

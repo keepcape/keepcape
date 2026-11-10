@@ -84,7 +84,7 @@ const onConfirmRevoke = () => {
             <span class="truncate text-sm font-medium">{{ title }}</span>
             <span
               v-if="authorized"
-              class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground"
+              class="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
               :data-id="sourceId ? `bookshelf-import-authorized-${sourceId}` : undefined"
             >
               {{ t('bookshelf.importCloudAuthorized', 'Authorized') }}
@@ -109,7 +109,7 @@ const onConfirmRevoke = () => {
             :disabled="disabled || revoking"
             @click.stop
           >
-            <Unlink class="size-4" />
+            <Unlink class="size-3.5" />
           </Button>
         </PopoverTrigger>
         <PopoverPortal>

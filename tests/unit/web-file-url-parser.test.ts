@@ -26,8 +26,12 @@ const createLocale = (): ILocale => ({
   dispose: async () => undefined,
 })
 
-const createParser = (httpGet: IHttpClient['get'], resolveUrl?: (url: string) => Promise<string>) => {
-  const httpClient = { get: httpGet } as IHttpClient
+const createParser = (
+  httpGet: IHttpClient['get'],
+  resolveUrl?: (url: string) => Promise<string>,
+  httpGetRange?: IHttpClient['getRange'],
+) => {
+  const httpClient = { get: httpGet, getRange: httpGetRange } as IHttpClient
   const internalUrlBuilder = {
     getAbsoluteUrl: async (url: string) => (resolveUrl ? resolveUrl(url) : url),
   } as IInternalUrlBuilder
@@ -52,7 +56,7 @@ describe('WebFileUrlParser', () => {
     const parser = createParser(httpGet)
     const result = await parser.parse(
       'content://com.android.fileexplorer.documents/document/primary:Download/book.azw3',
-      { requireFullFile: true, extension: '.azw3' },
+      { requireMaterializedFile: true, extension: '.azw3' },
     )
 
     expect(readFile).toHaveBeenCalledWith(
@@ -71,7 +75,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('file:///data/user/0/com.keepcape.reader/cache/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -92,7 +96,7 @@ describe('WebFileUrlParser', () => {
     const parser = createParser(httpGet)
     await expect(
       parser.parse('content://com.android.providers.downloads.documents/document/msf:12', {
-        requireFullFile: true,
+        requireMaterializedFile: true,
         extension: '.epub',
       }),
     ).rejects.toThrow('Unable to access the file')
@@ -108,7 +112,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('H:\\BaiduNetdiskWorkspace\\test\\epub\\book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -151,7 +155,7 @@ describe('WebFileUrlParser', () => {
     const result = await parser.parse(
       'content://com.android.providers.downloads.documents/document/msf:12',
       {
-        requireFullFile: true,
+        requireMaterializedFile: true,
         extension: '.epub',
         id: 'simple-1',
       },
@@ -198,7 +202,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -245,7 +249,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -290,7 +294,7 @@ describe('WebFileUrlParser', () => {
       async (url) => new URL(url, 'http://localhost:5173/').toString(),
     )
     const result = await parser.parse('77931.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'f5007bd32bd93946190f159c77f2f615',
     })
@@ -312,7 +316,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://example.com/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -344,7 +348,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-opds',
     })
@@ -384,7 +388,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-opds',
     })
@@ -429,7 +433,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -477,7 +481,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -510,7 +514,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://example.com/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
     })
 
@@ -556,7 +560,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -609,7 +613,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }
@@ -663,7 +667,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }
@@ -685,7 +689,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-1',
     }
@@ -723,7 +727,7 @@ describe('WebFileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-1',
     }
@@ -766,7 +770,7 @@ describe('WebFileUrlParser', () => {
     try {
       const parser = createParser(httpGet)
       const openOptions = {
-        requireFullFile: false,
+        requireMaterializedFile: false,
         extension: '.epub',
         id: 'simple-1',
       }
@@ -790,6 +794,277 @@ describe('WebFileUrlParser', () => {
     } finally {
       fetchMock.mockRestore()
     }
+  })
+
+  it('reads a bookshelf http file by range during cover extract', async () => {
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn()
+    const getRange = vi.fn(async (_url: string, range: { start: number; end: number }) => ({
+      data: payload.slice(range.start, range.end),
+      status: 206,
+      partial: true,
+      totalSize: payload.byteLength,
+    }))
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            size: payload.byteLength,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet, undefined, getRange)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireMaterializedFile: false,
+      preferRemoteRange: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(getRange).toHaveBeenCalled()
+    expect(Array.from((await result.byteSource?.read(1, 3)) ?? [])).toEqual([2, 3])
+  })
+
+  it('keeps an incomplete cache and still range-reads during cover extract', async () => {
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn()
+    const deleteFile = vi.fn()
+    const getRange = vi.fn(async (_url: string, range: { start: number; end: number }) => ({
+      data: payload.slice(range.start, range.end),
+      status: 206,
+      partial: true,
+      totalSize: payload.byteLength,
+    }))
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            size: 100,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        deleteFile,
+        exists: async () => true,
+        readFile: vi.fn(),
+        getFileLength: async () => 4,
+      },
+    } as never)
+
+    const parser = createParser(httpGet, undefined, getRange)
+    await parser.parse('https://cdn.example/book.epub', {
+      requireMaterializedFile: false,
+      preferRemoteRange: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(deleteFile).not.toHaveBeenCalled()
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(getRange).toHaveBeenCalled()
+  })
+
+  it('stores the whole file when cover extract cannot use ranges', async () => {
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-1.epub',
+      data: new Blob([payload]),
+    }))
+    const getRange = vi.fn(async () => ({
+      data: payload,
+      status: 200,
+      partial: false,
+    }))
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            size: payload.byteLength,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile: vi.fn(async () => new Blob([payload])),
+        getFileLength: async () => payload.byteLength,
+      },
+    } as never)
+
+    const parser = createParser(httpGet, undefined, getRange)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireMaterializedFile: false,
+      preferRemoteRange: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(getRange).toHaveBeenCalled()
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/book.epub',
+      'cache/simple-1.epub',
+      expect.objectContaining({ id: 'simple-1' }),
+    )
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(Array.from((await result.byteSource?.read(0, 2)) ?? [])).toEqual([1, 2])
+  })
+
+  it('still caches a materialized cover extract', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-1.mobi',
+      data: new Blob(['cached-bytes']),
+    }))
+    const getRange = vi.fn()
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet, undefined, getRange)
+    const result = await parser.parse('https://cdn.example/book.mobi', {
+      requireMaterializedFile: true,
+      preferRemoteRange: true,
+      extension: '.mobi',
+      id: 'simple-1',
+    })
+
+    expect(getRange).not.toHaveBeenCalled()
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://cdn.example/book.mobi',
+      'cache/simple-1.mobi',
+      expect.objectContaining({ id: 'simple-1' }),
+    )
+    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+  })
+
+  it('reads a complete cached copy during cover extract without network access', async () => {
+    const payload = new Uint8Array([1, 2, 3, 4])
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn()
+    const getRange = vi.fn()
+    const readFile = vi.fn(async () => new Blob([payload]))
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            id: 1,
+            simpleId: 'simple-1',
+            size: payload.byteLength,
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => true,
+        readFile,
+        getFileLength: async () => payload.byteLength,
+      },
+    } as never)
+
+    const parser = createParser(httpGet, undefined, getRange)
+    const result = await parser.parse('https://cdn.example/book.epub', {
+      requireMaterializedFile: false,
+      preferRemoteRange: true,
+      extension: '.epub',
+      id: 'simple-1',
+    })
+
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(getRange).not.toHaveBeenCalled()
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(Array.from((await result.byteSource?.read(0, 2)) ?? [])).toEqual([1, 2])
+  })
+
+  it('caches an OPDS cover extract when the proxy cannot serve ranges', async () => {
+    const httpGet = vi.fn()
+    const downloadFile = vi.fn(async () => ({
+      filePath: 'cache/simple-opds.epub',
+      data: new Blob(['opds-bytes']),
+    }))
+    const getRange = vi.fn()
+    setHostContext({
+      account: { getOwnerId: async () => 'user-a' },
+      storage: {
+        resource: {
+          getBySimpleId: async () => ({
+            simpleId: 'simple-opds',
+            from: 'opds',
+          }),
+        },
+      },
+      fileVisitor: {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        downloadFile,
+        exists: async () => false,
+        readFile: vi.fn(async () => new Blob([new Uint8Array([1, 2])])),
+        getFileLength: async () => 2,
+      },
+    } as never)
+
+    const parser = createParser(httpGet, undefined, getRange)
+    await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
+      requireMaterializedFile: false,
+      preferRemoteRange: true,
+      extension: '.epub',
+      id: 'simple-opds',
+    })
+
+    expect(getRange).not.toHaveBeenCalled()
+    expect(downloadFile).toHaveBeenCalledWith(
+      'https://www.gutenberg.org/ebooks/2641.epub3.images',
+      'cache/simple-opds.epub',
+      expect.objectContaining({ requireCORSProxy: true }),
+    )
   })
 })
 

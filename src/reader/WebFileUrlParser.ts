@@ -1,6 +1,7 @@
 import { getFileName } from '@foxycape/core/kernal/common/path'
 import { checkIsHttpUrl } from '@foxycape/core/kernal/common/url'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
+import { tryOpenHttpRange } from '@foxycape/core/kernal/io/HttpByteSource'
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import { DefaultFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/DefaultFileUrlParser'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
@@ -88,6 +89,12 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (!isFetchableHttpUrl(url)) {
       return super.createByteSourceFromString(url, options)
     }
+    if (options?.preferRemoteRange) {
+      const ranged = await this.openPreferredRemoteRange(url, options)
+      if (ranged) {
+        return ranged
+      }
+    }
     if (await this.shouldPersistRemoteDownload(url, options)) {
       const cached = await this.ensureRemoteCached(url, await this.withOpdsCorsProxy(options))
       if (cached.cachePath && hasHostContext()) {
@@ -100,6 +107,55 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     }
     const data = await this.getDataFromNetworkUrl(url, options)
     return new MemoryByteSource(data)
+  }
+
+  /**
+   * Range reads for a cover extract. A usable cache is reused.
+   * An incomplete cache is left in place. Undefined means the whole file
+   * should be downloaded and stored by the caller.
+   */
+  private async openPreferredRemoteRange(
+    url: string,
+    options?: FileUrlParserOptions,
+  ): Promise<IByteSource | undefined> {
+    const resolved = await this.withOpdsCorsProxy(options)
+    const cached = await this.openUsableCachedSource(url, resolved)
+    if (cached) {
+      return cached
+    }
+    if (resolved?.requireCORSProxy) {
+      return undefined
+    }
+    if (await isDropboxShelfFile(resolved)) {
+      const link = await resolveDropboxDownloadUrl(resolved)
+      return tryOpenHttpRange(this.httpClient, link, dropboxResolvedOptions(resolved))
+    }
+    return withGoogleDriveAuth(resolved, (prepared) =>
+      withOneDriveAuth(prepared, (next) => tryOpenHttpRange(this.httpClient, url, next)),
+    )
+  }
+
+  private async openUsableCachedSource(
+    url: string,
+    options?: FileUrlParserOptions,
+  ): Promise<IByteSource | undefined> {
+    if (!(await this.shouldPersistRemoteDownload(url, options)) || !hasHostContext()) {
+      return undefined
+    }
+    const visitor = getHostContext().fileVisitor
+    const cachePath = await composeRemoteCachePath({
+      simpleId: options?.id,
+      extension: options?.extension,
+      fallbackName: getFileName(url),
+    })
+    if (!cachePath) {
+      return undefined
+    }
+    const expectedSize = await this.expectedRemoteSize(options)
+    if (!(await this.isUsableCache(visitor, cachePath, expectedSize))) {
+      return undefined
+    }
+    return openVisitorByteSource(cachePath, visitor)
   }
 
   private async withOpdsCorsProxy(options?: FileUrlParserOptions) {
@@ -139,7 +195,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
   }
 
   private async parseStoredVisitorFile(url: string, options?: FileUrlParserOptions) {
-    if (options?.requireFullFile) {
+    if (options?.requireMaterializedFile) {
       const data = await this.readThroughVisitor(url, options)
       return {
         mainUrl: url,

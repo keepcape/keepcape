@@ -44,7 +44,7 @@ describe('Capacitor FileUrlParser', () => {
     const parser = createParser(httpGet)
     const uri = 'content://com.android.providers.downloads.documents/document/msf:12'
     const result = await parser.parse(uri, {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -67,7 +67,7 @@ describe('Capacitor FileUrlParser', () => {
     const parser = createParser(httpGet)
     await expect(
       parser.parse('content://com.android.providers.downloads.documents/document/msf:12', {
-        requireFullFile: true,
+        requireMaterializedFile: true,
         extension: '.epub',
       }),
     ).rejects.toThrow('file not exists')
@@ -105,7 +105,7 @@ describe('Capacitor FileUrlParser', () => {
     const result = await parser.parse(
       'content://com.android.providers.downloads.documents/document/msf:12',
       {
-        requireFullFile: true,
+        requireMaterializedFile: true,
         extension: '.epub',
       },
     )
@@ -146,7 +146,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -169,7 +169,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://example.com/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -193,7 +193,7 @@ describe('Capacitor FileUrlParser', () => {
     const parser = createParser(httpGet)
     const uri = 'content://com.android.providers.downloads.documents/document/msf:12'
     const result = await parser.parse(uri, {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
     })
 
@@ -236,7 +236,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -272,7 +272,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://example.com/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
     })
 
@@ -314,7 +314,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -366,7 +366,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }
@@ -415,7 +415,7 @@ describe('Capacitor FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }

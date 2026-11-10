@@ -38,7 +38,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('H:\\Baidu\\test\\book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -78,7 +78,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -100,7 +100,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://example.com/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
     })
 
@@ -124,7 +124,7 @@ describe('Electron FileUrlParser', () => {
     const parser = createParser(httpGet)
     const path = 'H:\\Baidu\\test\\book.epub'
     const result = await parser.parse(path, {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
     })
 
@@ -168,7 +168,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -204,7 +204,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://example.com/book.epub', {
-      requireFullFile: false,
+      requireMaterializedFile: false,
       extension: '.epub',
     })
 
@@ -246,7 +246,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const result = await parser.parse('https://cdn.example/book.epub', {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
@@ -298,7 +298,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }
@@ -347,7 +347,7 @@ describe('Electron FileUrlParser', () => {
 
     const parser = createParser(httpGet)
     const openOptions = {
-      requireFullFile: true,
+      requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }

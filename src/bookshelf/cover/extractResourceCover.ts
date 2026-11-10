@@ -62,6 +62,7 @@ const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSess
       createOpenOptions(source, {
         extension: resource.extension,
         fileName: resource.fileName,
+        preferRemoteRange: true,
         ...resource.simpleId ? { id: resource.simpleId } : {},
       }),
     )
