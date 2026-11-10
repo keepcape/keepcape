@@ -65,6 +65,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.start('')
     await vi.advanceTimersByTimeAsync(0)
@@ -85,6 +86,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.start('')
     await vi.advanceTimersByTimeAsync(0)
@@ -106,6 +108,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.start('token-a')
     expect(links).toHaveLength(1)
@@ -126,6 +129,68 @@ describe('SyncPullSchedule', () => {
     expect(links[0]?.stop).toHaveBeenCalled()
   })
 
+  it('retries every 15s after a failed sse sync until one succeeds', async () => {
+    let failed = true
+    const run = vi.fn(async () => {
+      if (run.mock.calls.length >= 2) {
+        failed = false
+      }
+    })
+    const schedule = new SyncPullSchedule({
+      apiClient: sseClient,
+      run,
+      isStopped: () => false,
+      isSyncing: () => false,
+      needsRetry: () => failed,
+    })
+    schedule.start('token-a')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(run).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(syncPullIntervalMs - 1)
+    expect(run).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(run).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(syncPullIntervalMs)
+    expect(run).toHaveBeenCalledTimes(2)
+    schedule.stop()
+  })
+
+  it('keeps an immediate follow-up ahead of the failed-sync interval', async () => {
+    let syncing = false
+    let notifyWhileSyncing = true
+    let schedule: SyncPullSchedule
+    const run = vi.fn(async () => {
+      syncing = true
+      if (notifyWhileSyncing) {
+        notifyWhileSyncing = false
+        links[0]?.onSync()
+      }
+      syncing = false
+      schedule.afterSynchronize()
+    })
+    schedule = new SyncPullSchedule({
+      apiClient: sseClient,
+      run,
+      isStopped: () => false,
+      isSyncing: () => syncing,
+      needsRetry: () => true,
+    })
+    schedule.start('token-a')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(run).toHaveBeenCalledTimes(1)
+    const followedAt = Date.now()
+    await vi.advanceTimersToNextTimerAsync()
+    expect(run).toHaveBeenCalledTimes(2)
+    expect(Date.now() - followedAt).toBeLessThan(syncPullIntervalMs)
+    await vi.advanceTimersByTimeAsync(syncPullIntervalMs - 1)
+    expect(run).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(run).toHaveBeenCalledTimes(3)
+    schedule.stop()
+  })
+
   it('pulls once more when a sync event arrives during a sync', async () => {
     let syncing = false
     let notifyWhileSyncing = true
@@ -144,6 +209,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => syncing,
+      needsRetry: () => false,
     })
     expect(links).toHaveLength(1)
     schedule.start('token-a')
@@ -156,13 +222,14 @@ describe('SyncPullSchedule', () => {
     schedule.stop()
   })
 
-  it('pauses the stream when offline and does not pull when it returns', async () => {
+  it('pauses the stream when offline and pulls once when it returns', async () => {
     const run = vi.fn(async () => undefined)
     const schedule = new SyncPullSchedule({
       apiClient: sseClient,
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.start('token-a')
     await vi.advanceTimersByTimeAsync(0)
@@ -170,7 +237,8 @@ describe('SyncPullSchedule', () => {
     expect(links[0]?.pause).toHaveBeenCalledTimes(1)
     window.dispatchEvent(new Event('online'))
     expect(links[0]?.start).toHaveBeenCalledTimes(2)
-    expect(run).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(run).toHaveBeenCalledTimes(2)
     schedule.stop()
   })
 
@@ -181,6 +249,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.onAppForeground()
     await vi.advanceTimersByTimeAsync(0)
@@ -196,6 +265,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.start('token-a')
     await vi.advanceTimersByTimeAsync(0)
@@ -216,6 +286,7 @@ describe('SyncPullSchedule', () => {
       run,
       isStopped: () => false,
       isSyncing: () => false,
+      needsRetry: () => false,
     })
     schedule.start('token-a')
     schedule.noteAccessToken('token-a')

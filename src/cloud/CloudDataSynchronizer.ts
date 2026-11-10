@@ -104,6 +104,7 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
       run: () => this.runScheduledSync(),
       isStopped: () => this.isStopped,
       isSyncing: () => this.currentState === 'syncing',
+      needsRetry: () => this.currentState === 'exception',
     })
   }
 

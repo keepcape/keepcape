@@ -307,21 +307,11 @@ watch(
           >
             <div class="mb-1.5 flex items-center justify-between gap-2 text-xs">
               <span class="text-muted-foreground">{{ t('userCenter.cloudStorage', 'Cloud storage') }}</span>
-              <span class="flex min-w-0 items-center gap-2">
-                <span
-                  class="font-medium tabular-nums"
-                  :class="isStorageFull ? 'text-destructive' : ''"
-                  dir="ltr"
-                >{{ usageLabel }}</span>
-                <button
-                  type="button"
-                  class="shrink-0 font-medium text-primary"
-                  data-id="cloud-sync-usage-plans"
-                  @click="openStoragePlans"
-                >
-                  {{ storagePlansLabel }}
-                </button>
-              </span>
+              <span
+                class="font-medium tabular-nums"
+                :class="isStorageFull ? 'text-destructive' : ''"
+                dir="ltr"
+              >{{ usageLabel }}</span>
             </div>
             <div class="h-2 overflow-hidden rounded-full bg-muted">
               <div

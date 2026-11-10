@@ -22,12 +22,15 @@ export type SyncPullScheduleDeps = {
   run: () => Promise<void>
   isStopped: () => boolean
   isSyncing: () => boolean
+  /** True when the last attempt failed. SSE mode keeps polling until this is false. */
+  needsRetry: () => boolean
 }
 
 /**
  * Decides when a remote pull runs.
  * SSE off: sync once on entry, then every {@link syncPullIntervalMs}.
  * SSE on: sync once on entry, then when the listen stream reports type `sync`.
+ * A failed SSE attempt also retries every {@link syncPullIntervalMs} until one succeeds.
  */
 export class SyncPullSchedule {
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -78,18 +81,21 @@ export class SyncPullSchedule {
 
   /**
    * Run one sync now.
-   * Interval mode clears the pending poll and starts the 15s clock after this attempt.
-   * SSE mode does not arm a timer.
+   * Polling mode starts the 15s clock after this attempt.
+   * SSE mode starts that clock only while {@link SyncPullScheduleDeps.needsRetry} is true.
+   * An immediate follow-up already armed by {@link afterSynchronize} is left in place.
    */
   runNow = async () => {
     this.clearTimer()
     if (!this.stopped && !this.deps.isStopped()) {
       await this.deps.run()
     }
-    if (this.stopped || this.link) {
+    if (this.stopped || this.timer) {
       return
     }
-    this.arm(syncPullIntervalMs)
+    if (!this.link || this.deps.needsRetry()) {
+      this.arm(syncPullIntervalMs)
+    }
   }
 
   /**
@@ -189,6 +195,7 @@ export class SyncPullSchedule {
       return
     }
     this.link?.start()
+    this.arm(0)
   }
 
   private onOffline = () => {
