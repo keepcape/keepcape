@@ -105,7 +105,15 @@ const seedShelfBook = () => {
   ]
 }
 
-const openUserRail = async (wrapper: { get: (selector: string) => { trigger: (event: string) => Promise<void> } }) => {
+const openUserRail = async (wrapper: {
+  find: (selector: string) => { exists: () => boolean }
+  get: (selector: string) => { trigger: (event: string) => Promise<void> }
+}) => {
+  if (wrapper.find('[data-id="toggle-user-rail"]').exists()) {
+    await wrapper.get('[data-id="toggle-user-rail"]').trigger('click')
+    await flushPromises()
+    return
+  }
   await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
   await flushPromises()
   const button = document.querySelector<HTMLButtonElement>('[data-id="toggle-user-rail"]')
@@ -127,7 +135,9 @@ describe('HomePage shell', () => {
     await nextTick()
     expect(wrapper.find('[data-id="app-shell"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="app-top-bar"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="app-top-bar"] [data-id="toggle-user-rail"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="bookshelf-top-divider"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="home-title"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="home-mode-study"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="app-more-toggle"]').exists()).toBe(false)
@@ -146,8 +156,8 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="bookshelf-folder-toggle"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-folder-tree"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="app-top-bar"] [data-id="bookshelf-import"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-add-more"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="bookshelf-edit"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-search"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-read-status"]').exists()).toBe(false)
@@ -207,6 +217,7 @@ describe('HomePage shell', () => {
     expect(moreMenu?.textContent).toContain('Sync status')
     expect(moreMenu?.textContent).toContain('When on, show a sync status badge on each document cover')
     expect(moreMenu?.textContent).toContain('Show quick resume card')
+    expect(moreMenu?.querySelector('[data-id="toggle-user-rail"]')).toBeFalsy()
     const layoutTrigger = Array.from(moreMenu?.querySelectorAll('button') ?? []).find((button) =>
       (button.textContent ?? '').includes('Grid') || (button.textContent ?? '').includes('List'),
     )
@@ -749,13 +760,46 @@ describe('HomePage shell', () => {
     ]
     const wrapper = mount(AppTopBar, {
       props: { shellWidth: 0 },
+      attachTo: document.body,
       global: { plugins: [pinia] },
     })
     await nextTick()
     expect(wrapper.get('[data-id="home-title"]').text()).toBe('')
     expect(wrapper.get('[data-id="bookshelf-stat-current"]').text()).toContain('Bookshelf')
+    expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="bookshelf-top-divider"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(false)
+    await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-id="bookshelf-more-menu"] [data-id="toggle-user-rail"]')).toBeTruthy()
     wrapper.unmount()
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+  })
+
+  it('places settings and fullscreen to the right of more on a wide shelf', async () => {
+    const pinia = createPinia()
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
+      { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+    ]
+    const wrapper = mount(AppTopBar, {
+      props: { shellWidth: 900 },
+      attachTo: document.body,
+      global: { plugins: [pinia] },
+    })
+    await nextTick()
+    const bar = wrapper.get('[data-id="app-top-bar"]')
+    const more = bar.get('[data-id="bookshelf-more"]').element
+    const divider = bar.get('[data-id="bookshelf-top-divider"]').element
+    const settings = bar.get('[data-id="toggle-user-rail"]').element
+    const fullscreen = bar.get('[data-id="app-fullscreen"]').element
+    expect(more.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(divider.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(settings.compareDocumentPosition(fullscreen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-id="bookshelf-more-menu"] [data-id="toggle-user-rail"]')).toBeNull()
+    wrapper.unmount()
   })
 
   it('keeps the search results while multi-select is open', async () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, MoreHorizontal } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
@@ -16,9 +16,11 @@ const props = withDefaults(
   defineProps<{
     isNarrowToolbar: boolean
     shellWidth?: number
+    showSystemSettings?: boolean
   }>(),
   {
     shellWidth: 0,
+    showSystemSettings: true,
   },
 )
 
@@ -155,7 +157,7 @@ const onSort = (field: BookshelfSortField) => {
         :title="t('bookshelf.more', 'More')"
         :aria-expanded="isMoreOpen"
       >
-        <MoreHorizontal />
+        <Settings2 class="size-4" />
       </Button>
     </PopoverTrigger>
     <PopoverPortal>
@@ -164,7 +166,7 @@ const onSort = (field: BookshelfSortField) => {
         align="end"
         :side-offset="6"
         :class="[
-          'z-50 max-h-[calc(100vh-6rem)] min-w-60 max-w-[min(22rem,90vw)] gap-1 overflow-y-auto overscroll-contain rounded-md border bg-popover px-3 py-3 text-popover-foreground shadow-md',
+          'z-50 max-h-[calc(100vh-6rem)] min-w-60 max-w-[min(22rem,90vw)] gap-1 overflow-y-auto overscroll-contain rounded-md border bg-popover px-3 py-4 text-popover-foreground shadow-md',
           THIN_SCROLLBAR_CLASS,
         ]"
         data-id="bookshelf-more-menu"
@@ -216,17 +218,19 @@ const onSort = (field: BookshelfSortField) => {
           <template v-if="hasShelf">
             <div class="my-1 border-t" />
             <BookshelfSettingsPanel :is-narrow-toolbar="props.isNarrowToolbar" />
-            <div class="my-1 border-t" />
           </template>
-          <button
-            :class="moreItemClass"
-            type="button"
-            data-id="toggle-user-rail"
-            :aria-expanded="homeShell.isRailVisible"
-            @click="onOpenSystemSettings"
-          >
-            {{ t('app.systemSettings', 'System settings') }}
-          </button>
+          <template v-if="props.showSystemSettings">
+            <div v-if="hasShelf" class="my-1 border-t" />
+            <button
+              :class="moreItemClass"
+              type="button"
+              data-id="toggle-user-rail"
+              :aria-expanded="homeShell.isRailVisible"
+              @click="onOpenSystemSettings"
+            >
+              {{ t('app.systemSettings', 'System settings') }}
+            </button>
+          </template>
         </div>
         <template v-else-if="morePanel === 'sort'">
           <button

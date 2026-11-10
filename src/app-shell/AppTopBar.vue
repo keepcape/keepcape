@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Search, Plus } from '@lucide/vue'
+import { Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { FOLDER_TREE_BREAKPOINT, IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
 import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
@@ -8,6 +8,7 @@ import BookshelfToolbar from '@/bookshelf/BookshelfToolbar.vue'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useAppWindowControls } from '@/composables'
 import { useLocale } from '@/i18n'
+import { useHomeShellStore } from '@/stores'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import AppWindowControls from '@/window/AppWindowControls.vue'
 
@@ -17,6 +18,7 @@ const props = defineProps<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const homeShell = useHomeShellStore()
 const isSearchOpen = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const showShelfTools = computed(
@@ -44,7 +46,7 @@ const searchPlaceholder = computed(() =>
 )
 const hasKeyword = computed(() => bookshelf.keyword.trim() !== '')
 const matchedCount = computed(() => bookshelf.filteredResources.length)
-const { onCaptionDoubleClick } = useAppWindowControls()
+const { onCaptionDoubleClick, isFullscreen, toggleFullscreen } = useAppWindowControls()
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -132,7 +134,7 @@ onMounted(() => {
           {{ t('bookshelf.cancel', 'Cancel') }}
         </button>
       </div>
-      <div class="flex h-full min-w-0 flex-1 items-center justify-end">
+      <div class="flex h-full min-w-0 flex-1 items-center justify-end [&_button]:text-foreground/80">
         <AppWindowControls />
       </div>
     </template>
@@ -149,7 +151,7 @@ onMounted(() => {
         fill
       />
       <div
-        class="flex h-full min-w-0 items-center justify-end"
+        class="flex h-full min-w-0 items-center justify-end [&_button]:text-foreground/80"
         :class="isNarrowShell ? 'shrink-0' : 'flex-1'"
       >
         <AppWindowControls />
@@ -170,7 +172,7 @@ onMounted(() => {
     >
       {{ isNarrowViewport ? '' : t('bookshelf.title', 'Bookshelf') }}
     </div>
-    <div class="flex h-full items-center justify-end">
+    <div class="flex h-full items-center justify-end [&_button]:text-foreground/80">
       <Button
         v-if="showShelfActions && showSearch"
         type="button"
@@ -197,13 +199,46 @@ onMounted(() => {
         :aria-expanded="bookshelf.isImportPanelOpen"
         @click="bookshelf.openImportPanel()"
       >
-        <Plus class="size-4" />
+        <Plus class="size-4.5" />
       </Button>
       <BookshelfMoreMenu
-        v-if="showShelfActions"
+        v-if="showShelfActions && (isNarrowViewport || showShelfTools)"
         :is-narrow-toolbar="isNarrowShell"
         :shell-width="props.shellWidth"
+        :show-system-settings="isNarrowViewport"
       />
+      <div
+        v-if="showShelfActions && !isNarrowViewport && showShelfTools"
+        class="mx-1 h-4 w-px shrink-0 bg-border"
+        data-id="bookshelf-top-divider"
+      />
+      <Button
+        v-if="showShelfActions && !isNarrowViewport"
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        class="[-webkit-app-region:no-drag]"
+        data-id="toggle-user-rail"
+        :title="t('app.systemSettings', 'System settings')"
+        :aria-expanded="homeShell.isRailVisible"
+        @click="homeShell.toggleRail()"
+      >
+        <Settings class="size-4" />
+      </Button>
+      <Button
+        v-if="showShelfActions && !isNarrowViewport"
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        class="[-webkit-app-region:no-drag]"
+        data-id="app-fullscreen"
+        :aria-pressed="isFullscreen"
+        :title="isFullscreen ? t('reader.exitFullscreen', 'Exit fullscreen') : t('reader.fullscreen', 'Fullscreen')"
+        @click="toggleFullscreen"
+      >
+        <Minimize v-if="isFullscreen" class="size-4" />
+        <Maximize v-else class="size-4" />
+      </Button>
       <AppWindowControls />
     </div>
     </template>
