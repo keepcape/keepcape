@@ -32,6 +32,7 @@ const props = defineProps<{
   fulltextEnabled?: boolean
   fulltextDisplayMode?: TranslationDisplayMode
   searchInTranslation?: boolean
+  quickNavTarget?: HTMLElement | null
   t: (key: string, fallback: string, vars?: Record<string, string | number>) => string
 }>()
 
@@ -170,7 +171,7 @@ const exitQuickSearch = async () => {
   setQuickNavigator(false)
   await nextTick()
   listRef.value?.scrollIntoCurrentSearchItem?.()
-  await focusInput()
+  inputRef.value?.blur()
 }
 
 const doSearch = async (force = false) => {
@@ -392,7 +393,7 @@ defineExpose({
       isCompact
         ? displayQuickNavigator
           ? 'pointer-events-none absolute inset-0 z-40'
-          : 'absolute inset-0 z-40 flex flex-col bg-background'
+          : 'pointer-events-auto absolute inset-0 z-40 flex flex-col bg-background'
         : 'relative ms-auto flex h-11 w-full min-w-0 max-w-[500px] shrink-0 flex-col overflow-visible',
     ]"
     :data-id="isCompact ? 'reader-search-compact' : 'reader-search-bar'"
@@ -547,51 +548,55 @@ defineExpose({
       :fill="true"
       :goto-search-result="gotoSearchResult"
     />
-    <div
-      v-if="isCompact && displayQuickNavigator"
-      class="pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex h-[calc(3.5rem+var(--safe-b))] items-center justify-around border-t bg-background px-3 pb-safe-b"
-      data-id="reader-search-quick-nav"
+    <Teleport
+      v-if="isCompact && displayQuickNavigator && quickNavTarget"
+      :to="quickNavTarget"
     >
-      <Button
-        size="icon"
-        variant="ghost"
-        type="button"
-        :title="t('reader.searchClose', 'Close')"
-        @click="close"
+      <div
+        class="pointer-events-auto absolute inset-x-0 bottom-0 z-40 col-span-full row-span-full flex h-[calc(3.5rem+var(--safe-b))] items-center justify-around border-t bg-background px-3 pb-safe-b"
+        data-id="reader-search-quick-nav"
       >
-        <X />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        type="button"
-        :title="t('reader.searchBackToResults', 'Back to results')"
-        @click="exitQuickSearch"
-      >
-        <Search />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        type="button"
-        :title="t('reader.searchPrevious', 'Previous result')"
-        :disabled="searchResult.total <= 0 || (searchResult.total > 1 && searchResult.index <= 0)"
-        @click="gotoPrevious"
-      >
-        <ChevronLeft class="rtl:-scale-x-100" />
-      </Button>
-      <span class="min-w-12 text-center text-sm text-muted-foreground">{{ counterText }}</span>
-      <Button
-        size="icon"
-        variant="ghost"
-        type="button"
-        :title="t('reader.searchNext', 'Next result')"
-        :disabled="searchResult.total <= 0 || (searchResult.total > 1 && searchResult.index >= searchResult.total - 1)"
-        @click="gotoNext"
-      >
-        <ChevronRight class="rtl:-scale-x-100" />
-      </Button>
-    </div>
+        <Button
+          size="icon"
+          variant="ghost"
+          type="button"
+          :title="t('reader.searchClose', 'Close')"
+          @click="close"
+        >
+          <X />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          type="button"
+          :title="t('reader.searchBackToResults', 'Back to results')"
+          @click="exitQuickSearch"
+        >
+          <Search />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          type="button"
+          :title="t('reader.searchPrevious', 'Previous result')"
+          :disabled="searchResult.total <= 0 || (searchResult.total > 1 && searchResult.index <= 0)"
+          @click="gotoPrevious"
+        >
+          <ChevronLeft class="rtl:-scale-x-100" />
+        </Button>
+        <span class="min-w-12 text-center text-sm text-muted-foreground">{{ counterText }}</span>
+        <Button
+          size="icon"
+          variant="ghost"
+          type="button"
+          :title="t('reader.searchNext', 'Next result')"
+          :disabled="searchResult.total <= 0 || (searchResult.total > 1 && searchResult.index >= searchResult.total - 1)"
+          @click="gotoNext"
+        >
+          <ChevronRight class="rtl:-scale-x-100" />
+        </Button>
+      </div>
+    </Teleport>
   </div>
 </template>
 

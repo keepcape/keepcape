@@ -46,6 +46,7 @@ import { provideReaderDismissMask, useAppWindowControls, useSafeArea } from '@/c
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import AdaptiveReaderMenu from './AdaptiveReaderMenu.vue'
 import BottomBar from './BottomBar.vue'
+import { FOOTER_BAR_PX } from './constants'
 import EmptyTabView from './EmptyTabView.vue'
 import FlipPageButtons from './FlipPageButtons.vue'
 import SidebarToggleIcon from './SidebarToggleIcon.vue'
@@ -1861,7 +1862,7 @@ onBeforeUnmount(async () => {
         class="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
       >
         <TitleBar
-          v-if="!isEmpty && chrome.isCompact.value && !(searchOpen && !chrome.searchQuickNavigator.value)"
+          v-if="!isEmpty && chrome.isCompact.value"
           :dir="uiTextDir"
           class="z-20 col-start-1 row-start-1 bg-background"
           :class="isReady ? '' : 'invisible'"
@@ -1893,22 +1894,6 @@ onBeforeUnmount(async () => {
         >
           {{ t('reader.fulltextSwitchedToAi', 'Switched to AI translation') }}
         </div>
-        <SearchBar
-          v-if="reader && searcher && chrome.isCompact.value"
-          ref="compactSearchBar"
-          :reader="reader"
-          :searcher="searcher"
-          :open="searchOpen"
-          :is-compact="true"
-          :can-fulltext="!!fulltextController?.canUse"
-          :fulltext-enabled="fulltextEnabled"
-          :fulltext-display-mode="fulltextDisplayMode"
-          :search-in-translation="searchInTranslation"
-          :t="t"
-          @update:open="searchOpen = $event"
-          @update:quick-navigator="chrome.searchQuickNavigator.value = $event"
-          @update:search-in-translation="searchInTranslation = $event"
-        />
         <EmptyTabView
           v-if="isEmpty"
           class="absolute inset-0 z-10"
@@ -1967,13 +1952,36 @@ onBeforeUnmount(async () => {
         />
         </div>
         <BottomBar
-          v-if="!isEmpty && showBottomBar && !chrome.searchQuickNavigator.value"
+          v-if="!isEmpty && showBottomBar"
           class="z-20 col-start-1 row-start-3 bg-background"
-          :class="isReady ? '' : 'invisible'"
+          :class="{ invisible: !isReady || chrome.searchQuickNavigator.value }"
+          :aria-hidden="chrome.searchQuickNavigator.value || undefined"
           :progress-text="chrome.progressText.value"
           :pages-text="chrome.pagesText.value"
           :page-count-text="chrome.pageCountText.value"
         />
+        <div
+          v-if="reader && searcher && chrome.isCompact.value"
+          class="pointer-events-none absolute inset-x-0 top-0 z-40 col-span-full row-span-full"
+          :style="{ bottom: showBottomBar ? `calc(${FOOTER_BAR_PX}px + var(--safe-b))` : '0' }"
+        >
+          <SearchBar
+            ref="compactSearchBar"
+            :reader="reader"
+            :searcher="searcher"
+            :open="searchOpen"
+            :is-compact="true"
+            :can-fulltext="!!fulltextController?.canUse"
+            :fulltext-enabled="fulltextEnabled"
+            :fulltext-display-mode="fulltextDisplayMode"
+            :search-in-translation="searchInTranslation"
+            :quick-nav-target="contentHostEl"
+            :t="t"
+            @update:open="searchOpen = $event"
+            @update:quick-navigator="chrome.searchQuickNavigator.value = $event"
+            @update:search-in-translation="searchInTranslation = $event"
+          />
+        </div>
         <BottomSheet
           v-if="chrome.isCompact.value && chrome.showToc.value"
           inline
