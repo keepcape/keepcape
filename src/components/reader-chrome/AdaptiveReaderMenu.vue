@@ -5,6 +5,7 @@ import {
   Highlighter,
   Languages,
   List,
+  Library,
   MoreHorizontal,
   Search,
   Settings,
@@ -72,6 +73,7 @@ const props = defineProps<{
   fulltextController?: FulltextTranslateController | null
   ttsInTranslation?: boolean
   fulltextSettingsRequest?: number
+  canAddToShelf?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -86,6 +88,7 @@ const emit = defineEmits<{
   progress: []
   zoom: []
   find: []
+  'add-to-shelf': []
   tts: []
   'tts-close': []
   'tts-settings': []
@@ -538,6 +541,22 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
         class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 flex w-max min-w-44 max-w-[min(20rem,calc(100vw-2.5rem))] flex-col gap-1 rounded-md border bg-popover p-2.5 shadow-md [-webkit-app-region:no-drag]"
         :dir="chromeTextDir"
       >
+        <button
+          v-if="canAddToShelf"
+          :class="menuItemClass"
+          type="button"
+          data-id="add-opened-book-to-shelf"
+          @click="onMenuAction(() => emit('add-to-shelf'))"
+        >
+          <Library :class="menuIconClass" />
+          <span class="min-w-0 truncate" :title="t('bookshelf.addOpenedBookConfirm', 'Add to shelf')">
+            {{ t('bookshelf.addOpenedBookConfirm', 'Add to shelf') }}
+          </span>
+        </button>
+        <div
+          v-if="canAddToShelf"
+          class="my-1 h-px bg-border"
+        />
         <template v-if="showToolsGroup">
           <div :class="menuGroupClass">
             {{ t('reader.menuTools', 'Aids') }}
@@ -715,8 +734,10 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             :can-search="canSearch"
             :show-search="showSearch"
             :is-bookmarked="isBookmarked"
+            :can-add-to-shelf="canAddToShelf"
             @find="onMenuAction(() => emit('find'))"
             @bookmark="onMenuAction(() => emit('bookmark'))"
+            @add-to-shelf="onMenuAction(() => emit('add-to-shelf'))"
           />
         </div>
         </Transition>

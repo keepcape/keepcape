@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Swiper as SwiperInstance } from 'swiper'
+import { Swiper, SwiperSlide } from 'swiper/vue'
+import 'swiper/css'
 import { LoaderCircle, X } from '@lucide/vue'
 import { useWorkspaceStore } from '@/stores'
 import { useHistoryLayer } from '@/composables'
@@ -119,6 +122,53 @@ const mobileFolderBrowseName = computed(() => {
 })
 const hookSpotlightId = computed(
   () => pickContinueReading(bookshelf.resources)?.latest.simpleId ?? '',
+)
+const shelfDir = ref<'ltr' | 'rtl'>(
+  typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
+)
+const swiperInstance = ref<SwiperInstance | null>(null)
+const shelfSlideIndex = computed(() => (bookshelf.shelfFilter === 'recent' ? 1 : 0))
+const slideToShelf = (index: number, speed?: number) => {
+  const swiper = swiperInstance.value
+  if (!swiper || swiper.activeIndex === index) {
+    return
+  }
+  swiper.slideTo(index, speed)
+}
+const onSwiper = (swiper: SwiperInstance) => {
+  swiperInstance.value = swiper
+  swiper.allowSlidePrev = shelfSlideIndex.value > 0
+  slideToShelf(shelfSlideIndex.value, 0)
+}
+const onShelfSlideChange = (swiper: SwiperInstance) => {
+  swiper.allowSlidePrev = swiper.activeIndex > 0
+  const index = swiper.activeIndex === 1 ? 1 : 0
+  const currentIndex = bookshelf.shelfFilter === 'recent' ? 1 : 0
+  if (index === currentIndex) {
+    return
+  }
+  const next = index === 1 ? 'recent' : bookshelf.libraryShelfFilter
+  if (next === bookshelf.shelfFilter) {
+    return
+  }
+  bookshelf.setShelfFilter(next)
+}
+watch(
+  () => bookshelf.isShelfSearchOpen,
+  (open) => {
+    if (open) {
+      swiperInstance.value = null
+    }
+  },
+)
+watch(
+  () => bookshelf.shelfFilter,
+  () => {
+    if (bookshelf.isShelfSearchOpen) {
+      return
+    }
+    slideToShelf(shelfSlideIndex.value)
+  },
 )
 const showContinueReadingDismissHint = ref(false)
 const CONTINUE_READING_DISMISS_HINT_MS = 3500
@@ -521,6 +571,7 @@ const onBatchDelete = () => {
 }
 
 onMounted(() => {
+  shelfDir.value = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr'
   bookshelf.bindShelfEvents()
   void (async () => {
     let opened = false
@@ -608,6 +659,24 @@ watch(menuResource, (resource) => {
     closeMoreMenu()
   }
 })
+
+watch(
+  () => bookshelf.errorMessage,
+  (message) => {
+    if (message !== 'permission') {
+      return
+    }
+    notifier.error(
+      t(
+        'bookshelf.permissionDenied',
+        'This file is unavailable. Re-import it or delete it and try again.',
+      ),
+      { duration: 5000 },
+    )
+    bookshelf.errorMessage = ''
+  },
+  { flush: 'sync' },
+)
 </script>
 
 <template>
@@ -671,17 +740,11 @@ watch(menuResource, (resource) => {
           class="shrink-0 px-4 py-2 text-sm text-destructive"
           data-id="bookshelf-error"
         >
-          {{
-            bookshelf.errorMessage === 'permission'
-              ? t(
-                  'bookshelf.permissionDenied',
-                  'This file is unavailable. Re-import it or delete it and try again.',
-                )
-              : bookshelf.errorMessage
-          }}
+          {{ bookshelf.errorMessage }}
         </p>
         <div class="relative min-h-0 flex-1">
           <BookshelfResourceList
+            v-if="bookshelf.isShelfSearchOpen"
             :open-menu-key="menuKey"
             :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
             :hook-spotlight-id="hookSpotlightId"
@@ -691,6 +754,56 @@ watch(menuResource, (resource) => {
             @hook="onItemHook"
             @open="openResource"
           />
+          <swiper
+            v-else
+            :key="shelfDir"
+            class="bookshelf-page__swiper h-full min-h-0"
+            :dir="shelfDir"
+            :initial-slide="shelfSlideIndex"
+            :threshold="12"
+            :resistance-ratio="0"
+            :simulate-touch="false"
+            :nested="true"
+            :observer="true"
+            :observe-parents="true"
+            @swiper="onSwiper"
+            @slide-change="onShelfSlideChange"
+          >
+            <swiper-slide
+              class="bookshelf-page__slide"
+              :aria-hidden="bookshelf.shelfFilter === 'recent'"
+              :inert="bookshelf.shelfFilter === 'recent'"
+            >
+              <BookshelfResourceList
+                source="library"
+                :open-menu-key="menuKey"
+                :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
+                :hook-spotlight-id="hookSpotlightId"
+                :page-width="pageWidth"
+                @actions="onItemActions"
+                @detail="onItemDetail"
+                @hook="onItemHook"
+                @open="openResource"
+              />
+            </swiper-slide>
+            <swiper-slide
+              class="bookshelf-page__slide"
+              :aria-hidden="bookshelf.shelfFilter !== 'recent'"
+              :inert="bookshelf.shelfFilter !== 'recent'"
+            >
+              <BookshelfResourceList
+                source="imported"
+                :open-menu-key="menuKey"
+                :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
+                :hook-spotlight-id="hookSpotlightId"
+                :page-width="pageWidth"
+                @actions="onItemActions"
+                @detail="onItemDetail"
+                @hook="onItemHook"
+                @open="openResource"
+              />
+            </swiper-slide>
+          </swiper>
           <div
             v-if="showFolderBrowseCapsule"
             class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
@@ -889,3 +1002,21 @@ watch(menuResource, (resource) => {
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.bookshelf-page__swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.bookshelf-page__swiper :deep(.swiper-wrapper),
+.bookshelf-page__swiper :deep(.swiper-slide) {
+  height: 100%;
+}
+
+.bookshelf-page__slide {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+</style>

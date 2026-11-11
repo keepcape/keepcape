@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RecycleScroller } from 'vue-virtual-scroller'
 import 'vue-virtual-scroller/index.css'
 import { useLocale } from '@/i18n'
@@ -8,22 +8,26 @@ import BookshelfAddControls from './BookshelfAddControls.vue'
 import BookshelfEmptyState from './BookshelfEmptyState.vue'
 import BookshelfLoadingHint from './BookshelfLoadingHint.vue'
 import { NARROW_TOOLBAR_MAX_WIDTH } from './bookshelfLayout'
+import type { ImportScrollerRow } from './importGroups'
+import { stickyImportGroup } from './importGroups'
 import ResourceItem from './ResourceItem.vue'
 import type { BookshelfItem, ResourceItemMenuAnchor } from './types'
 import { ALL_FOLDER_ID, resourceKey } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
-import { useBookshelfViewport } from './useBookshelfViewport'
+import { useBookshelfViewport, type BookshelfListSource } from './useBookshelfViewport'
 
 const SCROLL_BUFFER = 200
 
 const props = withDefaults(
   defineProps<{
+    source?: BookshelfListSource
     openMenuKey?: string
     hasContinueReading?: boolean
     hookSpotlightId?: string
     pageWidth?: number
   }>(),
   {
+    source: 'active',
     openMenuKey: '',
     hasContinueReading: false,
     hookSpotlightId: '',
@@ -55,7 +59,66 @@ const {
   listRows,
   listItemSize,
   listRowGap,
-} = useBookshelfViewport()
+  groupedRows,
+} = useBookshelfViewport(props.source)
+
+const isGrouped = computed(() => props.source === 'imported')
+const stickyScrollTop = ref(0)
+const stickyLeading = ref(0)
+const readStickyScroll = () => {
+  const scroller = viewportRef.value?.querySelector<HTMLElement>('.vue-recycle-scroller')
+  if (!scroller) {
+    stickyScrollTop.value = 0
+    return
+  }
+  stickyScrollTop.value = scroller.scrollTop
+  const slot = scroller.querySelector<HTMLElement>('.vue-recycle-scroller__slot')
+  stickyLeading.value = slot?.offsetHeight ?? 0
+}
+const onViewportScroll = (event: Event) => {
+  if (!isGrouped.value) {
+    return
+  }
+  const target = event.target
+  if (!(target instanceof HTMLElement) || !target.classList.contains('vue-recycle-scroller')) {
+    return
+  }
+  stickyScrollTop.value = target.scrollTop
+  if (stickyLeading.value <= 0) {
+    const slot = target.querySelector<HTMLElement>('.vue-recycle-scroller__slot')
+    stickyLeading.value = slot?.offsetHeight ?? 0
+  }
+}
+const stickyGroup = computed(() =>
+  isGrouped.value
+    ? stickyImportGroup(groupedRows.value, stickyScrollTop.value, stickyLeading.value)
+    : null,
+)
+watch(groupedRows, async () => {
+  if (!isGrouped.value) {
+    return
+  }
+  await nextTick()
+  readStickyScroll()
+})
+const importGroupTitle = (row: ImportScrollerRow) => {
+  if (row.groupId === 'today') {
+    return t('bookshelf.importGroupToday', 'Today')
+  }
+  if (row.groupId === 'yesterday') {
+    return t('bookshelf.importGroupYesterday', 'Yesterday')
+  }
+  if (row.groupId === 'week') {
+    return t('bookshelf.importGroupWeek', 'Within a week')
+  }
+  if (row.groupId === 'month') {
+    return t('bookshelf.importGroupMonth', 'Within a month')
+  }
+  return t('bookshelf.importGroupBefore', 'Before {month}/{year}', {
+    year: row.year,
+    month: row.month,
+  })
+}
 
 const isFilterEmpty = computed(() => bookshelf.resources.length > 0 && !hasItems.value)
 const isTrulyEmpty = computed(() => bookshelf.resources.length === 0)
@@ -68,19 +131,137 @@ const isNarrowToolbar = computed(
 const showFilterEmptyImport = computed(
   () => hasSelectedFolder.value && isNarrowToolbar.value && !bookshelf.isEditing,
 )
-const filterEmptyMessage = computed(() =>
-  t('bookshelf.filterEmpty', 'No books or documents match the filters'),
-)
+const filterEmptyMessage = computed(() => {
+  if (
+    props.source === 'imported' &&
+    bookshelf.keyword.trim() === '' &&
+    bookshelf.resolvedFolderId === ALL_FOLDER_ID
+  ) {
+    return t('bookshelf.recentImportsEmpty', 'No recently imported books')
+  }
+  return t('bookshelf.filterEmpty', 'No books or documents match the filters')
+})
 </script>
 
 <template>
   <div
     ref="viewportRef"
-    class="h-full min-h-0 min-w-0 overflow-hidden"
+    class="relative h-full min-h-0 min-w-0 overflow-hidden"
     :class="bookshelf.isEditing ? 'pb-20' : 'pb-2'"
+    @scroll.passive.capture="onViewportScroll"
   >
+    <div
+      v-if="stickyGroup"
+      class="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden"
+      :style="{
+        height: `${stickyGroup.row.size}px`,
+        transform: `translateY(${stickyGroup.offset}px)`,
+      }"
+    >
+      <Transition
+        name="import-sticky"
+        appear
+      >
+        <div
+          :key="stickyGroup.row.id"
+          class="flex h-full items-end bg-background pb-1 text-sm text-muted-foreground"
+          :style="{ paddingInline: `${gridLayout.padX}px` }"
+          data-id="bookshelf-import-group-sticky"
+        >
+          {{ importGroupTitle(stickyGroup.row) }}
+        </div>
+      </Transition>
+    </div>
     <RecycleScroller
-      v-if="hasItems && !isListMode"
+      v-if="hasItems && isGrouped"
+      ref="scrollerRef"
+      class="bookshelf-imported__scroller h-full w-full"
+      :class="SMALL_SCROLLBAR_CLASS"
+      data-id="bookshelf-imported"
+      :items="groupedRows"
+      :buffer="SCROLL_BUFFER"
+      :skip-hover="true"
+      key-field="id"
+    >
+      <template #before>
+        <div
+          class="h-3"
+          aria-hidden="true"
+        />
+      </template>
+      <template #default="{ item: row }">
+        <div
+          v-if="row.type === 'header'"
+          class="flex h-full items-end pb-1 text-sm text-muted-foreground"
+          :style="{ paddingInline: `${gridLayout.padX}px` }"
+          data-id="bookshelf-import-group"
+        >
+          {{ importGroupTitle(row) }}
+        </div>
+        <div
+          v-else-if="isListMode"
+          class="bookshelf-list__row"
+          :style="{
+            '--bookshelf-list-columns': listColumnCount,
+            '--bookshelf-list-col-gap': `${gridLayout.colGap}px`,
+            '--bookshelf-list-pad-y': `${listRowGap / 2}px`,
+            '--bookshelf-list-pad-x': `${gridLayout.padX}px`,
+          }"
+        >
+          <ResourceItem
+            v-for="(resource, columnIndex) in row.items"
+            :key="columnIndex"
+            :resource="resource"
+            mode="list"
+            :is-editing="bookshelf.isEditing"
+            :is-selected="bookshelf.isSelected(resource)"
+            :is-menu-open="resourceKey(resource) === props.openMenuKey"
+            :is-hook-spotlight="isHookSpotlight(resource)"
+            @open="emit('open', resource)"
+            @detail="emit('detail', resource)"
+            @hook="emit('hook', resource)"
+            @toggle="bookshelf.toggleSelected(resource)"
+            @actions="emit('actions', resource, $event)"
+          />
+        </div>
+        <div
+          v-else
+          class="bookshelf-grid__row"
+          :style="{
+            '--bookshelf-columns': gridLayout.columnCount,
+            '--bookshelf-cell-width': `${gridLayout.cellWidth}px`,
+            '--bookshelf-col-gap': `${gridLayout.colGap}px`,
+            '--bookshelf-row-pad-y': `${gridLayout.rowGap / 2}px`,
+            '--bookshelf-pad-x': `${gridLayout.padX}px`,
+          }"
+        >
+          <ResourceItem
+            v-for="(resource, columnIndex) in row.items"
+            :key="columnIndex"
+            :resource="resource"
+            mode="grid"
+            :is-editing="bookshelf.isEditing"
+            :is-selected="bookshelf.isSelected(resource)"
+            :is-menu-open="resourceKey(resource) === props.openMenuKey"
+            :is-hook-spotlight="isHookSpotlight(resource)"
+            @open="emit('open', resource)"
+            @detail="emit('detail', resource)"
+            @hook="emit('hook', resource)"
+            @toggle="bookshelf.toggleSelected(resource)"
+            @actions="emit('actions', resource, $event)"
+          />
+        </div>
+      </template>
+      <template #after>
+        <div
+          v-if="props.hasContinueReading"
+          class="h-20"
+          aria-hidden="true"
+        />
+      </template>
+    </RecycleScroller>
+    <RecycleScroller
+      v-else-if="hasItems && !isListMode"
       :key="`grid-${gridLayout.columnCount}`"
       ref="scrollerRef"
       class="bookshelf-grid__scroller h-full w-full"
@@ -213,19 +394,22 @@ const filterEmptyMessage = computed(() =>
 
 <style scoped>
 .bookshelf-grid__scroller,
-.bookshelf-list__scroller {
+.bookshelf-list__scroller,
+.bookshelf-imported__scroller {
   position: relative;
   overflow-x: hidden;
   overflow-y: auto;
 }
 
 .bookshelf-grid__scroller :deep(.vue-recycle-scroller__item-wrapper),
-.bookshelf-list__scroller :deep(.vue-recycle-scroller__item-wrapper) {
+.bookshelf-list__scroller :deep(.vue-recycle-scroller__item-wrapper),
+.bookshelf-imported__scroller :deep(.vue-recycle-scroller__item-wrapper) {
   box-sizing: border-box;
 }
 
 .bookshelf-grid__scroller :deep(.vue-recycle-scroller__item-view),
-.bookshelf-list__scroller :deep(.vue-recycle-scroller__item-view) {
+.bookshelf-list__scroller :deep(.vue-recycle-scroller__item-view),
+.bookshelf-imported__scroller :deep(.vue-recycle-scroller__item-view) {
   box-sizing: border-box;
   width: 100%;
 }
@@ -247,5 +431,23 @@ const filterEmptyMessage = computed(() =>
   padding: var(--bookshelf-list-pad-y) var(--bookshelf-list-pad-x);
   grid-template-columns: repeat(var(--bookshelf-list-columns), minmax(0, 1fr));
   column-gap: var(--bookshelf-list-col-gap);
+}
+
+.import-sticky-enter-active {
+  transition: transform 450ms ease;
+}
+
+.import-sticky-enter-from {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-sticky-enter-active {
+    transition: none;
+  }
+
+  .import-sticky-enter-from {
+    transform: none;
+  }
 }
 </style>

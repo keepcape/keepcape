@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { Bookmark, Search } from '@lucide/vue'
+import { Bookmark, Library, Search } from '@lucide/vue'
 import { useLocale } from '@/i18n'
 
 defineProps<{
   canSearch: boolean
   showSearch: boolean
   isBookmarked: boolean
+  canAddToShelf?: boolean
 }>()
 
 const emit = defineEmits<{
   find: []
   bookmark: []
+  'add-to-shelf': []
 }>()
 
 const { t } = useLocale()
@@ -22,6 +24,16 @@ const menuIconClass = 'size-4 shrink-0 stroke-[1.5] text-foreground/80'
 
 <template>
   <div class="flex w-[fit-content] flex-col gap-1 rounded-md border bg-popover p-2.5 py-3 shadow-md">
+    <button
+      v-if="canAddToShelf"
+      :class="menuItemClass"
+      type="button"
+      data-id="add-opened-book-to-shelf"
+      @click="emit('add-to-shelf')"
+    >
+      <Library :class="menuIconClass" />
+      {{ t('bookshelf.addOpenedBookConfirm', 'Add to shelf') }}
+    </button>
     <button
       v-if="canSearch"
       :class="[menuItemClass, showSearch ? menuItemActiveClass : '']"

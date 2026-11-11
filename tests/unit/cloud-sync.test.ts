@@ -1312,6 +1312,67 @@ describe('SynchronizedExecuter quota reconcile', () => {
     expect(synchronizeResource).not.toHaveBeenCalled()
   })
 
+  it('pushes the remaining books when one resource file cannot be read', async () => {
+    const broken = createBook({ id: 1, simpleId: 'broken', resourceId: 'sha-broken' })
+    const healthy = createBook({ id: 2, simpleId: 'healthy', resourceId: 'sha-healthy' })
+    const seen: string[] = []
+    const posts: Array<{ url: string; data: unknown }> = []
+    const kv = new MemoryKVStorage()
+    const account = createAccount({ id: 'user-1' })
+    const storage = createStorage(kv, [broken, healthy])
+    const bookResolver = new BookSyncResolver(storage, account)
+    const skippedResourceKeys = new Set<string>()
+    const executer = new SynchronizedExecuter({
+      apiClient: {
+        get: async () => ({}),
+        post: async (url: string, data?: unknown) => {
+          posts.push({ url: String(url), data })
+          return String(url).includes('getputurls')
+            ? { success: true, data: [] }
+            : { success: true, data: { serverTime: '2026-02-01T00:00:00.000Z' } }
+        },
+      } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      kv,
+      account,
+      registry: new SyncTableRegistry(storage, account),
+      deletedDataStorage: new DeletedDataStorage({
+        deletedItems: new MemoryDeletedItemStorage(),
+        account,
+      }),
+      convert: new SynchronizedDataConvert({
+        cloudAssistant: {
+          synchronizeResource: async (resource: Resource) => {
+            seen.push(resource.simpleId ?? '')
+            if (resource.simpleId === 'broken') {
+              throw new Error('File is empty')
+            }
+            return { ...resource, remoteResourceId: 'oss-healthy' }
+          },
+        } as CloudAssistant,
+        bookResolver,
+        getScope: () => 'all',
+      }),
+      settings: new CloudSyncSettingsStore(kv),
+      bookResolver,
+    })
+
+    await executer.executePushData([TableNames.ResourceTableName], { skippedResourceKeys })
+
+    const push = posts.find((item) => item.url.includes('/reader/synchronizer/push'))
+    expect(push?.data).toMatchObject({
+      datas: [{ key: 'healthy', resourceId: 'healthy' }],
+    })
+    expect(skippedResourceKeys.has('broken')).toBe(true)
+    expect(broken.serverTime).toBeUndefined()
+    expect(broken.remoteResourceId).toBeUndefined()
+
+    seen.length = 0
+    await executer.executePushData([TableNames.ResourceTableName], { skippedResourceKeys })
+
+    expect(seen).not.toContain('broken')
+  })
+
   it('writes allowSync true when the re-enabled book is pushed again', async () => {
     const book = createBook({ serverTime: '2026-01-01T00:00:00.000Z' })
     const posts: Array<{ url: string; data: unknown }> = []

@@ -41,6 +41,7 @@ export const useUserRailSwipe = (options: {
   shellRef: Ref<HTMLElement | null>
   railWidth: ComputedRef<number>
   isEnabled: ComputedRef<boolean>
+  canOpen?: ComputedRef<boolean>
   isOpen: ComputedRef<boolean>
   onOpen: () => void
   onClose: () => void
@@ -200,7 +201,9 @@ export const useUserRailSwipe = (options: {
   const beginSession = (event: PointerEvent, mode: SwipeMode) => {
     syncRtl()
     const captureEl = event.currentTarget instanceof Element ? event.currentTarget : null
-    if (captureEl) {
+    // Opening waits until the drag is clearly toward the rail. Capturing on
+    // pointerdown would steal the bookshelf swiper's opposite-direction swipe.
+    if (mode !== 'open' && captureEl) {
       try {
         captureEl.setPointerCapture(event.pointerId)
       } catch {
@@ -217,7 +220,7 @@ export const useUserRailSwipe = (options: {
       axis: 'undecided',
       isRtl: isRtl.value,
       isFollowing: false,
-      captureEl,
+      captureEl: mode === 'open' ? null : captureEl,
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
@@ -264,6 +267,10 @@ export const useUserRailSwipe = (options: {
     if (!session.isFollowing) {
       const shouldFollow = isOpening ? inlineDelta > 0 : inlineDelta < 0
       if (!shouldFollow) {
+        if (isOpening) {
+          resetSession()
+          return false
+        }
         return true
       }
       session.isFollowing = true
@@ -282,8 +289,13 @@ export const useUserRailSwipe = (options: {
     if (!session) {
       return
     }
+    const mode = session.mode
     const point = readClientPoint(event)
-    if (applyMove(point.x, point.y) && session.axis === 'horizontal') {
+    const handled = applyMove(point.x, point.y)
+    if (!handled || !session) {
+      return
+    }
+    if (mode === 'close' || session.isFollowing) {
       event.preventDefault()
     }
   }
@@ -360,6 +372,7 @@ export const useUserRailSwipe = (options: {
 
   const onOpenPointerDown = (event: PointerEvent) => {
     if (
+      options.canOpen?.value === false ||
       !options.isEnabled.value ||
       options.isOpen.value ||
       isOverlayVisible.value ||

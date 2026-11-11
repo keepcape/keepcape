@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowLeft, FolderInput, LibraryBig, Plus, X } from '@lucide/vue'
+import { ArrowLeft, FolderInput, Plus, X } from '@lucide/vue'
 import { AppOverlay } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
@@ -18,7 +18,6 @@ import ImportSourceRow from './ImportSourceRow.vue'
 import {
   cloudImportEntries,
   cloudImportPlatform,
-  opdsImportEntries,
   type ImportCatalogEntry,
 } from './import/importCatalogs'
 import { readDroppedBooks } from './import/importDrop'
@@ -28,8 +27,6 @@ import { dropboxIconPath, dropboxImportId } from './dropbox/catalog'
 import DropboxBrowser from './dropbox/DropboxBrowser.vue'
 import { oneDriveIconPath, oneDrivePersonalImportId } from './onedrive/catalog'
 import OneDriveBrowser from './onedrive/OneDriveBrowser.vue'
-import { opdsCatalogById } from './opds/catalog'
-import OpdsBrowser from './opds/OpdsBrowser.vue'
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
@@ -39,7 +36,6 @@ const isCompact = computed(() => layoutSize.value === 'compact')
 const showDropZone = computed(() => !isCompact.value && pointerClass.value !== 'coarse')
 const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
 const cloudBrowserId = ref<string | null>(null)
-const opdsBrowserId = ref<string | null>(null)
 const isDropActive = ref(false)
 const authorizedCloudIds = ref<string[]>([])
 const revokingCloudId = ref('')
@@ -82,11 +78,7 @@ const destinationFolderName = computed(() => {
 })
 
 const isCloudBrowserOpen = computed(() => cloudBrowserId.value != null)
-const activeOpdsCatalog = computed(() =>
-  opdsBrowserId.value ? opdsCatalogById(opdsBrowserId.value) : undefined,
-)
-const isOpdsBrowserOpen = computed(() => activeOpdsCatalog.value != null)
-const isRemoteBrowserOpen = computed(() => isCloudBrowserOpen.value || isOpdsBrowserOpen.value)
+const isRemoteBrowserOpen = computed(() => isCloudBrowserOpen.value)
 
 const panelTitle = computed(() => {
   if (cloudBrowserId.value === dropboxImportId) {
@@ -95,25 +87,18 @@ const panelTitle = computed(() => {
   if (isCloudBrowserOpen.value) {
     return t('bookshelf.importOneDriveRoot', 'OneDrive')
   }
-  if (activeOpdsCatalog.value) {
-    return t(activeOpdsCatalog.value.titleKey, activeOpdsCatalog.value.titleFallback)
-  }
   return t('bookshelf.import', 'Import')
 })
 
 const canChooseDirectories = computed(() => bookshelf.canChooseDirectories())
 
 const isCloudBrowserLayerOpen = computed(() => isPanelOpen.value && cloudBrowserId.value != null)
-const isOpdsBrowserLayerOpen = computed(() => isPanelOpen.value && opdsBrowserId.value != null)
 
 useHistoryLayer(isPanelOpen, () => {
   bookshelf.closeImportPanel()
 })
 useHistoryLayer(isCloudBrowserLayerOpen, () => {
   cloudBrowserId.value = null
-})
-useHistoryLayer(isOpdsBrowserLayerOpen, () => {
-  opdsBrowserId.value = null
 })
 
 const isCloudAuthorized = (id: string) => authorizedCloudIds.value.includes(id)
@@ -141,7 +126,6 @@ watch(isPanelOpen, (open) => {
   isDropActive.value = false
   if (!open) {
     cloudBrowserId.value = null
-    opdsBrowserId.value = null
     revokingCloudId.value = ''
     return
   }
@@ -162,17 +146,9 @@ const leaveCloudBrowser = () => {
   cloudBrowserId.value = null
 }
 
-const leaveOpds = () => {
-  opdsBrowserId.value = null
-}
-
 const onBack = () => {
   if (cloudBrowserId.value) {
     leaveCloudBrowser()
-    return
-  }
-  if (opdsBrowserId.value) {
-    leaveOpds()
     return
   }
   closePanel()
@@ -223,13 +199,6 @@ const onRevokeCloud = async (entry: ImportCatalogEntry) => {
       revokingCloudId.value = ''
     }
   }
-}
-
-const onOpdsEntry = (entry: ImportCatalogEntry) => {
-  if (!opdsCatalogById(entry.id)) {
-    return
-  }
-  opdsBrowserId.value = entry.id
 }
 
 const onPickFiles = () => {
@@ -399,21 +368,6 @@ const onDrop = async (event: DragEvent) => {
             "
             @close="leaveCloudBrowser"
           />
-          <OpdsBrowser
-            v-else-if="activeOpdsCatalog"
-            :catalog-url="activeOpdsCatalog.url"
-            :catalog-title="t(activeOpdsCatalog.titleKey, activeOpdsCatalog.titleFallback)"
-            :accept="activeOpdsCatalog.accept"
-            :shelf-folder-id="destinationFolderId || undefined"
-            :destination-label="
-              destinationFolderName
-                ? t('bookshelf.importDestination', 'Adding to {name}', {
-                    name: destinationFolderName,
-                  })
-                : ''
-            "
-            @close="leaveOpds"
-          />
           <div v-else>
             <div
               v-if="showDropZone"
@@ -498,6 +452,8 @@ const onDrop = async (event: DragEvent) => {
                   </template>
                 </ImportSourceRow>
               </section>
+              <!--
+                OPDS catalogs are not ready to offer from the import panel yet.
               <section>
                 <h3 class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
                   {{ t('bookshelf.importSourceOpds', 'OPDS') }}
@@ -516,6 +472,7 @@ const onDrop = async (event: DragEvent) => {
                   </template>
                 </ImportSourceRow>
               </section>
+              -->
             </div>
           </div>
         </div>

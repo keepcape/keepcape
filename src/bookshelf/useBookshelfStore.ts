@@ -44,6 +44,7 @@ import { purgeBookData } from './purgeBookData'
 import { useWorkspaceStore } from '@/stores'
 import { invalidateAppCacheItems } from '@/app-shell/appCache'
 import { composeRemoteCachePath } from '@/reader/remoteCachePath'
+import { isShelfAddableSource } from './fileHandle'
 import { openBookshelfResource, openWorkspaceSource } from './openBookshelfResource'
 import {
   ALL_FOLDER_ID,
@@ -110,6 +111,15 @@ const SHELF_FILTERS: readonly BookshelfShelfFilter[] = [
   'unsynced',
   'recent',
 ]
+type BookshelfLibraryFilter = Exclude<BookshelfShelfFilter, 'recent'>
+const LIBRARY_FILTERS: readonly BookshelfLibraryFilter[] = [
+  'all',
+  'unread',
+  'reading',
+  'read',
+  'synced',
+  'unsynced',
+]
 const ALLOWED_COVER_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.bmp'])
 
 type BookshelfPrefs = {
@@ -118,6 +128,7 @@ type BookshelfPrefs = {
   sortType: BookshelfSortType
   listMultiColumn: boolean
   shelfFilter: BookshelfShelfFilter
+  libraryShelfFilter: BookshelfLibraryFilter
   selectedFolderId: string
   showSyncBadge: boolean
   showContinueReading: boolean
@@ -135,6 +146,7 @@ const DEFAULT_PREFS: BookshelfPrefs = {
   sortType: 'desc',
   listMultiColumn: false,
   shelfFilter: 'all',
+  libraryShelfFilter: 'all',
   selectedFolderId: ALL_FOLDER_ID,
   showSyncBadge: true,
   showContinueReading: true,
@@ -154,6 +166,19 @@ const isReadStatus = (value: unknown): value is BookshelfReadStatus =>
 
 const isShelfFilter = (value: unknown): value is BookshelfShelfFilter =>
   typeof value === 'string' && SHELF_FILTERS.includes(value as BookshelfShelfFilter)
+
+const isLibraryFilter = (value: unknown): value is BookshelfLibraryFilter =>
+  typeof value === 'string' && LIBRARY_FILTERS.includes(value as BookshelfLibraryFilter)
+
+const resolveLibraryShelfFilter = (
+  parsed: Partial<BookshelfPrefs>,
+  shelfFilter: BookshelfShelfFilter,
+): BookshelfLibraryFilter => {
+  if (isLibraryFilter(parsed.libraryShelfFilter)) {
+    return parsed.libraryShelfFilter
+  }
+  return shelfFilter === 'recent' ? 'all' : shelfFilter
+}
 
 const resolveShelfFilter = (
   parsed: Partial<BookshelfPrefs> & { readStatus?: unknown; onlyUnsynced?: unknown },
@@ -183,6 +208,7 @@ const readPrefs = (): BookshelfPrefs => {
       sortType: parsed.sortType === 'asc' ? 'asc' : 'desc',
       listMultiColumn: parsed.listMultiColumn === true,
       shelfFilter: resolveShelfFilter(parsed),
+      libraryShelfFilter: resolveLibraryShelfFilter(parsed, resolveShelfFilter(parsed)),
       selectedFolderId:
         typeof parsed.selectedFolderId === 'string' && parsed.selectedFolderId
           ? parsed.selectedFolderId
@@ -355,6 +381,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     handle: FileHandle
     fileName: string
     simpleId: string
+    tabId?: string
   } | null>(null)
   const isAddingExternalToShelf = ref(false)
   let pendingExternalOpen: { handle: FileHandle; fileName?: string } | null = null
@@ -364,6 +391,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const sortType = ref<BookshelfSortType>(initialPrefs.sortType)
   const listMultiColumn = ref(initialPrefs.listMultiColumn)
   const shelfFilter = ref<BookshelfShelfFilter>(initialPrefs.shelfFilter)
+  const libraryShelfFilter = ref<BookshelfLibraryFilter>(initialPrefs.libraryShelfFilter)
   const selectedFolderId = ref(initialPrefs.selectedFolderId)
   const showSyncBadge = ref(initialPrefs.showSyncBadge)
   const showContinueReading = ref(initialPrefs.showContinueReading)
@@ -393,6 +421,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       sortType: sortType.value,
       listMultiColumn: listMultiColumn.value,
       shelfFilter: shelfFilter.value,
+      libraryShelfFilter: libraryShelfFilter.value,
       selectedFolderId: selectedFolderId.value,
       showSyncBadge: showSyncBadge.value,
       showContinueReading: showContinueReading.value,
@@ -446,24 +475,45 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     ),
   )
 
-  const filteredResources = computed(() => {
-    const matched = isShelfSearchOpen.value
-      ? resources.value.filter((item) => matchesBookshelfKeyword(item, keyword.value))
-      : filterBookshelfResources(
-          resources.value,
-          keyword.value,
-          shelfFilter.value,
-          resolvedFolderId.value,
-          selectedFolderDescendantIds.value,
-          bookSyncScope.value,
-        )
+  const sortShelfResources = (matched: readonly BookshelfItem[], filter: BookshelfShelfFilter) => {
     const sorted = [...matched]
-    if (!isShelfSearchOpen.value && shelfFilter.value === 'recent') {
+    if (filter === 'recent') {
       sorted.sort((left, right) => (right.importDate ?? 0) - (left.importDate ?? 0))
       return sorted
     }
     sorted.sort((left, right) => compareResources(left, right, sortField.value, sortType.value))
     return sorted
+  }
+
+  const resourcesForShelfFilter = (filter: BookshelfShelfFilter) =>
+    sortShelfResources(
+      filterBookshelfResources(
+        resources.value,
+        keyword.value,
+        filter,
+        resolvedFolderId.value,
+        selectedFolderDescendantIds.value,
+        bookSyncScope.value,
+      ),
+      filter,
+    )
+
+  const activeLibraryFilter = computed(() =>
+    isLibraryFilter(shelfFilter.value) ? shelfFilter.value : libraryShelfFilter.value,
+  )
+
+  const libraryResources = computed(() => resourcesForShelfFilter(activeLibraryFilter.value))
+
+  const importedResources = computed(() => resourcesForShelfFilter('recent'))
+
+  const filteredResources = computed(() => {
+    if (isShelfSearchOpen.value) {
+      return sortShelfResources(
+        resources.value.filter((item) => matchesBookshelfKeyword(item, keyword.value)),
+        'all',
+      )
+    }
+    return shelfFilter.value === 'recent' ? importedResources.value : libraryResources.value
   })
 
   const isInitialLoading = computed(() => !hasLoaded.value)
@@ -1072,6 +1122,27 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
+  const stampOpenedBookTab = (
+    tabId: string | undefined,
+    saved: { id: number; simpleId?: string },
+  ) => {
+    if (!tabId) {
+      return
+    }
+    const workspace = useWorkspaceStore()
+    const current = workspace.tabs[tabId]
+    if (!current) {
+      return
+    }
+    workspace.updateTab(tabId, {
+      payload: {
+        ...current.payload,
+        bookshelfId: saved.id,
+        ...(saved.simpleId ? { simpleId: saved.simpleId } : {}),
+      },
+    })
+  }
+
   const consumeExternalOpenOffer = async () => {
     const pending = pendingExternalOpen
     pendingExternalOpen = null
@@ -1102,6 +1173,43 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       }
     } catch {
       // Leave the offer unrecorded. The next external open can ask again.
+    }
+  }
+
+  const requestAddOpenedBookToShelf = async (tabId: string) => {
+    if (!tabId || !hasHostContext() || externalShelfOffer.value || isAddingExternalToShelf.value) {
+      return
+    }
+    const tab = useWorkspaceStore().tabs[tabId]
+    const source = tab?.url
+    if (!tab || !isShelfAddableSource(source) || typeof tab.payload?.bookshelfId === 'number') {
+      return
+    }
+    errorMessage.value = ''
+    try {
+      const identified = await getHostContext().fileImporter.identifyFile(source, {
+        fileName: tab.payload?.fileName || tab.title,
+      })
+      const simpleId = identified.simpleId.trim()
+      if (!simpleId) {
+        return
+      }
+      const ownerId = await getOwnerId()
+      const onShelf = await getResourceStore()?.getBySimpleId(ownerId, simpleId)
+      if (onShelf) {
+        if (typeof onShelf.id === 'number') {
+          stampOpenedBookTab(tabId, { id: onShelf.id, simpleId: onShelf.simpleId })
+        }
+        return
+      }
+      externalShelfOffer.value = {
+        handle: source,
+        fileName: identified.fileName || tab.payload?.fileName || tab.title || '',
+        simpleId,
+        tabId,
+      }
+    } catch (error) {
+      errorMessage.value = toErrorMessage(error)
     }
   }
 
@@ -1141,6 +1249,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       const item = markRaw(toBookshelfItem(saved))
       resources.value = upsertResourceInList(resources.value, item)
       enqueueCoverExtract([item])
+      if (typeof saved.id === 'number') {
+        stampOpenedBookTab(offer.tabId, { id: saved.id, simpleId: saved.simpleId })
+      }
       externalShelfOffer.value = null
       await getHostContext()
         .storage.externalOpenOffer.save({
@@ -2046,6 +2157,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (isImporting.value) {
       importKeepsUserFilter = true
     }
+    if (isLibraryFilter(value)) {
+      libraryShelfFilter.value = value
+    }
     shelfFilter.value = value
     persistPrefs()
   }
@@ -2379,6 +2493,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     sortType,
     listMultiColumn,
     shelfFilter,
+    libraryShelfFilter,
+    libraryResources,
+    importedResources,
     selectedFolderId,
     resolvedFolderId,
     showSyncBadge,
@@ -2424,6 +2541,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     openFile,
     openExternalFile,
     consumeExternalOpenOffer,
+    requestAddOpenedBookToShelf,
     acceptExternalShelfOffer,
     declineExternalShelfOffer,
     openResource,

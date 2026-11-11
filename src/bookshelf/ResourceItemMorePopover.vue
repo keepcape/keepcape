@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { getSafeViewportRect, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
-import { placeResourceMenu, type MenuAnchorBox, type MenuFrame } from './placeResourceMenu'
+import {
+  pickResourceMoreButton,
+  placeResourceMenu,
+  type MenuAnchorBox,
+  type MenuFrame,
+} from './placeResourceMenu'
 import ResourceItemMenu from './ResourceItemMenu.vue'
 import type { BookshelfItem } from './types'
 
@@ -66,14 +71,21 @@ const toFixedBox = (rect: DOMRect): MenuAnchorBox => {
   }
 }
 
-const readAnchor = () => {
+const findMoreButton = () => {
   const resource = heldResource.value
-  if (resource) {
-    const button = document.querySelector<HTMLElement>(`[data-id="resource-more-${resource.id}"]`)
-    const rect = button?.getBoundingClientRect()
-    if (rect && rect.width > 0 && rect.height > 0) {
-      return rect
-    }
+  if (!resource) {
+    return null
+  }
+  const buttons = document.querySelectorAll<HTMLElement>(
+    `[data-id="resource-more-${resource.id}"]`,
+  )
+  return pickResourceMoreButton(Array.from(buttons), heldAnchor.value)
+}
+
+const readAnchor = () => {
+  const rect = findMoreButton()?.getBoundingClientRect()
+  if (rect && rect.width > 0 && rect.height > 0) {
+    return rect
   }
   return heldAnchor.value
 }
@@ -104,12 +116,7 @@ const place = () => {
 
 useDismissOnOutside({
   isOpen: open,
-  getRoots: () => [
-    panelRef.value,
-    heldResource.value
-      ? document.querySelector<HTMLElement>(`[data-id="resource-more-${heldResource.value.id}"]`)
-      : null,
-  ],
+  getRoots: () => [panelRef.value, findMoreButton()],
   onDismiss: () => emit('close'),
   swallowFollowingClick: true,
 })

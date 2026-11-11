@@ -382,7 +382,10 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     return this.executer
   }
 
-  private synchronizeTables = async (continuation = false) => {
+  private synchronizeTables = async (
+    continuation = false,
+    skippedResourceKeys: Set<string> = new Set(),
+  ) => {
     if (!(await this.getEnableCloudDataSync())) {
       this.deps.events.emit(CloudSyncEvents.FinishCloudDataSynchronize)
       return
@@ -416,9 +419,10 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     if (requireSyncTableNames.length > 0) {
       const { continue: continueSync } = await executer.executePushData(requireSyncTableNames, {
         skipPendingCloudFile: continuation,
+        skippedResourceKeys,
       })
       if (continueSync) {
-        await this.synchronizeTables(true)
+        await this.synchronizeTables(true, skippedResourceKeys)
         return
       }
     }

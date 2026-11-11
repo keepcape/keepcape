@@ -9,6 +9,7 @@ import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
 import { AppConstants } from '@/AppConstants'
 import BookshelfPage from '@/bookshelf/BookshelfPage.vue'
+import { useBookshelfStore } from '@/bookshelf'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import AppSidebar from './AppSidebar.vue'
 import AppTopBar from './AppTopBar.vue'
@@ -27,6 +28,7 @@ const ClearCacheDialog = defineAsyncComponent(() => import('./ClearCacheDialog.v
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
+const bookshelf = useBookshelfStore()
 const shellRef = ref<HTMLElement | null>(null)
 const shellWidth = ref(0)
 const { isCoarsePointer } = useAdaptiveChrome(shellRef)
@@ -73,6 +75,7 @@ const hasBlockingOverlay = computed(
 const canSwipeRail = computed(
   () => !homeShell.isWide && isCoarsePointer.value && !hasBlockingOverlay.value,
 )
+const canOpenRail = computed(() => bookshelf.shelfFilter !== 'recent')
 const {
   isOverlayVisible,
   railStyle,
@@ -85,6 +88,7 @@ const {
   shellRef,
   railWidth: panelWidth,
   isEnabled: canSwipeRail,
+  canOpen: canOpenRail,
   isOpen: isOverlayOpen,
   onOpen: () => homeShell.openRailOverlay(),
   onClose: () => homeShell.closeRailOverlay(),

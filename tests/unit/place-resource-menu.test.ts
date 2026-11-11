@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { placeResourceMenu, type MenuAnchorBox, type MenuFrame } from '@/bookshelf/placeResourceMenu'
+import {
+  pickResourceMoreButton,
+  placeResourceMenu,
+  type MenuAnchorBox,
+  type MenuFrame,
+} from '@/bookshelf/placeResourceMenu'
 
 const frame: MenuFrame = { left: 8, top: 8, right: 392, bottom: 700 }
 
@@ -44,5 +49,42 @@ describe('placeResourceMenu', () => {
     expect(placed.openAbove).toBe(false)
     expect(placed.top).toBe(frame.top)
     expect(placed.maxHeight).toBe(frame.bottom - frame.top)
+  })
+})
+
+describe('pickResourceMoreButton', () => {
+  const mountPair = () => {
+    const hidden = document.createElement('div')
+    hidden.setAttribute('inert', '')
+    const hiddenButton = document.createElement('button')
+    hidden.append(hiddenButton)
+    const shown = document.createElement('div')
+    const shownButton = document.createElement('button')
+    shown.append(shownButton)
+    document.body.append(hidden, shown)
+    return {
+      hiddenButton,
+      shownButton,
+      remove: () => {
+        hidden.remove()
+        shown.remove()
+      },
+    }
+  }
+
+  it('returns the button outside an inert ancestor', () => {
+    const { hiddenButton, shownButton, remove } = mountPair()
+    expect(pickResourceMoreButton([hiddenButton, shownButton])).toBe(shownButton)
+    remove()
+  })
+
+  it('picks the visible button closest to the click', () => {
+    const near = document.createElement('button')
+    const far = document.createElement('button')
+    near.getBoundingClientRect = () => new DOMRect(300, 200, 24, 24)
+    far.getBoundingClientRect = () => new DOMRect(10, 10, 24, 24)
+    expect(
+      pickResourceMoreButton([far, near], { left: 300, top: 200, right: 324, bottom: 224 }),
+    ).toBe(near)
   })
 })

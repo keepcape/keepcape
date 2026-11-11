@@ -23,6 +23,17 @@ export const isNativeFileUri = (handle: unknown): handle is string =>
 export const isLocalFilePath = (handle: unknown): handle is string =>
   typeof handle === 'string' && (isNativeFileUri(handle) || isWindowsDrivePath(handle))
 
+/** A local file opened outside the shelf can be copied in. */
+export const isShelfAddableSource = (value: unknown): value is FileHandle => {
+  if (typeof File !== 'undefined' && value instanceof File) {
+    return true
+  }
+  if (isFileSystemFileHandle(value)) {
+    return true
+  }
+  return isLocalFilePath(value)
+}
+
 /** Turn `file:` URLs (including malformed `file:/H:/...`) into an OS path for `fs`. */
 export const toOsFilePath = (value: string) => {
   if (!checkIsFileUrl(value)) {

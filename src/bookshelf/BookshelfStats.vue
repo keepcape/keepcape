@@ -167,7 +167,16 @@ const onSelect = (status: BookshelfShelfFilter) => {
           :title="currentItem.title"
           :aria-expanded="isStatusOpen"
         >
-          {{ currentItem.label }}
+          <span class="shelf-status relative inline-grid h-full items-center overflow-hidden">
+            <Transition name="shelf-status">
+              <span
+                :key="currentItem.status"
+                class="col-start-1 row-start-1 flex h-full items-center whitespace-nowrap"
+              >
+                {{ currentItem.label }}
+              </span>
+            </Transition>
+          </span>
           <ChevronRight class="size-3.5 text-muted-foreground/50 rtl:-scale-x-100" />
         </button>
       </PopoverTrigger>
@@ -224,3 +233,35 @@ const onSelect = (status: BookshelfShelfFilter) => {
     </PopoverRoot>
   </div>
 </template>
+
+<style scoped>
+.shelf-status-enter-active,
+.shelf-status-leave-active {
+  transition: transform 450ms ease;
+}
+
+.shelf-status-enter-from {
+  transform: translateY(100%);
+}
+
+.shelf-status-leave-to {
+  transform: translateY(-100%);
+}
+
+.shelf-status-leave-active {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-status-enter-active,
+  .shelf-status-leave-active {
+    transition: none;
+  }
+
+  .shelf-status-enter-from,
+  .shelf-status-leave-to {
+    transform: none;
+  }
+}
+</style>

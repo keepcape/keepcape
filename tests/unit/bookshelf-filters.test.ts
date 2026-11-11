@@ -196,4 +196,23 @@ describe('bookshelf filters', () => {
     const bookshelf = useBookshelfStore()
     expect(bookshelf.shelfFilter).toBe('reading')
   })
+
+  it('keeps the previous library filter while the imported page is active', () => {
+    const bookshelf = useBookshelfStore()
+    bookshelf.resources = [
+      book({ id: 1, simpleId: 'reading', progress: 0.4, lastReadDate: 1, importDate: 10 }),
+      book({ id: 2, simpleId: 'unread', importDate: 20 }),
+    ]
+    bookshelf.setShelfFilter('reading')
+    bookshelf.setShelfFilter('recent')
+
+    expect(bookshelf.libraryShelfFilter).toBe('reading')
+    expect(bookshelf.libraryResources.map((item) => item.simpleId)).toEqual(['reading'])
+    expect(bookshelf.importedResources.map((item) => item.simpleId)).toEqual(['unread', 'reading'])
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['unread', 'reading'])
+
+    bookshelf.setShelfFilter(bookshelf.libraryShelfFilter)
+    expect(bookshelf.shelfFilter).toBe('reading')
+    expect(bookshelf.filteredResources.map((item) => item.simpleId)).toEqual(['reading'])
+  })
 })

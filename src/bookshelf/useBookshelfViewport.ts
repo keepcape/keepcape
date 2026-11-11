@@ -19,6 +19,13 @@ import {
   type BookshelfScrollAnchor,
   type FrozenBookshelfScroller,
 } from './bookshelfGridLayout'
+import {
+  IMPORT_GROUP_HEADER_REM,
+  buildImportScrollerRows,
+  captureGroupedScrollAnchor,
+  scrollTopForGroupedAnchor,
+  type ImportScrollerRow,
+} from './importGroups'
 import type { BookshelfItem } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
 
@@ -27,8 +34,11 @@ type BookshelfScrollerExpose = {
   scrollToPosition?: (position: number) => void
 }
 
-export const useBookshelfViewport = () => {
+export type BookshelfListSource = 'active' | 'library' | 'imported'
+
+export const useBookshelfViewport = (source: BookshelfListSource = 'active') => {
   const bookshelf = useBookshelfStore()
+  const grouped = source === 'imported'
   const viewportRef = ref<HTMLElement | null>(null)
   const scrollerRef = ref<BookshelfScrollerExpose | null>(null)
   const containerWidth = ref(0)
@@ -40,6 +50,16 @@ export const useBookshelfViewport = () => {
   let unfreezeFrame = 0
   let scrollRestoreFrame = 0
   let scrollRestoreTimer = 0
+
+  const items = computed(() => {
+    if (source === 'library') {
+      return bookshelf.libraryResources
+    }
+    if (source === 'imported') {
+      return bookshelf.importedResources
+    }
+    return bookshelf.filteredResources
+  })
 
   const getScrollerEl = () => {
     const exposed = scrollerRef.value?.el
@@ -74,8 +94,11 @@ export const useBookshelfViewport = () => {
     () => frozenScroller.value?.listColumnCount ?? liveListColumnCount.value,
   )
   const isListMode = computed(() => bookshelf.displayMode === 'list')
-  const hasItems = computed(() => bookshelf.filteredResources.length > 0)
+  const hasItems = computed(() => items.value.length > 0)
   const listItemSize = computed(() => frozenScroller.value?.listItemSize ?? liveListItemSize.value)
+  const headerSize = computed(() =>
+    Math.ceil(remToPx(IMPORT_GROUP_HEADER_REM, rootFontSize.value)),
+  )
   const scrollLeading = computed(() => remToPx(BOOKSHELF_SCROLL_LEADING_REM, rootFontSize.value))
   const layoutState = computed(() => ({
     isList: isListMode.value,
@@ -84,20 +107,25 @@ export const useBookshelfViewport = () => {
   }))
 
   const scrollerRows = computed<BookshelfRow<BookshelfItem>[]>(() =>
-    groupIntoRows(bookshelf.filteredResources, gridLayout.value.columnCount),
+    groupIntoRows(items.value, gridLayout.value.columnCount),
   )
   const listRows = computed<BookshelfRow<BookshelfItem>[]>(() =>
-    groupIntoRows(bookshelf.filteredResources, listColumnCount.value),
+    groupIntoRows(items.value, listColumnCount.value),
   )
-
-  const applyScrollAnchor = (anchor: BookshelfScrollAnchor) => {
+  const groupedRows = computed<ImportScrollerRow[]>(() => {
+    if (!grouped) {
+      return []
+    }
     const layout = layoutState.value
-    const nextTop = scrollTopForBookshelfAnchor(
-      anchor,
-      layout.itemSize,
+    return buildImportScrollerRows(
+      items.value,
       layout.columnCount,
-      scrollLeading.value,
+      layout.itemSize,
+      headerSize.value,
     )
+  })
+
+  const applyScrollTop = (nextTop: number) => {
     if (scrollerRef.value?.scrollToPosition) {
       scrollerRef.value.scrollToPosition(nextTop)
       return
@@ -119,15 +147,27 @@ export const useBookshelfViewport = () => {
     }
   }
 
-  const restoreScrollAnchor = (anchor: BookshelfScrollAnchor) => {
-    applyScrollAnchor(anchor)
+  const restoreScrollTop = (nextTop: number) => {
+    applyScrollTop(nextTop)
     clearScrollRestore()
     scrollRestoreFrame = requestAnimationFrame(() => {
-      applyScrollAnchor(anchor)
+      applyScrollTop(nextTop)
       scrollRestoreTimer = window.setTimeout(() => {
-        applyScrollAnchor(anchor)
+        applyScrollTop(nextTop)
       }, 50)
     })
+  }
+
+  const restoreScrollAnchor = (anchor: BookshelfScrollAnchor) => {
+    const layout = layoutState.value
+    restoreScrollTop(
+      scrollTopForBookshelfAnchor(
+        anchor,
+        layout.itemSize,
+        layout.columnCount,
+        scrollLeading.value,
+      ),
+    )
   }
 
   const freezeScroller = () => {
@@ -181,7 +221,7 @@ export const useBookshelfViewport = () => {
   })
 
   watch(
-    () => bookshelf.filteredResources.length,
+    () => items.value.length,
     async () => {
       await nextTick()
       measureViewport()
@@ -198,6 +238,26 @@ export const useBookshelfViewport = () => {
       return
     }
     const scroller = getScrollerEl()
+    if (grouped) {
+      const previousRows = buildImportScrollerRows(
+        items.value,
+        prev.columnCount,
+        prev.itemSize,
+        headerSize.value,
+      )
+      const anchor = scroller
+        ? captureGroupedScrollAnchor(scroller.scrollTop, previousRows, scrollLeading.value)
+        : null
+      await nextTick()
+      measureViewport()
+      await nextTick()
+      if (anchor) {
+        restoreScrollTop(
+          scrollTopForGroupedAnchor(anchor, groupedRows.value, scrollLeading.value),
+        )
+      }
+      return
+    }
     const anchor = scroller
       ? captureBookshelfScrollAnchor(
           scroller.scrollTop,
@@ -233,6 +293,7 @@ export const useBookshelfViewport = () => {
     hasItems,
     scrollerRows,
     listRows,
+    groupedRows,
     listItemSize,
     listRowGap,
   }

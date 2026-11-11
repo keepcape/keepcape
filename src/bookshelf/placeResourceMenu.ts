@@ -56,3 +56,36 @@ export const placeResourceMenu = (
     maxHeight: frameHeight,
   }
 }
+
+const boxCenter = (box: MenuAnchorBox) => ({
+  x: (box.left + box.right) / 2,
+  y: (box.top + box.bottom) / 2,
+})
+
+/** The more button on the active shelf page. Inactive Swiper slides are `inert`. */
+export const pickResourceMoreButton = (
+  buttons: readonly HTMLElement[],
+  hint?: MenuAnchorBox | null,
+): HTMLElement | null => {
+  const visible = buttons.filter((button) => button.closest('[inert]') == null)
+  if (visible.length === 0) {
+    return null
+  }
+  if (visible.length === 1 || hint == null) {
+    return visible[0] ?? null
+  }
+  const hintCenter = boxCenter(hint)
+  let nearest = visible[0] ?? null
+  let nearestDistance = Number.POSITIVE_INFINITY
+  for (const button of visible) {
+    const rect = button.getBoundingClientRect()
+    const dx = (rect.left + rect.right) / 2 - hintCenter.x
+    const dy = (rect.top + rect.bottom) / 2 - hintCenter.y
+    const distance = dx * dx + dy * dy
+    if (distance < nearestDistance) {
+      nearest = button
+      nearestDistance = distance
+    }
+  }
+  return nearest
+}

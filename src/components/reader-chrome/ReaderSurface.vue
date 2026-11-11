@@ -42,6 +42,8 @@ import {
 import { clearTtsPlaybackOwner, setTtsPlaybackOwner } from '@/services/tts/ttsPlaybackOwner'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
+import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { isShelfAddableSource } from '@/bookshelf/fileHandle'
 import { provideReaderDismissMask, useAppWindowControls, useSafeArea } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import AdaptiveReaderMenu from './AdaptiveReaderMenu.vue'
@@ -108,6 +110,7 @@ const emit = defineEmits<{
 const { t, language } = useLocale()
 const { onCaptionDoubleClick } = useAppWindowControls()
 const workspace = useWorkspaceStore()
+const bookshelf = useBookshelfStore()
 const settings = useSettingsStore()
 const { fixedLeftContainer, fixedRightContainer, showBottomBar } = storeToRefs(settings)
 const hostEl = ref<HTMLElement | null>(null)
@@ -141,6 +144,24 @@ provide(BOOK_LAYOUT_DIR_KEY, bookTextDir)
 const scrubPercent = ref(0)
 const scrubChapterLabel = ref('')
 const isEmpty = computed(() => props.isEmpty === true)
+const canAddOpenedBookToShelf = computed(() => {
+  const tabId = props.tabId
+  if (!tabId) {
+    return false
+  }
+  const tab = workspace.tabs[tabId]
+  if (!tab || typeof tab.payload?.bookshelfId === 'number') {
+    return false
+  }
+  return isShelfAddableSource(tab.url)
+})
+const onAddOpenedBookToShelf = () => {
+  const tabId = props.tabId
+  if (!tabId) {
+    return
+  }
+  void bookshelf.requestAddOpenedBookToShelf(tabId)
+}
 const isReady = computed(() => props.isReady !== false)
 const supportsReadingFormat = computed(() => formatChrome.value?.supportsReadingFormat === true)
 const isSidebarOpen = computed(() =>
@@ -1764,6 +1785,7 @@ onBeforeUnmount(async () => {
       :fulltext-controller="fulltextController"
       :tts-in-translation="ttsInTranslation"
       :fulltext-settings-request="fulltextSettingsRequest"
+      :can-add-to-shelf="canAddOpenedBookToShelf"
       @sidebar="toggleSidebar"
       @toc="toggleToc"
       @marks="toggleMarks"
@@ -1774,6 +1796,7 @@ onBeforeUnmount(async () => {
       @progress="toggleProgress"
       @zoom="toggleZoom"
       @find="toggleSearch"
+      @add-to-shelf="onAddOpenedBookToShelf"
       @tts="() => startTts()"
       @tts-close="closeTts"
       @fulltext-settings="openFulltextSettings"
@@ -2268,6 +2291,7 @@ onBeforeUnmount(async () => {
           :fulltext-controller="fulltextController"
           :tts-in-translation="ttsInTranslation"
           :fulltext-settings-request="fulltextSettingsRequest"
+          :can-add-to-shelf="canAddOpenedBookToShelf"
           @sidebar="toggleSidebar"
           @toc="toggleToc"
           @marks="toggleMarks"
@@ -2278,6 +2302,7 @@ onBeforeUnmount(async () => {
           @progress="toggleProgress"
           @zoom="toggleZoom"
           @find="toggleSearch"
+          @add-to-shelf="onAddOpenedBookToShelf"
           @tts="() => startTts()"
           @tts-close="closeTts"
           @tts-settings="openTtsSettings"

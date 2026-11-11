@@ -67,6 +67,12 @@ export type SynchronizedExecuterDeps = {
   bookResolver: BookSyncResolver
 }
 
+type PushTableDataOptions = {
+  skipPendingCloudFile?: boolean
+  /** Resource keys that failed to convert during this sync run. */
+  skippedResourceKeys?: Set<string>
+}
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -147,8 +153,8 @@ export class SynchronizedExecuter {
     await this.pullData(this.deps.settings.maxDataUpdateTime)
   }
 
-  executePushData = async (tableNames: string[], options?: { skipPendingCloudFile?: boolean }) =>
-    this.pushAllTableData(tableNames, options?.skipPendingCloudFile === true)
+  executePushData = async (tableNames: string[], options?: PushTableDataOptions) =>
+    this.pushAllTableData(tableNames, options)
 
   private pullData = async (startTime?: Date | string, lockTime?: Date | string) => {
     const startIso = toIso(startTime)
@@ -306,7 +312,9 @@ export class SynchronizedExecuter {
     }
   }
 
-  private pushAllTableData = async (tableNames: string[], skipPendingCloudFile = false) => {
+  private pushAllTableData = async (tableNames: string[], options?: PushTableDataOptions) => {
+    const skipPendingCloudFile = options?.skipPendingCloudFile === true
+    const skippedResourceKeys = options?.skippedResourceKeys
     const ownerId = await this.deps.account.getOwnerId()
     const wrappers: SynchronizedDataWrapper[] = []
     const batchSize = 1000
@@ -319,12 +327,26 @@ export class SynchronizedExecuter {
       const keyValues = await table.list(ownerId)
       for (const [key, value] of keyValues.entries()) {
         const isResource = tableName === TableNames.ResourceTableName
+        const resourceKey = String(key)
+        if (isResource && skippedResourceKeys?.has(resourceKey)) {
+          continue
+        }
         const pendingCloudFile =
           !skipPendingCloudFile && isResource && lacksOfficialCloudFile(value, ownerId)
         if (!pendingCloudFile && !checkRequireSync(value, ownerId)) {
           continue
         }
-        const converted = await this.deps.convert.localToServerData(tableName, key, value)
+        let converted: unknown
+        try {
+          converted = await this.deps.convert.localToServerData(tableName, key, value)
+        } catch (error) {
+          if (!isResource) {
+            throw error
+          }
+          skippedResourceKeys?.add(resourceKey)
+          console.log('skip resource sync', resourceKey, error)
+          continue
+        }
         if (!converted) {
           continue
         }
