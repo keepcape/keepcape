@@ -32,6 +32,17 @@ const textStyle = computed(() =>
   getMarkListTextStyle(props.mark.styleName, markColor.value),
 )
 
+const isMarkPen = computed(() => {
+  const styleName = props.mark.styleName
+  return styleName === 'mark_pen' || styleName.startsWith('mark_pen')
+})
+
+const blockStyle = computed(() =>
+  isMarkPen.value
+    ? { ...textStyle.value, borderRadius: '4px' }
+    : undefined,
+)
+
 const textBoxClass =
   'm-0 h-auto min-h-0 w-full max-w-full cursor-pointer whitespace-normal break-words  border-0 bg-transparent p-0 text-start shadow-none'
 </script>
@@ -41,6 +52,7 @@ const textBoxClass =
     :persist-id="`mark-source:${mark.markId}`"
     :text="displayText"
     :class="cn(textBoxClass, 'text-sm font-normal leading-[1.55] text-foreground')"
+    :style="blockStyle"
     @click="emit('click')"
     @expanded-change="emit('resized')"
   >
@@ -52,8 +64,10 @@ const textBoxClass =
     >
     <span
       v-if="displayText"
-      class="inline border-0 bg-transparent box-decoration-clone break-words [overflow-wrap:anywhere]"
-      :style="textStyle"
+      :class="isMarkPen
+        ? 'break-words [overflow-wrap:anywhere]'
+        : 'inline border-0 bg-transparent box-decoration-clone break-words [overflow-wrap:anywhere]'"
+      :style="isMarkPen ? undefined : textStyle"
     >{{ displayText }}</span>
   </ExpandableText>
 </template>

@@ -613,6 +613,22 @@ export const useMarkToolbar = (options: {
   const isTouchSelection = () =>
     BrowserCapabilities.isSupportTouch() && !(isPointerDown && pointerDownType === 'mouse')
 
+  const isSameRangeBoundary = (left: Range | null, right: Range | null) => {
+    if (!left || !right) {
+      return false
+    }
+    try {
+      return (
+        left.startContainer === right.startContainer &&
+        left.startOffset === right.startOffset &&
+        left.endContainer === right.endContainer &&
+        left.endOffset === right.endOffset
+      )
+    } catch {
+      return false
+    }
+  }
+
   const tryShowFromSelection = async (ignorePointerDown = false) => {
     if (isPointerDown && !ignorePointerDown) {
       return false
@@ -645,7 +661,8 @@ export const useMarkToolbar = (options: {
 
   const onSelectionChange = async () => {
     syncContentGuards()
-    const hasRange = !!media.getActiveRange()
+    const range = media.getActiveRange()
+    const hasRange = !!range
     applySystemMenuDisabled(hasRange)
     if (isTouchSelection()) {
       if (!hasRange && state.visible && state.markId) {
@@ -654,7 +671,7 @@ export const useMarkToolbar = (options: {
       if (isStickyPanel()) {
         return
       }
-      if (hasRange && isPointerDown && state.visible && !state.markId) {
+      if (hasRange && state.visible && !state.markId && !isSameRangeBoundary(range, activeRange)) {
         hide()
       }
       scheduleShowFromSelection(TOUCH_SELECTION_SHOW_DELAY, true)

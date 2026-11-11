@@ -141,8 +141,9 @@ export const getCustomColorStyleText = (styleType: string, customColor?: string)
 }
 
 /**
- * Softer inline styles for mark-list text preview (multi-line friendly when
- * applied on an `display: inline` span with `box-decoration-break: clone`).
+ * List-preview styles.
+ * Highlighter (`mark_pen`) is a solid block background for the quote container.
+ * Wavy and straight underlines stay on an inline span with `box-decoration-break: clone`.
  */
 export const getMarkListTextStyle = (
   styleType: MarkStyleName,
