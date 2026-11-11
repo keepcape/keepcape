@@ -406,7 +406,7 @@ watch(tabs, () => {
           :inert="currentTab !== 'highlights'"
         >
           <MarkListPanel
-            class="h-full min-h-0"
+            class="h-full min-h-0 px-1"
             :reader="props.reader"
             :marker="props.marker"
             @close="emit('close')"
@@ -420,7 +420,7 @@ watch(tabs, () => {
           :inert="currentTab !== 'translates'"
         >
           <TranslateListPanel
-            class="h-full min-h-0"
+            class="h-full min-h-0 px-1"
             :reader="props.reader"
             :translate-marker="props.translateMarker"
             @navigated="emit('navigated')"
@@ -432,7 +432,7 @@ watch(tabs, () => {
           :inert="currentTab !== 'explains'"
         >
           <ExplainListPanel
-            class="h-full min-h-0"
+            class="h-full min-h-0 px-1"
             :reader="props.reader"
             @navigated="emit('navigated')"
           />
@@ -443,7 +443,7 @@ watch(tabs, () => {
           :inert="currentTab !== 'lookups'"
         >
           <LookupListPanel
-            class="h-full min-h-0"
+            class="h-full min-h-0 px-1"
             :reader="props.reader"
             @navigated="emit('navigated')"
           />

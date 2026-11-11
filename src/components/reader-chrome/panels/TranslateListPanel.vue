@@ -14,6 +14,7 @@ import {
   type TranslateMark,
 } from '@/services/translator'
 import TranslateListItem from './TranslateListItem.vue'
+import MarkListSearchBar from './MarkListSearchBar.vue'
 import {
   flattenMarkGroups,
   groupAndSortMarks,
@@ -38,9 +39,7 @@ const loading = ref(true)
 const sortMode = ref<MarkSortMode>('progress')
 const searchOpen = ref(false)
 const sortMenuOpen = ref(false)
-const searchInputEl = ref<HTMLInputElement | null>(null)
 const sortMenuRoot = ref<HTMLElement | null>(null)
-const searchMenuRoot = ref<HTMLElement | null>(null)
 const {
   menuEl: sortMenuEl,
   menuStyle: sortMenuStyle,
@@ -49,14 +48,6 @@ const {
   triggerDir: sortTriggerDir,
   syncMenuPosition: syncSortMenuPosition,
 } = useReaderOverlayMenu(sortMenuRoot)
-const {
-  menuEl: searchMenuEl,
-  menuStyle: searchMenuStyle,
-  menuAbove: searchMenuAbove,
-  rootEl: searchRootEl,
-  triggerDir: searchTriggerDir,
-  syncMenuPosition: syncSearchMenuPosition,
-} = useReaderOverlayMenu(searchMenuRoot)
 
 const emit = defineEmits<{
   navigated: []
@@ -188,15 +179,17 @@ const closeSortMenu = () => {
 }
 
 const closeSearch = () => {
+  if (!searchOpen.value) {
+    return
+  }
   searchOpen.value = false
+  keyword.value = ''
 }
 
-const toggleSearch = async () => {
+const toggleSearch = () => {
   searchOpen.value = !searchOpen.value
   if (searchOpen.value) {
     closeSortMenu()
-    await syncSearchMenuPosition({ maxHeight: 56 })
-    searchInputEl.value?.focus()
   }
 }
 
@@ -277,12 +270,6 @@ useDismissOnOutside({
   onDismiss: closeSortMenu,
 })
 
-useDismissOnOutside({
-  isOpen: searchOpen,
-  getRoots: () => [searchMenuRoot.value, searchMenuEl.value],
-  onDismiss: closeSearch,
-})
-
 watch(scrollerRows, async () => {
   stickyTitle.value = ''
   await nextTick()
@@ -316,103 +303,82 @@ onBeforeUnmount(() => {
   <div class="flex h-full min-h-0 flex-col">
     <header
       v-if="marks.length > 0"
-      class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center justify-between gap-2 rounded-md bg-muted/40 px-2 text-sm"
+      class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !searchOpen }"
     >
-      <span
-        class="min-w-0 tabular-nums text-sm text-muted-foreground ms-2"
-        :aria-label="t('reader.marksTabTranslate', 'Translates')"
-      >
-        {{ filteredMarks.length }}
-      </span>
-      <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
-        <div ref="searchMenuRoot" class="relative">
+      <MarkListSearchBar
+        v-if="searchOpen"
+        v-model="keyword"
+        :count="filteredMarks.length"
+        :placeholder="t('reader.searchTranslatesHint', 'Filter {count} translations', { count: marks.length })"
+        :aria-label="t('reader.searchTranslates', 'Filter translations')"
+        @cancel="closeSearch"
+      />
+      <template v-else>
+        <span
+          class="min-w-0 tabular-nums text-sm text-muted-foreground ms-2"
+          :aria-label="t('reader.marksTabTranslate', 'Translates')"
+        >
+          {{ filteredMarks.length }}
+        </span>
+        <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Button
             size="icon-sm"
-            :variant="searchOpen || Boolean(keyword.trim()) ? 'secondary' : 'ghost'"
+            :variant="keyword.trim() ? 'secondary' : 'ghost'"
             type="button"
             class="size-7 text-muted-foreground"
             :title="t('reader.searchTranslates', 'Filter translations')"
             :aria-label="t('reader.searchTranslates', 'Filter translations')"
-            :aria-expanded="searchOpen"
             @click="toggleSearch"
           >
             <Search class="size-3.5" :class="keyword.trim() ? 'text-primary' : ''" />
           </Button>
-          <Teleport
-            v-if="searchRootEl"
-            :to="searchRootEl"
-          >
-            <Transition name="pop-scale">
-            <div
-              v-if="searchOpen"
-              ref="searchMenuEl"
-              :class="popFromTriggerClass(searchMenuAbove)"
-              class="z-20 w-56 overflow-hidden rounded-md border bg-popover shadow-md"
-              data-reader-overlay
-              :dir="searchTriggerDir"
-              :style="searchMenuStyle"
+          <div ref="sortMenuRoot" class="relative">
+            <Button
+              size="icon-sm"
+              :variant="sortMenuOpen ? 'secondary' : 'ghost'"
+              type="button"
+              class="size-7 text-muted-foreground"
+              :title="t('reader.sortMarks', 'Sort')"
+              :aria-label="t('reader.sortMarks', 'Sort')"
+              :aria-expanded="sortMenuOpen"
+              @click="toggleSortMenu"
             >
-              <div class="flex items-center gap-1 px-2 py-1.5">
-                <Search class="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  ref="searchInputEl"
-                  v-model="keyword"
-                  type="search"
-                  spellcheck="false"
-                  class="h-8 min-w-0 flex-1 appearance-none bg-transparent text-sm outline-none"
-                  :placeholder="t('reader.searchTranslatesHint', 'Filter {count} translations', { count: marks.length })"
-                  :aria-label="t('reader.searchTranslates', 'Filter translations')"
-                >
-              </div>
-            </div>
-            </Transition>
-          </Teleport>
-        </div>
-        <div ref="sortMenuRoot" class="relative">
-          <Button
-            size="icon-sm"
-            :variant="sortMenuOpen ? 'secondary' : 'ghost'"
-            type="button"
-            class="size-7 text-muted-foreground"
-            :title="t('reader.sortMarks', 'Sort')"
-            :aria-label="t('reader.sortMarks', 'Sort')"
-            :aria-expanded="sortMenuOpen"
-            @click="toggleSortMenu"
-          >
-            <ArrowUpDown class="size-3.5" />
-          </Button>
-          <Teleport
-            v-if="sortRootEl"
-            :to="sortRootEl"
-          >
-            <Transition name="pop-scale">
-            <div
-              v-if="sortMenuOpen"
-              ref="sortMenuEl"
-              :class="popFromTriggerClass(sortMenuAbove)"
-              class="z-20 flex min-w-32 flex-col rounded-md border bg-popover px-2.5 py-3.5 gap-1.5 shadow-md"
-              data-reader-overlay
-              :dir="sortTriggerDir"
-              :style="sortMenuStyle"
-              role="menu"
+              <ArrowUpDown class="size-3.5" />
+            </Button>
+            <Teleport
+              v-if="sortRootEl"
+              :to="sortRootEl"
             >
-              <button
-                v-for="option in sortOptions"
-                :key="option.mode"
-                type="button"
-                class="rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-                :class="isSortActive(option) ? 'bg-primary/80 text-primary-foreground hover:bg-primary' : ''"
-                role="menuitemradio"
-                :aria-checked="isSortActive(option)"
-                @click="applySort(option.mode)"
+              <Transition name="pop-scale">
+              <div
+                v-if="sortMenuOpen"
+                ref="sortMenuEl"
+                :class="popFromTriggerClass(sortMenuAbove)"
+                class="z-20 flex min-w-32 flex-col rounded-md border bg-popover px-2.5 py-3.5 gap-1.5 shadow-md"
+                data-reader-overlay
+                :dir="sortTriggerDir"
+                :style="sortMenuStyle"
+                role="menu"
               >
-                {{ option.label }}
-              </button>
-            </div>
-            </Transition>
-          </Teleport>
+                <button
+                  v-for="option in sortOptions"
+                  :key="option.mode"
+                  type="button"
+                  class="rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                  :class="isSortActive(option) ? 'bg-primary/80 text-primary-foreground hover:bg-primary' : ''"
+                  role="menuitemradio"
+                  :aria-checked="isSortActive(option)"
+                  @click="applySort(option.mode)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              </Transition>
+            </Teleport>
+          </div>
         </div>
-      </div>
+      </template>
     </header>
     <div
       ref="listRoot"

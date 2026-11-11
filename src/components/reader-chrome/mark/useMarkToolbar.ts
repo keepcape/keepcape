@@ -1,4 +1,5 @@
 import {
+  BrowserCapabilities,
   EventNames,
   type IDocument,
   type Reader,
@@ -49,6 +50,13 @@ import {
 
 /** Room under a touch selection so native handles do not cover the toolbar. */
 const TOUCH_SELECTION_HANDLE_CLEARANCE = 24
+/** Show after pointerup. Replaces a pending touch-selection timer from the same gesture. */
+const POINTER_UP_SHOW_DELAY = 20
+/**
+ * Wait until a touch selection stops changing.
+ * iOS selection handles often never emit pointerup or pointercancel.
+ */
+const TOUCH_SELECTION_SHOW_DELAY = 300
 
 const resolveSelectionFileIndex = async (reader: Reader, url?: string) => {
   if (!url) {
@@ -155,6 +163,7 @@ export const useMarkToolbar = (options: {
   let activeRange: Range | null = null
   let clickAnchor: Element | null = null
   let isPointerDown = false
+  let pointerDownType: string | undefined
   let clickedToolbar = false
   let showTimer: number | null = null
   let toggleCloseMarkId = ''
@@ -601,37 +610,56 @@ export const useMarkToolbar = (options: {
     await revealAtAnchor(anchor, wasVisible)
   }
 
-  const tryShowFromSelection = async () => {
-    if (isPointerDown) {
+  const isTouchSelection = () =>
+    BrowserCapabilities.isSupportTouch() && !(isPointerDown && pointerDownType === 'mouse')
+
+  const tryShowFromSelection = async (ignorePointerDown = false) => {
+    if (isPointerDown && !ignorePointerDown) {
       return false
     }
     const range = media.getActiveRange()
     if (!range) {
       return false
     }
+    if (ignorePointerDown) {
+      anchorHasTouchHandles = true
+    }
     await showForRange(range)
     return true
   }
 
-  const scheduleShowFromSelection = () => {
+  const scheduleShowFromSelection = (delay = POINTER_UP_SHOW_DELAY, ignorePointerDown = false) => {
     if (showTimer) {
       window.clearTimeout(showTimer)
     }
     showTimer = window.setTimeout(() => {
       void (async () => {
-        const shown = await tryShowFromSelection()
+        const shown = await tryShowFromSelection(ignorePointerDown)
         if (!shown && !state.markId && !isStickyPanel()) {
           hide()
         }
       })()
       showTimer = null
-    }, 20)
+    }, delay)
   }
 
   const onSelectionChange = async () => {
     syncContentGuards()
     const hasRange = !!media.getActiveRange()
     applySystemMenuDisabled(hasRange)
+    if (isTouchSelection()) {
+      if (!hasRange && state.visible && state.markId) {
+        return
+      }
+      if (isStickyPanel()) {
+        return
+      }
+      if (hasRange && isPointerDown && state.visible && !state.markId) {
+        hide()
+      }
+      scheduleShowFromSelection(TOUCH_SELECTION_SHOW_DELAY, true)
+      return
+    }
     if (hasRange && isPointerDown) {
       if (state.visible) {
         hide()
@@ -675,6 +703,7 @@ export const useMarkToolbar = (options: {
     }
     clickedToolbar = false
     isPointerDown = true
+    pointerDownType = e.pointerType
     if (showTimer) {
       window.clearTimeout(showTimer)
       showTimer = null
@@ -705,6 +734,7 @@ export const useMarkToolbar = (options: {
       return
     }
     isPointerDown = false
+    pointerDownType = undefined
     if (clickedToolbar) {
       clickedToolbar = false
       return

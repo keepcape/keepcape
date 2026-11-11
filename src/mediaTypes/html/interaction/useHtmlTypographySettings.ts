@@ -9,6 +9,13 @@ import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
 
 export const DEFAULT_PAGE_MARGIN = getDefaultContentsShadowMargin()
 
+const FONT_SIZE_MIN = 12
+const FONT_SIZE_MAX = 36
+const PAGE_MARGIN_MIN = 0
+const PAGE_MARGIN_MAX = 36
+
+const clampRange = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
 export const parseNumeric = (value: string | undefined, fallback: number) => {
   const parsed = parseFloat(value ?? '')
   return Number.isFinite(parsed) ? parsed : fallback
@@ -99,19 +106,46 @@ export const useHtmlTypographySettings = (readerSource: MaybeRefOrGetter<Reader 
       return
     }
     const styles = renderer.styleProvider
-    fontSize.value = parseNumeric(styles.getVariableValue(ContentCssVariables.FontSize), 18)
+    const storedFontSize = parseNumeric(styles.getVariableValue(ContentCssVariables.FontSize), 18)
+    const nextFontSize = clampRange(storedFontSize, FONT_SIZE_MIN, FONT_SIZE_MAX)
+    fontSize.value = nextFontSize
+    if (nextFontSize !== storedFontSize) {
+      fontSizeTimer = delay(fontSizeTimer, () => {
+        if (fontSize.value !== nextFontSize) {
+          return
+        }
+        void applyStyle(ContentCssVariables.FontSize, `${nextFontSize}px`)
+      })
+    }
     lineHeight.value = parseNumeric(styles.getVariableValue(ContentCssVariables.TextLineHeight), 1.65)
     paragraphHeight.value = parseNumeric(styles.getVariableValue(ContentCssVariables.ParagraphMarginBottom), 0.5)
     textAlign.value = styles.getVariableValue(ContentCssVariables.TextAlign) || 'start'
     enableTextIndent.value = parseNumeric(styles.getVariableValue(ContentCssVariables.TextIndent), 2) > 0
-    pageMargin.value = renderer.htmlOptions.contentsShadowMargin ?? getDefaultContentsShadowMargin()
+    const storedPageMargin = renderer.htmlOptions.contentsShadowMargin ?? getDefaultContentsShadowMargin()
+    const nextPageMargin = clampRange(storedPageMargin, PAGE_MARGIN_MIN, PAGE_MARGIN_MAX)
+    pageMargin.value = nextPageMargin
+    if (nextPageMargin !== storedPageMargin) {
+      pageMarginTimer = delay(pageMarginTimer, () => {
+        if (pageMargin.value !== nextPageMargin) {
+          return
+        }
+        const currentRenderer = getHtmlRenderer()
+        const reader = getReader()
+        if (!currentRenderer || !reader) {
+          return
+        }
+        currentRenderer.htmlOptions.contentsShadowMargin = nextPageMargin
+        reader.events.emit(EventNames.OptionsChange, 'contentsShadowMargin')
+      })
+    }
     void syncFonts()
   }
 
   const onFontSize = (value: number) => {
-    fontSize.value = value
+    const next = clampRange(value, FONT_SIZE_MIN, FONT_SIZE_MAX)
+    fontSize.value = next
     fontSizeTimer = delay(fontSizeTimer, () => {
-      void applyStyle(ContentCssVariables.FontSize, `${value}px`)
+      void applyStyle(ContentCssVariables.FontSize, `${next}px`)
     })
   }
 
@@ -123,14 +157,15 @@ export const useHtmlTypographySettings = (readerSource: MaybeRefOrGetter<Reader 
   }
 
   const onPageMargin = (value: number) => {
-    pageMargin.value = value
+    const next = clampRange(value, PAGE_MARGIN_MIN, PAGE_MARGIN_MAX)
+    pageMargin.value = next
     pageMarginTimer = delay(pageMarginTimer, () => {
       const renderer = getHtmlRenderer()
       const reader = getReader()
       if (!renderer || !reader) {
         return
       }
-      renderer.htmlOptions.contentsShadowMargin = value
+      renderer.htmlOptions.contentsShadowMargin = next
       reader.events.emit(EventNames.OptionsChange, 'contentsShadowMargin')
     })
   }

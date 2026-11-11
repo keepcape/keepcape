@@ -10,7 +10,6 @@ import {
   Highlighter,
   Image,
   ListFilter,
-  Search,
   SpellCheck2,
   SquarePen,
 } from '@lucide/vue'
@@ -22,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { useLocale } from '@/i18n'
 import MarkListItem from './MarkListItem.vue'
+import MarkListSearchBar from './MarkListSearchBar.vue'
 import {
   collectUsedDrawlineColors,
   markMatchesFilters,
@@ -50,13 +50,10 @@ const marks = ref<Mark[]>([])
 const loading = ref(true)
 const sortMode = ref<MarkSortMode>('progress')
 const filterOpen = ref(false)
-const searchOpen = ref(false)
 const sortMenuOpen = ref(false)
 const selectedKinds = ref<MarkFilterKind[]>([])
 const selectedColors = ref<string[]>([])
-const searchInputEl = ref<HTMLInputElement | null>(null)
 const sortMenuRoot = ref<HTMLElement | null>(null)
-const searchMenuRoot = ref<HTMLElement | null>(null)
 const {
   menuEl: sortMenuEl,
   menuStyle: sortMenuStyle,
@@ -65,14 +62,6 @@ const {
   triggerDir: sortTriggerDir,
   syncMenuPosition: syncSortMenuPosition,
 } = useReaderOverlayMenu(sortMenuRoot)
-const {
-  menuEl: searchMenuEl,
-  menuStyle: searchMenuStyle,
-  menuAbove: searchMenuAbove,
-  rootEl: searchRootEl,
-  triggerDir: searchTriggerDir,
-  syncMenuPosition: syncSearchMenuPosition,
-} = useReaderOverlayMenu(searchMenuRoot)
 
 const emit = defineEmits<{
   close: []
@@ -236,30 +225,25 @@ const closeSortMenu = () => {
   sortMenuOpen.value = false
 }
 
-const closeSearch = () => {
-  searchOpen.value = false
+const closeFilter = () => {
+  if (!filterOpen.value) {
+    return
+  }
+  filterOpen.value = false
+  keyword.value = ''
 }
 
 const toggleFilter = () => {
-  filterOpen.value = !filterOpen.value
   if (filterOpen.value) {
-    closeSortMenu()
+    closeFilter()
     return
   }
-  closeSearch()
-}
-
-const toggleSearch = async () => {
-  searchOpen.value = !searchOpen.value
-  if (searchOpen.value) {
-    closeSortMenu()
-    await syncSearchMenuPosition({ maxHeight: 56 })
-    searchInputEl.value?.focus()
-  }
+  closeSortMenu()
+  filterOpen.value = true
 }
 
 const toggleSortMenu = async () => {
-  closeSearch()
+  closeFilter()
   sortMenuOpen.value = !sortMenuOpen.value
   if (sortMenuOpen.value) {
     await syncSortMenuPosition({ maxHeight: 180 })
@@ -345,18 +329,12 @@ const syncStickyTitle = () => {
 }
 
 useHistoryLayer(sortMenuOpen, closeSortMenu)
-useHistoryLayer(searchOpen, closeSearch)
+useHistoryLayer(filterOpen, closeFilter)
 
 useDismissOnOutside({
   isOpen: sortMenuOpen,
   getRoots: () => [sortMenuRoot.value, sortMenuEl.value],
   onDismiss: closeSortMenu,
-})
-
-useDismissOnOutside({
-  isOpen: searchOpen,
-  getRoots: () => [searchMenuRoot.value, searchMenuEl.value],
-  onDismiss: closeSearch,
 })
 
 watch(usedColors, (colors) => {
@@ -397,123 +375,84 @@ onBeforeUnmount(() => {
   <div class="flex h-full min-h-0 flex-col">
     <header
       v-if="marks.length > 0"
-      class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center justify-between gap-2 rounded-md bg-muted/40 px-2 text-sm"
+      class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !filterOpen }"
     >
-      <span
-        class="min-w-0 tabular-nums text-sm text-muted-foreground ms-2"
-        :aria-label="t('reader.marksTabHighlights', 'Highlights')"
-      >
-        {{ filteredMarks.length }}
-      </span>
-      <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
-        <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
-          :title="t('reader.filterMarks', 'Filter marks')" :aria-label="t('reader.filterMarks', 'Filter marks')"
-          :aria-expanded="filterOpen" :aria-pressed="hasActiveFilters" @click="toggleFilter">
-          <ListFilter class="size-3.5" :class="hasActiveFilters ? 'text-primary' : ''" />
-        </Button>
-        <div ref="sortMenuRoot" class="relative">
-          <Button size="icon-sm" :variant="sortMenuOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
-            :title="t('reader.sortMarks', 'Sort')" :aria-label="t('reader.sortMarks', 'Sort')"
-            :aria-expanded="sortMenuOpen" @click="toggleSortMenu">
-            <ArrowUpDown  class="size-3.5"/>
-          </Button>
-          <Teleport
-            v-if="sortRootEl"
-            :to="sortRootEl"
-          >
-            <Transition name="pop-scale">
-            <div
-              v-if="sortMenuOpen"
-              ref="sortMenuEl"
-              :class="popFromTriggerClass(sortMenuAbove)"
-              class="z-20 flex min-w-32 flex-col rounded-md border bg-popover px-2.5 py-3.5 gap-1.5 shadow-md"
-              data-reader-overlay
-              :dir="sortTriggerDir"
-              :style="sortMenuStyle"
-              role="menu"
-            >
-              <button
-                v-for="option in sortOptions"
-                :key="option.mode"
-                type="button"
-                class="rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-                :class="isSortActive(option) ? 'bg-primary/80 text-primary-foreground hover:bg-primary' : ''"
-                role="menuitemradio"
-                :aria-checked="isSortActive(option)"
-                @click="applySort(option.mode)"
-              >
-                {{ option.label }}
-              </button>
-            </div>
-            </Transition>
-          </Teleport>
-        </div>
-        <!-- <Button
-          size="icon-sm"
-          variant="ghost"
-          type="button"
-          class="size-7"
-          :title="t('reader.close', 'Close')"
-          :aria-label="t('reader.close', 'Close')"
-          @click="emit('close')"
+      <MarkListSearchBar
+        v-if="filterOpen"
+        v-model="keyword"
+        :count="filteredMarks.length"
+        :placeholder="t('reader.searchMarksHint', 'Filter {count} highlights', { count: marks.length })"
+        :aria-label="t('reader.searchMarks', 'Filter highlights')"
+        @cancel="closeFilter"
+      />
+      <template v-else>
+        <span
+          class="min-w-0 tabular-nums text-sm text-muted-foreground ms-2"
+          :aria-label="t('reader.marksTabHighlights', 'Highlights')"
         >
-          <X />
-        </Button> -->
-      </div>
+          {{ filteredMarks.length }}
+        </span>
+        <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
+          <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
+            :title="t('reader.filterMarks', 'Filter marks')" :aria-label="t('reader.filterMarks', 'Filter marks')"
+            :aria-expanded="filterOpen" :aria-pressed="hasActiveFilters" @click="toggleFilter">
+            <ListFilter class="size-3.5" :class="hasActiveFilters ? 'text-primary' : ''" />
+          </Button>
+          <div ref="sortMenuRoot" class="relative">
+            <Button size="icon-sm" :variant="sortMenuOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
+              :title="t('reader.sortMarks', 'Sort')" :aria-label="t('reader.sortMarks', 'Sort')"
+              :aria-expanded="sortMenuOpen" @click="toggleSortMenu">
+              <ArrowUpDown  class="size-3.5"/>
+            </Button>
+            <Teleport
+              v-if="sortRootEl"
+              :to="sortRootEl"
+            >
+              <Transition name="pop-scale">
+              <div
+                v-if="sortMenuOpen"
+                ref="sortMenuEl"
+                :class="popFromTriggerClass(sortMenuAbove)"
+                class="z-20 flex min-w-32 flex-col rounded-md border bg-popover px-2.5 py-3.5 gap-1.5 shadow-md"
+                data-reader-overlay
+                :dir="sortTriggerDir"
+                :style="sortMenuStyle"
+                role="menu"
+              >
+                <button
+                  v-for="option in sortOptions"
+                  :key="option.mode"
+                  type="button"
+                  class="rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                  :class="isSortActive(option) ? 'bg-primary/80 text-primary-foreground hover:bg-primary' : ''"
+                  role="menuitemradio"
+                  :aria-checked="isSortActive(option)"
+                  @click="applySort(option.mode)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+              </Transition>
+            </Teleport>
+          </div>
+        </div>
+      </template>
     </header>
     <div v-if="filterOpen && marks.length > 0" class="flex shrink-0 flex-col gap-3 border-b p-3">
-      <div class="flex items-start gap-1.5">
-        <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
-          <button v-for="option in filterKindOptions" :key="option.kind" type="button"
-            class="inline-flex size-7 items-center justify-center rounded-md transition-colors" :class="isKindActive(option.kind)
-              ? 'bg-primary/20 text-primary hover:bg-primary/30'
-              : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'" :title="option.label"
-            :aria-label="option.label" :aria-pressed="isKindActive(option.kind)" @click="toggleKind(option.kind)">
-            <Highlighter v-if="option.kind === 'mark_pen'" class="size-4" />
-            <SpellCheck2 v-else-if="option.kind === 'wavy_line'" class="size-4" />
-            <Baseline v-else-if="option.kind === 'underline_straight'" class="size-4" />
-            <Bookmark v-else-if="option.kind === 'bookmark'" class="size-4" />
-            <Image v-else-if="option.kind === 'favorite'" class="size-4" />
-            <SquarePen v-else class="size-4" />
-          </button>
-        </div>
-        <div ref="searchMenuRoot" class="relative shrink-0">
-          <Button size="icon-sm" :variant="searchOpen || Boolean(keyword.trim()) ? 'secondary' : 'ghost'" type="button"
-            class="size-7" :title="t('reader.searchMarks', 'Filter highlights')"
-            :aria-label="t('reader.searchMarks', 'Filter highlights')" :aria-expanded="searchOpen"
-            @click="toggleSearch">
-            <Search />
-          </Button>
-          <Teleport
-            v-if="searchRootEl"
-            :to="searchRootEl"
-          >
-            <Transition name="pop-scale">
-            <div
-              v-if="searchOpen"
-              ref="searchMenuEl"
-              :class="popFromTriggerClass(searchMenuAbove)"
-              class="z-20 w-56 overflow-hidden rounded-md border bg-popover shadow-md"
-              data-reader-overlay
-              :dir="searchTriggerDir"
-              :style="searchMenuStyle"
-            >
-              <div class="flex items-center gap-1 px-2 py-1.5">
-                <Search class="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  ref="searchInputEl"
-                  v-model="keyword"
-                  type="search"
-                  spellcheck="false"
-                  class="h-8 min-w-0 flex-1 appearance-none bg-transparent text-sm outline-none"
-                  :placeholder="t('reader.searchMarksHint', 'Filter {count} highlights', { count: marks.length })"
-                  :aria-label="t('reader.searchMarks', 'Filter highlights')"
-                >
-              </div>
-            </div>
-            </Transition>
-          </Teleport>
-        </div>
+      <div class="flex min-w-0 flex-wrap gap-1.5">
+        <button v-for="option in filterKindOptions" :key="option.kind" type="button"
+          class="inline-flex size-7 items-center justify-center rounded-md transition-colors" :class="isKindActive(option.kind)
+            ? 'bg-primary/20 text-primary hover:bg-primary/30'
+            : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'" :title="option.label"
+          :aria-label="option.label" :aria-pressed="isKindActive(option.kind)" @click="toggleKind(option.kind)">
+          <Highlighter v-if="option.kind === 'mark_pen'" class="size-4" />
+          <SpellCheck2 v-else-if="option.kind === 'wavy_line'" class="size-4" />
+          <Baseline v-else-if="option.kind === 'underline_straight'" class="size-4" />
+          <Bookmark v-else-if="option.kind === 'bookmark'" class="size-4" />
+          <Image v-else-if="option.kind === 'favorite'" class="size-4" />
+          <SquarePen v-else class="size-4" />
+        </button>
       </div>
       <div v-if="usedColors.length > 1" class="flex flex-wrap gap-1.5">
         <button v-for="color in usedColors" :key="color" type="button"

@@ -7,7 +7,7 @@ import {
   FULLTEXT_TOC_TRANSLATE_CHANGE,
   type TranslationDisplayMode,
 } from '@/fulltext-translate'
-import { ListChevronsDownUp, ListChevronsUpDown, Search, X } from '@lucide/vue'
+import { ListChevronsDownUp, ListChevronsUpDown, Search } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { isTouchUi } from '@/composables'
@@ -482,28 +482,28 @@ const tabClass = (tab: LeftNavTab) =>
       class="flex h-10 shrink-0 items-center gap-1 border-b px-2 text-sm font-medium"
     >
       <template v-if="searchOpen">
-        <Search class="size-4 shrink-0 text-muted-foreground" />
-        <input
-          ref="searchInputEl"
-          v-model="keyword"
-          type="search"
-          spellcheck="false"
-          autocomplete="off"
-          class="h-8 min-w-0 flex-1 appearance-none bg-transparent text-sm font-normal outline-none"
-          :placeholder="t('reader.searchTocPlaceholder', 'Filter contents')"
-          :aria-label="t('reader.searchToc', 'Filter contents')"
-          @keydown="onSearchKeydown"
-        >
+        <div class="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/40 px-2">
+          <Search class="size-4 shrink-0 text-muted-foreground" />
+          <input
+            ref="searchInputEl"
+            v-model="keyword"
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            class="h-8 min-w-0 flex-1 appearance-none bg-transparent text-sm font-normal outline-none"
+            :placeholder="t('reader.searchTocPlaceholder', 'Filter contents')"
+            :aria-label="t('reader.searchToc', 'Filter contents')"
+            @keydown="onSearchKeydown"
+          >
+        </div>
         <Button
-          size="icon-sm"
           variant="ghost"
           type="button"
-          class="size-7"
-          :title="t('reader.searchClose', 'Close')"
-          :aria-label="t('reader.searchClose', 'Close')"
+          size="sm"
+          class="h-8 shrink-0 px-2 font-normal"
           @click="closeSearch"
         >
-          <X />
+          {{ t('reader.cancel', 'Cancel') }}
         </Button>
       </template>
       <template v-else>
