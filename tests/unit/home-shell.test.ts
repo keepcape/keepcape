@@ -156,7 +156,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="bookshelf-stat-current"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-folder-toggle"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-folder-tree"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="app-top-bar"] [data-id="bookshelf-import"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="app-top-bar"] [data-id="bookshelf-import"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-add-more"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-edit"]').exists()).toBe(false)

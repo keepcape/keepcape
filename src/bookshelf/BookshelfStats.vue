@@ -59,7 +59,7 @@ const readItems = computed(() => [
     id: 'total',
     status: 'all' as const,
     label: isNarrowViewport.value
-      ? `${t('bookshelf.title', 'Bookshelf')} ${stats.value.total}`
+      ? t('bookshelf.narrowStatTotalCount', 'Bookshelf {count}', { count: stats.value.total })
       : t('bookshelf.statTotalCount', 'All {count}', { count: stats.value.total }),
     title: t('bookshelf.statTotal', 'Documents'),
   },

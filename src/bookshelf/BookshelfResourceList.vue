@@ -164,11 +164,12 @@ const filterEmptyMessage = computed(() => {
       >
         <div
           :key="stickyGroup.row.id"
-          class="flex h-full items-end bg-background pb-1 text-sm text-muted-foreground"
+          class="flex h-full items-end gap-1.5 bg-background pb-1 text-sm text-muted-foreground"
           :style="{ paddingInline: `${gridLayout.padX}px` }"
           data-id="bookshelf-import-group-sticky"
         >
-          {{ importGroupTitle(stickyGroup.row) }}
+          <span>{{ importGroupTitle(stickyGroup.row) }}</span>
+          <span class="tabular-nums">{{ stickyGroup.row.count }}</span>
         </div>
       </Transition>
     </div>
@@ -192,11 +193,12 @@ const filterEmptyMessage = computed(() => {
       <template #default="{ item: row }">
         <div
           v-if="row.type === 'header'"
-          class="flex h-full items-end pb-1 text-sm text-muted-foreground"
+          class="flex h-full items-end gap-1.5 pb-1 text-sm text-muted-foreground"
           :style="{ paddingInline: `${gridLayout.padX}px` }"
           data-id="bookshelf-import-group"
         >
-          {{ importGroupTitle(row) }}
+          <span>{{ importGroupTitle(row) }}</span>
+          <span class="tabular-nums">{{ row.count }}</span>
         </div>
         <div
           v-else-if="isListMode"

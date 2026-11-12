@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Açıkken her belge kapağında eşitleme durumu rozeti gösterilir",
   "bookshelf.statTotal": "Belgeler",
   "bookshelf.statTotalCount": "Tümü {count}",
+  "bookshelf.narrowStatTotalCount": "Kitaplık {count}",
   "bookshelf.statRead": "Bitirildi",
   "bookshelf.statReadCount": "Bitirildi {count}",
   "bookshelf.statReading": "Okunuyor",

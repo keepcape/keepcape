@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Jika aktif, tampilkan lencana status sinkron di setiap sampul dokumen",
   "bookshelf.statTotal": "Dokumen",
   "bookshelf.statTotalCount": "Semua {count}",
+  "bookshelf.narrowStatTotalCount": "Rak buku {count}",
   "bookshelf.statRead": "Selesai",
   "bookshelf.statReadCount": "Selesai {count}",
   "bookshelf.statReading": "Sedang dibaca",

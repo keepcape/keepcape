@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "เมื่อเปิด แสดงป้ายสถานะซิงค์บนปกแต่ละเอกสาร",
   "bookshelf.statTotal": "เอกสาร",
   "bookshelf.statTotalCount": "ทั้งหมด {count}",
+  "bookshelf.narrowStatTotalCount": "ชั้นหนังสือ {count}",
   "bookshelf.statRead": "อ่านจบ",
   "bookshelf.statReadCount": "อ่านจบ {count}",
   "bookshelf.statReading": "กำลังอ่าน",

@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Als dit aanstaat, toont elke omslag een syncbadge",
   "bookshelf.statTotal": "Documenten",
   "bookshelf.statTotalCount": "Alle {count}",
+  "bookshelf.narrowStatTotalCount": "Boekenplank {count}",
   "bookshelf.statRead": "Uitgelezen",
   "bookshelf.statReadCount": "Uitgelezen {count}",
   "bookshelf.statReading": "Aan het lezen",

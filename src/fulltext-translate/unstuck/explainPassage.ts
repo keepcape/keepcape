@@ -4,7 +4,7 @@ import { isLoggedIn } from '@/user'
 
 export const UNSTUCK_MAX_SOURCE_CHARS = 1600
 export const UNSTUCK_MAX_BLURB_CHARS = 1500
-export const UNSTUCK_NEARBY_CHARS = 320
+export const UNSTUCK_NEARBY_CHARS = 500
 
 export type ExplainPassageDetail = 'brief' | 'detailed'
 

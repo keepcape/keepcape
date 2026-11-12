@@ -21,6 +21,8 @@ export type ImportScrollerRow = {
   groupId: ImportGroupId
   year: number
   month: number
+  /** Books in this date group. Header rows carry the group total; book rows leave it at 0. */
+  count: number
 }
 
 export type GroupedScrollAnchor = {
@@ -129,6 +131,7 @@ export const buildImportScrollerRows = (
       groupId: group.id,
       year: group.year,
       month: group.month,
+      count: group.items.length,
     })
     const bookRows = groupIntoRows(group.items, columnCount)
     bookRows.forEach((row, index) => {
@@ -140,6 +143,7 @@ export const buildImportScrollerRows = (
         groupId: group.id,
         year: group.year,
         month: group.month,
+        count: 0,
       })
     })
   }

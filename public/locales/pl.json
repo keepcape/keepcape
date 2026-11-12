@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Gdy włączone, na okładce każdego dokumentu widać znacznik synchronizacji",
   "bookshelf.statTotal": "Dokumenty",
   "bookshelf.statTotalCount": "Wszystkie {count}",
+  "bookshelf.narrowStatTotalCount": "Półka {count}",
   "bookshelf.statRead": "Przeczytane",
   "bookshelf.statReadCount": "Przeczytane {count}",
   "bookshelf.statReading": "Czytam",

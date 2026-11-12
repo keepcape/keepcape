@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Khi bật, hiện huy hiệu trạng thái đồng bộ trên mỗi bìa",
   "bookshelf.statTotal": "Tài liệu",
   "bookshelf.statTotalCount": "Tất cả {count}",
+  "bookshelf.narrowStatTotalCount": "Giá sách {count}",
   "bookshelf.statRead": "Đã đọc xong",
   "bookshelf.statReadCount": "Đã đọc xong {count}",
   "bookshelf.statReading": "Đang đọc",

@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "عند التفعيل، تظهر شارة حالة المزامنة على غلاف كل مستند",
   "bookshelf.statTotal": "المستندات",
   "bookshelf.statTotalCount": "الكل {count}",
+  "bookshelf.narrowStatTotalCount": "رف الكتب {count}",
   "bookshelf.statRead": "منتهٍ",
   "bookshelf.statReadCount": "منتهٍ {count}",
   "bookshelf.statReading": "قيد القراءة",

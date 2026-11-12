@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Wenn aktiv, erscheint auf jedem Cover ein Sync-Status",
   "bookshelf.statTotal": "Dokumente",
   "bookshelf.statTotalCount": "Alle {count}",
+  "bookshelf.narrowStatTotalCount": "Bücherregal {count}",
   "bookshelf.statRead": "Gelesen",
   "bookshelf.statReadCount": "Gelesen {count}",
   "bookshelf.statReading": "Am Lesen",

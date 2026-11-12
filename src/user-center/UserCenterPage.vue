@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
 import { ArrowLeft, Astroid, Camera, ChevronRight, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -487,42 +488,49 @@ const onAvatarCropped = async (blob: Blob) => {
           <Settings class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.accountSettings', 'Account settings') }}</span>
         </button>
-        <button
-          :class="rowClass"
-          type="button"
-          data-id="user-rail-logout"
-          @click="confirmLogout = true"
-        >
-          <LogOut class="size-4 shrink-0 text-muted-foreground" />
-          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.logout', 'Sign out') }}</span>
-        </button>
-        <div
-          v-if="confirmLogout"
-          class="mt-2 rounded-md border px-3 py-3 text-sm"
-          data-id="user-rail-confirm"
-        >
-          <p class="mb-3">
-            {{ t('userCenter.logoutConfirm', 'Sign out now?') }}
-          </p>
-          <div class="flex justify-end gap-2">
-            <Button
+        <PopoverRoot v-model:open="confirmLogout">
+          <PopoverTrigger as-child>
+            <button
+              :class="rowClass"
               type="button"
-              size="xs"
-              variant="ghost"
-              @click="confirmLogout = false"
+              data-id="user-rail-logout"
             >
-              {{ t('bookshelf.cancel', 'Cancel') }}
-            </Button>
-            <Button
-              type="button"
-              size="xs"
-              data-id="user-rail-confirm-logout"
-              @click="onLogout()"
+              <LogOut class="size-4 shrink-0 text-muted-foreground" />
+              <span class="min-w-0 flex-1 truncate">{{ t('userCenter.logout', 'Sign out') }}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverPortal>
+            <PopoverContent
+              side="top"
+              align="end"
+              :side-offset="6"
+              class="z-[60] w-64 rounded-md border bg-popover p-3 text-popover-foreground shadow-md"
+              data-id="user-rail-confirm"
             >
-              {{ t('userCenter.logout', 'Sign out') }}
-            </Button>
-          </div>
-        </div>
+              <p class="text-xs leading-5 text-muted-foreground">
+                {{ t('userCenter.logoutConfirm', 'Sign out now?') }}
+              </p>
+              <div class="mt-2 flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  @click="confirmLogout = false"
+                >
+                  {{ t('bookshelf.cancel', 'Cancel') }}
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  data-id="user-rail-confirm-logout"
+                  @click="onLogout()"
+                >
+                  {{ t('userCenter.logout', 'Sign out') }}
+                </Button>
+              </div>
+            </PopoverContent>
+          </PopoverPortal>
+        </PopoverRoot>
       </div>
       </div>
     </div>

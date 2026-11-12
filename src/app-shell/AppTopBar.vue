@@ -238,7 +238,7 @@ onMounted(() => {
         <Search class="size-3.5" />
       </Button>
       <Button
-        v-if="showShelfActions"
+        v-if="showShelfActions && showShelfTools"
         type="button"
         size="icon-sm"
         variant="ghost"

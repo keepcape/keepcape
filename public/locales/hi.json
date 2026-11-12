@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "चालू होने पर प्रत्येक दस्तावेज़ कवर पर सिंक बैज दिखता है",
   "bookshelf.statTotal": "दस्तावेज़",
   "bookshelf.statTotalCount": "सभी {count}",
+  "bookshelf.narrowStatTotalCount": "पुस्तकालय {count}",
   "bookshelf.statRead": "पूरी हुई",
   "bookshelf.statReadCount": "पूरी हुई {count}",
   "bookshelf.statReading": "पढ़ रहे हैं",

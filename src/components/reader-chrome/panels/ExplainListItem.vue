@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, ref } from 'vue'
-import { MoreHorizontal, Trash2 } from '@lucide/vue'
+import { Astroid, MoreHorizontal, Trash2 } from '@lucide/vue'
+import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { gotoDocumentCitation, getReaderRelatedId } from '@/ai/chat/gotoCitation'
 import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/i18n'
+import { useWorkspaceStore } from '@/stores'
+import { restoreStoredBookContext } from '@/fulltext-translate/unstuck/collectExplainContext'
+import { buildDeeperExplainPrompt } from '@/fulltext-translate/unstuck/explainPassage'
 import {
   deleteExplainMark,
   deleteExplainRecord,
 } from '@/fulltext-translate/unstuck/explainStore'
 import {
   explainMarkToCitation,
+  findExplainRecord,
   type ExplainMark,
   type ExplainRecord,
 } from '@/fulltext-translate/unstuck/explainMark'
@@ -30,7 +35,8 @@ const emit = defineEmits<{
   resized: []
 }>()
 
-const { t } = useLocale()
+const { t, language } = useLocale()
+const workspace = useWorkspaceStore()
 const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
 const { menuEl, menuStyle, menuAbove, rootEl, triggerDir, syncMenuPosition } = useReaderOverlayMenu(menuRoot)
@@ -45,7 +51,7 @@ const toggleMenu = async () => {
     return
   }
   menuOpen.value = true
-  await syncMenuPosition({ maxHeight: 80 })
+  await syncMenuPosition({ maxHeight: 128 })
 }
 
 useHistoryLayer(menuOpen, closeMenu)
@@ -75,6 +81,36 @@ const gotoMark = async () => {
   emit('navigated')
   const simpleId = getReaderRelatedId(props.reader) || props.mark.simpleId
   await gotoDocumentCitation(explainMarkToCitation(props.mark, simpleId))
+}
+
+const resolveReplyLanguage = async () => {
+  try {
+    const replyLanguage = await loadAiReplyLanguage()
+    return replyLanguage.code || language.value || 'zh-cn'
+  } catch {
+    return language.value || 'zh-cn'
+  }
+}
+
+const onDeeper = async () => {
+  closeMenu()
+  const book = await restoreStoredBookContext(props.reader, props.mark)
+  const brief =
+    findExplainRecord(props.mark, 'brief')?.explanation
+    || props.mark.results?.find((item) => item.explanation.trim())?.explanation
+    || ''
+  const simpleId = getReaderRelatedId(props.reader) || props.mark.simpleId
+  workspace.openAi({
+    text: buildDeeperExplainPrompt({
+      passage: props.mark.text,
+      language: await resolveReplyLanguage(),
+      briefExplanation: brief,
+      ...book,
+    }),
+    citation: explainMarkToCitation(props.mark, simpleId),
+    displayInput: t('reader.explainPassageDeeper', 'Learn more'),
+    autoSend: true,
+  })
 }
 
 const onDeleteMark = async () => {
@@ -175,6 +211,15 @@ const onDeleteRecord = async (record: ExplainRecord) => {
             :style="menuStyle"
             role="menu"
           >
+            <button
+              type="button"
+              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+              role="menuitem"
+              @click.stop="onDeeper"
+            >
+              <Astroid class="size-3.5 shrink-0" />
+              {{ t('reader.explainPassageDeeper', 'Learn more') }}
+            </button>
             <button
               type="button"
               class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"

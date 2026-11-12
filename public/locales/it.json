@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Se attivo, ogni copertina mostra un badge di sync",
   "bookshelf.statTotal": "Documenti",
   "bookshelf.statTotalCount": "Tutti {count}",
+  "bookshelf.narrowStatTotalCount": "Libreria {count}",
   "bookshelf.statRead": "Finiti",
   "bookshelf.statReadCount": "Finiti {count}",
   "bookshelf.statReading": "In lettura",

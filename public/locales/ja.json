@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "オンにすると、各文書の表紙に同期状態のバッジを出します",
   "bookshelf.statTotal": "文書",
   "bookshelf.statTotalCount": "すべて {count}",
+  "bookshelf.narrowStatTotalCount": "本棚 {count}",
   "bookshelf.statRead": "読了",
   "bookshelf.statReadCount": "読了 {count}",
   "bookshelf.statReading": "読書中",

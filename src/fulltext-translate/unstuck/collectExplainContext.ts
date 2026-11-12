@@ -86,6 +86,96 @@ const resolveFileIndex = async (reader: Reader, url?: string) => {
   }
 }
 
+export type StoredPassageLocation = {
+  simpleId: string
+  url?: string
+  startTextOffset?: number
+  endTextOffset?: number
+  navTitle?: string
+  resourceTitle?: string
+}
+
+type LoadedContentDocument = {
+  url?: string
+  getContentContainer?: () => Element | null | undefined
+}
+
+const hasTextOffsets = (
+  start?: number,
+  end?: number,
+): start is number =>
+  start != null && end != null && Number.isFinite(start) && Number.isFinite(end) && end >= start
+
+const nearbyFromPlainText = (text: string, start?: number, end?: number) => {
+  if (!hasTextOffsets(start, end)) {
+    return ''
+  }
+  return clipNearbyText(text, start, end)
+}
+
+const nearbyFromLoadedDocument = (reader: Reader, location: StoredPassageLocation) => {
+  const url = location.url?.trim()
+  if (!url) {
+    return ''
+  }
+  const renderer = reader.getRenderer()
+  const docs = (renderer?.getLoadedDocuments?.() ??
+    renderer?.getDocuments?.() ??
+    []) as LoadedContentDocument[]
+  const contentRoot = docs.find((item) => item.url === url)?.getContentContainer?.()
+  if (!contentRoot) {
+    return ''
+  }
+  return nearbyFromPlainText(contentRoot.textContent ?? '', location.startTextOffset, location.endTextOffset)
+}
+
+const nearbyFromFile = async (reader: Reader, location: StoredPassageLocation) => {
+  const url = location.url?.trim()
+  if (!url) {
+    return ''
+  }
+  try {
+    const documents = await reader.getFileParser()?.getTextDocuments()
+    const text = await documents?.find((item) => item.url === url)?.getPlaintext()
+    return nearbyFromPlainText(text ?? '', location.startTextOffset, location.endTextOffset)
+  } catch {
+    return ''
+  }
+}
+
+/** Book context for a saved explain or lookup row. Nearby text is omitted when the chapter text cannot be read. */
+export const restoreStoredBookContext = async (
+  reader: Reader | null,
+  location: StoredPassageLocation,
+): Promise<ExplainPassageBookContext> => {
+  const context = reader?.context
+  const sameBook = !!reader && getSimpleId(reader) === location.simpleId.trim()
+  const resource = await loadBookshelfResource(location.simpleId)
+  const blurb = pickBookBlurb(resource, sameBook ? context?.metadata?.description : undefined)
+  const contextAuthor = sameBook
+    ? (context?.metadata?.author ?? []).filter(Boolean).join(' / ')
+    : ''
+  let nearbyText = ''
+  if (reader) {
+    nearbyText = nearbyFromLoadedDocument(reader, location)
+    if (!nearbyText) {
+      nearbyText = await nearbyFromFile(reader, location)
+    }
+  }
+  return {
+    bookTitle: pickText(
+      location.resourceTitle,
+      sameBook ? context?.getTitle?.() : undefined,
+      resource?.title,
+    ),
+    author: pickText(contextAuthor, resource?.author),
+    chapterTitle: location.navTitle?.trim() || '',
+    abstract: blurb.abstract,
+    backgroundInfo: blurb.backgroundInfo,
+    nearbyText,
+  }
+}
+
 export const collectExplainContext = async (input: {
   reader: Reader
   passage: string

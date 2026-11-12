@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Quando está activo, mostra um distintivo de sincronização na capa de cada documento",
   "bookshelf.statTotal": "Documentos",
   "bookshelf.statTotalCount": "Todos {count}",
+  "bookshelf.narrowStatTotalCount": "Estante {count}",
   "bookshelf.statRead": "Concluídos",
   "bookshelf.statReadCount": "Concluídos {count}",
   "bookshelf.statReading": "A ler",

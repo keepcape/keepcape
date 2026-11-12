@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Если включено, на обложке каждой книги будет значок синхронизации",
   "bookshelf.statTotal": "Документы",
   "bookshelf.statTotalCount": "Всего {count}",
+  "bookshelf.narrowStatTotalCount": "Полка {count}",
   "bookshelf.statRead": "Прочитано",
   "bookshelf.statReadCount": "Прочитано {count}",
   "bookshelf.statReading": "Читаю",

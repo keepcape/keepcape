@@ -68,6 +68,24 @@ describe('groupImportedBooks', () => {
     expect(groups[0]).toMatchObject({ year: 2026, month: 2 })
   })
 
+  it('stores the group size on header rows', () => {
+    const items = [
+      book('later', at(2026, 11, 11, 18)),
+      book('earlier', at(2026, 11, 11, 8)),
+      book('yesterday', at(2026, 11, 10)),
+    ]
+    const rows = buildImportScrollerRows(items, 2, 100, 36, now)
+    expect(
+      rows
+        .filter((row) => row.type === 'header')
+        .map((row) => ({ id: row.groupId, count: row.count })),
+    ).toEqual([
+      { id: 'today', count: 2 },
+      { id: 'yesterday', count: 1 },
+    ])
+    expect(rows.filter((row) => row.type === 'books').every((row) => row.count === 0)).toBe(true)
+  })
+
   it('finds the same book after the row width changes', () => {
     const items = [
       book('later', at(2026, 11, 11, 18)),

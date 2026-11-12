@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Si está activo, cada portada muestra una insignia de sincronización",
   "bookshelf.statTotal": "Documentos",
   "bookshelf.statTotalCount": "Todos {count}",
+  "bookshelf.narrowStatTotalCount": "Estantería {count}",
   "bookshelf.statRead": "Terminados",
   "bookshelf.statReadCount": "Terminados {count}",
   "bookshelf.statReading": "Leyendo",

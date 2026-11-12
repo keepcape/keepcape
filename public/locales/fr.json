@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "Activé, un badge de sync apparaît sur chaque couverture",
   "bookshelf.statTotal": "Documents",
   "bookshelf.statTotalCount": "Tous {count}",
+  "bookshelf.narrowStatTotalCount": "Bibliothèque {count}",
   "bookshelf.statRead": "Terminés",
   "bookshelf.statReadCount": "Terminés {count}",
   "bookshelf.statReading": "En cours",

@@ -711,6 +711,7 @@
   "bookshelf.syncStatusHint": "켜면 각 문서 표지에 동기화 상태 배지를 보여 줍니다",
   "bookshelf.statTotal": "문서",
   "bookshelf.statTotalCount": "전체 {count}",
+  "bookshelf.narrowStatTotalCount": "책장 {count}",
   "bookshelf.statRead": "완독",
   "bookshelf.statReadCount": "완독 {count}",
   "bookshelf.statReading": "읽는 중",
