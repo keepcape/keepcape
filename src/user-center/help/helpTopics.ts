@@ -36,7 +36,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     titleFallback: 'Will my highlights, notes, and progress be lost?',
     bodyKey: 'userCenter.helpMarksAndProgressBody',
     bodyFallback:
-      'Select text to highlight, add a note, or bookmark. Find them later in the Marks sidebar. Progress is saved with the book, so you can pick up where you stopped.\n\nWithout signing in, this stays on this device.\n\nIf you delete the book from the shelf, its highlights, notes, and bookmarks are deleted with it.\n\nIf you clear the cache and include “Local book files”, you will need to import the books again to open them. Shelf entries, notes, and highlights remain. If you include “Imported fonts” or “Collected images”, those are deleted too.\n\nIf you mark a book as “Don\'t sync this document”, only the cloud file is removed. The local file, notes, and highlights stay.',
+      'Select text to highlight, add a note, or bookmark. Find them later in the Annotations sidebar. Progress is saved with the book, so you can pick up where you stopped.\n\nWithout signing in, this stays on this device.\n\nIf you delete the book from the shelf, its highlights, notes, and bookmarks are deleted with it.\n\nIf you clear the cache and include “Local book files”, you will need to import the books again to open them. Shelf entries, notes, and highlights remain. If you include “Imported fonts” or “Collected images”, those are deleted too.\n\nIf you mark a book as “Don\'t sync this document”, only the cloud file is removed. The local file, notes, and highlights stay.',
   },
   {
     id: 'signInAndSync',

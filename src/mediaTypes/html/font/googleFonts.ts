@@ -6,8 +6,11 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { ResponseCode } from '@/network/ApiConstants'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import {
+  clearGoogleFontSubsetIds,
   isGoogleFontsCacheFresh,
+  loadGoogleFontSubsetIds,
   loadGoogleFontsCache,
+  saveGoogleFontSubsetIds,
   saveGoogleFontsCache,
   type GoogleFontListItem,
 } from './fontStorage'
@@ -167,6 +170,31 @@ export const normalizeGoogleFontSubsets = (subsets: string[], fallback = DEFAULT
     unique.push(subset)
   }
   return unique.length > 0 ? unique : [isGoogleFontSubset(fallback) ? fallback : DEFAULT_GOOGLE_FONT_SUBSET]
+}
+
+const keptGoogleFontSubsets = (subsets: string[], fallback = DEFAULT_GOOGLE_FONT_SUBSET) =>
+  normalizeGoogleFontSubsets(subsets, fallback).filter((id) => subsets.includes(id))
+
+export const loadSelectedGoogleFontSubsets = async (storage: IKVStorage) => {
+  const stored = await loadGoogleFontSubsetIds(storage)
+  if (stored.length === 0) {
+    return []
+  }
+  return keptGoogleFontSubsets(stored)
+}
+
+export const saveSelectedGoogleFontSubsets = async (
+  storage: IKVStorage,
+  subsets: string[],
+  defaultSubset: string,
+) => {
+  const normalized = keptGoogleFontSubsets(subsets, defaultSubset)
+  const resolvedDefault = isGoogleFontSubset(defaultSubset) ? defaultSubset : DEFAULT_GOOGLE_FONT_SUBSET
+  if (normalized.length === 0 || (normalized.length === 1 && normalized[0] === resolvedDefault)) {
+    await clearGoogleFontSubsetIds(storage)
+    return
+  }
+  await saveGoogleFontSubsetIds(storage, normalized)
 }
 
 export const mergeGoogleFonts = (lists: Font[][]) => {

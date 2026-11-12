@@ -14,10 +14,12 @@ import {
   createGoogleFont,
   listGoogleFonts,
   listGoogleFontsBySubsets,
+  loadSelectedGoogleFontSubsets,
   localeToGoogleSubset,
   mergeGoogleFonts,
   normalizeGoogleFontSubsets,
   parseGoogleFontItems,
+  saveSelectedGoogleFontSubsets,
 } from '@/mediaTypes/html/font/googleFonts'
 import { parseFontFamilyName } from '@/mediaTypes/html/font/parseFontFamilyName'
 import { uniqueGlyphText } from '@/mediaTypes/html/font/uniqueGlyphText'
@@ -189,6 +191,32 @@ class MemoryStorage implements IKVStorage {
 
   async dispose() {}
 }
+
+describe('selected google font subsets', () => {
+  it('round-trips chosen scripts', async () => {
+    const storage = new MemoryStorage()
+    await saveSelectedGoogleFontSubsets(storage, ['japanese', 'korean'], 'chinese-simplified')
+    await expect(loadSelectedGoogleFontSubsets(storage)).resolves.toEqual(['japanese', 'korean'])
+  })
+
+  it('drops unknown script ids', async () => {
+    const storage = new MemoryStorage()
+    await saveSelectedGoogleFontSubsets(storage, ['japanese', 'unknown', 'japanese'], 'latin')
+    await expect(loadSelectedGoogleFontSubsets(storage)).resolves.toEqual(['japanese'])
+  })
+
+  it('returns an empty list when nothing is stored', async () => {
+    const storage = new MemoryStorage()
+    await expect(loadSelectedGoogleFontSubsets(storage)).resolves.toEqual([])
+  })
+
+  it('clears the record when the selection is only the interface language', async () => {
+    const storage = new MemoryStorage()
+    await saveSelectedGoogleFontSubsets(storage, ['japanese', 'latin'], 'chinese-simplified')
+    await saveSelectedGoogleFontSubsets(storage, ['chinese-simplified'], 'chinese-simplified')
+    await expect(loadSelectedGoogleFontSubsets(storage)).resolves.toEqual([])
+  })
+})
 
 const createMockHttpClient = (handler: (url: string, options?: HttpClientOptions) => Promise<unknown>): IHttpClient => ({
   get: async (url, options) => handler(url, options),

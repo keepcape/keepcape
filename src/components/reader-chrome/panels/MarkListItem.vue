@@ -217,7 +217,7 @@ const deleteMark = async () => {
               @click.stop="deleteMark"
             >
               <Eraser class="size-3.5 shrink-0" />
-              {{ t('reader.deleteMark', 'Delete mark') }}
+              {{ t('reader.deleteMark', 'Delete annotation') }}
             </button>
           </div>
           </Transition>

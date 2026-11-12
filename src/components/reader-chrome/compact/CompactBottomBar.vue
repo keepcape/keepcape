@@ -53,7 +53,7 @@ const { t } = useLocale()
         :variant="showMarks ? 'secondary' : 'ghost'"
         type="button"
         data-id="toggle-marks"
-        :title="t('reader.marks', 'Marks')"
+        :title="t('reader.marks', 'Annotations')"
         @click="emit('marks')"
       >
         <Highlighter />

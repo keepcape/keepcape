@@ -2054,7 +2054,7 @@ onBeforeUnmount(async () => {
           backdrop-id="reader-marks-backdrop"
           panel-id="reader-marks-panel"
           panel-class="bg-card"
-          :backdrop-aria-label="t('reader.marks', 'Marks')"
+          :backdrop-aria-label="t('reader.marks', 'Annotations')"
           @close="closeMarks"
         >
           <MarksPanel

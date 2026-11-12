@@ -6,6 +6,7 @@ export const IMPORTED_FONTS_TABLE = 'importedFonts'
 export const FONTS_TABLE = 'fonts'
 export const GOOGLE_FONTS_TABLE = 'googleFonts'
 export const CURRENT_FONT_KEY = 'current'
+export const GOOGLE_FONT_SUBSETS_KEY = 'selectedSubsets'
 export const GOOGLE_FONTS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 export type StoredFontRecord = {
@@ -113,4 +114,20 @@ export const saveGoogleFontsCache = async (storage: IKVStorage, subset: string, 
     items,
   }
   await storage.set(GOOGLE_FONTS_TABLE, subset, record)
+}
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+export const loadGoogleFontSubsetIds = async (storage: IKVStorage) => {
+  const record = await storage.get<unknown>(GOOGLE_FONTS_TABLE, GOOGLE_FONT_SUBSETS_KEY)
+  return isStringArray(record) ? record : []
+}
+
+export const saveGoogleFontSubsetIds = async (storage: IKVStorage, subsets: string[]) => {
+  await storage.set(GOOGLE_FONTS_TABLE, GOOGLE_FONT_SUBSETS_KEY, subsets)
+}
+
+export const clearGoogleFontSubsetIds = async (storage: IKVStorage) => {
+  await storage.delete(GOOGLE_FONTS_TABLE, GOOGLE_FONT_SUBSETS_KEY)
 }

@@ -460,7 +460,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       variant="ghost"
       type="button"
       data-id="toggle-marks"
-      :title="t('reader.marks', 'Marks')"
+      :title="t('reader.marks', 'Annotations')"
       @click="emit('marks')"
     >
       <Highlighter />
@@ -600,7 +600,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
           <div class="my-1 h-px bg-border" />
         </template>
         <div :class="menuGroupClass">
-          {{ t('reader.menuMarks', 'Marks') }}
+          {{ t('reader.menuMarks', 'Annotations') }}
         </div>
         <button
           :class="[menuItemClass, isBookmarked ? 'text-primary' : '']"
@@ -621,8 +621,8 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
           @click="onMenuAction(() => emit('marks'))"
         >
           <Highlighter :class="menuIconClass" />
-          <span class="min-w-0 truncate" :title="t('reader.marks', 'Marks')">
-            {{ t('reader.marks', 'Marks') }}
+          <span class="min-w-0 truncate" :title="t('reader.marks', 'Annotations')">
+            {{ t('reader.marks', 'Annotations') }}
           </span>
         </button>
         <div class="my-1 h-px bg-border" />

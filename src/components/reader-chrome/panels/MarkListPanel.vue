@@ -162,7 +162,7 @@ const isTrulyEmpty = computed(() => marks.value.length === 0 && !isFilterEmpty.v
 
 const emptyMessage = computed(() => {
   if (isFilterEmpty.value) {
-    return t('reader.marksFilterEmpty', 'No marks match the filters')
+    return t('reader.marksFilterEmpty', 'No highlights match the filters')
   }
   return t('reader.marksEmpty', 'No highlights')
 })
@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
         </span>
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
-            :title="t('reader.filterMarks', 'Filter marks')" :aria-label="t('reader.filterMarks', 'Filter marks')"
+            :title="t('reader.filterMarks', 'Filter highlights')" :aria-label="t('reader.filterMarks', 'Filter highlights')"
             :aria-expanded="filterOpen" :aria-pressed="hasActiveFilters" @click="toggleFilter">
             <ListFilter class="size-3.5" :class="hasActiveFilters ? 'text-primary' : ''" />
           </Button>
@@ -475,11 +475,11 @@ onBeforeUnmount(() => {
       </h3>
       <p v-if="!marker"
         class="flex flex-1 items-center justify-center px-3 py-6 text-center text-sm text-muted-foreground">
-        {{ t('reader.marksUnavailable', 'Marks are not available for this format') }}
+        {{ t('reader.marksUnavailable', 'Annotations are not available for this format') }}
       </p>
       <p v-else-if="loading"
         class="flex flex-1 items-center justify-center px-3 py-6 text-center text-sm text-muted-foreground">
-        {{ t('reader.loadingMarks', 'Loading marks…') }}
+        {{ t('reader.loadingMarks', 'Loading annotations…') }}
       </p>
       <div
         v-else-if="filteredMarks.length === 0"

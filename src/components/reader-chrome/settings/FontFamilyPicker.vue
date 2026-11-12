@@ -10,8 +10,10 @@ import { getAppNotifier } from '@/notifier/getAppNotifier.ts'
 import {
   GOOGLE_FONT_SCRIPT_OPTIONS,
   listGoogleFontsBySubsets,
+  loadSelectedGoogleFontSubsets,
   localeToGoogleSubset,
   normalizeGoogleFontSubsets,
+  saveSelectedGoogleFontSubsets,
 } from '@/mediaTypes/html/font/googleFonts'
 import { resolveElementTextDirection } from '../textDirection'
 import SettingGroup from './SettingGroup.vue'
@@ -54,6 +56,8 @@ const changingName = ref('')
 const fileInputEl = ref<HTMLInputElement | null>(null)
 const selectedSubsets = ref<string[]>([])
 const loadedSubsetsKey = ref('')
+let selectedSubsetsReady = false
+let restoringSubsets: Promise<void> | undefined
 const isScriptMenuOpen = ref(false)
 const scriptTriggerEl = ref<HTMLElement | null>(null)
 const scriptMenuEl = ref<HTMLElement | null>(null)
@@ -226,7 +230,38 @@ const openSource = async (source: FontSource) => {
   }
 }
 
+const subsetStorage = () => (hasHostContext() ? getHostContext().storage.kv : undefined)
+
+const ensureSelectedSubsets = async () => {
+  if (selectedSubsetsReady) {
+    return
+  }
+  if (!restoringSubsets) {
+    restoringSubsets = (async () => {
+      try {
+        const storage = subsetStorage()
+        const stored = storage ? await loadSelectedGoogleFontSubsets(storage) : []
+        selectedSubsets.value = stored.length > 0 ? stored : [defaultSubset.value]
+      } catch {
+        selectedSubsets.value = [defaultSubset.value]
+      } finally {
+        selectedSubsetsReady = true
+      }
+    })()
+  }
+  await restoringSubsets
+}
+
+const persistSelectedSubsets = (subsets: string[]) => {
+  const storage = subsetStorage()
+  if (!storage) {
+    return
+  }
+  void saveSelectedGoogleFontSubsets(storage, subsets, defaultSubset.value)
+}
+
 const loadGoogleFonts = async (force = false) => {
+  await ensureSelectedSubsets()
   if (selectedSubsets.value.length === 0) {
     selectedSubsets.value = [defaultSubset.value]
   }
@@ -302,13 +337,17 @@ const toggleScriptMenu = async () => {
 const isSubsetSelected = (id: string) => resolvedSubsets.value.includes(id)
 
 const toggleSubset = (id: string) => {
-  const current = resolvedSubsets.value
-  if (current.includes(id)) {
-    selectedSubsets.value = current.length === 1 ? [defaultSubset.value] : current.filter((item) => item !== id)
-  } else {
-    selectedSubsets.value = [...current, id]
-  }
-  void loadGoogleFonts(true)
+  void (async () => {
+    await ensureSelectedSubsets()
+    const current = resolvedSubsets.value
+    if (current.includes(id)) {
+      selectedSubsets.value = current.length === 1 ? [defaultSubset.value] : current.filter((item) => item !== id)
+    } else {
+      selectedSubsets.value = [...current, id]
+    }
+    persistSelectedSubsets(selectedSubsets.value)
+    await loadGoogleFonts(true)
+  })()
 }
 
 const setLocalFontsEnabled = (enabled: boolean) => {
@@ -444,7 +483,6 @@ const onCatalogChange = () => {
 }
 
 onMounted(() => {
-  selectedSubsets.value = [defaultSubset.value]
   catalog.value?.addChangeListener(onCatalogChange)
   void refreshRegistered()
   void loadGoogleFonts()

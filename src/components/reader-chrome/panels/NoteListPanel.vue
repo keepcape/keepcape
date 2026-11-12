@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
         v-if="!marker"
         class="flex flex-1 items-center justify-center px-3 py-6 text-center text-sm text-muted-foreground"
       >
-        {{ t('reader.marksUnavailable', 'Marks are not available for this format') }}
+        {{ t('reader.marksUnavailable', 'Annotations are not available for this format') }}
       </p>
       <p
         v-else-if="loading"
