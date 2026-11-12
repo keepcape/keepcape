@@ -2,44 +2,202 @@
   <img src="public/logo.svg" alt="Keepcape" width="64" height="64" />
   <h1>Keepcape</h1>
   <p><strong>Make the hard parts clear.</strong></p>
-  <p>When a passage stops you, stay with it.</p>
+  <p>When a passage won't come clear, select it, understand it, and read on.</p>
 </div>
 
 [English](README.md) | [中文](README.zh.md)
 
-Select it. Keepcape makes it clear from the passage's context, not in general terms apart from the text. Then you read on.
+Select it. Keepcape explains it from the context of this passage, and stays with the text. Once it makes sense, read on.
 
-<img src="docs/images/explain_light_en-us.gif" alt="Select the hard part, then keep reading." />
+## Understand
 
-## When a word stops you
+**Explain this passage**
 
-**Look this word up, then read on.**
+When a passage won't come clear, it is explained from the context, on the text.
 
-The passage is clear except this one word. Select it. The sense, pronunciation, and part of speech stay with this sentence. Then you read on.
+<img src="docs/images/explain_light_en-us.gif" alt="Explain this passage" />
 
-<img src="docs/images/lookup_light_en-us.png" alt="Look up a word in the context of this page" />
+**Look up this word**
 
-## When you still want to ask
+Meaning, pronunciation, and part of speech follow this sentence.
 
-**Ask further. The answer can take you back.**
+<img src="docs/images/lookup_phone_en-us.jpg" alt="Look up this word" height="560" />
 
-When the explanation or the lookup is not enough, learn more. The reply brings more of the book with it, and a click returns you to that place in the text.
+## Ask
 
-<img src="docs/images/ask_ai_light_en-us.png" alt="Learn more, with a citation you can open in the book" />
+**Ask on, then return to the text**
 
-## Other features
+Tap a citation in the answer to jump back to that place in the book.
 
-**Translate.** Translate a selection. For ebooks, also translate the whole book, read side by side, or read the translation alone.
+<img src="docs/images/ask_pc_en-us.png" alt="Ask on, then return to the text" />
 
-**Multiple windows.** Open two books on one screen. Each turns its own pages and keeps its own place, so you can compare them without switching back and forth.
+## Translate
 
-**Listen.** Have it read from this line, so you can keep going when your eyes are tired.
+**The translation sits under the line**
 
-**Sync.** Switch between phone and computer. Progress, highlights, notes, and translations pick up where you left them.
+Read the original and the translation together, without leaving the page.
 
-**Layout.** Horizontal or vertical, including right to left. The page follows how the book is written.
+<img src="docs/images/translate_pad_en-us.png" alt="The translation sits under the line" />
 
-**Fonts.** Choose a Google font, or import a font file from your computer.
+**Translate the whole book**
+
+Once the book is translated, read the original and the translation side by side, or the translation alone.
+
+<img src="docs/images/translate_pc_en-us.png" alt="Translate the whole book" />
+
+## Listen
+
+**Listen when your eyes tire**
+
+Switch over and continue from this line. The current word stays highlighted, and you can follow along in the original or the translation.
+
+<img src="docs/images/listen_pad_en-us.png" alt="Listen when your eyes tire" />
+
+## Two books
+
+**Two books, one screen**
+
+Both stay open, each turning its own pages, each with its own progress. Open several tabs in the same column, each with its own book, without closing the one you are reading.
+
+<img src="docs/images/windows_pc_en-us.png" alt="Two books, one screen" />
+
+## Media
+
+**Play it in the book**
+
+Audio and video in the book play where they sit, and can open fullscreen.
+
+<img src="docs/images/video_pad_en-us.gif" alt="Play it in the book" />
+
+## Layout
+
+**Read vertically**
+
+Classical text laid out in vertical columns.
+
+<img src="docs/images/vertical_pad_en-us.png" alt="Read vertically" />
+
+**Right to left**
+
+Arabic runs from right to left.
+
+<img src="docs/images/rtl_pad_en-us.png" alt="Right to left" />
+
+**Two columns, page by page**
+
+English can split into two columns and turn one page at a time.
+
+<img src="docs/images/columns_pad_en-us.png" alt="Two columns, page by page" />
+
+## Annotations
+
+**What you marked stays**
+
+Highlights, explanations, lookups, and translations stay in your annotations, ready to open again.
+
+<img src="docs/images/marks_pad_en-us.png" alt="What you marked stays" />
+
+**Footnotes open where you are**
+
+Open a footnote without jumping to the end of the book.
+
+<img src="docs/images/footnote_phone_en-us.jpg" alt="Footnotes open where you are" height="560" />
+
+**The original image inside the PDF**
+
+Clearer than a screenshot of the page.
+
+<img src="docs/images/pdf_image_phone_en-us.jpg" alt="The original image inside the PDF" height="560" />
+
+## Find
+
+**Filter the contents**
+
+Type a few characters, and the contents keep only what matches.
+
+**Search the book**
+
+Match case or whole words, and search the translation too.
+
+<img src="docs/images/search_pc_en-us.png" alt="Search the book" />
+
+## Library
+
+**Import books**
+
+This device, Google Drive, Dropbox, OneDrive, and OPDS.
+
+<img src="docs/images/import_pc_en-us.png" alt="Import books" />
+
+**Folders can nest**
+
+Put a book in a folder, or leave it uncategorized.
+
+<img src="docs/images/folders_pc_en-us.png" alt="Folders can nest" />
+
+**Batch actions**
+
+Select several books at once, move them into a folder, or delete them together. You can also mark the selection as read or unread.
+
+**Find and sort**
+
+Find by title, author, or file name. Sort by last read, date imported, progress, or title, and filter by currently reading or finished.
+
+## Themes
+
+**Five page colors**
+
+The same page, readable in gray, blue, green, warm yellow, and dark.
+
+<img src="docs/images/themes_fan_en-us.png" alt="Five page colors" />
+
+## On this device
+
+**No sign-in needed**
+
+Import a book and start reading. No sign-up, and no account tied to it. The book still opens. Sign in only when you want sync or a membership.
+
+**Records stay on this device first**
+
+Progress, highlights, and notes stay on this device by default. There is no social feed, and no one pushes the next book. Turn sync on when you change devices. Leave it off, and you can still read.
+
+## Features
+
+**Reading**
+
+- **Formats.** EPUB, PDF, MOBI, AZW3, TXT, FB2, and HTML.
+- **Fonts.** A Google font or a font on this device. Size and weight are adjustable, for Chinese, Japanese, Korean, Latin, Arabic, and more.
+- **Annotations.** Highlights (marker, wavy line, underline), notes, and bookmarks. Explanations, lookups, and translations stay with the annotation, so you can open them again.
+- **Footnotes and theme.** Footnotes open in place. Light and dark themes. In dark mode, image brightness can follow the text.
+- **Contents and search.** Filter the table of contents. Search the book with match case and whole word. While reading side by side, you can search the translation too.
+
+**Layout**
+
+- **Writing direction.** Horizontal or vertical, right to left or left to right. Scroll or paginate, in one column or two.
+- **Multiple windows.** Open two books on one screen. Each turns its own pages and keeps its own place.
+- **Multiple tabs.** Open several tabs in the same column, each with its own book, without closing the one you are reading.
+
+**Listen and translate**
+
+- **Read aloud.** Read on from this line. Follow along, with each word highlighted, in the original or the translation.
+- **Translate.** Translate a selection as you select it. For ebooks, translate the whole book, read original and translation together, or read the translation alone.
+
+**Bookshelf**
+
+- **Import.** Files or folders on this device, drag and drop, Google Drive, Dropbox, OneDrive, or an OPDS catalog.
+- **Nested folders.** Folders can nest. Put a book in a folder, or leave it uncategorized.
+- **Batch actions.** Select several books at once, move them into a folder, or delete them together. You can also mark the selection as read or unread.
+- **Find and sort.** Find by title, author, or file name. Sort by last read, date imported, progress, or title, and filter by currently reading or finished.
+
+**Sync**
+
+- **Sync across devices.** Switch phone or computer, and progress, highlights, notes, and translations pick up where you left them. Sync can be turned off per book.
+- **AI provider.** You can use your own AI provider.
+
+**For PDF**
+
+- **Follows the theme.** PDF page colors can follow the current theme.
+- **Extract embedded images.** Extract the original images embedded in a PDF. More useful than a screenshot.
 
 ## Read where you already are
 

@@ -2,7 +2,7 @@
     "name": "keepcape",
     "productName": "Keepcape",
     "desktopName": "keepcape",
-    "version": "2.2.5",
+    "version": "2.2.6",
     "description": "Keepcape makes the hard parts clear. When a foreign book, a scholarly text, or a hard book stops you, select the passage, translate it or get a plain explanation, and read on.",
     "electron": {
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0"
