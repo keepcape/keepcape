@@ -6,6 +6,7 @@ import { releaseUnusedOauthPopup } from '@/account/oauthPopup'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
+import type { GoogleDriveCallbackFile } from './googleDriveCallback'
 import {
   GoogleDriveAuthError,
   googleDriveAccessToken,
@@ -275,22 +276,50 @@ const filesFromDocs = (docs: PickerDoc[]): GoogleDrivePickResult => {
   return { ok: true, files, unsupported }
 }
 
-export const pickGoogleDriveBooks = async (): Promise<GoogleDrivePickResult> => {
-  const access = await ensureGoogleDriveAccessToken()
-  if (typeof access !== 'string') {
-    return access
+export const describeGoogleDriveFiles = async (ids: string[]): Promise<GoogleDriveCallbackFile[]> => {
+  const files: GoogleDriveCallbackFile[] = []
+  for (const id of ids) {
+    try {
+      const info = await withAccessToken(async (accessToken) => {
+        const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,size`
+        return (await getHostContext().httpClient.get(url, {
+          responseType: 'json',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        })) as { id?: string; name?: string; size?: string }
+      })
+      files.push({
+        id: info?.id?.trim() || id,
+        name: info?.name,
+        sizeBytes: info?.size,
+      })
+    } catch (error) {
+      if (error instanceof GoogleDriveAuthError || isGoogleDriveUnauthorized(error)) {
+        throw error instanceof GoogleDriveAuthError ? error : new GoogleDriveAuthError()
+      }
+    }
   }
+  return files
+}
+
+export const pickGoogleDriveBooks = async (): Promise<GoogleDrivePickResult> => {
   const hostedPicker = hasHostContext() ? getHostContext().pickGoogleDriveFiles : undefined
   if (hostedPicker) {
     try {
-      const docs = await hostedPicker(access)
+      const docs = await hostedPicker('')
       if (!docs) {
         return { ok: true, files: [], unsupported: 0 }
       }
       return filesFromDocs(docs)
-    } catch {
+    } catch (error) {
+      if (error instanceof GoogleDriveAuthError) {
+        return { ok: false, reason: 'auth-failed' }
+      }
       return { ok: false, reason: 'picker-failed' }
     }
+  }
+  const access = await ensureGoogleDriveAccessToken()
+  if (typeof access !== 'string') {
+    return access
   }
   const { apiKey, appId } = googleDriveConfig()
   if (!apiKey || !appId) {

@@ -15,6 +15,10 @@ import type { INotifier } from '@foxycape/core/kernal'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { Oauth, User } from '@/user/types'
+import { describeGoogleDriveFiles, supportedGoogleDriveMimeTypes } from '@/bookshelf/google-drive/googleDrive'
+import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
+import { splitGoogleDrivePickedIds } from '@/bookshelf/google-drive/googleDriveCallback'
+import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
 import { NativeUrlOpener } from './NativeUrlOpener'
 
 export type NativeOauthSettings = {
@@ -34,7 +38,7 @@ const GOOGLE_DRIVE_SCOPES = [
   'https://www.googleapis.com/auth/drive.file',
 ]
 
-const readSocialResultField = (payload: unknown, field: 'idToken' | 'serverAuthCode') => {
+const readSocialResultField = (payload: unknown, field: 'idToken' | 'serverAuthCode' | 'pickedFileIds') => {
   if (!payload || typeof payload !== 'object' || !('result' in payload)) {
     return undefined
   }
@@ -216,11 +220,76 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     this.isSocialLoginReady = true
   }
 
+  /** Opens Google's Drive picker and stores the returned drive.file grant. */
+  pickGoogleDriveFiles = async () => {
+    const mimeTypes = supportedGoogleDriveMimeTypes()
+    const picked =
+      Capacitor.getPlatform() === 'android'
+        ? await this.pickGoogleDriveOnAndroid(mimeTypes)
+        : await pickGoogleDriveInSystemBrowser({
+            clientId: this.deps.settings.googleWebClientId ?? '',
+            mimeTypes,
+          })
+    if (!picked?.code) {
+      return null
+    }
+    const saved = await this.registerOauthUser(picked.code, 'google', undefined, true, false)
+    if (!saved) {
+      throw new GoogleDriveAuthError()
+    }
+    if (picked.ids.length === 0) {
+      return []
+    }
+    return describeGoogleDriveFiles(picked.ids)
+  }
+
+  private pickGoogleDriveOnAndroid = async (mimeTypes: string) => {
+    try {
+      await this.initSocialLogin('offline')
+    } catch (error) {
+      if (isNativeGoogleUnavailable(error)) {
+        return null
+      }
+      throw error
+    }
+    try {
+      const result = await SocialLogin.login({
+        provider: 'google',
+        options: {
+          scopes: ['https://www.googleapis.com/auth/drive.file'],
+          forceRefreshToken: true,
+          picker: true,
+          mimeTypes,
+        },
+      } as never)
+      const code = readSocialResultField(result, 'serverAuthCode') ?? ''
+      if (!code) {
+        return null
+      }
+      return {
+        code,
+        ids: splitGoogleDrivePickedIds(readSocialResultField(result, 'pickedFileIds') ?? ''),
+      }
+    } catch (error) {
+      const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
+      if (isNativeGoogleUnavailable(error) || /cancel/i.test(message)) {
+        return null
+      }
+      throw error
+    } finally {
+      await this.initSocialLogin('online').catch(() => {
+        this.isSocialLoginReady = false
+        this.googleLoginMode = undefined
+      })
+    }
+  }
+
   private registerOauthUser = async (
     accessToken: string,
     platform: string,
     callbacks?: AuthorizeCallbacks,
     isNetdisk = false,
+    notifyOnFailure = true,
   ) => {
     await this.deps.registerDevice?.()
     const parameters = await this.deps.apiClient.sign({
@@ -240,7 +309,9 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
           scopeType: 'netdisk',
         })
         if (!saved) {
-          this.deps.notifier?.error('Could not authorize Google Drive. Try again.')
+          if (notifyOnFailure) {
+            this.deps.notifier?.error('Could not authorize Google Drive. Try again.')
+          }
           await callbacks?.failed?.()
           return false
         }
@@ -253,11 +324,13 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       await callbacks?.success?.()
       return true
     }
-    this.deps.notifier?.error(
-      isNetdisk
-        ? result?.description || result?.message || 'Could not authorize Google Drive. Try again.'
-        : 'Login failed, please try again.',
-    )
+    if (notifyOnFailure) {
+      this.deps.notifier?.error(
+        isNetdisk
+          ? result?.description || result?.message || 'Could not authorize Google Drive. Try again.'
+          : 'Login failed, please try again.',
+      )
+    }
     await callbacks?.failed?.()
     return false
   }

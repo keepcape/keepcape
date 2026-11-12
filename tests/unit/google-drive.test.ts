@@ -7,6 +7,12 @@ import {
   supportedGoogleDriveMimeTypes,
 } from '@/bookshelf/google-drive/googleDrive'
 import {
+  googleDriveOnePickAppReturn,
+  googleDriveOnePickLocation,
+  isGoogleDriveOnePickRedirect,
+  readGoogleDriveOnePickResult,
+} from '@/bookshelf/google-drive/googleDriveCallback'
+import {
   googleDriveRequestOptions,
   isGoogleDriveUnauthorized,
 } from '@/bookshelf/google-drive/googleDriveAuth'
@@ -60,5 +66,45 @@ describe('google drive import', () => {
     expect(options.authorizationValue).toBe('Bearer token-1')
     expect(isGoogleDriveUnauthorized(new Error('Unauthorized! status: 401'))).toBe(true)
     expect(isGoogleDriveUnauthorized(new Error('File not found! status: 404'))).toBe(false)
+  })
+
+  it('builds the mobile picker url with drive.file only', () => {
+    const url = new URL(
+      googleDriveOnePickLocation({
+        clientId: 'client-id',
+        redirectUri: 'https://reader.keepcape.com/google-drive-picker',
+        state: 'state-1',
+        mimeTypes: 'application/pdf',
+      }),
+    )
+    expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
+    expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/drive.file')
+    expect(url.searchParams.get('trigger_onepick')).toBe('true')
+    expect(url.searchParams.get('prompt')).toBe('consent')
+    expect(url.searchParams.get('access_type')).toBe('offline')
+    expect(url.searchParams.get('allow_multiple')).toBe('true')
+    expect(url.searchParams.get('mimetypes')).toBe('application/pdf')
+    expect(url.searchParams.get('state')).toBe('state-1')
+    expect(url.searchParams.get('redirect_uri')).toBe('https://reader.keepcape.com/google-drive-picker')
+  })
+
+  it('forwards the picker redirect back into the app', () => {
+    const search = '?state=state-1&code=auth-code&picked_file_ids=file-a,file-b&scope=drive'
+    expect(isGoogleDriveOnePickRedirect(search)).toBe(true)
+    const returned = googleDriveOnePickAppReturn(search)
+    expect(readGoogleDriveOnePickResult(returned)).toEqual({
+      state: 'state-1',
+      code: 'auth-code',
+      ids: ['file-a', 'file-b'],
+      cancelled: false,
+    })
+    expect(
+      readGoogleDriveOnePickResult('keepcape-app://google-drive?state=state-1&error=access_denied'),
+    ).toEqual({
+      state: 'state-1',
+      code: '',
+      ids: [],
+      cancelled: true,
+    })
   })
 })

@@ -22,7 +22,6 @@ import { NativeOauthAuthorize, type NativeOauthSettings } from './NativeOauthAut
 import type { PaymentPlatformName } from '@/payment/types'
 import { NativePay } from './NativePay'
 import { createNativeTts } from './createNativeTts'
-import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
 import { NativeUrlOpener } from './NativeUrlOpener'
 import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
 
@@ -35,6 +34,7 @@ export class NativeAppHost extends AppHost {
   private nativeDevice?: NativeDevice
   private fileVisitor?: NativeFileVisitor
   private oauthSettings: NativeOauthSettings = {}
+  private driveOauth?: NativeOauthAuthorize
   private incomingFileOpens = new Map<string, number>()
 
   protected override async getHttpClient() {
@@ -127,7 +127,7 @@ export class NativeAppHost extends AppHost {
       appleClientId: deps.fileConfig.oauth?.apple?.clientId,
       appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
     }
-    return new NativeOauthAuthorize({
+    this.driveOauth = new NativeOauthAuthorize({
       apiClient: deps.apiClient,
       account: deps.account,
       events: deps.events,
@@ -135,6 +135,7 @@ export class NativeAppHost extends AppHost {
       settings: this.oauthSettings,
       registerDevice: deps.registerDevice,
     })
+    return this.driveOauth
   }
 
   protected override usesEmbeddedOauth() {
@@ -142,7 +143,7 @@ export class NativeAppHost extends AppHost {
   }
 
   protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
-    return (accessToken) => pickGoogleDriveInSystemBrowser(accessToken)
+    return () => this.driveOauth?.pickGoogleDriveFiles() ?? Promise.resolve(null)
   }
 
   protected override createTtsFactory(): HostContext['createTts'] {

@@ -5,16 +5,25 @@ import {
   InAppBrowser,
 } from '@capacitor/inappbrowser'
 import {
-  googleDrivePickerLocation,
-  readGoogleDriveCallback,
-  type GoogleDriveCallbackFile,
+  GOOGLE_DRIVE_PICKER_URL,
+  googleDriveOnePickLocation,
+  readGoogleDriveOnePickResult,
+  type GoogleDriveOnePickResult,
 } from '@/bookshelf/google-drive/googleDriveCallback'
 
 const resumeGraceMs = 1200
 
-export const pickGoogleDriveInSystemBrowser = (accessToken: string) => {
+/**
+ * Opens Google's own authorization page, which hosts the Drive picker.
+ * The hosted keepcape page only forwards code and picked_file_ids back into the app.
+ */
+export const pickGoogleDriveInSystemBrowser = (input: { clientId: string; mimeTypes: string }) => {
+  const clientId = input.clientId.trim()
+  if (!clientId) {
+    return Promise.reject(new Error('Google Drive is not configured'))
+  }
   const state = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
-  return new Promise<GoogleDriveCallbackFile[] | null>((resolve, reject) => {
+  return new Promise<GoogleDriveOnePickResult | null>((resolve, reject) => {
     let settled = false
     let resumeTimer: number | undefined
     const handles: { remove: () => Promise<void> }[] = []
@@ -28,14 +37,14 @@ export const pickGoogleDriveInSystemBrowser = (accessToken: string) => {
       }
       handles.length = 0
     }
-    const finish = (files: GoogleDriveCallbackFile[] | null) => {
+    const finish = (result: GoogleDriveOnePickResult | null) => {
       if (settled) {
         return
       }
       settled = true
       cleanup()
       void InAppBrowser.close().catch(() => undefined)
-      resolve(files)
+      resolve(result)
     }
     const scheduleCancel = () => {
       if (resumeTimer != null) {
@@ -47,17 +56,21 @@ export const pickGoogleDriveInSystemBrowser = (accessToken: string) => {
       try {
         handles.push(
           await CapacitorApp.addListener('appUrlOpen', (event) => {
-            const parsed = readGoogleDriveCallback(event.url ?? '')
+            const parsed = readGoogleDriveOnePickResult(event.url ?? '')
             if (!parsed || parsed.state !== state) {
               return
             }
-            finish(parsed.files)
+            finish(parsed.cancelled ? null : parsed)
           }),
         )
         handles.push(await InAppBrowser.addListener('browserClosed', () => scheduleCancel()))
-        // Custom Tabs / SFSafariViewController. Google Picker rejects an embedded WebView.
         await InAppBrowser.openInSystemBrowser({
-          url: googleDrivePickerLocation(accessToken, state),
+          url: googleDriveOnePickLocation({
+            clientId,
+            redirectUri: GOOGLE_DRIVE_PICKER_URL,
+            state,
+            mimeTypes: input.mimeTypes,
+          }),
           options: {
             ...DefaultSystemBrowserOptions,
             android: {
