@@ -383,7 +383,7 @@ onBeforeUnmount(() => {
         v-model="keyword"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchMarksHint', 'Filter {count} highlights', { count: marks.length })"
-        :aria-label="t('reader.searchMarks', 'Filter highlights')"
+        :search-label="t('reader.searchMarks', 'Filter highlights')"
         @cancel="closeFilter"
       />
       <template v-else>

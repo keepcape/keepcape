@@ -496,7 +496,7 @@ export class LlmClient implements ILlmClient {
     if (request.loginNotice === 'none') {
       throw new CustomError(getLoginRequiredDescription(), String(LOGIN_REQUIRED_CODE))
     }
-    throwError(JSON.stringify(payload))
+    throw throwError(JSON.stringify(payload))
   }
 
   private mergeTokenUsage = (

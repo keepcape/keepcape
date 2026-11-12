@@ -9,7 +9,7 @@ const keyword = defineModel<string>({ required: true })
 defineProps<{
   count: number
   placeholder: string
-  ariaLabel: string
+  searchLabel: string
 }>()
 
 const emit = defineEmits<{
@@ -46,7 +46,7 @@ onMounted(() => {
         autocomplete="off"
         class="h-8 min-w-0 flex-1 appearance-none bg-transparent text-sm font-normal outline-none"
         :placeholder="placeholder"
-        :aria-label="ariaLabel"
+        :aria-label="searchLabel"
         @keydown="onKeydown"
       >
       <span class="shrink-0 tabular-nums text-sm text-muted-foreground">
