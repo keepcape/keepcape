@@ -333,6 +333,7 @@ onBeforeUnmount(() => {
     class="relative h-full w-full overflow-hidden bg-background text-foreground"
     :class="{ dark: isReaderDark }"
     :data-reader-theme="readerThemeName"
+    style="background-color: var(--content-background)"
     @click="$emit('activate')"
   >
     <div
