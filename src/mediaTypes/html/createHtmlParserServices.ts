@@ -11,6 +11,8 @@ import { applyBookFlowFormat, FlowFormatStore } from './format/flowFormat'
 import type { CustomHtmlOptions } from './CustomHtmlOptions'
 import { HtmlFontProvider } from './font/HtmlFontProvider'
 import { IDocumentFontProvider } from '@/services/font/IDocumentFontProvider'
+import { HtmlMediaLoader } from './renderer/HtmlMediaLoader'
+import { HtmlVideoFullscreenHistory } from './renderer/HtmlVideoFullscreenHistory'
 
 export type HtmlParserHooks = {
   contentNormalizer?: IHtmlContentNormalizer
@@ -65,9 +67,14 @@ export const createHtmlRenderer = async (
     private readonly imageController: InstanceType<typeof HtmlImageController>
     readonly fontProvider:IDocumentFontProvider
     private languageHighlighter?: ILanguageHighlighter
+    private readonly mediaLoader: HtmlMediaLoader
+    private readonly videoFullscreenHistory: HtmlVideoFullscreenHistory
 
     constructor() {
       super(owner, fileParser, readerContainer, htmlOptions)
+      this.mediaLoader = new HtmlMediaLoader(owner)
+      this.videoFullscreenHistory = new HtmlVideoFullscreenHistory(owner)
+      this.addDocumentPreprocess(this.mediaLoader.preprocessObjects)
       this.imageController = new HtmlImageController(
         this,
         htmlOptions,
@@ -113,6 +120,8 @@ export const createHtmlRenderer = async (
     }
 
     override async dispose(): Promise<void> {
+      await this.videoFullscreenHistory.dispose()
+      await this.mediaLoader.dispose()
       await this.imageController.dispose()
       await this.fontProvider.dispose()
       await this.languageHighlighter?.dispose()

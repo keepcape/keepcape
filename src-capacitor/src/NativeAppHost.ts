@@ -24,6 +24,7 @@ import { NativePay } from './NativePay'
 import { createNativeTts } from './createNativeTts'
 import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
 import { NativeUrlOpener } from './NativeUrlOpener'
+import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
 
 const incomingFileOpenWindowMs = 3000
 
@@ -183,6 +184,9 @@ export class NativeAppHost extends AppHost {
   private bindNativeListeners = async (context: HostContext) => {
     let lastBack = 0
     await CapacitorApp.addListener('backButton', async (event) => {
+      if (exitContentFullscreen()) {
+        return
+      }
       if (event?.canGoBack) {
         window.history.back()
         return

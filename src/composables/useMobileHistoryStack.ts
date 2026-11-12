@@ -3,6 +3,7 @@ import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { getActivePinia } from 'pinia'
 import { toRaw } from 'vue'
 import { useWorkspaceStore } from '@/stores'
+import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
 
 export type HistoryTarget = {
   closed?: boolean
@@ -39,8 +40,7 @@ export type MobileHistoryStackOptions = {
 const isBrowser = () => typeof window !== 'undefined'
 
 const defaultBackToHome = () => {
-  if (typeof document !== 'undefined' && document.fullscreenElement) {
-    void document.exitFullscreen()
+  if (exitContentFullscreen()) {
     return
   }
   if (!getActivePinia()) {
