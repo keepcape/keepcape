@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Plus } from '@lucide/vue'
+import logoSrc from '@/assets/logo.svg?url'
 import { useLocale } from '@/i18n'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { loadSampleEpubFile, SAMPLE_EPUB_FILE_NAME } from '@/reader/openSource'
@@ -39,7 +40,14 @@ const onOpenSample = async () => {
   >
     <div class="flex w-full max-w-sm flex-col items-center">
       <div class="mb-8 text-center">
-        <p class="text-xl font-semibold tracking-tight">
+        <p class="flex items-center justify-center gap-2 text-xl font-semibold tracking-tight">
+          <img
+            class="size-5 shrink-0"
+            :src="logoSrc"
+            alt=""
+            aria-hidden="true"
+            data-id="bookshelf-empty-logo"
+          >
           {{ t('app.title', 'Keepcape') }}
         </p>
         <p class="mt-1 text-sm text-muted-foreground">
