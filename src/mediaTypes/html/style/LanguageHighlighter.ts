@@ -9,6 +9,46 @@ import type { ILanguageHighlighter } from '@foxycape/core/mediaTypes/html/render
 
 const NO_TEXT_INDENT_CLASS = 'no-text-intent'
 
+/** Languages used for auto-detect. Matches highlight.js `lib/common`, excluding dns and arcade. */
+const AUTO_DETECT_LANGUAGES = [
+  'xml',
+  'bash',
+  'c',
+  'cpp',
+  'csharp',
+  'css',
+  'markdown',
+  'diff',
+  'ruby',
+  'go',
+  'graphql',
+  'ini',
+  'java',
+  'javascript',
+  'json',
+  'kotlin',
+  'less',
+  'lua',
+  'makefile',
+  'perl',
+  'objectivec',
+  'php',
+  'php-template',
+  'plaintext',
+  'python',
+  'python-repl',
+  'r',
+  'rust',
+  'scss',
+  'shell',
+  'sql',
+  'swift',
+  'yaml',
+  'typescript',
+  'vbnet',
+  'wasm',
+]
+
 /**
  * highlight.js syntax highlighting for HTML documents.
  * Theme CSS is injected into each iframe; github-dark is used for dark colorMode.
@@ -91,6 +131,7 @@ export class LanguageHighlighter implements ILanguageHighlighter {
       return this.loadedHljs
     }
     const { default: hljs } = await import('highlight.js')
+    hljs.configure({ languages: AUTO_DETECT_LANGUAGES })
     this.loadedHljs = hljs
     return this.loadedHljs
   }

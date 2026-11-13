@@ -57,6 +57,7 @@ export const EXCLUDED_TAGS = new Set([
     "audio",
     "video",
     "picture",
+    "pre",
 ])
 
 const isBlockElement = (el: Element): boolean => {

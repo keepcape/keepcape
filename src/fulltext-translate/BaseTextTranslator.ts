@@ -457,7 +457,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     const maxPercentage = 0.99999999
     const currentOptions = await this.resolveTranslateOptions(options ?? this.getTranslateOptions())
     const cached = await this.getCachedTranslationResult(simpleId, docUrl, to, currentOptions)
-    if (cached) {
+    if (cached && cached.segments.length === texts.length) {
       progressCallback?.(docUrl, maxPercentage)
       return await this.withLockedGlossary(simpleId, to, cached)
     }

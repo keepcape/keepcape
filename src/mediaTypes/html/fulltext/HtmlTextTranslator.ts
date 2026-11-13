@@ -893,6 +893,9 @@ export class HtmlTextTranslator extends BaseTextTranslator {
     wrapFloatingTextNodes(container.ownerDocument, true)
     const textLines = getLines(container, [MTTAG])
     removeAll(textLines, (line) => line.text?.trim() === '')
+    if (cachedResult.segments.length !== textLines.length) {
+      return
+    }
     for (let i = 0; i < cachedResult.segments.length; i++) {
       const segment = cachedResult.segments.find((item) => item.key === String(i))
       const translated = segment?.translatedText?.trim() ?? ''

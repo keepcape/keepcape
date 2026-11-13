@@ -463,7 +463,10 @@ export class HtmlGesturePageTurning {
     }
     const body = getDocumentBody(element.ownerDocument)
     const viewport = this.renderer.getRendererContainer()
-    const pageSize = this.pageAxis === 'y' ? viewport.clientHeight : viewport.clientWidth
+    const extentAttr = this.pageAxis === 'y' ? 'data-page-height' : 'data-column-width'
+    const parsedExtent = Number.parseFloat(viewport.getAttribute(extentAttr) ?? '')
+    const fallbackExtent = this.pageAxis === 'y' ? viewport.clientHeight : viewport.clientWidth
+    const pageSize = Number.isFinite(parsedExtent) && parsedExtent > 0 ? parsedExtent : fallbackExtent
     const windowSize = this.pageAxis === 'y' ? window.innerHeight : window.innerWidth
     let current: Element | null = element
     while (current && current.parentElement && current.parentElement !== body) {
