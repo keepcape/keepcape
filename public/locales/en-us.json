@@ -613,6 +613,7 @@
   "bookshelf.addingOpenedBook": "Adding…",
   "bookshelf.openFileHint": "Start reading now without adding it to the shelf",
   "bookshelf.trySample": "Try a sample",
+  "bookshelf.emptyWebsite": "See the full introduction",
   "bookshelf.filterInFiles": "Filter in {count} files",
   "bookshelf.filterEmpty": "No books or documents match the filters",
   "bookshelf.empty": "No books imported yet",

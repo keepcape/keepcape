@@ -26,6 +26,9 @@ const searchInputRef = ref<HTMLInputElement | null>(null)
 const showShelfTools = computed(
   () => !bookshelf.isInitialLoading && bookshelf.resources.length > 0,
 )
+const isShelfEmpty = computed(
+  () => !bookshelf.isInitialLoading && bookshelf.resources.length === 0,
+)
 const isNarrowShell = computed(
   () => props.shellWidth > 0 && props.shellWidth < IMPORT_LABEL_MIN_WIDTH,
 )
@@ -116,10 +119,11 @@ onMounted(() => {
 
 <template>
   <header
-    class="h-12 shrink-0 items-center gap-2 border-b [-webkit-app-region:drag]"
+    class="h-12 shrink-0 items-center gap-2 [-webkit-app-region:drag]"
     :class="[
       isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]',
       isNarrowViewport ? 'ps-3 pe-3' : 'ps-3 pe-3',
+      isShelfEmpty ? '' : 'border-b',
     ]"
     data-id="app-top-bar"
     @dblclick="onCaptionDoubleClick"

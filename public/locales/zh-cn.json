@@ -613,6 +613,7 @@
   "bookshelf.addingOpenedBook": "正在加入…",
   "bookshelf.openFileHint": "马上开始读，不会加入书架",
   "bookshelf.trySample": "先看看示例",
+  "bookshelf.emptyWebsite": "看完整介绍",
   "bookshelf.filterInFiles": "在 {count} 个文件中筛选",
   "bookshelf.filterEmpty": "没有符合筛选的书籍或文档",
   "bookshelf.empty": "还没有导入要读的书",
