@@ -39,6 +39,12 @@ export const toBookshelfItem = (resource: Resource): BookshelfItem => {
   if (remoteResourceId) {
     item.remoteResourceId = remoteResourceId
   }
+  const metadataSynced = resource.serverTime != null && resource.serverTime !== ''
+  if (resource.fileSynced === true || (resource.fileSynced == null && metadataSynced)) {
+    item.fileSynced = true
+  } else if (resource.fileSynced === false) {
+    item.fileSynced = false
+  }
   const remoteCover = omitEmpty(resource.remoteCover)
   if (remoteCover) {
     item.remoteCover = remoteCover

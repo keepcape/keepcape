@@ -274,6 +274,71 @@ describe('CheckoutPage', () => {
     paypal.wrapper.unmount()
   })
 
+  it('does not show the database price or start Apple checkout before the store price loads', async () => {
+    setHostContext({
+      payment: { purchase, isNative: true, listStorePrices: async () => [] },
+      device: { getOS: () => 'ios' },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('Price unavailable')
+    expect(wrapper.text()).not.toContain('¥18')
+    expect(wrapper.get('[data-id="user-center-checkout-confirm"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(purchase).not.toHaveBeenCalled()
+  })
+
+  it('keeps the Google list price when the offer price cannot be loaded', async () => {
+    const post = vi.fn(async () => ({
+      success: true,
+      data: { buyerDiscountRate: 0.2, payAmount: 14.4, originalAmount: 18 },
+    }))
+    const quoteStoreOfferPrice = vi.fn(async () => null)
+    setHostContext({
+      payment: {
+        purchase,
+        isNative: true,
+        listStorePrices: async () => [
+          {
+            productId: 'keepcape.pro.month',
+            formattedPrice: '$9.99',
+            amount: 9.99,
+            currencyCode: 'USD',
+          },
+        ],
+        quoteStoreOfferPrice,
+      },
+      device: { getOS: () => 'android' },
+      apiClient: { post },
+      appConfig: { apiSettings: { appId: '15' } },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-have-code"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-code-input"]').setValue('SAVE')
+    await wrapper.get('[data-id="user-center-checkout-apply-code"]').trigger('click')
+    await flushPromises()
+    expect(quoteStoreOfferPrice).toHaveBeenCalled()
+    expect(wrapper.get('[data-id="user-center-checkout-code-error"]').text()).toContain(
+      'store price is unavailable',
+    )
+    expect(wrapper.find('[data-id="user-center-checkout-code-applied"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-checkout-price"]').text()).toContain('$9.99')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(purchase).toHaveBeenCalledWith(
+      'googlepay',
+      '4',
+      'pro-month',
+      expect.objectContaining({ promotionCode: undefined }),
+    )
+  })
+
   it('hides Apple Pay branding and labels the button as subscribe or buy', async () => {
     setHostContext({
       payment: { purchase, isNative: true },

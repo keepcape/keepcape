@@ -1,36 +1,48 @@
 import { describe, expect, it } from 'vitest'
 import { hasOfficialCloudFile, isUnsyncedResource, officialCloudFileSize } from '@/bookshelf/syncStatus'
+import type { BookshelfItem } from '@/bookshelf/types'
+
+const book = (overrides: Partial<BookshelfItem> = {}): BookshelfItem => ({
+  fileName: 'a.epub',
+  ...overrides,
+})
 
 describe('isUnsyncedResource', () => {
-  it('treats missing or local sources as unsynced', () => {
+  it('treats import source and a bare OSS id as unsynced', () => {
     expect(isUnsyncedResource({})).toBe(true)
-    expect(isUnsyncedResource({ from: 'local' })).toBe(true)
+    expect(isUnsyncedResource(book({ from: 'local' }))).toBe(true)
+    expect(isUnsyncedResource(book({ from: 'googledrive' }))).toBe(true)
+    expect(isUnsyncedResource(book({ from: 'onedrive' }), 'all')).toBe(true)
+    expect(isUnsyncedResource(book({ customFileId: 'drive-1' }))).toBe(true)
+    expect(isUnsyncedResource(book({ customFileId: '' }))).toBe(true)
+    expect(isUnsyncedResource(book({ remoteResourceId: 'oss-9' }))).toBe(true)
+    expect(isUnsyncedResource(book({ remoteResourceId: '  ' }))).toBe(true)
+    expect(isUnsyncedResource(book({ fileSynced: false }))).toBe(true)
   })
 
-  it('treats cloud sources as synced when every book is in scope', () => {
-    expect(isUnsyncedResource({ from: 'googledrive' })).toBe(false)
-    expect(isUnsyncedResource({ from: 'onedrive' }, 'all')).toBe(false)
-  })
-
-  it('treats an unmarked netdisk book as unsynced in selected scope', () => {
-    expect(isUnsyncedResource({ from: 'googledrive', customFileId: 'drive-1' }, 'selected')).toBe(true)
+  it('treats fileSynced as synced when every book is in scope', () => {
+    expect(isUnsyncedResource(book({ fileSynced: true }))).toBe(false)
+    expect(isUnsyncedResource(book({ from: 'local', fileSynced: true }))).toBe(false)
     expect(
-      isUnsyncedResource({ from: 'googledrive', customFileId: 'drive-1', allowSync: true }, 'selected'),
+      isUnsyncedResource(
+        book({ from: 'googledrive', customFileId: 'drive-1', remoteResourceId: 'oss-9', fileSynced: true }),
+      ),
     ).toBe(false)
   })
 
-  it('treats an opted-out book as unsynced even when a cloud file exists', () => {
-    expect(isUnsyncedResource({ from: 'local', remoteResourceId: 'oss-9', allowSync: false }, 'all')).toBe(true)
+  it('treats an unmarked book as unsynced in selected scope', () => {
+    expect(isUnsyncedResource(book({ fileSynced: true }), 'selected')).toBe(true)
+    expect(isUnsyncedResource(book({ fileSynced: true, allowSync: true }), 'selected')).toBe(false)
+    expect(
+      isUnsyncedResource(
+        book({ from: 'googledrive', customFileId: 'drive-1', allowSync: true }),
+        'selected',
+      ),
+    ).toBe(true)
   })
 
-  it('treats a local book with an official OSS id as synced', () => {
-    expect(isUnsyncedResource({ from: 'local', remoteResourceId: 'oss-9' })).toBe(false)
-    expect(isUnsyncedResource({ from: 'local', remoteResourceId: '  ' })).toBe(true)
-  })
-
-  it('treats a local book with a drive file id as synced', () => {
-    expect(isUnsyncedResource({ from: 'local', customFileId: 'drive-1' })).toBe(false)
-    expect(isUnsyncedResource({ from: 'local', customFileId: '' })).toBe(true)
+  it('treats an opted-out book as unsynced even when the file was synced', () => {
+    expect(isUnsyncedResource(book({ fileSynced: true, allowSync: false }), 'all')).toBe(true)
   })
 })
 

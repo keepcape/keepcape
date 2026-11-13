@@ -74,6 +74,7 @@ describe('setResourceAllowSync', () => {
     expect(revokeContent).toHaveBeenCalledWith('oss-9')
     expect(updates[0]?.allowSync).toBeUndefined()
     expect(updates[0]?.remoteResourceId).toBeUndefined()
+    expect(updates[0]?.fileSynced).toBe(false)
     expect(updates[0]?.revokedRemoteResourceId).toBeUndefined()
     expect(updateOrigins[0]).toBe('server')
     expect(updates[0]?.handle).toBe('opfs://book-7.epub')

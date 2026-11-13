@@ -87,16 +87,16 @@ describe('bookshelf filters', () => {
 
     bookshelf.setSelectedFolder(ALL_FOLDER_ID)
     bookshelf.setShelfFilter('unsynced')
-    expect(ids()).toEqual(['read', 'reading', 'unread'])
+    expect(ids()).toEqual(['cloud', 'read', 'reading', 'unread'])
 
     bookshelf.setShelfFilter('synced')
-    expect(ids()).toEqual(['cloud'])
+    expect(ids()).toEqual([])
 
     bookshelf.setShelfFilter('reading')
     expect(ids()).toEqual(['cloud', 'reading'])
   })
 
-  it('hides unmarked netdisk books from synced while scope is selected', () => {
+  it('hides unmarked synced files while scope is selected', () => {
     setCurrentUser({ bookSyncScope: 'selected' } as User)
     const bookshelf = useBookshelfStore()
     bookshelf.resources = [
@@ -107,13 +107,13 @@ describe('bookshelf filters', () => {
         fileName: 'drive.epub',
         from: 'googledrive',
         customFileId: 'drive-1',
+        fileSynced: true,
       }),
       book({
         id: 3,
         simpleId: 'picked',
         fileName: 'picked.epub',
-        from: 'googledrive',
-        customFileId: 'drive-2',
+        fileSynced: true,
         allowSync: true,
       }),
     ]

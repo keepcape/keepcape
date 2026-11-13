@@ -325,9 +325,7 @@ const recommendedBooks = computed((): RecommendedBook[] => {
 const coverSrc = computed(() => bookshelf.coverSrc(props.resource))
 const bookSyncScope = computed(() => asBookSyncScope(currentUser.value?.bookSyncScope))
 const syncSource = computed(() => ({
-  from: props.resource.from ?? fullResource.value?.from,
-  remoteResourceId: props.resource.remoteResourceId,
-  customFileId: props.resource.customFileId,
+  fileSynced: props.resource.fileSynced,
   allowSync: props.resource.allowSync,
 }))
 const isUnsynced = computed(() => isUnsyncedResource(syncSource.value, bookSyncScope.value))
@@ -412,7 +410,7 @@ const editIconClass =
     data-id="resource-detail"
   >
     <div
-      :class="[isCoarsePointer ? '' : THIN_SCROLLBAR_CLASS, hasResumeHook ? 'pb-44' : 'pb-20']"
+      :class="[isCoarsePointer ? '' : THIN_SCROLLBAR_CLASS, 'pb-20']"
       class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-none"
     >
       <div class="flex flex-col gap-3 px-4 pt-2 pb-2">
@@ -592,6 +590,27 @@ const editIconClass =
       <div class="mx-4 my-2.5 border-t" />
 
       <div class="flex flex-col gap-5 px-4 pt-2 pb-5">
+        <div
+          v-if="hasResumeHook"
+          class="rounded-lg bg-muted/60 px-3 py-2.5 text-sm leading-6 break-words text-foreground"
+          data-id="resource-detail-resume-hook"
+        >
+          <p
+            v-if="resumeRecap"
+            data-id="resource-detail-resume-recap"
+          >
+            <span class="text-muted-foreground">{{ t('bookshelf.resumeHookRecap', 'Last time') }} · </span>
+            {{ resumeRecap }}
+          </p>
+          <p
+            v-if="resumeNext"
+            class="mt-1"
+            data-id="resource-detail-resume-next"
+          >
+            <span class="text-muted-foreground">{{ t('bookshelf.resumeHookNext', 'Up next') }} · </span>
+            {{ resumeNext }}
+          </p>
+        </div>
         <div class="flex flex-col gap-2">
           <div class="flex min-w-0 items-center gap-2">
             <Button
@@ -774,27 +793,6 @@ const editIconClass =
       class="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-gutter)+var(--safe-b))] z-10 flex flex-col items-center gap-2 px-4"
       data-id="resource-detail-start-reading-wrap"
     >
-      <div
-        v-if="hasResumeHook"
-        class="pointer-events-auto w-full max-w-lg rounded-2xl border border-border bg-popover/95 px-3 py-2 text-xs leading-5 text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
-        data-id="resource-detail-resume-hook"
-      >
-        <p
-          v-if="resumeRecap"
-          data-id="resource-detail-resume-recap"
-        >
-          <span class="text-muted-foreground">{{ t('bookshelf.resumeHookRecap', 'Last time') }} · </span>
-          {{ resumeRecap }}
-        </p>
-        <p
-          v-if="resumeNext"
-          class="mt-1"
-          data-id="resource-detail-resume-next"
-        >
-          <span class="text-muted-foreground">{{ t('bookshelf.resumeHookNext', 'Up next') }} · </span>
-          {{ resumeNext }}
-        </p>
-      </div>
       <button
         class="pointer-events-auto flex items-center gap-2 rounded-full border border-border bg-popover/95 px-4 py-2.5 text-sm font-medium text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm hover:bg-accent"
         :class="isCoarsePointer ? 'min-h-11' : ''"

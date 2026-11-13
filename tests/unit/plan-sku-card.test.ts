@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
+import { setHostContext } from '@/hostContext'
 import PlanSkuCard from '@/user-center/plans/PlanSkuCard.vue'
 import type { PlanSku } from '@/user-center/plans/planTypes'
 
@@ -28,6 +29,7 @@ const mountCard = (kind: 'basic' | 'pro' | 'token', next = sku()) =>
 describe('PlanSkuCard', () => {
   afterEach(() => {
     document.body.replaceChildren()
+    setHostContext(undefined as never)
   })
 
   it('shows a learn-more sync benefit on membership cards and opens the detail dialog', async () => {
@@ -91,6 +93,28 @@ describe('PlanSkuCard', () => {
     expect(wrapper.text()).toContain('US$99')
     expect(wrapper.find('[data-id="user-center-plan-sku-market-price"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-center-plan-sku-monthly-average"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('hides the database price and disables buying until the store price loads', () => {
+    setHostContext({
+      payment: { isNative: true },
+      device: { getOS: () => 'ios', getLanguage: () => 'en-US' },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const wrapper = mount(PlanSkuCard, {
+      attachTo: document.body,
+      props: {
+        sku: sku({ currentPrice: 18, marketPrice: 28 }),
+        kind: 'pro',
+        tier: 'none',
+        canPay: true,
+      },
+    })
+    expect(wrapper.text()).not.toContain('¥18')
+    expect(wrapper.text()).not.toContain('¥28')
+    expect(wrapper.text()).toContain('Price unavailable')
+    expect(wrapper.get('[data-id="user-center-plan-buy-pro"]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 

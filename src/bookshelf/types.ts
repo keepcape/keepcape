@@ -90,6 +90,11 @@ export type Resource = DocumentMetadata & {
   /** Official OSS resource id after a successful content upload. */
   remoteResourceId?: string
   /**
+   * The sync task confirmed this file is on the current sync backend.
+   * Not an official package id and not an import source id.
+   */
+  fileSynced?: boolean
+  /**
    * Last official OSS id removed to free space. Kept until one metadata push
    * so other devices stop treating the file as available.
    */
@@ -131,6 +136,11 @@ export type BookshelfItem = {
   remoteCover?: string
   /** Official OSS resource id after a successful content upload. */
   remoteResourceId?: string
+  /**
+   * The sync task confirmed this file is on the current sync backend.
+   * Not an official package id and not an import source id.
+   */
+  fileSynced?: boolean
 }
 
 export type ResourceCover = {

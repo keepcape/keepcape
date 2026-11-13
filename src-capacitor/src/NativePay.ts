@@ -162,10 +162,6 @@ export class NativePay extends WebPayment {
       return null
     }
     const prepared = await this.prepareCheckout('googlepay', quote.goodsId, quote.skuId, code)
-    this.quotedCheckout = {
-      key: this.quoteKey('googlepay', quote.goodsId, quote.skuId, code),
-      prepared,
-    }
     const { Platform } = readCdvPurchase()
     const products = [...(quote.products ?? [])]
     const googleProductId = prepared.googleProductId?.trim()
@@ -177,7 +173,15 @@ export class NativePay extends WebPayment {
       })
     }
     await this.ensureStore(Platform.GOOGLE_PLAY, products)
-    return this.readOfferDisplayPrice(Platform.GOOGLE_PLAY, productId, prepared)
+    const price = this.readOfferDisplayPrice(Platform.GOOGLE_PLAY, productId, prepared)
+    if (!price) {
+      return null
+    }
+    this.quotedCheckout = {
+      key: this.quoteKey('googlepay', quote.goodsId, quote.skuId, code),
+      prepared,
+    }
+    return price
   }
 
   override async restoreCompletedTransactions(products: PaymentCatalogProduct[] = []) {
@@ -525,7 +529,7 @@ export class NativePay extends WebPayment {
       const matched =
         myProduct?.offers?.find((item) => item.id === offerKey || item.token === googleOfferId) ??
         myProduct?.getOffer?.(offerKey)
-      if (!matched?.token) {
+      if (!matched?.token || !this.readPhasePrice(productId, matched.pricingPhases?.[0])) {
         await options?.onError?.('missing store offer')
         return
       }
@@ -634,7 +638,6 @@ export class NativePay extends WebPayment {
       const options = this.purchaseOptions
       const productId = transaction?.products?.find((item) => item.id)?.id
       if (this.shouldSkipLinkedTransaction(transaction, productId)) {
-        await transaction?.finish?.()
         return
       }
       const { Platform } = readCdvPurchase()

@@ -13,17 +13,15 @@ export const officialCloudFileSize = (resource: Pick<BookshelfItem, 'remoteResou
   return typeof resource.size === 'number' && Number.isFinite(resource.size) ? resource.size : 0
 }
 
+/** Synced only after the sync task sets `fileSynced`. Import source and OSS id do not count. */
 export const isUnsyncedResource = (
-  resource: Pick<BookshelfItem, 'from' | 'customFileId' | 'remoteResourceId' | 'allowSync'>,
+  resource: Pick<BookshelfItem, 'fileSynced' | 'allowSync'>,
   scope: BookSyncScope = 'all',
 ) => {
   if (!isBookInSyncSet(resource.allowSync, scope)) {
     return true
   }
-  if (hasText(resource.remoteResourceId) || hasText(resource.customFileId)) {
-    return false
-  }
-  return resource.from == null || resource.from === 'local'
+  return resource.fileSynced !== true
 }
 
 export const collectOfficialCloudTargets = async (

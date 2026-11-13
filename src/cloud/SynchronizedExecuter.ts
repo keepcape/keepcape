@@ -219,6 +219,9 @@ export class SynchronizedExecuter {
         }
         localData.value.serverTime = data.updateTime
         localData.value.ownerId = ownerId || localData.value.ownerId
+        if (tableName.toLowerCase() === TableNames.ResourceTableName) {
+          localData.value.fileSynced = true
+        }
         await table.set(ownerId, localData.key, localData.value, 'server')
       } catch {
         continue
@@ -230,7 +233,12 @@ export class SynchronizedExecuter {
     const existing = await table.get(ownerId, key)
     const resource = isPlainObject(existing) ? (existing as Resource) : undefined
     if (resource) {
-      await table.set(ownerId, key, { ...resource, remoteResourceId: undefined }, 'server')
+      await table.set(
+        ownerId,
+        key,
+        { ...resource, remoteResourceId: undefined, fileSynced: false },
+        'server',
+      )
     }
     await patchResourceSettings(
       this.deps.kv,
@@ -482,6 +490,7 @@ export class SynchronizedExecuter {
         item.localValue.ownerId = ownerId || item.localValue.ownerId
         if (item.data.tableName === TableNames.ResourceTableName) {
           delete item.localValue.revokedRemoteResourceId
+          item.localValue.fileSynced = true
         }
         const table = this.deps.registry.get(item.data.tableName ?? '')
         await table?.set(ownerId, String(item.data.key), item.localValue, 'server')

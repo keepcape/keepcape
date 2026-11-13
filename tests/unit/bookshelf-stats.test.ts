@@ -54,7 +54,7 @@ describe('computeBookshelfStats', () => {
   it('counts synced and unsynced documents separately from reading status', () => {
     expect(
       computeBookshelfStats([
-        book({ remoteResourceId: 'remote-1', progress: 1 }),
+        book({ fileSynced: true, progress: 1 }),
         book({ from: 'googledrive' }),
         book({ progress: 0.2 }),
       ]),
@@ -63,19 +63,16 @@ describe('computeBookshelfStats', () => {
       read: 1,
       reading: 1,
       unread: 1,
-      synced: 2,
-      unsynced: 1,
+      synced: 1,
+      unsynced: 2,
       duration: 0,
     })
   })
 
-  it('counts an unmarked netdisk book as unsynced in selected scope', () => {
+  it('counts an unmarked synced file as unsynced in selected scope', () => {
     expect(
       computeBookshelfStats(
-        [
-          book({ from: 'googledrive', customFileId: 'drive-1' }),
-          book({ from: 'googledrive', customFileId: 'drive-2', allowSync: true }),
-        ],
+        [book({ fileSynced: true }), book({ fileSynced: true, allowSync: true })],
         'selected',
       ),
     ).toMatchObject({ synced: 1, unsynced: 1 })

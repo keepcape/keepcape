@@ -897,6 +897,7 @@ describe('CloudAssistant', () => {
     expect(updates[0]?.resourceId).toBe('')
     expect(next.resourceId).toBe('')
     expect(next.remoteResourceId).toBe('oss-1')
+    expect(next.fileSynced).toBeUndefined()
     expect(uploadFile).toHaveBeenCalledWith(
       expect.any(String),
       expect.any(Blob),
@@ -929,6 +930,7 @@ describe('CloudAssistant', () => {
     const next = await assistant.uploadOfficialFile(createBook({ handle: 'book.epub' }))
 
     expect(next.remoteResourceId).toBe('oss-1')
+    expect(next.fileSynced).toBeUndefined()
     expect(refreshUser).toHaveBeenCalledWith(true)
     expect(saveUser).not.toHaveBeenCalled()
   })
@@ -979,6 +981,7 @@ describe('CloudAssistant', () => {
     expect(uploadFile).not.toHaveBeenCalled()
     expect(next.customFileId).toBe('drive-1')
     expect(next.remoteResourceId).toBeUndefined()
+    expect(next.fileSynced).toBeUndefined()
   })
 
   it('revokes an official file and writes the updated quota', async () => {
@@ -1219,6 +1222,118 @@ describe('SynchronizedExecuter quota reconcile', () => {
 
     expect(updates[0]?.remoteResourceId).toBe('oss-new')
     expect(updates[0]?.serverTime).toBe('2026-02-01T00:00:00.000Z')
+    expect(updates[0]?.fileSynced).toBe(true)
+  })
+
+  it('marks a drive book synced only after the resource push succeeds', async () => {
+    const book = createBook({
+      customFileId: 'drive-1',
+      from: 'googledrive',
+      handle: 'https://drive.example/file',
+    })
+    const updates: Resource[] = []
+    const uploadOfficialFile = vi.fn()
+    const kv = new MemoryKVStorage()
+    const account = createAccount({ id: 'user-1' })
+    const storage = createStorage(kv, [book])
+    storage.resource.update = async (_ownerId: string, resource: Resource) => {
+      updates.push(resource)
+    }
+    const bookResolver = new BookSyncResolver(storage, account)
+    const executer = new SynchronizedExecuter({
+      apiClient: {
+        get: async () => ({}),
+        post: async (url: string) =>
+          String(url).includes('getputurls')
+            ? { success: true, data: [] }
+            : { success: true, data: { serverTime: '2026-02-01T00:00:00.000Z' } },
+      } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      kv,
+      account,
+      registry: new SyncTableRegistry(storage, account),
+      deletedDataStorage: new DeletedDataStorage({
+        deletedItems: new MemoryDeletedItemStorage(),
+        account,
+      }),
+      convert: new SynchronizedDataConvert({
+        cloudAssistant: {
+          synchronizeResource: async (resource: Resource) => resource,
+          uploadOfficialFile,
+        } as unknown as CloudAssistant,
+        bookResolver,
+        getScope: () => 'all',
+      }),
+      settings: new CloudSyncSettingsStore(kv),
+      bookResolver,
+    })
+
+    await executer.executePushData([TableNames.ResourceTableName])
+
+    expect(uploadOfficialFile).not.toHaveBeenCalled()
+    expect(updates[0]?.remoteResourceId).toBeUndefined()
+    expect(updates[0]?.customFileId).toBe('drive-1')
+    expect(updates[0]?.fileSynced).toBe(true)
+  })
+
+  it('marks a pulled resource synced when the metadata lands', async () => {
+    const book = createBook({ customFileId: 'drive-1', from: 'googledrive' })
+    const updates: Resource[] = []
+    const kv = new MemoryKVStorage()
+    const account = createAccount({ id: 'user-1' })
+    const storage = createStorage(kv, [book])
+    storage.resource.update = async (_ownerId: string, resource: Resource) => {
+      updates.push(resource)
+    }
+    const bookResolver = new BookSyncResolver(storage, account)
+    await bookResolver.refresh()
+    const executer = new SynchronizedExecuter({
+      apiClient: {
+        get: async () => ({
+          success: true,
+          data: {
+            datas: [
+              {
+                tableName: TableNames.ResourceTableName,
+                key: 'book-1',
+                value: JSON.stringify({
+                  simpleId: 'book-1',
+                  customFileId: 'drive-1',
+                  from: 'googledrive',
+                  title: 'Foxy',
+                }),
+                updateTime: '2026-02-01T00:00:00.000Z',
+              },
+            ],
+            serverTime: '2026-02-01T00:00:00.000Z',
+          },
+        }),
+        post: async () => ({ success: true }),
+      } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      kv,
+      account,
+      registry: new SyncTableRegistry(storage, account),
+      deletedDataStorage: new DeletedDataStorage({
+        deletedItems: new MemoryDeletedItemStorage(),
+        account,
+      }),
+      convert: new SynchronizedDataConvert({
+        cloudAssistant: {
+          synchronizeResource: async (resource: Resource) => resource,
+        } as CloudAssistant,
+        bookResolver,
+        getScope: () => 'all',
+      }),
+      settings: new CloudSyncSettingsStore(kv),
+      bookResolver,
+    })
+
+    await executer.executePullData()
+
+    expect(updates[0]?.customFileId).toBe('drive-1')
+    expect(updates[0]?.serverTime).toBe('2026-02-01T00:00:00.000Z')
+    expect(updates[0]?.fileSynced).toBe(true)
   })
 
   it('pushes simpleId for a book that has no file hash', async () => {
@@ -1273,6 +1388,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
     })
     expect(updates[0]?.resourceId).toBeUndefined()
     expect(updates[0]?.remoteResourceId).toBe('oss-new')
+    expect(updates[0]?.fileSynced).toBe(true)
   })
 
   it('does not reupload a cloud-less book that already has serverTime on a continuation pass', async () => {

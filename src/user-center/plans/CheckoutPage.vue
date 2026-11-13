@@ -310,10 +310,11 @@ const applyCodeValue = async (code: string) => {
     storeOfferPrice.value = null
     if (selectedPlatform.value === 'googlepay' && current.planId) {
       const quote = getHostContext().payment?.quoteStoreOfferPrice
+      let offerPrice: StoreDisplayPrice | null = null
       if (quote) {
         try {
           const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [current]
-          storeOfferPrice.value = await quote({
+          offerPrice = await quote({
             platform: 'googlepay',
             goodsId: current.goodsId,
             skuId: current.id,
@@ -322,9 +323,21 @@ const applyCodeValue = async (code: string) => {
             products: toIapProducts(catalog),
           })
         } catch {
-          storeOfferPrice.value = null
+          offerPrice = null
         }
       }
+      if (!offerPrice?.formattedPrice?.trim()) {
+        appliedCode.value = ''
+        appliedRate.value = null
+        appliedPayAmount.value = null
+        storeOfferPrice.value = null
+        codeError.value = t(
+          'userCenter.checkoutOfferPriceUnavailable',
+          'This code’s store price is unavailable.',
+        )
+        return
+      }
+      storeOfferPrice.value = offerPrice
     }
     isCodeOpen.value = false
   } catch (error) {
@@ -372,22 +385,31 @@ const hasAppliedDiscount = computed(
   () => Boolean(appliedCode.value) && appliedPayAmount.value != null && !isStorePlatform(selectedPlatform.value),
 )
 
+const storeOfferPriceText = computed(() => storeOfferPrice.value?.formattedPrice?.trim() ?? '')
+const storeListPriceText = computed(() => storeListPrice.value?.formattedPrice?.trim() ?? '')
+const hasPricedStoreCheckout = computed(() => {
+  if (!isStorePlatform(selectedPlatform.value)) {
+    return true
+  }
+  if (selectedPlatform.value === 'googlepay' && appliedCode.value) {
+    return Boolean(storeOfferPriceText.value)
+  }
+  return Boolean(storeListPriceText.value)
+})
+
 const checkoutPriceText = computed(() => {
   const current = sku.value
   if (!current) {
     return ''
   }
-  if (selectedPlatform.value === 'googlepay') {
-    const offerPrice = storeOfferPrice.value?.formattedPrice?.trim()
-    if (offerPrice) {
-      return offerPrice
-    }
+  if (selectedPlatform.value === 'googlepay' && appliedCode.value) {
+    return storeOfferPriceText.value
+  }
+  if (selectedPlatform.value === 'googlepay' && storeOfferPriceText.value) {
+    return storeOfferPriceText.value
   }
   if (isStorePlatform(selectedPlatform.value)) {
-    const listed = storeListPrice.value?.formattedPrice?.trim()
-    if (listed) {
-      return listed
-    }
+    return storeListPriceText.value
   }
   if (hasAppliedDiscount.value) {
     return formatPromotionMoney(appliedPayAmount.value ?? undefined, current.currencySymbol)
@@ -401,8 +423,8 @@ const checkoutOriginalPriceText = computed(() => {
     return ''
   }
   if (selectedPlatform.value === 'googlepay') {
-    const offerPrice = storeOfferPrice.value?.formattedPrice?.trim()
-    const listed = storeListPrice.value?.formattedPrice?.trim()
+    const offerPrice = storeOfferPriceText.value
+    const listed = storeListPriceText.value
     if (offerPrice && listed && offerPrice !== listed) {
       return listed
     }
@@ -416,6 +438,15 @@ const checkoutOriginalPriceText = computed(() => {
 
 const startPay = async (platform: CheckoutPlatform, current: PlanSku) => {
   if (!current.id || !current.goodsId || isPaying.value) {
+    return
+  }
+  if (platform === 'googlepay' && appliedCode.value && !storeOfferPriceText.value) {
+    onPayFailed(
+      t('userCenter.checkoutOfferPriceUnavailable', 'This code’s store price is unavailable.'),
+    )
+    return
+  }
+  if (!hasPricedStoreCheckout.value) {
     return
   }
   stopVerifyProgress()
@@ -592,7 +623,7 @@ onBeforeUnmount(() => {
               dir="ltr"
               data-id="user-center-checkout-price"
             >
-              {{ checkoutPriceText }}
+              {{ checkoutPriceText || t('userCenter.plansPriceUnavailable', 'Price unavailable') }}
             </p>
             <p
               v-if="checkoutOriginalPriceText"
@@ -739,7 +770,7 @@ onBeforeUnmount(() => {
           v-if="selectedPlatform"
           type="button"
           :class="isAppleIapOnly ? 'w-full' : 'mt-4 w-full'"
-          :disabled="isPaying"
+          :disabled="isPaying || !hasPricedStoreCheckout"
           data-id="user-center-checkout-confirm"
           @click="confirmPay"
         >

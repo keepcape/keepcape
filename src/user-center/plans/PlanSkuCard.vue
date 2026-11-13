@@ -20,6 +20,7 @@ import {
   type PlanSku,
   type UserPlanTier,
 } from './planTypes'
+import { mustUseApplePay, mustUseGooglePay } from './checkout'
 import { formatStoreMonthlyAverage } from './storeDisplayPrices'
 
 const props = defineProps<{
@@ -82,12 +83,20 @@ const periodLabel = computed(() => {
 })
 
 const hasStorePrice = computed(() => Boolean(props.storePrice?.formattedPrice?.trim()))
-const priceLabel = computed(() =>
-  hasStorePrice.value ? props.storePrice!.formattedPrice.trim() : formatSkuPrice(props.sku),
-)
+const requiresStorePrice = computed(() => mustUseApplePay() || mustUseGooglePay())
+const isStorePriceMissing = computed(() => requiresStorePrice.value && !hasStorePrice.value)
+const priceLabel = computed(() => {
+  if (hasStorePrice.value) {
+    return props.storePrice!.formattedPrice.trim()
+  }
+  if (requiresStorePrice.value) {
+    return ''
+  }
+  return formatSkuPrice(props.sku)
+})
 
 const monthlyAverageLabel = computed(() => {
-  if (!shouldShowSkuMonthlyAverage(props.sku, props.kind)) {
+  if (!shouldShowSkuMonthlyAverage(props.sku, props.kind) || isStorePriceMissing.value) {
     return ''
   }
   const price = hasStorePrice.value
@@ -100,13 +109,16 @@ const monthlyAverageLabel = computed(() => {
 })
 
 const marketPriceLabel = computed(() => {
-  if (hasStorePrice.value || !shouldShowSkuMarketPrice(props.sku)) {
+  if (requiresStorePrice.value || hasStorePrice.value || !shouldShowSkuMarketPrice(props.sku)) {
     return ''
   }
   return formatSkuMarketPrice(props.sku)
 })
 
 const buttonLabel = computed(() => {
+  if (isStorePriceMissing.value) {
+    return t('userCenter.plansPriceUnavailable', 'Price unavailable')
+  }
   if (!props.canPay) {
     return t('userCenter.plansPaymentUnavailable', 'Purchases are not available on this platform yet')
   }
@@ -123,7 +135,11 @@ const buttonLabel = computed(() => {
 })
 
 const isDisabled = computed(
-  () => !props.canPay || action.value === 'current' || action.value === 'included',
+  () =>
+    isStorePriceMissing.value ||
+    !props.canPay ||
+    action.value === 'current' ||
+    action.value === 'included',
 )
 </script>
 
@@ -165,9 +181,19 @@ const isDisabled = computed(
           class="text-2xl font-semibold tracking-tight"
           data-id="user-center-plan-sku-token-price"
         >
-          <span dir="ltr">{{ priceLabel }}</span>
+          <span
+            v-if="priceLabel"
+            dir="ltr"
+          >{{ priceLabel }}</span>
+          <span
+            v-else
+            class="text-sm font-normal text-muted-foreground"
+          >{{ t('userCenter.plansPriceUnavailable', 'Price unavailable') }}</span>
         </p>
-        <p class="mt-0.5 text-xs text-muted-foreground">
+        <p
+          v-if="priceLabel"
+          class="mt-0.5 text-xs text-muted-foreground"
+        >
           /{{ periodLabel }}
         </p>
       </div>
@@ -176,7 +202,10 @@ const isDisabled = computed(
       v-else
       class="mt-2 text-2xl font-semibold tracking-tight"
     >
-      <span dir="ltr">
+      <span
+        v-if="priceLabel"
+        dir="ltr"
+      >
         {{ priceLabel }}
         <span class="text-xs font-normal text-muted-foreground">/{{ periodLabel }}</span>
         <span
@@ -187,6 +216,10 @@ const isDisabled = computed(
           {{ marketPriceLabel }}
         </span>
       </span>
+      <span
+        v-else
+        class="text-sm font-normal text-muted-foreground"
+      >{{ t('userCenter.plansPriceUnavailable', 'Price unavailable') }}</span>
     </p>
     <p
       v-if="monthlyAverageLabel"

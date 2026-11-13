@@ -1461,6 +1461,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const cleared = {
       ...withoutAllowSync(full),
       remoteResourceId: undefined as string | undefined,
+      fileSynced: false,
       updateDate: Date.now(),
     }
     if (cloudRevoked) {
@@ -1728,7 +1729,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     const hasRemoteResourceId = Object.prototype.hasOwnProperty.call(incoming, 'remoteResourceId')
     const hasCustomFileId = Object.prototype.hasOwnProperty.call(incoming, 'customFileId')
-    if (!hasRemoteResourceId && !hasCustomFileId) {
+    const hasFileSynced = Object.prototype.hasOwnProperty.call(incoming, 'fileSynced')
+    if (!hasRemoteResourceId && !hasCustomFileId && !hasFileSynced) {
       return
     }
     const current = resources.value[index]
@@ -1738,9 +1740,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const customFileId = hasCustomFileId
       ? incoming.customFileId?.trim() || undefined
       : current.customFileId
+    const fileSynced = hasFileSynced ? incoming.fileSynced === true : current.fileSynced
     if (
       (current.remoteResourceId?.trim() || undefined) === remoteResourceId &&
-      (current.customFileId?.trim() || undefined) === customFileId
+      (current.customFileId?.trim() || undefined) === customFileId &&
+      (current.fileSynced === true) === (fileSynced === true)
     ) {
       return
     }
@@ -1749,6 +1753,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       ...current,
       remoteResourceId,
       customFileId,
+      fileSynced,
     })
     resources.value = next
   }

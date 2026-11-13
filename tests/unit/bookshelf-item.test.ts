@@ -61,6 +61,16 @@ describe('toBookshelfItem', () => {
     expect(toBookshelfItem({})).not.toHaveProperty('remoteResourceId')
   })
 
+  it('treats a resource that already finished metadata sync as synced', () => {
+    expect(toBookshelfItem({ serverTime: '2026-02-01T00:00:00.000Z' }).fileSynced).toBe(true)
+    expect(toBookshelfItem({ fileSynced: true }).fileSynced).toBe(true)
+    expect(
+      toBookshelfItem({ serverTime: '2026-02-01T00:00:00.000Z', fileSynced: false }).fileSynced,
+    ).toBe(false)
+    expect(toBookshelfItem({ remoteResourceId: 'oss-9' }).fileSynced).toBeUndefined()
+    expect(toBookshelfItem({ customFileId: 'drive-1', from: 'googledrive' }).fileSynced).toBeUndefined()
+  })
+
   it('maps a remoteCover onto the list row', () => {
     expect(toBookshelfItem({ remoteCover: 'https://cdn.example/cover.jpg' }).remoteCover).toBe(
       'https://cdn.example/cover.jpg',

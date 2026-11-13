@@ -541,6 +541,7 @@ describe('NativePay', () => {
 
   it('orders again when the restored subscription is already expired', async () => {
     const order = vi.fn(async () => undefined)
+    const finish = vi.fn(async () => undefined)
     let approved: ((transaction: unknown) => void) | undefined
     installStore({
       order,
@@ -549,7 +550,7 @@ describe('NativePay', () => {
           purchaseId: 'expired-sub',
           products: [{ id: 'keepcape.pro.month' }],
           expirationDate: new Date(Date.now() - 86_400_000),
-          finish: vi.fn(async () => undefined),
+          finish,
         })
       },
       onApproved: (callback) => {
@@ -566,6 +567,38 @@ describe('NativePay', () => {
     })
     expect(order).toHaveBeenCalled()
     expect(post).not.toHaveBeenCalled()
+    expect(finish).not.toHaveBeenCalled()
+  })
+
+  it('does not finish a different unfinished purchase while linking a subscription', async () => {
+    const order = vi.fn(async () => undefined)
+    const finish = vi.fn(async () => undefined)
+    let approved: ((transaction: unknown) => void) | undefined
+    installStore({
+      order,
+      restorePurchases: async () => {
+        approved?.({
+          purchaseId: 'pending-pack',
+          products: [{ id: 'keepcape.tokens.pack' }],
+          finish,
+        })
+      },
+      onApproved: (callback) => {
+        approved = callback
+      },
+    })
+    const payment = createPay()
+    await payment.purchase('googlepay', '3', 'sku-sub', {
+      productId: 'keepcape.pro.month',
+      buyType: 'subscription',
+      products: [
+        { productId: 'keepcape.pro.month', buyType: 'subscription', useType: 'consumable' },
+        { productId: 'keepcape.tokens.pack', buyType: 'onetime-purchase', useType: 'consumable' },
+      ],
+    })
+    expect(finish).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+    expect(order).toHaveBeenCalled()
   })
 
   it('initializes the store and verifies receipts when restoring purchases', async () => {
@@ -718,6 +751,7 @@ describe('NativePay', () => {
     const discounted = {
       id: 'play.pro.month@monthly@poffer1',
       token: 'offer-token-1',
+      pricingPhases: [{ price: '$7.99', priceMicros: 7_990_000, currency: 'USD' }],
       order,
     }
     installStore({
@@ -904,6 +938,61 @@ describe('NativePay', () => {
       googlePlay: { accountId: 'acc-1', offerToken: 'token-1' },
     })
   })
+
+  it('does not order a Google offer when its price cannot be read', async () => {
+    const order = vi.fn(async () => undefined)
+    installStore({
+      order,
+      get: () => ({
+        offers: [
+          {
+            id: 'keepcape.pro.month@monthly@offer-1',
+            token: 'token-1',
+            pricingPhases: [],
+            order,
+          },
+        ],
+        getOffer: () => ({ token: 'token-1', pricingPhases: [], order }),
+      }),
+    })
+    post.mockResolvedValue({
+      success: true,
+      data: {
+        orderId: '77',
+        googleOfferId: 'offer-1',
+        googleProductId: 'keepcape.pro.month',
+        googleBasePlanId: 'monthly',
+      },
+    })
+    const products = [
+      {
+        productId: 'keepcape.pro.month',
+        buyType: 'subscription' as const,
+        useType: 'consumable' as const,
+      },
+    ]
+    const payment = createPay()
+    await expect(
+      payment.quoteStoreOfferPrice({
+        platform: 'googlepay',
+        goodsId: '3',
+        skuId: 'sku-1',
+        promotionCode: 'SAVE',
+        productId: 'keepcape.pro.month',
+        products,
+      }),
+    ).resolves.toBeNull()
+    const onError = vi.fn()
+    await payment.purchase('googlepay', '3', 'sku-1', {
+      productId: 'keepcape.pro.month',
+      buyType: 'subscription',
+      promotionCode: 'SAVE',
+      products,
+      onError,
+    })
+    expect(order).not.toHaveBeenCalled()
+    expect(onError).toHaveBeenCalledWith('missing store offer')
+  })
 })
 
 const installStore = (options: {
@@ -911,8 +1000,17 @@ const installStore = (options: {
   restorePurchases?: () => Promise<unknown>
   onApproved?: (callback: (transaction: unknown) => void) => void
   get?: () => {
-    offers?: { id?: string; token?: string; order: (opts: unknown) => Promise<unknown> }[]
-    getOffer?: (id?: string) => { token?: string; order: (opts: unknown) => Promise<unknown> } | undefined
+    offers?: {
+      id?: string
+      token?: string
+      pricingPhases?: { price?: string }[]
+      order: (opts: unknown) => Promise<unknown>
+    }[]
+    getOffer?: (id?: string) => {
+      token?: string
+      pricingPhases?: { price?: string }[]
+      order: (opts: unknown) => Promise<unknown>
+    } | undefined
   }
 }) => {
   const order = options.order ?? vi.fn(async () => undefined)
