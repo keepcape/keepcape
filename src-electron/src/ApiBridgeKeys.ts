@@ -107,4 +107,7 @@ export class ApiBridgeKeys {
 
     /**在 Linux 上切换窗口最大化状态(修复linux不触发maximize事件) */
     static readonly LinuxToggleMaximizeKey = "linux:toggleMaximize";
+
+    /** Open the hosted Google Drive picker in its own window. */
+    static readonly PickGoogleDriveKey = "googleDrive:pick";
 }

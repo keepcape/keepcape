@@ -7,6 +7,7 @@ import fs, { stat } from 'fs/promises'
 import path from 'path'
 import { appWindowChannels } from '@/window/appWindowChannels'
 import { getMachineId } from './getMachineId'
+import { openGoogleDrivePickerWindow } from './GoogleDrivePickerWindow'
 
 export class ApiBridge {
     private readonly nodeHttpClient: NodeHttpClient;
@@ -67,6 +68,7 @@ export class ApiBridge {
         ipcMain.handle(ApiBridgeKeys.ShowItemInFolderKey, (event: any, path: string) => {
             shell.showItemInFolder(path)
         })
+        ipcMain.handle(ApiBridgeKeys.PickGoogleDriveKey, this.pickGoogleDrive)
     }
 
     unbind() {
@@ -116,6 +118,11 @@ export class ApiBridge {
         ipcMain.removeHandler(ApiBridgeKeys.OpenExternalKey);
         ipcMain.removeHandler(ApiBridgeKeys.SetZoomFactorKey);
         ipcMain.removeHandler(ApiBridgeKeys.getZoomFactorKey);
+        ipcMain.removeHandler(ApiBridgeKeys.PickGoogleDriveKey);
+    }
+
+    private pickGoogleDrive = (_event: unknown, url: string, state: string) => {
+        return openGoogleDrivePickerWindow(this.mainWindow, url, state)
     }
 
     private openExternal = async (event: any, url: string) => {

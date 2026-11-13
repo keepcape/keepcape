@@ -17,7 +17,7 @@ import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { Oauth, User } from '@/user/types'
 import { describeGoogleDriveFiles, supportedGoogleDriveMimeTypes } from '@/bookshelf/google-drive/googleDrive'
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
-import { splitGoogleDrivePickedIds } from '@/bookshelf/google-drive/googleDriveCallback'
+import { GOOGLE_DRIVE_PICKER_URL, splitGoogleDrivePickedIds } from '@/bookshelf/google-drive/googleDriveCallback'
 import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
 import { NativeUrlOpener } from './NativeUrlOpener'
 
@@ -233,7 +233,8 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     if (!picked?.code) {
       return null
     }
-    const saved = await this.registerOauthUser(picked.code, 'google', undefined, true, false)
+    const redirectUri = Capacitor.getPlatform() === 'ios' ? GOOGLE_DRIVE_PICKER_URL : undefined
+    const saved = await this.registerOauthUser(picked.code, 'google', undefined, true, false, redirectUri)
     if (!saved) {
       throw new GoogleDriveAuthError()
     }
@@ -290,12 +291,14 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     callbacks?: AuthorizeCallbacks,
     isNetdisk = false,
     notifyOnFailure = true,
+    redirectUri?: string,
   ) => {
     await this.deps.registerDevice?.()
     const parameters = await this.deps.apiClient.sign({
       accessToken,
       platform,
       ...(isNetdisk ? { isNetdisk: true, localNetdisk: true } : {}),
+      ...(redirectUri ? { redirectUri } : {}),
     })
     const result = asApiResult<User>(
       await this.deps.apiClient.post('/reader/passport/RegistOauthUser', parameters),

@@ -139,7 +139,7 @@ const authorizeGoogleDrive = async () => {
   })
 }
 
-const ensureGoogleDriveAccessToken = async (): Promise<GoogleDrivePickResult | string> => {
+export const ensureGoogleDriveAccessToken = async (): Promise<GoogleDrivePickResult | string> => {
   const existing = await googleDriveAccessToken()
   if (existing) {
     releaseUnusedOauthPopup()

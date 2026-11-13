@@ -70,9 +70,10 @@ export interface HostContext extends HostServices {
   /** Native shells authorize netdisk accounts in the in-app WebView. */
   usesEmbeddedOauth?: boolean
   /**
-   * Mobile shells open Google's Drive picker inside the authorization flow.
+   * Opens the Google Drive file picker outside the app page.
+   * Mobile shells use Google's authorization picker and ignore the access token.
+   * Desktop shells pass the token to the hosted picker page.
    * Resolves to the picked documents, or null when the user leaves without choosing.
-   * The access token argument is unused: the picker returns its own authorization code.
    */
   pickGoogleDriveFiles?: (
     accessToken: string,

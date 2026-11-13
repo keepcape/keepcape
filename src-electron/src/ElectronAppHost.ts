@@ -5,6 +5,9 @@ import {
 } from '@/app-shell/appUpdatePrompt'
 import type { IFileImporter } from '@/bookshelf/import'
 import type { IFileVisitor } from '@/fileVisitor'
+import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
+import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
+import { googleDrivePickerLocation } from '@/bookshelf/google-drive/googleDriveCallback'
 import type { HostContext, HostServices } from '@/hostContext'
 import type { PaymentPlatformName } from '@/payment/types'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
@@ -81,6 +84,26 @@ export class ElectronAppHost extends AppHost {
 
   protected override createUrlOpener() {
     return new CustomUrlOpener()
+  }
+
+  protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
+    return async (accessToken) => {
+      let token = accessToken.trim()
+      if (!token) {
+        const access = await ensureGoogleDriveAccessToken()
+        if (typeof access !== 'string') {
+          throw new GoogleDriveAuthError()
+        }
+        token = access
+      }
+      const state = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
+      const files = await window.localApi.invoke(
+        ApiBridgeKeys.PickGoogleDriveKey,
+        googleDrivePickerLocation(token, state),
+        state,
+      )
+      return Array.isArray(files) ? files : null
+    }
   }
 
   protected override createPayment(services: HostServices): HostContext['payment'] {

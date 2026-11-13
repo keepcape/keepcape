@@ -3,6 +3,8 @@ import path from 'path';
 import { ApiBridge } from './ApiBridge';
 import { ApiBridgeKeys } from './ApiBridgeKeys';
 import { checkForUpdates } from './CustomAppUpdater';
+import { isAppDocumentUrl } from './appNavigation';
+import { claimGoogleDrivePickerWindow } from './GoogleDrivePickerWindow';
 
 let mainWindow: BrowserWindow;
 let contentView: WebContentsView | undefined
@@ -259,6 +261,7 @@ export const createWindow = async (loadURL?: any, startFilePath?: string) => {
 
     //设置链接打开方式
     setupWindowOpenHandler(mainWebContents);
+    protectAppNavigation(mainWebContents);
 
     // and load the index.html of the app.
     /**@ts-ignore */
@@ -300,6 +303,10 @@ export const createWindow = async (loadURL?: any, startFilePath?: string) => {
     apiBridge.bind();
 
     app.on('browser-window-created', (e, win) => {
+        // The Drive picker and the Google pages it opens must stay in-window.
+        if (claimGoogleDrivePickerWindow(win)) {
+            return
+        }
         // console.log('win', win);
         const mainBounds = mainWindow.getContentBounds();
         const maxWidth = Math.min(1200, mainBounds.width * 0.7)
@@ -399,6 +406,18 @@ const resetLinuxWindowLayout = () => {
     if (process.platform === 'linux' || process.platform === 'freebsd') {
         setBounds(mainWindow);
     }
+}
+
+const protectAppNavigation = (contents: WebContents) => {
+    const devServerUrl = typeof MAIN_WINDOW_VITE_DEV_SERVER_URL === 'string' ? MAIN_WINDOW_VITE_DEV_SERVER_URL : ''
+    const guard = (details: { preventDefault: () => void; url: string; isMainFrame: boolean }) => {
+        if (!details.isMainFrame || isAppDocumentUrl(details.url, devServerUrl)) {
+            return
+        }
+        details.preventDefault()
+    }
+    contents.on('will-navigate', guard)
+    contents.on('will-redirect', guard)
 }
 
 const setupWindowOpenHandler = (webContents: WebContents) => {
