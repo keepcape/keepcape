@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Storage cloud",
   "userCenter.enableCloudSync": "Attiva sync cloud",
   "userCenter.enableCloudSyncHint": "I libri del set di sync restano allineati sui tuoi dispositivi, incluse note, traduzioni e copertine. Il contrassegno del singolo libro ha priorità sull’ambito.",
+  "userCenter.newUserCloudSyncTrial": "I nuovi utenti possono provarlo gratis per 7 giorni",
   "userCenter.syncScope": "Ambito di sync",
   "userCenter.syncScopeAll": "Tutti i libri",
   "userCenter.syncScopeSelected": "Libri selezionati",

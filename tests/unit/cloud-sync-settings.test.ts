@@ -45,11 +45,20 @@ describe('CloudSyncSettings paid sync', () => {
     setCurrentUser(undefined)
   })
 
+  it('shows the trial line only while signed out', async () => {
+    setHostContext(host as never)
+    setCurrentUser(undefined)
+    const { wrapper } = mountSettings()
+    await flushPromises()
+    expect(wrapper.get('[data-id="cloud-sync-trial-hint"]').text()).toContain('7 days')
+  })
+
   it('sends a signed-in free user to plans instead of enabling sync', async () => {
     setHostContext(host as never)
     setCurrentUser(signedIn({ isVip: 0, enableCloudDataSync: false }))
     const { wrapper, homeShell } = mountSettings()
     await flushPromises()
+    expect(wrapper.find('[data-id="cloud-sync-trial-hint"]').exists()).toBe(false)
     await wrapper.get('[data-id="cloud-sync-enable"] [role="switch"]').trigger('click')
     expect(homeShell.userSection).toBe('plans')
     expect(wrapper.get('[data-id="cloud-sync-enable"] [role="switch"]').attributes('aria-checked')).toBe(

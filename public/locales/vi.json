@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Lưu trữ cloud",
   "userCenter.enableCloudSync": "Bật đồng bộ cloud",
   "userCenter.enableCloudSyncHint": "Sách trong tập đồng bộ giữ nhất quán trên các thiết bị của bạn, gồm ghi chú, bản dịch và bìa. Dấu đồng bộ của từng cuốn ưu tiên hơn phạm vi.",
+  "userCenter.newUserCloudSyncTrial": "Người dùng mới có thể dùng thử miễn phí 7 ngày",
   "userCenter.syncScope": "Phạm vi đồng bộ",
   "userCenter.syncScopeAll": "Tất cả sách",
   "userCenter.syncScopeSelected": "Sách đã chọn",

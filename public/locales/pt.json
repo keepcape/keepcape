@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Armazenamento na nuvem",
   "userCenter.enableCloudSync": "Activar a sincronização na nuvem",
   "userCenter.enableCloudSyncHint": "Os livros no conjunto de sincronização mantêm-se iguais nos teus dispositivos, incluindo anotações, traduções e capas. A marca de sincronização de cada livro prevalece sobre o âmbito.",
+  "userCenter.newUserCloudSyncTrial": "Novos utilizadores podem experimentar grátis durante 7 dias",
   "userCenter.syncScope": "Âmbito da sincronização",
   "userCenter.syncScopeAll": "Todos os livros",
   "userCenter.syncScopeSelected": "Livros seleccionados",

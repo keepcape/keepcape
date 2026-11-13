@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Cloud storage",
   "userCenter.enableCloudSync": "Enable cloud sync",
   "userCenter.enableCloudSyncHint": "Books in the sync set stay consistent across your devices, including notes, translations, and covers. A book’s own sync mark overrides the scope.",
+  "userCenter.newUserCloudSyncTrial": "New users can try it free for 7 days",
   "userCenter.syncScope": "Sync scope",
   "userCenter.syncScopeAll": "All books",
   "userCenter.syncScopeSelected": "Selected books",

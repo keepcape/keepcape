@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Pamięć w chmurze",
   "userCenter.enableCloudSync": "Włącz synchronizację w chmurze",
   "userCenter.enableCloudSyncHint": "Książki w zestawie synchronizacji są spójne na twoich urządzeniach, w tym notatki, tłumaczenia i okładki. Własny znacznik książki ma pierwszeństwo przed zakresem.",
+  "userCenter.newUserCloudSyncTrial": "Nowi użytkownicy mogą wypróbować bezpłatnie przez 7 dni",
   "userCenter.syncScope": "Zakres synchronizacji",
   "userCenter.syncScopeAll": "Wszystkie książki",
   "userCenter.syncScopeSelected": "Wybrane książki",

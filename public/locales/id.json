@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Penyimpanan cloud",
   "userCenter.enableCloudSync": "Aktifkan sinkron cloud",
   "userCenter.enableCloudSyncHint": "Buku dalam set sinkron tetap konsisten di semua perangkatmu, termasuk catatan, terjemahan, dan sampul. Tanda sinkron milik buku mengalahkan cakupan.",
+  "userCenter.newUserCloudSyncTrial": "Pengguna baru dapat mencoba gratis selama 7 hari",
   "userCenter.syncScope": "Cakupan sinkron",
   "userCenter.syncScopeAll": "Semua buku",
   "userCenter.syncScopeSelected": "Buku terpilih",

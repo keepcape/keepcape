@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "ที่เก็บคลาวด์",
   "userCenter.enableCloudSync": "เปิดซิงค์คลาวด์",
   "userCenter.enableCloudSyncHint": "หนังสือในชุดซิงค์จะสอดคล้องกันทุกอุปกรณ์ รวมบันทึก คำแปล และปก เครื่องหมายซิงค์ของแต่ละเล่มมีลำดับเหนือขอบเขต",
+  "userCenter.newUserCloudSyncTrial": "ผู้ใช้ใหม่ทดลองใช้ฟรี 7 วัน",
   "userCenter.syncScope": "ขอบเขตการซิงค์",
   "userCenter.syncScopeAll": "หนังสือทั้งหมด",
   "userCenter.syncScopeSelected": "หนังสือที่เลือก",

@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Stockage cloud",
   "userCenter.enableCloudSync": "Activer la sync cloud",
   "userCenter.enableCloudSyncHint": "Les livres du jeu de sync restent alignés entre vos appareils, y compris notes, traductions et couvertures. Le marquage propre à un livre prime sur la portée.",
+  "userCenter.newUserCloudSyncTrial": "Les nouveaux utilisateurs peuvent l’essayer gratuitement pendant 7 jours",
   "userCenter.syncScope": "Portée de la sync",
   "userCenter.syncScopeAll": "Tous les livres",
   "userCenter.syncScopeSelected": "Livres sélectionnés",

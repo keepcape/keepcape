@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Хмарне сховище",
   "userCenter.enableCloudSync": "Увімкнути хмарну синхронізацію",
   "userCenter.enableCloudSyncHint": "Книжки в наборі синхронізації збігаються на ваших пристроях, зокрема нотатки, переклади й обкладинки. Позначка самої книжки важливіша за обсяг синхронізації.",
+  "userCenter.newUserCloudSyncTrial": "Нові користувачі можуть безкоштовно користуватися 7 днів",
   "userCenter.syncScope": "Обсяг синхронізації",
   "userCenter.syncScopeAll": "Усі книжки",
   "userCenter.syncScopeSelected": "Вибрані книжки",

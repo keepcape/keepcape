@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Cloud-Speicher",
   "userCenter.enableCloudSync": "Cloud-Sync aktivieren",
   "userCenter.enableCloudSyncHint": "Bücher im Sync-Satz bleiben auf deinen Geräten gleich — inklusive Notizen, Übersetzungen und Cover. Die Sync-Markierung eines Buchs hat Vorrang vor dem Umfang.",
+  "userCenter.newUserCloudSyncTrial": "Neue Nutzer können 7 Tage kostenlos testen",
   "userCenter.syncScope": "Sync-Umfang",
   "userCenter.syncScopeAll": "Alle Bücher",
   "userCenter.syncScopeSelected": "Ausgewählte Bücher",

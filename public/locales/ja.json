@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "クラウドストレージ",
   "userCenter.enableCloudSync": "クラウド同期を使う",
   "userCenter.enableCloudSyncHint": "同期対象の本は、メモ、訳文、表紙を含めて端末間で揃います。各本の同期指定が範囲設定より優先されます。",
+  "userCenter.newUserCloudSyncTrial": "新規ユーザーは7日間無料で試せます",
   "userCenter.syncScope": "同期の範囲",
   "userCenter.syncScopeAll": "すべての本",
   "userCenter.syncScopeSelected": "選んだ本",

@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Bulut depolama",
   "userCenter.enableCloudSync": "Bulut eşitlemeyi aç",
   "userCenter.enableCloudSyncHint": "Eşitleme kümesindeki kitaplar cihazların arasında tutarlı kalır; notlar, çeviriler ve kapaklar dahil. Kitabın kendi eşitleme işareti kapsamın üstündedir.",
+  "userCenter.newUserCloudSyncTrial": "Yeni kullanıcılar 7 gün ücretsiz deneyebilir",
   "userCenter.syncScope": "Eşitleme kapsamı",
   "userCenter.syncScopeAll": "Tüm kitaplar",
   "userCenter.syncScopeSelected": "Seçilen kitaplar",

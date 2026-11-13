@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Облачное хранилище",
   "userCenter.enableCloudSync": "Включить облачную синхронизацию",
   "userCenter.enableCloudSyncHint": "Книги в наборе синхронизации совпадают на ваших устройствах, включая заметки, переводы и обложки. Метка самой книги важнее области синхронизации.",
+  "userCenter.newUserCloudSyncTrial": "Новые пользователи могут бесплатно пользоваться 7 дней",
   "userCenter.syncScope": "Область синхронизации",
   "userCenter.syncScopeAll": "Все книги",
   "userCenter.syncScopeSelected": "Выбранные книги",

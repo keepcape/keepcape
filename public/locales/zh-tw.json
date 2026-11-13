@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "雲端儲存",
   "userCenter.enableCloudSync": "啟用雲端同步",
   "userCenter.enableCloudSyncHint": "開啟後，已納入同步的書籍會在你的裝置之間保持一致，包括筆記、譯文和封面。單本書的同步標記優先於範圍設定。",
+  "userCenter.newUserCloudSyncTrial": "新用戶可免費試用7天",
   "userCenter.syncScope": "同步範圍",
   "userCenter.syncScopeAll": "全部書籍",
   "userCenter.syncScopeSelected": "自選書籍",

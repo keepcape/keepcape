@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "Cloudopslag",
   "userCenter.enableCloudSync": "Cloudsync inschakelen",
   "userCenter.enableCloudSyncHint": "Boeken in de syncset blijven gelijk op je apparaten, inclusief notities, vertalingen en omslagen. De syncmarkering van een boek gaat voor het bereik.",
+  "userCenter.newUserCloudSyncTrial": "Nieuwe gebruikers kunnen 7 dagen gratis proberen",
   "userCenter.syncScope": "Syncbereik",
   "userCenter.syncScopeAll": "Alle boeken",
   "userCenter.syncScopeSelected": "Geselecteerde boeken",

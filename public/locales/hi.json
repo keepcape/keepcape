@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "क्लाउड संग्रह",
   "userCenter.enableCloudSync": "क्लाउड सिंक चालू करें",
   "userCenter.enableCloudSyncHint": "सिंक सेट की किताबें आपके डिवाइसों पर एक जैसी रहती हैं, जिनमें नोट्स, अनुवाद और कवर शामिल हैं। किताब का अपना सिंक चिह्न दायरे पर हावी होता है।",
+  "userCenter.newUserCloudSyncTrial": "नए उपयोगकर्ता 7 दिन मुफ़्त आज़मा सकते हैं",
   "userCenter.syncScope": "सिंक दायरा",
   "userCenter.syncScopeAll": "सभी किताबें",
   "userCenter.syncScopeSelected": "चुनी हुई किताबें",

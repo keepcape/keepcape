@@ -259,14 +259,26 @@ watch(
             </p>
           </div>
         </div>
-        <SettingSwitch
-          v-model="enabled"
+        <div
           class="rounded-lg bg-muted/50 px-2"
+          :class="isLoggedIn() ? 'pb-1' : 'pb-3'"
           data-id="cloud-sync-enable"
-          :label="t('userCenter.enableCloudSync', 'Enable cloud sync')"
-          :description="t('userCenter.enableCloudSyncHint', 'Books in the sync set stay consistent across your devices, including notes, translations, and covers. A book’s own sync mark overrides the scope.')"
-          @update:model-value="onEnableChange"
-        />
+        >
+          <SettingSwitch
+            v-model="enabled"
+            class="bg-transparent px-1 pb-1"
+            :label="t('userCenter.enableCloudSync', 'Enable cloud sync')"
+            :description="t('userCenter.enableCloudSyncHint', 'Books in the sync set stay consistent across your devices, including notes, translations, and covers. A book’s own sync mark overrides the scope.')"
+            @update:model-value="onEnableChange"
+          />
+          <p
+            v-if="!isLoggedIn()"
+            class="px-1 text-sm text-brand-primary"
+            data-id="cloud-sync-trial-hint"
+          >
+            {{ t('userCenter.newUserCloudSyncTrial', 'New users can try it free for 7 days') }}
+          </p>
+        </div>
       </section>
 
       <template v-if="enabled"> 

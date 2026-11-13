@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "클라우드 저장소",
   "userCenter.enableCloudSync": "클라우드 동기화 사용",
   "userCenter.enableCloudSyncHint": "동기화 대상 책은 노트, 번역문, 표지를 포함해 기기 간에 맞춰집니다. 각 책의 동기화 표시가 범위 설정보다 우선합니다.",
+  "userCenter.newUserCloudSyncTrial": "신규 사용자는 7일 동안 무료로 체험할 수 있습니다",
   "userCenter.syncScope": "동기화 범위",
   "userCenter.syncScopeAll": "모든 책",
   "userCenter.syncScopeSelected": "선택한 책",

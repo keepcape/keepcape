@@ -1019,6 +1019,7 @@
   "userCenter.cloudStorage": "التخزين السحابي",
   "userCenter.enableCloudSync": "تفعيل المزامنة السحابية",
   "userCenter.enableCloudSyncHint": "تبقى الكتب في مجموعة المزامنة متسقة عبر أجهزتك، بما فيها الملاحظات والترجمات والأغلفة. علامة المزامنة الخاصة بالكتاب تتقدّم على النطاق.",
+  "userCenter.newUserCloudSyncTrial": "يمكن للمستخدمين الجدد التجربة مجانًا لمدة 7 أيام",
   "userCenter.syncScope": "نطاق المزامنة",
   "userCenter.syncScopeAll": "كل الكتب",
   "userCenter.syncScopeSelected": "كتب محددة",
