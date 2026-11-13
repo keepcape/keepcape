@@ -81,14 +81,20 @@ export class WebPassport implements IPassport {
     const requestPassword = isDynamic
       ? parameters.password
       : await this.deps.crypto.digest(parameters.password ?? parameters.account)
-    const signed = await this.deps.apiClient.sign({
-      account: parameters.account,
-      accountType: parameters.accountType,
-      password: requestPassword,
-      passwordType: parameters.passwordType ?? 'default',
-      autoRegistration: parameters.autoRegistration ?? false,
-    })
-    const result = asApiResult<User>(await this.deps.apiClient.post('/reader/passport/login', signed))
+    const result = asApiResult<User>(
+      await this.deps.apiClient.post('/reader/passport/authorize', {
+        dataJson: JSON.stringify({
+          grant: 'email',
+          email: {
+            account: parameters.account,
+            accountType: parameters.accountType,
+            password: requestPassword,
+            passwordType: parameters.passwordType ?? 'default',
+            autoRegistration: parameters.autoRegistration ?? false,
+          },
+        }),
+      }),
+    )
     if (result?.success && result.data) {
       const user = parseUser(result.data) ?? (result.data as User)
       await this.deps.account.saveUser(user)

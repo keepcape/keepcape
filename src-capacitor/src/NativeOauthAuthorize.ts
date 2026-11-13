@@ -2,12 +2,13 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { InAppBrowser } from '@capacitor/inappbrowser'
 import { SocialLogin } from '@capgo/capacitor-social-login'
-import { combineUrlSegments, stringifyParamters } from '@foxycape/core/kernal/common/url'
+import { combineUrlSegments } from '@foxycape/core/kernal/common/url'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import type { IAccount, AuthorizeCallbacks } from '@/account'
 import { asApiResult, parseUser } from '@/account/apiResult'
+import { createAuthorizeRedirectUrl } from '@/account/authorizeRedirect'
 import { rememberNetdiskOauth, takeNetdiskHandoff } from '@/account/netdiskCredentials'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { IApiClient } from '@/network/IApiClient'
@@ -294,14 +295,18 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     redirectUri?: string,
   ) => {
     await this.deps.registerDevice?.()
-    const parameters = await this.deps.apiClient.sign({
-      accessToken,
-      platform,
-      ...(isNetdisk ? { isNetdisk: true, localNetdisk: true } : {}),
-      ...(redirectUri ? { redirectUri } : {}),
-    })
+    const grant = isNetdisk ? 'netdisk' : 'oauth'
     const result = asApiResult<User>(
-      await this.deps.apiClient.post('/reader/passport/RegistOauthUser', parameters),
+      await this.deps.apiClient.post('/reader/passport/authorize', {
+        dataJson: JSON.stringify({
+          grant,
+          [grant]: {
+            platform,
+            accessToken,
+            ...(redirectUri ? { redirectUri } : {}),
+          },
+        }),
+      }),
     )
     if (result?.success && result.data) {
       if (isNetdisk) {
@@ -374,17 +379,13 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
         }
       }),
     )
-    const parameters = await this.deps.apiClient.sign({
+    const url = await createAuthorizeRedirectUrl(this.deps.apiClient, {
       provider: oauthName,
       customToken: this.customToken,
       netdisk,
       picker: netdisk && oauthName.toLowerCase() === 'google',
       ...(netdisk ? { localNetdisk: true } : {}),
     })
-    const url = `${combineUrlSegments(
-      this.deps.apiClient.apiSettings.endPoint,
-      '/reader/passport/signin',
-    )}?${stringifyParamters(parameters)}`
     await this.urlOpener.openUrl(url)
     this.scheduleCheck()
   }

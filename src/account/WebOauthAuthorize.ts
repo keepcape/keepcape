@@ -1,7 +1,3 @@
-import {
-  combineUrlSegments,
-  stringifyParamters,
-} from '@foxycape/core/kernal/common/url'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { IApiClient } from '@/network/IApiClient'
@@ -9,6 +5,7 @@ import type { Oauth, User } from '@/user/types'
 import { isLoggedIn } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IAccount } from './IAccount'
+import { createAuthorizeRedirectUrl } from './authorizeRedirect'
 import { rememberNetdiskOauth } from './netdiskCredentials'
 import { takeReservedOauthPopup, watchOauthPopupClosed } from './oauthPopup'
 import type { AuthorizeCallbacks } from './IPassport'
@@ -83,9 +80,9 @@ export class WebOauthAuthorize implements IOauthAuthorize {
       netdisk,
       oauthName,
     })
-    let parameters: Record<string, unknown>
+    let parametersReady = false
     try {
-      parameters = await this.deps.apiClient.sign({
+      const url = await createAuthorizeRedirectUrl(this.deps.apiClient, {
         provider: oauthName,
         customToken,
         netdisk,
@@ -93,23 +90,22 @@ export class WebOauthAuthorize implements IOauthAuthorize {
         picker: netdisk && oauthName.toLowerCase() === 'google',
         ...(netdisk ? { localNetdisk: true } : {}),
       })
+      parametersReady = true
+      if (settled || targetWindow.closed) {
+        await fail()
+        return
+      }
+      targetWindow.location.href = url
+      targetWindow.customToken = customToken
+      this.startLoginStatePolling()
     } catch (error) {
-      stopWatch()
-      this.authorizeMap.delete(customToken)
-      targetWindow.close()
+      if (!parametersReady) {
+        stopWatch()
+        this.authorizeMap.delete(customToken)
+        targetWindow.close()
+      }
       throw error
     }
-    if (settled || targetWindow.closed) {
-      await fail()
-      return
-    }
-    const url = `${combineUrlSegments(
-      this.deps.apiClient.apiSettings.endPoint,
-      '/reader/passport/signin',
-    )}?${stringifyParamters(parameters)}`
-    targetWindow.location.href = url
-    targetWindow.customToken = customToken
-    this.startLoginStatePolling()
   }
 
   private initialListener = () => {
