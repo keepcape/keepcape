@@ -1,4 +1,12 @@
+import { getHostContext, hasHostContext } from '@/hostContext'
+
 export const OVERLAY_ROOT_ID = 'overlay-root'
+
+/** hw.machine for iPhone Duo. UIDevice.model and Safari's user agent only say iPhone. */
+const IPHONE_DUO_MODEL = 'iPhone19,4'
+const SCREEN_TOLERANCE_PX = 8
+const FOLDED_COVER_SCREEN = { width: 466, height: 678 }
+const FOLDED_TOP_PX = 12
 
 export type SafeAreaInsets = {
   top: number
@@ -61,16 +69,16 @@ export const getSafeViewportRect = (gutter = 0): SafeViewportRect => {
   }
 }
 
-const CONTENT_SAFE_VAR = {
-  left: '--content-safe-l',
+const CONTENT_SAFE_VAR: Record<keyof SafeAreaInsets, string> = {
+  top: '--content-safe-t',
   right: '--content-safe-r',
-} as const
+  bottom: '--content-safe-b',
+  left: '--content-safe-l',
+}
 
 const SAMPLE_FRAMES = 3
 
-type HorizontalInsets = Pick<SafeAreaInsets, 'left' | 'right'>
-
-let contentInsets: HorizontalInsets = { left: 0, right: 0 }
+let contentInsets: SafeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 }
 let hasContentSample = false
 let sampledWidth = 0
 let sampledHeight = 0
@@ -85,21 +93,70 @@ const readWindowSize = () => ({
   height: window.innerHeight,
 })
 
-const readHorizontalInsets = (): HorizontalInsets => {
-  const insets = readSafeAreaInsets()
-  return { left: insets.left, right: insets.right }
+const isIphoneDuo = () =>
+  hasHostContext() && getHostContext().device.getModel() === IPHONE_DUO_MODEL
+
+const matchesScreen = (width: number, height: number, targetWidth: number, targetHeight: number) => {
+  const near = (value: number, target: number) => Math.abs(value - target) <= SCREEN_TOLERANCE_PX
+  return (
+    (near(width, targetWidth) && near(height, targetHeight)) ||
+    (near(width, targetHeight) && near(height, targetWidth))
+  )
 }
 
-const writeContentSafeArea = (insets: HorizontalInsets) => {
+/** Cover display. Screen size, not the window, so Split View does not look folded. */
+const isFoldedCover = () => {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  return matchesScreen(
+    window.screen.width,
+    window.screen.height,
+    FOLDED_COVER_SCREEN.width,
+    FOLDED_COVER_SCREEN.height,
+  )
+}
+
+const readingInsets = (insets: SafeAreaInsets): SafeAreaInsets => {
+  if (!isFoldedCover()) {
+    return insets
+  }
+  return {
+    ...insets,
+    top: Math.max(insets.top, FOLDED_TOP_PX),
+  }
+}
+
+const contentSafeEdges = () => Object.keys(CONTENT_SAFE_VAR) as (keyof SafeAreaInsets)[]
+
+const writeContentSafeArea = (insets: SafeAreaInsets) => {
   const root = document.documentElement
-  root.style.setProperty(CONTENT_SAFE_VAR.left, `${insets.left}px`)
-  root.style.setProperty(CONTENT_SAFE_VAR.right, `${insets.right}px`)
+  for (const edge of contentSafeEdges()) {
+    root.style.setProperty(CONTENT_SAFE_VAR[edge], `${insets[edge]}px`)
+  }
 }
 
-const rememberContentSafeArea = (insets: HorizontalInsets) => {
-  contentInsets = insets
+const clearContentSafeArea = () => {
+  cancelContentSamples()
+  contentInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+  hasContentSample = false
+  sampledWidth = 0
+  sampledHeight = 0
+  hideSettled = false
+  sampleMode = 'shown'
+  if (typeof document === 'undefined') {
+    return
+  }
+  const root = document.documentElement
+  for (const edge of contentSafeEdges()) {
+    root.style.removeProperty(CONTENT_SAFE_VAR[edge])
+  }
+}
+
+const rememberContentSafeArea = (insets: SafeAreaInsets) => {
+  contentInsets = readingInsets(insets)
   hasContentSample = true
-  writeContentSafeArea(insets)
+  writeContentSafeArea(contentInsets)
   const size = readWindowSize()
   sampledWidth = size.width
   sampledHeight = size.height
@@ -123,7 +180,7 @@ const stepContentSample = (generation: number) => {
   const sizeChanged = hasContentSample && (size.width !== sampledWidth || size.height !== sampledHeight)
   const hideStillApplying = sampleMode === 'hidden' && !hideSettled && !sizeChanged
   if (!hideStillApplying) {
-    rememberContentSafeArea(readHorizontalInsets())
+    rememberContentSafeArea(readSafeAreaInsets())
   }
   sampleFramesLeft -= 1
   if (sampleFramesLeft > 0) {
@@ -142,13 +199,18 @@ const scheduleContentSamples = (frames: number) => {
 }
 
 /**
- * Horizontal insets for the reading column.
- * While the status bar is hidden these follow the live safe area (camera and home indicator).
+ * Reading-column insets on iPhone Duo only.
+ * While the status bar is hidden these follow the live safe area, with a small top floor on the cover.
  * While it is visible they stay put, so showing the bar does not reflow the page.
  * A real window-size change still takes one fresh sample.
+ * Other devices drop any inline override and keep the live safe area.
  */
 export const syncContentSafeArea = (statusBarHidden: boolean, settled = false) => {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return
+  }
+  if (!isIphoneDuo()) {
+    clearContentSafeArea()
     return
   }
   if (statusBarHidden) {
