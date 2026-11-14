@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Plus } from '@lucide/vue'
+import { ExternalLink, Plus } from '@lucide/vue'
 import logoSrc from '@/assets/logo.svg?url'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
@@ -73,12 +73,18 @@ const onOpenWebsite = () => {
           {{ t('app.slogan', 'Make the hard parts clear.') }}
         </p>
         <button
-          class="mt-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+          class="group mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"
           type="button"
           data-id="bookshelf-empty-website"
           @click="onOpenWebsite"
         >
-          {{ t('bookshelf.emptyWebsite', 'See the full introduction') }}
+          <span class="underline-offset-4 group-hover:underline">
+            {{ t('bookshelf.emptyWebsite', 'See the full introduction') }}
+          </span>
+          <ExternalLink
+            class="size-3.5 shrink-0"
+            aria-hidden="true"
+          />
         </button>
       </div>
       <div class="flex w-full flex-col gap-6">
