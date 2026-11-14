@@ -153,7 +153,7 @@ onBeforeUnmount(() => {
     @click.capture="onRailClickCapture"
   >
     <div
-      class="relative flex min-w-0 flex-1 flex-col overflow-hidden pt-safe-t"
+      class="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden pt-safe-t"
       data-id="app-main"
       @pointerdown="onOpenPointerDown"
     >
