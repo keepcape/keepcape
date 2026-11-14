@@ -31,9 +31,12 @@ import OneDriveBrowser from './onedrive/OneDriveBrowser.vue'
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
-const { layoutSize, pointerClass } = useAdaptiveChrome()
+const { layoutSize } = useAdaptiveChrome()
 const isCompact = computed(() => layoutSize.value === 'compact')
-const showDropZone = computed(() => !isCompact.value && pointerClass.value !== 'coarse')
+const isDesktopDevice = computed(
+  () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
+)
+const showDropZone = computed(() => isDesktopDevice.value && !isCompact.value)
 const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
 const cloudBrowserId = ref<string | null>(null)
 const isDropActive = ref(false)
