@@ -260,6 +260,7 @@ export abstract class AppHost {
         const deviceService = new DeviceService({
             apiClient,
             device,
+            storage: rawStorage.kv,
             getCurrentLanguage: () => locale.getCurrentLanguage(),
         });
         apiClient.setEnsureDeviceRegistered(() => deviceService.ensureRegistered());
@@ -422,9 +423,6 @@ export abstract class AppHost {
         bindUserSession(services.events);
         const accountReady = services.account.initialize();
         setHostContext(context);
-        void services.registerDevice().catch((error: unknown) => {
-            console.warn("device registration failed", error);
-        });
         void accountReady.then(() => cloudSynchronizer.initialize()).catch(() => undefined);
         await this.onStarted(context);
         return context;

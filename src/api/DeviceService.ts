@@ -2,8 +2,12 @@ import type { IDevice } from '@foxycape/core/kernal'
 import { ensureDeviceSignMaterial } from '@/api/deviceSignKey'
 import { ResponseCode } from '@/network/ApiConstants'
 import type { IApiClient } from '@/network/IApiClient'
+import type { IKVStorage } from '@/storage/IKVStorage'
 
 export const DEVICE_REGIST_PATH = '/reader/device/regist'
+
+const REGISTERED_KEY_TABLE = 'deviceRegistration'
+const REGISTERED_KEY_ID = 'publicKeySpki'
 
 export type DeviceRegistApiResult = {
   success?: boolean
@@ -14,6 +18,7 @@ export type DeviceRegistApiResult = {
 export type DeviceServiceDeps = {
   apiClient: Pick<IApiClient, 'post'>
   device: IDevice
+  storage: Pick<IKVStorage, 'get' | 'set'>
   getCurrentLanguage: () => string
 }
 
@@ -31,7 +36,7 @@ export class DeviceService {
   constructor(private readonly deps: DeviceServiceDeps) {}
 
   /**
-   * Register this install once per process for the current ECDSA public key.
+   * Register this install for the current ECDSA public key when it is not already stored.
    * Concurrent callers share one request. A failure rejects and the next call tries again.
    */
   ensureRegistered = (): Promise<void> => {
@@ -45,7 +50,8 @@ export class DeviceService {
   private registerOnce = async (): Promise<void> => {
     try {
       const material = await ensureDeviceSignMaterial()
-      if (this.registeredPublicKeySpki === material.publicKeySpki) {
+      if (await this.hasRegisteredKey(material.publicKeySpki)) {
+        this.registeredPublicKeySpki = material.publicKeySpki
         return
       }
       const result = await this.registerDevice()
@@ -56,11 +62,20 @@ export class DeviceService {
             : 'Device registration failed.'
         throw new Error(description)
       }
+      await this.deps.storage.set(REGISTERED_KEY_TABLE, REGISTERED_KEY_ID, material.publicKeySpki)
       this.registeredPublicKeySpki = material.publicKeySpki
     } catch (error) {
       this.registrationPromise = null
       throw error
     }
+  }
+
+  private hasRegisteredKey = async (publicKeySpki: string): Promise<boolean> => {
+    if (this.registeredPublicKeySpki === publicKeySpki) {
+      return true
+    }
+    const stored = await this.deps.storage.get<string>(REGISTERED_KEY_TABLE, REGISTERED_KEY_ID)
+    return stored === publicKeySpki
   }
 
   private isRegistrationSuccess = (

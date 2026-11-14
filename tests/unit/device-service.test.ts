@@ -3,6 +3,7 @@ import { webcrypto } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import type { IDevice } from '@foxycape/core/kernal'
 import { DeviceService, DEVICE_REGIST_PATH } from '@/api/DeviceService'
+import type { IKVStorage } from '@/storage/IKVStorage'
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
@@ -24,12 +25,24 @@ const createDevice = (): IDevice => ({
   getOSThemeName: () => 'light',
 })
 
+const createMemoryKv = (): Pick<IKVStorage, 'get' | 'set'> => {
+  const rows = new Map<string, unknown>()
+  return {
+    get: async <T>(tableName: string, key: string) => rows.get(`${tableName}\u0000${key}`) as T,
+    set: async (tableName: string, key: string, content: unknown) => {
+      rows.set(`${tableName}\u0000${key}`, content)
+    },
+  }
+}
+
 const createService = (
   post: (path: string, data: unknown) => Promise<unknown>,
+  storage: Pick<IKVStorage, 'get' | 'set'> = createMemoryKv(),
 ) =>
   new DeviceService({
     apiClient: { post },
     device: createDevice(),
+    storage,
     getCurrentLanguage: () => 'zh-cn',
   })
 
@@ -74,5 +87,17 @@ describe('device registration gate', () => {
     response = { code: 200 }
     await service.ensureRegistered()
     expect(calls).toEqual([DEVICE_REGIST_PATH, DEVICE_REGIST_PATH])
+  })
+
+  it('skips registration when the same public key is already stored', async () => {
+    const storage = createMemoryKv()
+    const calls: string[] = []
+    const post = async (path: string) => {
+      calls.push(path)
+      return { success: true }
+    }
+    await createService(post, storage).ensureRegistered()
+    await createService(post, storage).ensureRegistered()
+    expect(calls).toEqual([DEVICE_REGIST_PATH])
   })
 })

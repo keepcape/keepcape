@@ -8,6 +8,7 @@ import { useAdaptiveChrome } from '@/composables/useAdaptiveChrome'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
 import { AppConstants } from '@/AppConstants'
+import BookshelfEmptyMotion from '@/bookshelf/BookshelfEmptyMotion.vue'
 import BookshelfPage from '@/bookshelf/BookshelfPage.vue'
 import { useBookshelfStore } from '@/bookshelf'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
@@ -29,6 +30,9 @@ const ClearCacheDialog = defineAsyncComponent(() => import('./ClearCacheDialog.v
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
+const isShelfEmpty = computed(
+  () => !bookshelf.isInitialLoading && bookshelf.resources.length === 0,
+)
 const shellRef = ref<HTMLElement | null>(null)
 const shellWidth = ref(0)
 const { isCoarsePointer } = useAdaptiveChrome(shellRef)
@@ -152,6 +156,7 @@ onBeforeUnmount(() => {
     data-id="app-shell"
     @click.capture="onRailClickCapture"
   >
+    <BookshelfEmptyMotion v-if="isShelfEmpty" />
     <div
       class="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden pt-safe-t"
       data-id="app-main"
