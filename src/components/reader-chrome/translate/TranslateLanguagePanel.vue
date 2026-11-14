@@ -67,7 +67,7 @@ watch(search, () => {
 <template>
   <div
     class="flex w-full flex-col overflow-hidden"
-    :class="fill ? 'min-h-0 flex-1' : 'max-h-[min(70vh,480px)]'"
+    :class="fill ? 'min-h-0 flex-1' : 'max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))]'"
   >
     <div class="grid min-h-10 grid-cols-[1fr_auto_1fr] items-center gap-1 px-3 py-1">
       <div class="flex items-center">

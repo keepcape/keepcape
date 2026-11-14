@@ -66,7 +66,7 @@ const displayAi = createVisibilityModel('displayAiInToolbar')
 
 <template>
   <div
-    class="flex w-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
+    class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
     @pointerdown.stop
   >
     <div class="grid min-h-10 grid-cols-[1fr_auto_1fr] items-center gap-1 px-3 py-1">
@@ -94,7 +94,7 @@ const displayAi = createVisibilityModel('displayAiInToolbar')
     </p>
 
     <div
-      class="flex max-h-[min(50vh,280px)] flex-col overflow-auto px-1 pb-3"
+      class="flex min-h-0 max-h-[min(50vh,280px)] flex-1 flex-col overflow-auto px-1 pb-3"
       :class="THIN_SCROLLBAR_CLASS"
     >
       <SettingSwitch

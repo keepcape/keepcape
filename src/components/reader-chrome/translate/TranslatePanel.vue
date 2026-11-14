@@ -383,7 +383,7 @@ const openTranslateList = () => {
 <template>
   <div
     data-translate-panel
-    class="flex max-h-[min(70vh,480px)] w-[min(350px,92vw)] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
+    class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
     :class="settingsOpen || engineOpen || qualityOpen ? 'overflow-visible' : 'overflow-hidden'"
     @pointerdown.stop
   >

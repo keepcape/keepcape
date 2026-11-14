@@ -19,7 +19,7 @@ import {
   toRect,
 } from '@foxycape/core/kernal/html/geometry'
 import { nextTick, onBeforeUnmount, reactive, ref, type Ref } from 'vue'
-import { useHistoryLayer } from '@/composables'
+import { getSafeViewportRect, useHistoryLayer } from '@/composables'
 import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import type { FulltextTextScope } from '@/fulltext-translate'
 import { isDomElement, isDomNode } from '@foxycape/core/kernal/html/realm'
@@ -50,6 +50,49 @@ import {
 
 /** Room under a touch selection so native handles do not cover the toolbar. */
 const TOUCH_SELECTION_HANDLE_CLEARANCE = 24
+/** Same default bias as calcToolbarPositionFromRect, so panels keep the toolbar gutter. */
+const TOOLBAR_POSITION_BIAS = 5
+const MARK_PANEL_MAX_HEIGHT_VAR = '--mark-panel-max-h'
+
+const clearPanelBox = (toolbar: HTMLElement) => {
+  toolbar.style.maxWidth = ''
+  toolbar.style.removeProperty(MARK_PANEL_MAX_HEIGHT_VAR)
+}
+
+const fitPanelBox = (
+  toolbar: HTMLElement,
+  placeable: { width: number; height: number },
+) => {
+  const maxWidth = Math.max(0, placeable.width - TOOLBAR_POSITION_BIAS * 2)
+  const maxHeight = Math.max(0, placeable.height - TOOLBAR_POSITION_BIAS * 2)
+  toolbar.style.maxWidth = `${maxWidth}px`
+  toolbar.style.setProperty(MARK_PANEL_MAX_HEIGHT_VAR, `${maxHeight}px`)
+  void toolbar.offsetWidth
+}
+
+const panelPlaceableRect = (raw: DOMRect) => {
+  const safe = getSafeViewportRect()
+  const left = Math.max(raw.left, safe.left)
+  const top = Math.max(raw.top, safe.top)
+  const right = Math.min(raw.right, safe.right)
+  const bottom = Math.min(raw.bottom, safe.bottom)
+  const clipped =
+    right > left && bottom > top
+      ? toRect({ left, top, width: right - left, height: bottom - top })
+      : toRect(raw)
+  return applyContainerInset(clipped, DEFAULT_TOOLBAR_CONTAINER_INSET)
+}
+
+const insetForPlaceable = (
+  raw: DOMRect,
+  placeable: { left: number; top: number; width: number; height: number },
+) => ({
+  left: Math.max(0, placeable.left - raw.left),
+  top: Math.max(0, placeable.top - raw.top),
+  right: Math.max(0, raw.right - (placeable.left + placeable.width)),
+  bottom: Math.max(0, raw.bottom - (placeable.top + placeable.height)),
+})
+
 /** Show after pointerup. Replaces a pending touch-selection timer from the same gesture. */
 const POINTER_UP_SHOW_DELAY = 20
 /**
@@ -471,22 +514,19 @@ export const useMarkToolbar = (options: {
     if (!container || !toolbar) {
       return false
     }
-    void toolbar.offsetWidth
-    const containerRect = applyContainerInset(
-      toRect(container.getBoundingClientRect()),
-      DEFAULT_TOOLBAR_CONTAINER_INSET,
-    )
+    const placeable = panelPlaceableRect(container.getBoundingClientRect())
+    fitPanelBox(toolbar, placeable)
     const width = toolbar.offsetWidth
     const height = toolbar.offsetHeight
-    const maxLeft = containerRect.left + Math.max(0, containerRect.width - width)
-    const maxTop = containerRect.top + Math.max(0, containerRect.height - height)
+    const maxLeft = placeable.left + Math.max(0, placeable.width - width)
+    const maxTop = placeable.top + Math.max(0, placeable.height - height)
     const left = Math.min(
       maxLeft,
-      containerRect.left + Math.max(0, (containerRect.width - width) / 2),
+      placeable.left + Math.max(0, (placeable.width - width) / 2),
     )
     const top = Math.min(
       maxTop,
-      containerRect.top + Math.max(0, (containerRect.height - height) / 2),
+      placeable.top + Math.max(0, (placeable.height - height) / 2),
     )
     const local = toMountPoint(left, top)
     state.left = local.left
@@ -506,16 +546,23 @@ export const useMarkToolbar = (options: {
     if (!container || !toolbar) {
       return false
     }
-    void toolbar.offsetWidth
+    const limitToPlaceable = state.panelMode !== 'toolbar'
+    const raw = limitToPlaceable ? container.getBoundingClientRect() : null
+    const placeable = raw ? panelPlaceableRect(raw) : null
+    if (placeable) {
+      fitPanelBox(toolbar, placeable)
+    } else {
+      clearPanelBox(toolbar)
+      void toolbar.offsetWidth
+    }
     const preferPosition = media.getPreferPosition?.() ?? 'bottom'
     const belowClearance =
       anchorHasTouchHandles && activeRange ? TOUCH_SELECTION_HANDLE_CLEARANCE : 0
 
     if (reuseAnchor && cachedBaseRect) {
-      const containerRect = applyContainerInset(
-        toRect(container.getBoundingClientRect()),
-        DEFAULT_TOOLBAR_CONTAINER_INSET,
-      )
+      const containerRect =
+        placeable ??
+        applyContainerInset(toRect(container.getBoundingClientRect()), DEFAULT_TOOLBAR_CONTAINER_INSET)
       const pos = calcToolbarPositionFromRect(
         containerRect,
         cachedBaseRect,
@@ -539,7 +586,7 @@ export const useMarkToolbar = (options: {
       toolbar,
       preferPosition,
       media.getFlipMode?.(),
-      DEFAULT_TOOLBAR_CONTAINER_INSET,
+      raw && placeable ? insetForPlaceable(raw, placeable) : DEFAULT_TOOLBAR_CONTAINER_INSET,
       belowClearance,
     )
     if (!pos.visible) {

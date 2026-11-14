@@ -34,7 +34,7 @@ const onPickSwatch = (event: MouseEvent) => {
 
 <template>
   <div
-    class="flex w-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
+    class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
     @pointerdown.stop
   >
     <div class="grid min-h-10 grid-cols-[1fr_auto_1fr] items-center gap-1 px-3 py-1">
@@ -58,7 +58,7 @@ const onPickSwatch = (event: MouseEvent) => {
     </div>
 
     <div
-      class="mb-3 grid max-h-[min(50vh,150px)] grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-[5px] overflow-auto px-3 pb-3 pt-1 [contain:layout]"
+      class="mb-3 grid min-h-0 max-h-[min(50vh,150px)] grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-[5px] overflow-auto px-3 pb-3 pt-1 [contain:layout]"
       :class="THIN_SCROLLBAR_CLASS"
       @click.stop="onPickSwatch"
     >

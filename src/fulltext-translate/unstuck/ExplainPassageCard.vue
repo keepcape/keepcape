@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     data-explain-passage-panel
-    class="flex max-h-[min(70vh,480px)] w-full flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
+    class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
     :class="settingsOpen || detailOpen ? 'overflow-visible' : 'overflow-hidden'"
     :aria-busy="isLoading"
     @pointerdown.stop
