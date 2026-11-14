@@ -55,6 +55,9 @@
   --spacing-safe-r: var(--safe-r);
   --spacing-safe-b: var(--safe-b);
   --spacing-safe-l: var(--safe-l);
+  /* Reading column. Frozen while the status bar is visible so pages do not reflow. */
+  --spacing-content-safe-l: var(--content-safe-l);
+  --spacing-content-safe-r: var(--content-safe-r);
 }
 
 @keyframes pop-from-center {
@@ -311,6 +314,8 @@
   --safe-r: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --safe-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --safe-l: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --content-safe-l: var(--safe-l);
+  --content-safe-r: var(--safe-r);
   --safe-gutter: 1rem;
   --chrome-top: 44px;
   --chrome-top-compact: 36px;

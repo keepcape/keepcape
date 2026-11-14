@@ -61,6 +61,120 @@ export const getSafeViewportRect = (gutter = 0): SafeViewportRect => {
   }
 }
 
+const CONTENT_SAFE_VAR = {
+  left: '--content-safe-l',
+  right: '--content-safe-r',
+} as const
+
+const SAMPLE_FRAMES = 3
+
+type HorizontalInsets = Pick<SafeAreaInsets, 'left' | 'right'>
+
+let contentInsets: HorizontalInsets = { left: 0, right: 0 }
+let hasContentSample = false
+let sampledWidth = 0
+let sampledHeight = 0
+let hideSettled = false
+let sampleMode: 'hidden' | 'shown' | 'shown-settle' = 'shown'
+let sampleFramesLeft = 0
+let sampleFrame = 0
+let sampleGeneration = 0
+
+const readWindowSize = () => ({
+  width: window.innerWidth,
+  height: window.innerHeight,
+})
+
+const readHorizontalInsets = (): HorizontalInsets => {
+  const insets = readSafeAreaInsets()
+  return { left: insets.left, right: insets.right }
+}
+
+const writeContentSafeArea = (insets: HorizontalInsets) => {
+  const root = document.documentElement
+  root.style.setProperty(CONTENT_SAFE_VAR.left, `${insets.left}px`)
+  root.style.setProperty(CONTENT_SAFE_VAR.right, `${insets.right}px`)
+}
+
+const rememberContentSafeArea = (insets: HorizontalInsets) => {
+  contentInsets = insets
+  hasContentSample = true
+  writeContentSafeArea(insets)
+  const size = readWindowSize()
+  sampledWidth = size.width
+  sampledHeight = size.height
+}
+
+const cancelContentSamples = () => {
+  sampleFramesLeft = 0
+  sampleGeneration += 1
+  if (sampleFrame) {
+    cancelAnimationFrame(sampleFrame)
+    sampleFrame = 0
+  }
+}
+
+const stepContentSample = (generation: number) => {
+  sampleFrame = 0
+  if (generation !== sampleGeneration || sampleMode === 'shown') {
+    return
+  }
+  const size = readWindowSize()
+  const sizeChanged = hasContentSample && (size.width !== sampledWidth || size.height !== sampledHeight)
+  const hideStillApplying = sampleMode === 'hidden' && !hideSettled && !sizeChanged
+  if (!hideStillApplying) {
+    rememberContentSafeArea(readHorizontalInsets())
+  }
+  sampleFramesLeft -= 1
+  if (sampleFramesLeft > 0) {
+    sampleFrame = requestAnimationFrame(() => stepContentSample(generation))
+  } else if (sampleMode === 'shown-settle') {
+    sampleMode = 'shown'
+  }
+}
+
+const scheduleContentSamples = (frames: number) => {
+  sampleFramesLeft = Math.max(sampleFramesLeft, frames)
+  if (!sampleFrame) {
+    const generation = sampleGeneration
+    sampleFrame = requestAnimationFrame(() => stepContentSample(generation))
+  }
+}
+
+/**
+ * Horizontal insets for the reading column.
+ * While the status bar is hidden these follow the live safe area (camera and home indicator).
+ * While it is visible they stay put, so showing the bar does not reflow the page.
+ * A real window-size change still takes one fresh sample.
+ */
+export const syncContentSafeArea = (statusBarHidden: boolean, settled = false) => {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return
+  }
+  if (statusBarHidden) {
+    if (settled) {
+      hideSettled = true
+    }
+    sampleMode = 'hidden'
+    scheduleContentSamples(SAMPLE_FRAMES)
+    return
+  }
+  hideSettled = false
+  const size = readWindowSize()
+  const sizeChanged = size.width !== sampledWidth || size.height !== sampledHeight
+  if (!hasContentSample || sizeChanged) {
+    sampleMode = 'shown-settle'
+    scheduleContentSamples(SAMPLE_FRAMES)
+    return
+  }
+  if (sampleMode === 'shown-settle') {
+    return
+  }
+  sampleMode = 'shown'
+  cancelContentSamples()
+  writeContentSafeArea(contentInsets)
+}
+
 export const resolveOverlayRoot = () => {
   if (typeof document === 'undefined') {
     return 'body'
