@@ -12,7 +12,6 @@ import type { IAccount } from '@/account'
 import type { ITranslateMarker, UpsertTranslateMarkerRecordInput } from './ITranslateMarker'
 
 export abstract class BaseTranslateMarker implements ITranslateMarker {
-  protected simpleId = ''
   protected readonly cache = new Map<string, TranslateMark>()
   protected isInitialized = false
 
@@ -23,6 +22,10 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
   ) {}
 
   protected abstract resolveSimpleId(): string
+
+  protected get simpleId(): string {
+    return this.resolveSimpleId()
+  }
 
   abstract describeSelection(
     range: Range | null,
@@ -41,7 +44,6 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
     if (this.isInitialized) {
       return
     }
-    this.simpleId = this.resolveSimpleId()
     if (!this.simpleId) {
       this.logger.warn('TranslateMarker initialize skipped: missing simpleId')
       return

@@ -47,7 +47,7 @@ export class PdfTranslateMarker extends BaseTranslateMarker {
   ): Promise<TranslateMark | undefined> => {
     await this.ensureReady()
     const source = text.trim()
-    const simpleId = this.simpleId || this.resolveSimpleId()
+    const simpleId = this.simpleId
     if (!simpleId) {
       return undefined
     }

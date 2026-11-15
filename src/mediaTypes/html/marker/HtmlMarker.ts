@@ -77,7 +77,6 @@ export class HtmlMarker implements IMarker {
   private readonly highlighter: HtmlHighlighter
   private readonly storage: IMarkStorage
   private readonly account: IAccount
-  private simpleId = ''
   private readonly cache = new Map<string, Mark>()
   private isInitialized = false
 
@@ -89,11 +88,14 @@ export class HtmlMarker implements IMarker {
     this.highlighter = new HtmlHighlighter(renderer)
   }
 
+  private get simpleId(): string {
+    return getSimpleId(this.renderer.owner)
+  }
+
   async initialize(): Promise<void> {
     if (this.isInitialized) {
       return
     }
-    this.simpleId = getSimpleId(this.renderer.owner)
     if (!this.simpleId) {
       this.logger.warn('HtmlMarker initialize skipped: missing simpleId')
       return
@@ -580,7 +582,7 @@ export class HtmlMarker implements IMarker {
 
   resolveSelectionMarkId = async (range: Range | null, text: string): Promise<string | undefined> => {
     const source = text.trim()
-    const simpleId = this.simpleId || getSimpleId(this.renderer.owner)
+    const simpleId = this.simpleId
     if (!range || !source || !simpleId) {
       return undefined
     }
@@ -597,8 +599,7 @@ export class HtmlMarker implements IMarker {
     text: string,
     imageUrl?: string,
   ): string {
-    const simpleId = this.simpleId || getSimpleId(this.renderer.owner)
-    return computeHtmlPositionMarkId(simpleId, url, contentRange, text, imageUrl)
+    return computeHtmlPositionMarkId(this.simpleId, url, contentRange, text, imageUrl)
   }
 
   private emitDataChange(action: 'create' | 'update' | 'delete', items: Mark[]) {

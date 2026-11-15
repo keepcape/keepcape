@@ -61,7 +61,6 @@ export class PdfMarker implements IMarker {
   private readonly highlighter: IHighlighter
   private readonly storage: IMarkStorage
   private readonly account: IAccount
-  private simpleId = ''
   private readonly cache = new Map<string, Mark>()
   private isInitialized = false
 
@@ -73,11 +72,14 @@ export class PdfMarker implements IMarker {
     this.highlighter = new PdfHighlighter(renderer)
   }
 
+  private get simpleId(): string {
+    return getSimpleId(this.renderer.owner)
+  }
+
   async initialize(): Promise<void> {
     if (this.isInitialized) {
       return
     }
-    this.simpleId = getSimpleId(this.renderer.owner)
     if (!this.simpleId) {
       this.logger.warn('PdfMarker initialize skipped: missing simpleId')
       return
@@ -377,7 +379,7 @@ export class PdfMarker implements IMarker {
 
   resolveSelectionMarkId = async (range: Range | null, text: string): Promise<string | undefined> => {
     const source = text.trim()
-    const simpleId = this.simpleId || getSimpleId(this.renderer.owner)
+    const simpleId = this.simpleId
     if (!range || !source || !simpleId) {
       return undefined
     }
@@ -389,7 +391,7 @@ export class PdfMarker implements IMarker {
   }
 
   private computeMarkId(contentRange: FixedContentRange, text: string, imageUrl?: string): string {
-    const simpleId = this.simpleId || getSimpleId(this.renderer.owner)
+    const simpleId = this.simpleId
     return computePdfPositionMarkId(simpleId, contentRange, text, imageUrl)
   }
 
