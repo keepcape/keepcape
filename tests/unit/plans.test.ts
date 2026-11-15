@@ -352,14 +352,14 @@ describe('plan catalog and checkout helpers', () => {
     expect(listCheckoutPlatforms('zh-CN')).toEqual(['paypal'])
     setHostContext({
       payment: { purchase: vi.fn(), isNative: true },
-      device: { getOS: () => 'ios' },
+      device: { getOS: () => 'ios', getHostType: () => 'native' },
       appConfig: { payment: { platforms: ['alipay', 'wechatpay'] } },
     } as never)
     expect(listCheckoutPlatforms('zh-CN')).toEqual(['applepay'])
     setHostContext({
       payment: { purchase: vi.fn() },
       appWindow: {},
-      device: { getOS: () => 'macos' },
+      device: { getOS: () => 'macos', getHostType: () => 'native' },
       appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
     } as never)
     expect(listCheckoutPlatforms('en-US')).toEqual(['applepay'])

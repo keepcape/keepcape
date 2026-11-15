@@ -1,5 +1,5 @@
 import { WebBrowser } from '@foxycape/core/kernal/device/WebBrowser'
-import type { ArchType, DeviceInfo, DeviceType, IDevice, OSType } from '@foxycape/core/kernal/device/IDevice'
+import type { ArchType, DeviceInfo, DeviceType, HostType, IDevice, OSType } from '@foxycape/core/kernal/device/IDevice'
 
 export type ElectronOsInfo = {
   platform?: string
@@ -23,6 +23,10 @@ export class ElectronDevice implements IDevice {
 
   getDeviceType(): DeviceType {
     return 'desktop'
+  }
+
+  getHostType(): HostType {
+    return 'native'
   }
 
   getInfo(): DeviceInfo {

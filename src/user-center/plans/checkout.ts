@@ -23,8 +23,7 @@ const isNativeHost = () => {
   if (!hasHostContext()) {
     return false
   }
-  const host = getHostContext()
-  return host.payment?.isNative === true || host.appWindow != null
+  return getHostContext().device?.getHostType?.() === 'native'
 }
 
 export const mustUseApplePay = () => isNativeHost() && APPLE_HOST_OS.has(readHostOs())

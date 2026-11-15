@@ -6,6 +6,7 @@ import {
   oneDrivePersonalImportId,
 } from '../onedrive/catalog'
 import { dropboxImportEntry, dropboxImportId } from '../dropbox/catalog'
+import { baiduImportEntry, baiduImportId } from '../baidu/catalog'
 
 export type ImportCatalogEntry = {
   id: string
@@ -26,13 +27,7 @@ export const cloudImportEntries: ImportCatalogEntry[] = [
   //   descriptionFallback: 'Choose books stored in work or school OneDrive',
   // },
   dropboxImportEntry,
-  // {
-  //   id: 'baidu',
-  //   titleKey: 'bookshelf.importCloudBaidu',
-  //   titleFallback: 'Baidu Netdisk',
-  //   descriptionKey: 'bookshelf.importCloudBaiduHint',
-  //   descriptionFallback: 'Choose books stored in Baidu Netdisk',
-  // },
+  baiduImportEntry,
 ]
 
 /** Device credential key for a cloud import row. Absent when the row is not a netdisk. */
@@ -45,6 +40,9 @@ export const cloudImportPlatform = (id: string): OauthPlatform | undefined => {
   }
   if (id === oneDrivePersonalImportId) {
     return oneDriveAccount('personal').platform
+  }
+  if (id === baiduImportId) {
+    return 'baidu'
   }
   return undefined
 }

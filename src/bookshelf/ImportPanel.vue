@@ -27,6 +27,8 @@ import { dropboxIconPath, dropboxImportId } from './dropbox/catalog'
 import DropboxBrowser from './dropbox/DropboxBrowser.vue'
 import { oneDriveIconPath, oneDrivePersonalImportId } from './onedrive/catalog'
 import OneDriveBrowser from './onedrive/OneDriveBrowser.vue'
+import { baiduIconPath, baiduImportId } from './baidu/catalog'
+import BaiduBrowser from './baidu/BaiduBrowser.vue'
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
@@ -35,6 +37,9 @@ const { layoutSize } = useAdaptiveChrome()
 const isCompact = computed(() => layoutSize.value === 'compact')
 const isDesktopDevice = computed(
   () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
+)
+const isWebHost = computed(
+  () => hasHostContext() && getHostContext().device.getHostType() === 'web',
 )
 const showDropZone = computed(() => isDesktopDevice.value && !isCompact.value)
 const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
@@ -48,7 +53,7 @@ const cloudIconPaths: Record<string, string> = {
   [dropboxImportId]: dropboxIconPath,
   [oneDrivePersonalImportId]: oneDriveIconPath,
   'onedrive-work': oneDriveIconPath,
-  baidu: 'images/baidu-netdisk.png',
+  [baiduImportId]: baiduIconPath,
 }
 
 const cloudIconSrc = (id: string) => {
@@ -60,6 +65,13 @@ const entryText = (entry: ImportCatalogEntry) => ({
   title: t(entry.titleKey, entry.titleFallback),
   description: t(entry.descriptionKey, entry.descriptionFallback),
 })
+
+const baiduPlatformMessage = () =>
+  t('bookshelf.importBaiduPlatforms', 'Supported on mobile and desktop only')
+
+const isBaiduUnavailable = (id: string) => id === baiduImportId && isWebHost.value
+
+const baiduPlatformNote = (id: string) => (isBaiduUnavailable(id) ? baiduPlatformMessage() : '')
 
 const destinationFolderId = computed(() => {
   if (bookshelf.importPanelFolderId) {
@@ -86,6 +98,9 @@ const isRemoteBrowserOpen = computed(() => isCloudBrowserOpen.value)
 const panelTitle = computed(() => {
   if (cloudBrowserId.value === dropboxImportId) {
     return t('bookshelf.importDropboxRoot', 'Dropbox')
+  }
+  if (cloudBrowserId.value === baiduImportId) {
+    return t('bookshelf.importBaiduRoot', 'Baidu Netdisk')
   }
   if (isCloudBrowserOpen.value) {
     return t('bookshelf.importOneDriveRoot', 'OneDrive')
@@ -160,6 +175,10 @@ const onBack = () => {
 const importFolderId = () => destinationFolderId.value || undefined
 
 const onCloudEntry = (entry: ImportCatalogEntry) => {
+  if (isBaiduUnavailable(entry.id)) {
+    notifier.info(baiduPlatformMessage())
+    return
+  }
   if (entry.id === googleDriveImportId) {
     void pickGoogleDriveIntoShelf({
       folderId: importFolderId(),
@@ -171,7 +190,11 @@ const onCloudEntry = (entry: ImportCatalogEntry) => {
     })
     return
   }
-  if (entry.id === dropboxImportId || entry.id === oneDrivePersonalImportId) {
+  if (
+    entry.id === dropboxImportId ||
+    entry.id === oneDrivePersonalImportId ||
+    entry.id === baiduImportId
+  ) {
     cloudBrowserId.value = entry.id
   }
 }
@@ -359,6 +382,18 @@ const onDrop = async (event: DragEvent) => {
             "
             @close="leaveCloudBrowser"
           />
+          <BaiduBrowser
+            v-else-if="cloudBrowserId === baiduImportId"
+            :shelf-folder-id="destinationFolderId || undefined"
+            :destination-label="
+              destinationFolderName
+                ? t('bookshelf.importDestination', 'Adding to {name}', {
+                    name: destinationFolderName,
+                  })
+                : ''
+            "
+            @close="leaveCloudBrowser"
+          />
           <OneDriveBrowser
             v-else-if="cloudBrowserId === oneDrivePersonalImportId"
             :shelf-folder-id="destinationFolderId || undefined"
@@ -438,6 +473,8 @@ const onDrop = async (event: DragEvent) => {
                   :source-id="entry.id"
                   :title="entryText(entry).title"
                   :description="entryText(entry).description"
+                  :note="baiduPlatformNote(entry.id)"
+                  :unavailable="isBaiduUnavailable(entry.id)"
                   :show-chevron="entry.id !== googleDriveImportId"
                   :authorized="isCloudAuthorized(entry.id)"
                   :revoking="revokingCloudId === entry.id"

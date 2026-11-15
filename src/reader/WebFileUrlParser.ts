@@ -16,6 +16,11 @@ import {
   isDropboxShelfFile,
   resolveDropboxDownloadUrl,
 } from '@/bookshelf/dropbox/dropboxDownload'
+import {
+  baiduResolvedOptions,
+  isBaiduShelfFile,
+  resolveBaiduDownloadUrl,
+} from '@/bookshelf/baidu/baiduDownload'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { invalidateAppCacheItems } from '@/app-shell/appCache'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -77,6 +82,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       const link = await resolveDropboxDownloadUrl(resolved)
       return super.getDataFromNetworkUrl(link, dropboxResolvedOptions(resolved))
     }
+    if (await isBaiduShelfFile(resolved)) {
+      const link = await resolveBaiduDownloadUrl(resolved)
+      return super.getDataFromNetworkUrl(link, baiduResolvedOptions(resolved))
+    }
     return withGoogleDriveAuth(resolved, (prepared) =>
       withOneDriveAuth(prepared, (next) => super.getDataFromNetworkUrl(url, next)),
     )
@@ -129,6 +138,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (await isDropboxShelfFile(resolved)) {
       const link = await resolveDropboxDownloadUrl(resolved)
       return tryOpenHttpRange(this.httpClient, link, dropboxResolvedOptions(resolved))
+    }
+    if (await isBaiduShelfFile(resolved)) {
+      const link = await resolveBaiduDownloadUrl(resolved)
+      return tryOpenHttpRange(this.httpClient, link, baiduResolvedOptions(resolved))
     }
     return withGoogleDriveAuth(resolved, (prepared) =>
       withOneDriveAuth(prepared, (next) => tryOpenHttpRange(this.httpClient, url, next)),
@@ -309,7 +322,9 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       }
       const bytesUrl = (await isDropboxShelfFile(options))
         ? await resolveDropboxDownloadUrl(options)
-        : downloadUrl
+        : (await isBaiduShelfFile(options))
+          ? await resolveBaiduDownloadUrl(options)
+          : downloadUrl
       const downloaded = await withOneDriveAuth(options, (prepared) =>
         downloadGoogleDriveFile(bytesUrl, cachePath, prepared, progress, expectedSize),
       )

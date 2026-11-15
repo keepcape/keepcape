@@ -21,6 +21,19 @@ const aboutBlank = 'about:blank';
 const DEFAULT_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36 Edg/144.0.0.0';
 let configuredUserAgent = DEFAULT_USER_AGENT;
 
+const BAIDU_NETDISK_HOSTS = new Set(['pan.baidu.com', 'pcs.baidu.com', 'd.pcs.baidu.com']);
+
+const isBaiduNetdiskRequest = (url: string | undefined) => {
+    if (!url) {
+        return false;
+    }
+    try {
+        return BAIDU_NETDISK_HOSTS.has(new URL(url).hostname);
+    } catch {
+        return false;
+    }
+};
+
 /** Linux/部分窗口管理器下 resize 后 content bounds 可能稍后才会稳定，延迟再对齐一次子视图 */
 const LINUX_RESIZE_REFLOW_MS = 300;
 let linuxResizeReflowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -97,6 +110,10 @@ export const createWindow = async (loadURL?: any, startFilePath?: string) => {
         if (url?.startsWith("ws://") || url?.startsWith("wss://")) {
             // 设置全局 user-agent，解决 ws 连接 edge tts 问题；支持通过渲染进程 IPC 传入服务器配置覆盖
             details.requestHeaders['User-Agent'] = configuredUserAgent;
+        }
+        if (isBaiduNetdiskRequest(url)) {
+            // 百度网盘列表和 dlink 下载都要求这个 User-Agent，渲染进程无法自行设置
+            details.requestHeaders['User-Agent'] = 'pan.baidu.com';
         }
         callback({ requestHeaders: details.requestHeaders })
     })

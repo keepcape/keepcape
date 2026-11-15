@@ -9,6 +9,9 @@ const props = withDefaults(
   defineProps<{
     title: string
     description: string
+    note?: string
+    /** Looks unavailable, but a click still selects the row. */
+    unavailable?: boolean
     selected?: boolean
     showChevron?: boolean
     disabled?: boolean
@@ -17,6 +20,8 @@ const props = withDefaults(
     sourceId?: string
   }>(),
   {
+    note: '',
+    unavailable: false,
     selected: false,
     showChevron: true,
     disabled: false,
@@ -64,8 +69,8 @@ const onConfirmRevoke = () => {
   <div
     class="rounded-xl"
     :class="[
-      selected ? 'bg-accent' : 'hover:bg-accent',
-      disabled ? 'pointer-events-none opacity-50' : '',
+      unavailable ? 'cursor-not-allowed opacity-80' : selected ? 'bg-accent' : 'hover:bg-accent',
+      disabled ? 'pointer-events-none opacity-80' : '',
     ]"
   >
     <div class="flex w-full items-start gap-1 px-3 py-3" @click="onSelect">
@@ -85,6 +90,13 @@ const onConfirmRevoke = () => {
             <span class="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{{
               description
             }}</span>
+            <span
+              v-if="note"
+              class="mt-0.5 block text-xs leading-4 text-muted-foreground"
+              data-id="bookshelf-import-platform-note"
+            >
+              {{ note }}
+            </span>
           </span>
         </button>
         <div v-if="authorized" class="flex items-center gap-1 ps-[3.25rem]">
@@ -166,7 +178,7 @@ const onConfirmRevoke = () => {
         </div>
       </div>
       <button
-        v-if="showChevron"
+        v-if="showChevron && !unavailable"
         class="mt-2.5 shrink-0 text-muted-foreground rtl:-scale-x-100"
         type="button"
         tabindex="-1"

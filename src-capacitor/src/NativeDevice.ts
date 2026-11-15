@@ -1,6 +1,6 @@
 import { Device } from '@capacitor/device'
 import { WebBrowser } from '@foxycape/core/kernal/device/WebBrowser'
-import type { DeviceInfo, DeviceType, IDevice, OSType } from '@foxycape/core/kernal/device/IDevice'
+import type { DeviceInfo, DeviceType, HostType, IDevice, OSType } from '@foxycape/core/kernal/device/IDevice'
 
 export class NativeDevice implements IDevice {
   private readonly fallback = new WebBrowser()
@@ -38,6 +38,10 @@ export class NativeDevice implements IDevice {
       return 'mobileAndroid'
     }
     return 'mobile'
+  }
+
+  getHostType(): HostType {
+    return 'native'
   }
 
   getInfo(): DeviceInfo {
