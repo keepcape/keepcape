@@ -46,6 +46,17 @@ export class OPFSWorker implements IOPFSWorker {
     )
   }
 
+  async writeAt(filePath: string, position: number, data: ArrayBuffer) {
+    this.checkDisposed()
+    const eventId = getUuid(true)
+    await this.request(
+      eventId,
+      { eventId, action: 'writeAt', filePath, position, fileData: data },
+      [data],
+      () => undefined,
+    )
+  }
+
   async readFile(filePath: string) {
     this.checkDisposed()
     const eventId = getUuid(true)

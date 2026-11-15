@@ -6,6 +6,7 @@ import { releaseUnusedOauthPopup } from '@/account/oauthPopup'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
+import { nativeNetdiskOptions } from '../import/nativeNetdisk'
 import type { GoogleDriveCallbackFile } from './googleDriveCallback'
 import {
   GoogleDriveAuthError,
@@ -285,6 +286,7 @@ export const describeGoogleDriveFiles = async (ids: string[]): Promise<GoogleDri
         return (await getHostContext().httpClient.get(url, {
           responseType: 'json',
           headers: { Authorization: `Bearer ${accessToken}` },
+          ...nativeNetdiskOptions(),
         })) as { id?: string; name?: string; size?: string }
       })
       files.push({
@@ -372,7 +374,7 @@ export const materializeGoogleDriveFile = async (
     const source = await openHttpByteSource(
       getHostContext().httpClient,
       handle,
-      googleDriveRequestOptions(undefined, accessToken),
+      googleDriveRequestOptions(file.size > 0 ? { fileSize: file.size } : undefined, accessToken),
     )
     try {
       const simpleId = await simpleIdFromByteSource(source, md5OfBlob)

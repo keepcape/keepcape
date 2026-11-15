@@ -307,9 +307,7 @@ describe('Electron FileUrlParser', () => {
       expect(downloadFile).toHaveBeenCalledTimes(1)
     })
     const second = parser.parse('https://cdn.example/book.epub', openOptions)
-    for (let i = 0; i < 20; i += 1) {
-      await Promise.resolve()
-    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
     release?.()
     const [firstResult, secondResult] = await Promise.all([first, second])
 

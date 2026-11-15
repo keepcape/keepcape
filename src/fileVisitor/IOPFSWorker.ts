@@ -1,6 +1,6 @@
 import type { IDisposable } from '@foxycape/core/kernal'
 
-export type IOPFSWorker = IDisposable & {
+export interface IOPFSWorker extends IDisposable {
   /**
    * Save a file into OPFS.
    * @param filePath Relative OPFS path
@@ -8,6 +8,11 @@ export type IOPFSWorker = IDisposable & {
    * @param mimetype MIME type
    */
   saveFile: (filePath: string, data: ArrayBuffer, mimetype: string) => Promise<{ filePath: string }>
+
+  /**
+   * Write bytes at an offset. Existing bytes outside that span stay in place.
+   */
+  writeAt: (filePath: string, position: number, data: ArrayBuffer) => Promise<void>
 
   /**
    * Read a file from OPFS.

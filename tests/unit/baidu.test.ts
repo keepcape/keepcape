@@ -87,6 +87,44 @@ describe('baidu browse', () => {
     ])
   })
 
+  it('reads a folder from a parsed native JSON object', () => {
+    const page = readBaiduListPage(
+      {
+        errno: 0,
+        list: [
+          {
+            isdir: 1,
+            path: '/PDF',
+            server_filename: 'PDF',
+            fs_id: 339382498881832,
+            size: 0,
+            server_mtime: 1777604227,
+          },
+          {
+            isdir: 0,
+            path: '/notes.zip',
+            server_filename: 'notes.zip',
+            fs_id: 9,
+            size: 4,
+          },
+        ],
+      },
+      supportedName,
+      0,
+    )
+    expect(page.entries).toEqual([
+      {
+        id: '/PDF',
+        fsId: '339382498881832',
+        name: 'PDF',
+        isFolder: true,
+        size: 0,
+        modifiedAt: new Date(1777604227 * 1000).toISOString(),
+      },
+    ])
+    expect(page.nextStart).toBeUndefined()
+  })
+
   it('advances start by the raw page length, including files that were filtered out', () => {
     const full = Array.from({ length: BAIDU_PAGE_SIZE }, (_, index) => book(index, 'zip'))
     const page = readBaiduListPage({ errno: 0, list: full }, supportedName, 0)

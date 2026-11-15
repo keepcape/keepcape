@@ -24,6 +24,9 @@ import {
 } from '@/fileVisitor/IFileVisitor'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { nextCacheSegment, toStableCacheRelativePath } from '@/fileVisitor/stableCachePath'
+import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import { FileChunkManagerHelper } from './file-chunk-manager/file-chunk.manager.helper'
 import { decodePercentEncodedFileName, decodePercentEncodedFileUrlIfNeeded, toFileChunkPath } from './fileNames'
 import { iosApplicationContainerPrefix, rebaseIosContainerPath } from './iosContainerPath'
@@ -686,7 +689,57 @@ export class NativeFileVisitor implements IFileVisitor {
     await Filesystem.deleteFile({ path: await this.resolveNativePath(filePath) }).catch(() => undefined)
   }
 
+  private downloadByRange = async (url: string, targetPath: string, options?: FileUrlParserOptions) => {
+    const headers: Record<string, string> = {}
+    if (options?.authorizationKey && options?.authorizationValue) {
+      headers[options.authorizationKey] = options.authorizationValue
+    }
+    const partPath = `${targetPath}.part`
+    const tracked = bindRemoteDownload(options)
+    try {
+      if (tracked.options.abortController?.signal.aborted) {
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      }
+      const existingLength = await this.getFileLength(partPath)
+      const nativePart = await this.resolveNativePath(partPath)
+      const nativeTarget = await this.resolveNativePath(targetPath)
+      const writeSlice = async (bytes: Uint8Array, append: boolean) => {
+        const data = await convertArrayBufferToBase64(
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+        )
+        if (append) {
+          await Filesystem.appendFile({ path: nativePart, data })
+        } else {
+          await Filesystem.writeFile({ path: nativePart, data, recursive: true })
+        }
+      }
+      await pullRemoteFile({
+        httpClient: getHostContext().httpClient,
+        url,
+        headers,
+        options: tracked.options,
+        appendPath: nativePart,
+        existingLength,
+        writeAt: async (offset, bytes) => {
+          await writeSlice(bytes, offset > 0)
+        },
+        onFullBody: async (bytes) => {
+          await this.deleteFile(partPath)
+          await this.executeSaveFile(bytes, partPath)
+        },
+      })
+      await Filesystem.deleteFile({ path: nativeTarget }).catch(() => undefined)
+      await Filesystem.rename({ from: nativePart, to: nativeTarget })
+      return { filePath: nativeTarget }
+    } finally {
+      tracked.stop()
+    }
+  }
+
   downloadFile = async (url: string, targetPath: string, options?: FileUrlParserOptions) => {
+    if (hasHostContext() && typeof getHostContext().httpClient?.getRange === 'function') {
+      return this.downloadByRange(url, targetPath, options)
+    }
     const headers: Record<string, string> = {}
     if (options?.authorizationKey && options?.authorizationValue) {
       headers[options.authorizationKey] = options.authorizationValue

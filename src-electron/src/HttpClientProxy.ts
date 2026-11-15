@@ -87,6 +87,13 @@ export class HttpClientProxy implements IHttpClient {
       this.uploadProgressCallbackMap.set(url, options.uploadProgressCallback)
       options.uploadProgressCallback = undefined
     }
+    if (options?.abortController) {
+      const abortController = options.abortController
+      abortController.signal.addEventListener('abort', async () => {
+        await this.abort(url)
+      })
+      ;(options as { abortController?: unknown }).abortController = true
+    }
     try {
       if (data instanceof FormData) {
         data = Object.fromEntries(data)
@@ -102,8 +109,29 @@ export class HttpClientProxy implements IHttpClient {
     if (!options?.requireCORSProxy) {
       return rangeClient(this.defaultHttpClient).getRange(url, range, options)
     }
-    const data = await this.get(url, { ...options, responseType: 'arraybuffer' })
-    return { data: toUint8Array(data), status: 200, partial: false }
+    if (options?.downloadProgressCallback) {
+      this.downloadProgressCallbackMap.set(url, options.downloadProgressCallback)
+      options.downloadProgressCallback = undefined
+      ;(options as { downloadProgressCallback?: unknown }).downloadProgressCallback = true
+    }
+    if (options?.abortController) {
+      const abortController = options.abortController
+      abortController.signal.addEventListener('abort', async () => {
+        await this.abort(url)
+      })
+      ;(options as { abortController?: unknown }).abortController = true
+    }
+    try {
+      const result = await this.localApi.invoke(ApiBridgeKeys.HttpGetRangeKey, url, range, options)
+      return {
+        data: toUint8Array(result?.data),
+        status: Number(result?.status) || 200,
+        totalSize: typeof result?.totalSize === 'number' ? result.totalSize : undefined,
+        partial: Boolean(result?.partial),
+      }
+    } finally {
+      this.downloadProgressCallbackMap.delete(url)
+    }
   }
 
   async getConfig<T>(urls: string[], defaultValue: T, responseType?: ResponseType): Promise<T> {
@@ -125,6 +153,9 @@ const toUint8Array = (data: unknown): Uint8Array => {
   }
   if (data instanceof ArrayBuffer) {
     return new Uint8Array(data)
+  }
+  if (data && typeof data === 'object' && 'data' in data && Array.isArray((data as { data: unknown }).data)) {
+    return Uint8Array.from((data as { data: number[] }).data)
   }
   return new Uint8Array()
 }

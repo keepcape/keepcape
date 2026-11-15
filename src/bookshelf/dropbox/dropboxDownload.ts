@@ -1,5 +1,6 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { isNativeHost } from '../import/nativeNetdisk'
 import { dropboxTemporaryLink } from './dropbox'
 import {
   DropboxAuthError,
@@ -49,5 +50,8 @@ export const dropboxResolvedOptions = (options?: FileUrlParserOptions) => {
   }
   const next = Object.assign(new FileUrlParserOptions(), options)
   next.id = ''
+  if (isNativeHost()) {
+    next.requireCORSProxy = true
+  }
   return next
 }

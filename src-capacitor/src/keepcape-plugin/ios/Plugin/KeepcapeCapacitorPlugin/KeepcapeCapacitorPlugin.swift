@@ -84,6 +84,7 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "ttsPlayerDispose", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openFile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appendFile", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showFileInNativeApp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "statUri", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "copyImageToClipboard", returnType: CAPPluginReturnPromise),
@@ -178,6 +179,58 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         call.resolve(["uri": copied.absoluteString])
+    }
+
+    @objc func appendFile(_ call: CAPPluginCall) {
+        guard let sourceRaw = call.getString("source"), !sourceRaw.isEmpty,
+              let destinationRaw = call.getString("destination"), !destinationRaw.isEmpty else {
+            call.reject("Missing file path")
+            return
+        }
+        guard let source = self.fileUrl(from: sourceRaw), let destination = self.fileUrl(from: destinationRaw) else {
+            call.reject("Unable to open the file")
+            return
+        }
+        do {
+            let bytes = try self.appendLocalFile(from: source, to: destination)
+            call.resolve(["bytes": bytes])
+        } catch {
+            call.reject("Unable to append the file")
+        }
+    }
+
+    private func appendLocalFile(from source: URL, to destination: URL) throws -> Int {
+        let startedSource = source.startAccessingSecurityScopedResource()
+        let startedDestination = destination.startAccessingSecurityScopedResource()
+        defer {
+            if startedSource {
+                source.stopAccessingSecurityScopedResource()
+            }
+            if startedDestination {
+                destination.stopAccessingSecurityScopedResource()
+            }
+        }
+        let parent = destination.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: destination.path) {
+            FileManager.default.createFile(atPath: destination.path, contents: nil)
+        }
+        let input = try FileHandle(forReadingFrom: source)
+        defer { try? input.close() }
+        let output = try FileHandle(forWritingTo: destination)
+        defer { try? output.close() }
+        _ = try output.seekToEnd()
+        var total = 0
+        let chunk = 1024 * 1024
+        while true {
+            let data = try input.read(upToCount: chunk) ?? Data()
+            if data.isEmpty {
+                break
+            }
+            try output.write(contentsOf: data)
+            total += data.count
+        }
+        return total
     }
 
     @objc func openFile(_ call: CAPPluginCall) {

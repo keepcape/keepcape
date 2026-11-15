@@ -5,6 +5,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
+import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import { oneDriveAccount, type OneDriveAccountKind } from './catalog'
 import {
   mapOneDriveDirectory,
@@ -93,13 +94,15 @@ const readNextLink = (body: unknown) => {
   return typeof link === 'string' && link ? link : undefined
 }
 
-const fetchDirectory = async (
-  url: string,
-  accessToken: string,
-  signal: AbortSignal | undefined,
-  extensions: string[],
-  searchQuery?: string,
-): Promise<OneDriveDirectoryPage> => {
+const readOneDrivePayload = async (url: string, accessToken: string, signal?: AbortSignal) => {
+  if (isNativeHost()) {
+    return (await getHostContext().httpClient.get(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      responseType: 'json',
+      abortController: abortControllerFrom(signal),
+      requireCORSProxy: true,
+    })) as unknown
+  }
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
     signal,
@@ -110,7 +113,17 @@ const fetchDirectory = async (
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`)
   }
-  const body: unknown = await response.json()
+  return (await response.json()) as unknown
+}
+
+const fetchDirectory = async (
+  url: string,
+  accessToken: string,
+  signal: AbortSignal | undefined,
+  extensions: string[],
+  searchQuery?: string,
+): Promise<OneDriveDirectoryPage> => {
+  const body = await readOneDrivePayload(url, accessToken, signal)
   const value = body && typeof body === 'object' && 'value' in body ? body.value : []
   const isSearch = searchQuery != null
   const mapped = mapOneDriveDirectory(
@@ -185,7 +198,7 @@ export const materializeOneDriveFile = async (
     const source = await openHttpByteSource(
       getHostContext().httpClient,
       handle,
-      oneDriveRequestOptions(undefined, accessToken),
+      oneDriveRequestOptions(file.size > 0 ? { fileSize: file.size } : undefined, accessToken),
     )
     try {
       const simpleId = await simpleIdFromByteSource(source, md5OfBlob)

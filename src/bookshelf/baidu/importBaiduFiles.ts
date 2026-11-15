@@ -7,6 +7,7 @@ export type BaiduImportResult = {
   failed: number
   cancelled: boolean
   failure: 'auth' | 'download' | ''
+  message: string
 }
 
 export const importBaiduFiles = async (
@@ -14,6 +15,7 @@ export const importBaiduFiles = async (
   folderId?: string,
 ): Promise<BaiduImportResult> => {
   const bookshelf = useBookshelfStore()
+  let message = ''
   const result = await bookshelf.runImportBatch(
     files,
     async (file) => {
@@ -30,7 +32,10 @@ export const importBaiduFiles = async (
       })
     },
     (file) => file.name,
-    (error) => (error instanceof BaiduAuthError || isBaiduUnauthorized(error) ? 'auth' : 'download'),
+    (error) => {
+      message = error instanceof Error ? error.message : ''
+      return error instanceof BaiduAuthError || isBaiduUnauthorized(error) ? 'auth' : 'download'
+    },
   )
   const failure = result.failure === 'auth' || result.failure === 'download' ? result.failure : ''
   return {
@@ -38,5 +43,6 @@ export const importBaiduFiles = async (
     failed: result.failed,
     cancelled: result.cancelled,
     failure,
+    message,
   }
 }

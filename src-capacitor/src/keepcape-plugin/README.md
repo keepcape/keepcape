@@ -23,6 +23,7 @@ npx cap sync
 * [`googlePay(...)`](#googlepay)
 * [`openFile(...)`](#openfile)
 * [`copyFile(...)`](#copyfile)
+* [`appendFile(...)`](#appendfile)
 * [`showFileInNativeApp(...)`](#showfileinnativeapp)
 * [`statUri(...)`](#staturi)
 * [`copyImageToClipboard(...)`](#copyimagetoclipboard)
@@ -192,6 +193,23 @@ Stream a local file into app storage. Bytes stay on the native side.
 | **`options`** | <code>{ url: string; fileName?: string; }</code> |
 
 **Returns:** <code>Promise&lt;{ uri: string; }&gt;</code>
+
+--------------------
+
+
+### appendFile(...)
+
+```typescript
+appendFile(options: { source: string; destination: string; }) => Promise<{ bytes: number; }>
+```
+
+Append one local file onto another in 1MB buffers. Bytes stay on the native side.
+
+| Param         | Type                                                  |
+| ------------- | ----------------------------------------------------- |
+| **`options`** | <code>{ source: string; destination: string; }</code> |
+
+**Returns:** <code>Promise&lt;{ bytes: number; }&gt;</code>
 
 --------------------
 

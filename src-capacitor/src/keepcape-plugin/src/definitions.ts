@@ -12,6 +12,8 @@ export interface KeepcapeCapacitorPlugin {
   openFile(options: { url: string, name?: string, mimeType?: string }): Promise<{ uri: string, name: string, mimeType: string }>;
   /** Stream a local file into app storage. Bytes stay on the native side. */
   copyFile(options: { url: string; fileName?: string }): Promise<{ uri: string }>;
+  /** Append one local file onto another in 1MB buffers. Bytes stay on the native side. */
+  appendFile(options: { source: string; destination: string }): Promise<{ bytes: number }>;
   showFileInNativeApp(options: { url: string }): Promise<void>;
   statUri(options: { url: string }): Promise<{ size: number; name: string }>;
   copyImageToClipboard(options: { data: string; mimeType?: string }): Promise<void>;

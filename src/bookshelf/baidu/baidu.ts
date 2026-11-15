@@ -2,9 +2,11 @@ import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { baiduRangeError } from '@/fileVisitor/rangedDownload'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
+import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import {
   baiduDownloadUrl,
   baiduFileMetasUrl,
@@ -33,6 +35,19 @@ export type BaiduMaterial = {
   size: number
   customFileId: string
 }
+
+/** Baidu rejects a request whose User-Agent is not `pan.baidu.com`. */
+export const BAIDU_NETDISK_USER_AGENT = 'pan.baidu.com'
+
+/** Native file download for a Baidu dlink. The token already sits on the URL. */
+export const nativeBaiduDownloadOptions = () =>
+  isNativeHost()
+    ? {
+        requireCORSProxy: true as const,
+        authorizationKey: 'User-Agent',
+        authorizationValue: BAIDU_NETDISK_USER_AGENT,
+      }
+    : {}
 
 export const baiduShelfHandle = (fsId: string) =>
   `https://pan.baidu.com/rest/2.0/xpan/multimedia#${encodeURIComponent(fsId)}`
@@ -120,6 +135,35 @@ const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
   }
 }
 
+const readBaiduPayload = async (url: string, signal?: AbortSignal) => {
+  if (isNativeHost()) {
+    const payload = await getHostContext().httpClient.get(url, {
+      responseType: 'text',
+      headers: { 'User-Agent': BAIDU_NETDISK_USER_AGENT },
+      abortController: abortControllerFrom(signal),
+      requireCORSProxy: true,
+    })
+    if (typeof payload === 'string') {
+      if (!payload.trim()) {
+        throw new Error('Could not read Baidu Netdisk')
+      }
+      try {
+        return parseBaiduJson(payload)
+      } catch {
+        throw new Error('Could not read Baidu Netdisk')
+      }
+    }
+    if (payload && typeof payload === 'object') {
+      return payload
+    }
+    throw new Error('Could not read Baidu Netdisk')
+  }
+  const response = await fetch(url, { method: 'GET', signal })
+  const body = await readBaiduBody(response)
+  throwIfBaiduFailed(response, body)
+  return body
+}
+
 const fetchDirectory = async (
   dir: string,
   start: number,
@@ -127,9 +171,7 @@ const fetchDirectory = async (
   signal: AbortSignal | undefined,
   extensions: string[],
 ) => {
-  const response = await fetch(baiduListUrl(accessToken, dir, start), { method: 'GET', signal })
-  const body = await readBaiduBody(response)
-  throwIfBaiduFailed(response, body)
+  const body = await readBaiduPayload(baiduListUrl(accessToken, dir, start), signal)
   return readBaiduListPage(body, (name) => isSupportedBaiduName(name, extensions), start)
 }
 
@@ -140,9 +182,7 @@ const fetchSearch = async (
   signal: AbortSignal | undefined,
   extensions: string[],
 ) => {
-  const response = await fetch(baiduSearchUrl(accessToken, key, page), { method: 'GET', signal })
-  const body = await readBaiduBody(response)
-  throwIfBaiduFailed(response, body)
+  const body = await readBaiduPayload(baiduSearchUrl(accessToken, key, page), signal)
   return readBaiduSearchPage(body, (name) => isSupportedBaiduName(name, extensions), page)
 }
 
@@ -167,9 +207,7 @@ export const fetchBaiduDlink = async (fsId: string, accessToken: string) => {
   if (!url) {
     throw new Error('Could not download from Baidu Netdisk')
   }
-  const response = await fetch(url, { method: 'GET' })
-  const body = await readBaiduBody(response)
-  throwIfBaiduFailed(response, body)
+  const body = await readBaiduPayload(url)
   const dlink = readBaiduDlink(body)
   if (!dlink) {
     throw new Error('Could not download from Baidu Netdisk')
@@ -196,8 +234,17 @@ export const materializeBaiduFile = async (file: BaiduPickedFile): Promise<Baidu
   const handle = baiduShelfHandle(file.id)
   const sampled = await withAccessToken(async (accessToken) => {
     const link = await fetchBaiduDlink(file.id, accessToken)
-    const source = await openHttpByteSource(getHostContext().httpClient, link)
+    const source = await openHttpByteSource(getHostContext().httpClient, link, {
+      ...nativeBaiduDownloadOptions(),
+      ...(file.size > 0 ? { fileSize: file.size } : {}),
+    })
     try {
+      if (source.size > 0 && source.size <= 4096) {
+        const failed = baiduRangeError(await source.read(0, source.size))
+        if (failed) {
+          throw failed
+        }
+      }
       const simpleId = await simpleIdFromByteSource(source, md5OfBlob)
       return { simpleId, size: source.size }
     } finally {

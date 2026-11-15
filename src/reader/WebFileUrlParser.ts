@@ -4,7 +4,7 @@ import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
 import { tryOpenHttpRange } from '@foxycape/core/kernal/io/HttpByteSource'
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import { DefaultFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/DefaultFileUrlParser'
-import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { isLocalFilePath } from '@/bookshelf/fileHandle'
 import {
   downloadGoogleDriveFile,
@@ -71,7 +71,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<ArrayBuffer> {
-    const resolved = await this.withOpdsCorsProxy(options)
+    const resolved = await this.withOpdsCorsProxy(await this.withKnownFileSize(options))
     if (isLocalFilePath(url)) {
       return this.readThroughVisitor(url, resolved)
     }
@@ -98,23 +98,24 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (!isFetchableHttpUrl(url)) {
       return super.createByteSourceFromString(url, options)
     }
-    if (options?.preferRemoteRange) {
-      const ranged = await this.openPreferredRemoteRange(url, options)
+    const sized = await this.withKnownFileSize(options)
+    if (sized?.preferRemoteRange) {
+      const ranged = await this.openPreferredRemoteRange(url, sized)
       if (ranged) {
         return ranged
       }
     }
-    if (await this.shouldPersistRemoteDownload(url, options)) {
-      const cached = await this.ensureRemoteCached(url, await this.withOpdsCorsProxy(options))
+    if (await this.shouldPersistRemoteDownload(url, sized)) {
+      const cached = await this.ensureRemoteCached(url, await this.withOpdsCorsProxy(sized))
       if (cached.cachePath && hasHostContext()) {
         const source = await openVisitorByteSource(cached.cachePath, getHostContext().fileVisitor)
         if (source) {
           return source
         }
-        return new MemoryByteSource(await this.readCachedBytes(cached, options))
+        return new MemoryByteSource(await this.readCachedBytes(cached, sized))
       }
     }
-    const data = await this.getDataFromNetworkUrl(url, options)
+    const data = await this.getDataFromNetworkUrl(url, sized)
     return new MemoryByteSource(data)
   }
 
@@ -131,9 +132,6 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     const cached = await this.openUsableCachedSource(url, resolved)
     if (cached) {
       return cached
-    }
-    if (resolved?.requireCORSProxy) {
-      return undefined
     }
     if (await isDropboxShelfFile(resolved)) {
       const link = await resolveDropboxDownloadUrl(resolved)
@@ -320,12 +318,19 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       if (await visitor.exists(cachePath)) {
         await visitor.deleteFile?.(cachePath)?.catch(() => undefined)
       }
-      const bytesUrl = (await isDropboxShelfFile(options))
+      const dropboxFile = await isDropboxShelfFile(options)
+      const baiduFile = !dropboxFile && (await isBaiduShelfFile(options))
+      const bytesUrl = dropboxFile
         ? await resolveDropboxDownloadUrl(options)
-        : (await isBaiduShelfFile(options))
+        : baiduFile
           ? await resolveBaiduDownloadUrl(options)
           : downloadUrl
-      const downloaded = await withOneDriveAuth(options, (prepared) =>
+      const requestOptions = dropboxFile
+        ? dropboxResolvedOptions(options)
+        : baiduFile
+          ? baiduResolvedOptions(options)
+          : options
+      const downloaded = await withOneDriveAuth(requestOptions, (prepared) =>
         downloadGoogleDriveFile(bytesUrl, cachePath, prepared, progress, expectedSize),
       )
       invalidateAppCacheItems()
@@ -333,16 +338,24 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     })
   }
 
+  /** Stored bookshelf size, then a caller-supplied length. Zero means the download should probe. */
   private async expectedRemoteSize(options?: FileUrlParserOptions) {
-    const fromOptions = positiveByteSize(options?.fileSize)
-    if (fromOptions > 0) {
-      return fromOptions
+    if (options?.id) {
+      const resource = await lookupBookshelfResource({ simpleId: options.id })
+      const stored = positiveByteSize(resource?.size)
+      if (stored > 0) {
+        return stored
+      }
     }
-    if (!options?.id) {
-      return 0
+    return positiveByteSize(options?.fileSize)
+  }
+
+  private async withKnownFileSize(options?: FileUrlParserOptions) {
+    const known = await this.expectedRemoteSize(options)
+    if (known <= 0 || positiveByteSize(options?.fileSize) === known) {
+      return options
     }
-    const resource = await lookupBookshelfResource({ simpleId: options.id })
-    return positiveByteSize(resource?.size)
+    return Object.assign(new FileUrlParserOptions(), options, { fileSize: known })
   }
 
   private async isUsableCache(

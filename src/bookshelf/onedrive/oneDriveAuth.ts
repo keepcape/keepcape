@@ -1,6 +1,7 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { readNetdiskAccessToken } from '@/account/netdiskCredentials'
 import { hasHostContext } from '@/hostContext'
+import { isNativeHost } from '../import/nativeNetdisk'
 import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
 import { oneDriveAccount, oneDriveKindForSource, type OneDriveAccountKind } from './catalog'
 
@@ -39,6 +40,9 @@ export const oneDriveRequestOptions = (
   const next = Object.assign(new FileUrlParserOptions(), options)
   next.authorizationKey = 'Authorization'
   next.authorizationValue = `Bearer ${accessToken}`
+  if (isNativeHost()) {
+    next.requireCORSProxy = true
+  }
   return next
 }
 

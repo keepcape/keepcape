@@ -17,6 +17,7 @@ import {
   readDropboxSearchPage,
   type DropboxDirectoryEntry,
 } from './dropboxBrowse'
+import { abortControllerFrom, isNativeHost, nativeNetdiskOptions } from '../import/nativeNetdisk'
 import {
   DropboxAuthError,
   DropboxScopeError,
@@ -122,6 +123,60 @@ const throwIfDropboxFailed = async (response: Response) => {
   throw new Error(`HTTP error! status: ${response.status}`)
 }
 
+const scopeBodyFromError = (error: unknown) => {
+  if (!error || typeof error !== 'object' || !('message' in error)) {
+    return undefined
+  }
+  const message = String(error.message)
+  const start = message.indexOf('{')
+  if (start < 0) {
+    return undefined
+  }
+  try {
+    return JSON.parse(message.slice(start)) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+const postDropbox = async (
+  url: string,
+  body: unknown,
+  accessToken: string,
+  signal: AbortSignal | undefined,
+) => {
+  if (!isNativeHost()) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal,
+    })
+    await throwIfDropboxFailed(response)
+    return response.json() as Promise<unknown>
+  }
+  try {
+    return await getHostContext().httpClient.post(url, body, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      requestBodyType: 'raw',
+      responseType: 'json',
+      abortController: abortControllerFrom(signal),
+      requireCORSProxy: true,
+    })
+  } catch (error) {
+    if (isDropboxInsufficientScope(scopeBodyFromError(error))) {
+      throw new DropboxScopeError()
+    }
+    throw error
+  }
+}
+
 const fetchDirectory = async (
   folderId: string,
   cursor: string | undefined,
@@ -129,17 +184,13 @@ const fetchDirectory = async (
   signal: AbortSignal | undefined,
   extensions: string[],
 ): Promise<DropboxDirectoryPage> => {
-  const response = await fetch(cursor ? DROPBOX_LIST_FOLDER_CONTINUE_URL : DROPBOX_LIST_FOLDER_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(cursor ? { cursor } : dropboxListFolderBody(folderId)),
+  const body = await postDropbox(
+    cursor ? DROPBOX_LIST_FOLDER_CONTINUE_URL : DROPBOX_LIST_FOLDER_URL,
+    cursor ? { cursor } : dropboxListFolderBody(folderId),
+    accessToken,
     signal,
-  })
-  await throwIfDropboxFailed(response)
-  return readDropboxListPage(await response.json(), (name) => isSupportedDropboxName(name, extensions))
+  )
+  return readDropboxListPage(body, (name) => isSupportedDropboxName(name, extensions))
 }
 
 const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
@@ -168,17 +219,13 @@ const fetchSearch = async (
   signal: AbortSignal | undefined,
   extensions: string[],
 ): Promise<DropboxDirectoryPage> => {
-  const response = await fetch(cursor ? DROPBOX_SEARCH_CONTINUE_URL : DROPBOX_SEARCH_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(cursor ? { cursor } : dropboxSearchBody(query)),
+  const body = await postDropbox(
+    cursor ? DROPBOX_SEARCH_CONTINUE_URL : DROPBOX_SEARCH_URL,
+    cursor ? { cursor } : dropboxSearchBody(query),
+    accessToken,
     signal,
-  })
-  await throwIfDropboxFailed(response)
-  return readDropboxSearchPage(await response.json(), (name) => isSupportedDropboxName(name, extensions))
+  )
+  return readDropboxSearchPage(body, (name) => isSupportedDropboxName(name, extensions))
 }
 
 /** `cursor` loads a following page. The first page searches the whole Dropbox. */
@@ -203,16 +250,7 @@ export const fetchDropboxTemporaryLink = async (fileId: string, accessToken: str
   if (!path) {
     throw new Error('Could not download from Dropbox')
   }
-  const response = await fetch(TEMPORARY_LINK_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ path }),
-  })
-  await throwIfDropboxFailed(response)
-  const link = readTemporaryLink(await response.json())
+  const link = readTemporaryLink(await postDropbox(TEMPORARY_LINK_URL, { path }, accessToken, undefined))
   if (!link) {
     throw new Error('Could not download from Dropbox')
   }
@@ -238,7 +276,10 @@ export const materializeDropboxFile = async (file: DropboxPickedFile): Promise<D
   const handle = dropboxShelfHandle(file.id)
   const sampled = await withAccessToken(async (accessToken) => {
     const link = await fetchDropboxTemporaryLink(file.id, accessToken)
-    const source = await openHttpByteSource(getHostContext().httpClient, link)
+    const source = await openHttpByteSource(getHostContext().httpClient, link, {
+      ...nativeNetdiskOptions(),
+      ...(file.size > 0 ? { fileSize: file.size } : {}),
+    })
     try {
       const simpleId = await simpleIdFromByteSource(source, md5OfBlob)
       return { simpleId, size: source.size }

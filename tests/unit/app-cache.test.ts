@@ -219,7 +219,7 @@ describe('appCache', () => {
     setHostContext(host as never)
 
     await clearAppCacheItems(['books'])
-    expect(host.deletedFiles).toEqual(['kept-in-opfs.epub'])
+    expect(host.deletedFiles).toEqual(['kept-in-opfs.epub', 'kept-in-opfs.epub.part'])
     expect(host.deletedDirs).toEqual([])
   })
 
@@ -230,7 +230,7 @@ describe('appCache', () => {
     setHostContext(host as never)
 
     await clearAppCacheItems(['books'])
-    expect(host.deletedFiles).toEqual(['simple-1.epub'])
+    expect(host.deletedFiles).toEqual(['simple-1.epub', 'simple-1.epub.part'])
   })
 
   it('deletes collected images only when selected', async () => {

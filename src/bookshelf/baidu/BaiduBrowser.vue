@@ -366,7 +366,7 @@ const onImport = async () => {
     const message =
       imported.failure === 'auth'
         ? t('bookshelf.importBaiduAuthFailed', 'Could not authorize Baidu Netdisk. Try again.')
-        : t('bookshelf.importBaiduDownloadFailed', 'Could not download from Baidu Netdisk.')
+        : imported.message || t('bookshelf.importBaiduDownloadFailed', 'Could not download from Baidu Netdisk.')
     if (imported.failure === 'auth') {
       bookshelf.errorMessage = message
       notifier.error(message)

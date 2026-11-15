@@ -19,6 +19,8 @@ import { toOsFilePath } from '@/bookshelf/fileHandle'
 import { ApiBridgeKeys } from './ApiBridgeKeys'
 import { enqueueOpenExternalFile } from './openExternalFile'
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
+import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
+import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 
 const BOOKMARK_TABLE = 'mas-bookmarks'
 const FOLDER_BOOKMARK_TABLE = 'mas-bookmarks-folders'
@@ -336,6 +338,56 @@ export class ElectronFileVisitor implements IFileVisitor {
       headers[options.authorizationKey] = options.authorizationValue
     }
     const partPath = `${targetPath}.part`
+    if (typeof this.httpClient.getRange === 'function') {
+      const tracked = bindRemoteDownload(options)
+      try {
+        if (tracked.options.abortController?.signal.aborted) {
+          throw createAbortError()
+        }
+        const existingLength = await this.getFileLength(partPath).catch(() => 0)
+        const bookmark = await this.getBookmark(targetPath)
+        const copy = (bytes: Uint8Array) =>
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+        await pullRemoteFile({
+          httpClient: this.httpClient,
+          url,
+          headers: Object.keys(headers).length ? headers : undefined,
+          options: tracked.options,
+          existingLength: Number(existingLength) || 0,
+          writeAt: async (offset, bytes) => {
+            await this.localApi.invoke(ApiBridgeKeys.SaveFileKey, {
+              filePath: partPath,
+              bookmark,
+              data: copy(bytes),
+              position: offset,
+            })
+          },
+          onFullBody: async (bytes) => {
+            await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: partPath, bookmark }).catch(() => undefined)
+            await this.localApi.invoke(ApiBridgeKeys.SaveFileKey, {
+              filePath: partPath,
+              bookmark,
+              data: copy(bytes),
+            })
+          },
+        })
+        if (tracked.options.abortController?.signal.aborted) {
+          throw createAbortError()
+        }
+        await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: targetPath, bookmark }).catch(() => undefined)
+        const renamed = await this.localApi.invoke(ApiBridgeKeys.RenameKey, {
+          from: partPath,
+          to: targetPath,
+          bookmark,
+        })
+        if (!renamed) {
+          throw new Error('Unable to store the downloaded file')
+        }
+        return { filePath: targetPath, data: await this.readFile(targetPath) }
+      } finally {
+        tracked.stop()
+      }
+    }
     try {
       if (options?.abortController?.signal.aborted) {
         throw createAbortError()

@@ -1,6 +1,6 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { baiduTemporaryLink } from './baidu'
+import { baiduTemporaryLink, nativeBaiduDownloadOptions } from './baidu'
 import { BaiduAuthError, baiduShelfFileId, isBaiduShelfFile, isBaiduUnauthorized } from './baiduAuth'
 
 export { isBaiduShelfFile }
@@ -39,10 +39,7 @@ export const resolveBaiduDownloadUrl = async (options?: FileUrlParserOptions) =>
 
 /** Drop the shelf id so a resolved link is fetched as a normal URL. */
 export const baiduResolvedOptions = (options?: FileUrlParserOptions) => {
-  if (!options) {
-    return options
-  }
-  const next = Object.assign(new FileUrlParserOptions(), options)
+  const next = Object.assign(new FileUrlParserOptions(), options, nativeBaiduDownloadOptions())
   next.id = ''
   return next
 }

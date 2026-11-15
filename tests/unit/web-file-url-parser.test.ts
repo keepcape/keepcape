@@ -38,8 +38,20 @@ const createParser = (
   return new WebFileUrlParser(httpClient, internalUrlBuilder, createLocale())
 }
 
+const netdiskCredentials = new Map<
+  string,
+  {
+    platformName: string
+    accessToken: string
+    accessTokenExpiry: Date
+    clientToken: string
+    scopeType: 'netdisk'
+  }
+>()
+
 describe('WebFileUrlParser', () => {
   afterEach(() => {
+    netdiskCredentials.clear()
     resetRemoteDownloadSessions()
     setHostContext(undefined as never)
     setCurrentUser(undefined)
@@ -626,9 +638,7 @@ describe('WebFileUrlParser', () => {
       ...openOptions,
       fileDownloadingCallback: progress,
     })
-    for (let i = 0; i < 20; i += 1) {
-      await Promise.resolve()
-    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
     release?.()
     const [firstResult, secondResult] = await Promise.all([first, second])
 
@@ -779,7 +789,7 @@ describe('WebFileUrlParser', () => {
       expect(downloadFile).toHaveBeenCalledWith(
         contentUrl,
         'cache/simple-1.epub',
-        expect.objectContaining({ id: 'simple-1' }),
+        expect.objectContaining({ id: '' }),
       )
       expect(String(downloadFile.mock.calls[0]?.[0])).not.toContain('get_temporary_link')
       expect(httpGet).not.toHaveBeenCalled()
@@ -1030,7 +1040,11 @@ describe('WebFileUrlParser', () => {
       filePath: 'cache/simple-opds.epub',
       data: new Blob(['opds-bytes']),
     }))
-    const getRange = vi.fn()
+    const getRange = vi.fn(async () => ({
+      data: new Uint8Array(),
+      status: 200,
+      partial: false,
+    }))
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -1059,7 +1073,7 @@ describe('WebFileUrlParser', () => {
       id: 'simple-opds',
     })
 
-    expect(getRange).not.toHaveBeenCalled()
+    expect(getRange).toHaveBeenCalled()
     expect(downloadFile).toHaveBeenCalledWith(
       'https://www.gutenberg.org/ebooks/2641.epub3.images',
       'cache/simple-opds.epub',
@@ -1070,6 +1084,14 @@ describe('WebFileUrlParser', () => {
 
 const signInNetdisk = (platformName: string, accessToken: string) => {
   const expiry = new Date(Date.now() + 3_600_000)
+  const key = platformName.trim().toLowerCase()
+  netdiskCredentials.set(key, {
+    platformName: key,
+    accessToken,
+    accessTokenExpiry: expiry,
+    clientToken: `${key}-client`,
+    scopeType: 'netdisk',
+  })
   setCurrentUser({
     oauths: [
       {
@@ -1094,7 +1116,20 @@ const netdiskHost = (
       getOwnerId: async () => 'user-a',
       getUser: async () => undefined,
     },
+    device: { getHostType: () => 'web' },
+    locale: createLocale(),
     storage: {
+      kv: {
+        get: async (_table: string, key: string) => netdiskCredentials.get(key),
+        find: async () => undefined,
+        filter: async () => [],
+        getAll: async () => new Map(),
+        set: async () => undefined,
+        count: async () => 0,
+        delete: async () => undefined,
+        dropTable: async () => undefined,
+        getTableNames: async () => [],
+      },
       resource: {
         getBySimpleId: async () => ({
           id: 1,

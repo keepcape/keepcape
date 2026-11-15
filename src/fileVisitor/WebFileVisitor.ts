@@ -20,6 +20,8 @@ import type { IOPFSWorker } from './IOPFSWorker'
 import { sanitizeFileName } from './sanitizeFileName'
 import { saveBlob } from './saveBlob'
 import { shareImageBlob } from './shareImageBlob'
+import { pullRemoteFile } from './rangedDownload'
+import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 
 const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
   typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
@@ -381,6 +383,39 @@ export class WebFileVisitor implements IFileVisitor {
     }
     const progress = options?.fileDownloadingCallback
     const partPath = `${targetPath}.part`
+    if (typeof this.httpClient.getRange === 'function') {
+      const tracked = bindRemoteDownload(options)
+      try {
+        if (tracked.options.abortController?.signal.aborted) {
+          throw new DOMException('The operation was aborted.', 'AbortError')
+        }
+        const existingLength = await this.opfsWorker.getFileSize(partPath).catch(() => 0)
+        const copy = (bytes: Uint8Array) =>
+          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+        await pullRemoteFile({
+          httpClient: this.httpClient,
+          url,
+          headers: Object.keys(headers).length ? headers : undefined,
+          options: tracked.options,
+          existingLength,
+          writeAt: async (offset, bytes) => {
+            await this.opfsWorker.writeAt(partPath, offset, copy(bytes))
+          },
+          onFullBody: async (bytes) => {
+            await this.opfsWorker.deleteFile(partPath).catch(() => undefined)
+            await this.opfsWorker.saveFile(partPath, copy(bytes), '')
+          },
+        })
+        if (tracked.options.abortController?.signal.aborted) {
+          throw new DOMException('The operation was aborted.', 'AbortError')
+        }
+        const result = await this.opfsWorker.moveFile(partPath, targetPath)
+        const data = await this.opfsWorker.readFile(result.filePath)
+        return { filePath: result.filePath, data }
+      } finally {
+        tracked.stop()
+      }
+    }
     try {
       if (options?.abortController?.signal.aborted) {
         throw new DOMException('The operation was aborted.', 'AbortError')

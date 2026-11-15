@@ -25,6 +25,7 @@ export class ApiBridgeKeys {
     static readonly UnmaximizeWindowKey = "appWindow:restore"
     static readonly WindowResizedKey = "appWindow:boundsChanged"
     static readonly HttpGetKey = "http:get"
+    static readonly HttpGetRangeKey = "http:getRange"
     static readonly HttpPostKey = "http:post"
     static readonly HttpGetConfigKey = "http:getConfig"
     static readonly HttpAbortKey = "http:abort"

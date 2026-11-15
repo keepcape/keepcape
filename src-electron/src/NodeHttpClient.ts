@@ -1,4 +1,8 @@
 import { WebContents } from "electron";
+import { parseContentRange } from "@foxycape/core/kernal/network/contentRange";
+import { headersForRedirectHop, redirectTarget } from "../../src/network/httpRedirect";
+
+const MAX_REDIRECTS = 5
 
 const createAbortError = () => {
     const error = new Error('The operation was aborted.')
@@ -20,7 +24,7 @@ export class NodeHttpClient {
     async get(url: string, options?: any): Promise<any> {
         // console.log('url', url)
         const config: RequestInit = {};
-        if (options.headers) {
+        if (options?.headers) {
             config.headers = options.headers;
         }
         config.method = "get"
@@ -36,6 +40,10 @@ export class NodeHttpClient {
         } catch (error) {
             this.abortControllerMap.delete(url)
             throw error
+        }
+        if (!response.ok) {
+            this.abortControllerMap.delete(url)
+            await throwIfHttpFailed(response)
         }
 
         const isStream = options?.responseType == "arraybuffer" || options?.responseType == "blob" || options?.responseType == "stream";
@@ -125,20 +133,144 @@ export class NodeHttpClient {
         //目前不支持文件传输
         // console.log('url', url, 'data', data, 'options', options)
         const config: RequestInit = {};
-        if (options.headers) {
+        if (options?.headers) {
             config.headers = options.headers;
         }
         config.method = "post"
         // config.mode="no-cors"
-        config.signal = options?.abortController?.signal;
-        const formData = new FormData();
-        const keys = Object.keys(data);
-        for (let i = 0; i < keys.length; i++) {
-            formData.append(keys[i], data[keys[i]]);//不能编码
+        if (options?.abortController) {
+            const abortController = new AbortController();
+            config.signal = abortController.signal;
+            this.abortControllerMap.set(url, abortController)
         }
-        config.body = formData;
-        const res = await fetch(url, config);
-        return await this.response(res, options.responseType);
+        config.body = postBody(data, options);
+        if (sendsJson(data, options)) {
+            config.headers = withJsonContentType(config.headers);
+        }
+        let res: Response
+        try {
+            res = await fetch(url, config);
+        } catch (error) {
+            this.abortControllerMap.delete(url)
+            throw error
+        }
+        try {
+            if (!res.ok) {
+                await throwIfHttpFailed(res)
+            }
+            return await this.response(res, options?.responseType);
+        } finally {
+            this.abortControllerMap.delete(url)
+        }
+    }
+
+    async getRange(url: string, range: { start: number; end: number }, options?: any) {
+        if (!Number.isInteger(range?.start) || !Number.isInteger(range?.end) || range.start < 0 || range.end < range.start) {
+            throw new RangeError(`Invalid byte range: ${range?.start}-${range?.end}`)
+        }
+        const rangeHeader = `bytes=${range.start}-${range.end - 1}`
+        const seen = new Set<string>()
+        let current = url
+        let previous = url
+        if (options?.abortController) {
+            this.abortControllerMap.set(url, new AbortController())
+        }
+        try {
+            for (let followed = 0; ; followed += 1) {
+                seen.add(current)
+                const response = await fetch(current, {
+                    method: 'GET',
+                    headers: headersForRedirectHop(options?.headers, previous, current, rangeHeader),
+                    redirect: 'manual',
+                    signal: this.abortControllerMap.get(url)?.signal,
+                })
+                const next = redirectTarget(response.status, headerRecord(response.headers), current)
+                if (next && !seen.has(next) && followed < MAX_REDIRECTS) {
+                    await response.body?.cancel().catch(() => undefined)
+                    previous = current
+                    current = next
+                    continue
+                }
+                if (!response.ok && response.status !== 206) {
+                    await throwIfHttpFailed(response)
+                }
+                const contentRange = parseContentRange(response.headers.get('Content-Range'))
+                const partial = response.status === 206
+                const declaredLength = Number(response.headers.get('Content-Length'))
+                const storedLength = Number(options?.contentLength)
+                const fileTotal = Number.isFinite(storedLength) && storedLength > 0
+                    ? storedLength
+                    : partial
+                        ? (contentRange?.totalSize ?? 0)
+                        : (Number.isFinite(declaredLength) ? declaredLength : 0)
+                const data = options?.downloadProgressCallback
+                    ? await this.readRangeBody(url, response, range.start, partial, fileTotal)
+                    : new Uint8Array(await response.arrayBuffer())
+                return {
+                    data,
+                    status: response.status,
+                    totalSize: partial ? contentRange?.totalSize : undefined,
+                    partial,
+                }
+            }
+        } finally {
+            this.abortControllerMap.delete(url)
+        }
+    }
+
+    private async readRangeBody(
+        url: string,
+        response: Response,
+        rangeStart: number,
+        partial: boolean,
+        fileTotal: number,
+    ) {
+        const reader = response.body?.getReader()
+        if (!reader) {
+            return new Uint8Array(await response.arrayBuffer())
+        }
+        const base = partial ? rangeStart : 0
+        const signal = this.abortControllerMap.get(url)?.signal
+        const chunks: Uint8Array[] = []
+        let received = 0
+        const cancelReader = () => {
+            void reader.cancel().catch(() => undefined)
+        }
+        signal?.addEventListener('abort', cancelReader)
+        try {
+            while (true) {
+                if (signal?.aborted) {
+                    throw createAbortError()
+                }
+                const { done, value } = await reader.read()
+                if (done) {
+                    break
+                }
+                if (!value?.byteLength) {
+                    continue
+                }
+                chunks.push(value)
+                received += value.byteLength
+                this.webContents.send('downloadProgress', {
+                    url,
+                    contentLength: fileTotal,
+                    receivedLength: base + received,
+                    done: false,
+                })
+            }
+        } finally {
+            signal?.removeEventListener('abort', cancelReader)
+        }
+        if (signal?.aborted) {
+            throw createAbortError()
+        }
+        const data = new Uint8Array(received)
+        let position = 0
+        for (const chunk of chunks) {
+            data.set(chunk, position)
+            position += chunk.byteLength
+        }
+        return data
     }
 
     async getConfig<T>(urls: string[], defaultValue: T, responseType?: any): Promise<any> {
@@ -183,4 +315,84 @@ export class NodeHttpClient {
         }
     }
 
+}
+
+const headerRecord = (headers: Headers) => {
+    const record: Record<string, string> = {}
+    headers.forEach((value, key) => {
+        record[key] = value
+    })
+    return record
+}
+
+const headerValue = (headers: any, name: string) => {
+    if (!headers) {
+        return ''
+    }
+    if (typeof headers.get === 'function') {
+        return String(headers.get(name) ?? '')
+    }
+    for (const [key, value] of Object.entries(headers)) {
+        if (key.toLowerCase() === name) {
+            return String(value ?? '')
+        }
+    }
+    return ''
+}
+
+const sendsJson = (data: any, options?: any) => {
+    if (typeof FormData !== 'undefined' && data instanceof FormData) {
+        return false
+    }
+    if (options?.requestBodyType === 'raw') {
+        return true
+    }
+    return headerValue(options?.headers, 'content-type').toLowerCase().includes('application/json')
+}
+
+const postBody = (data: any, options?: any) => {
+    if (typeof FormData !== 'undefined' && data instanceof FormData) {
+        return data
+    }
+    if (sendsJson(data, options)) {
+        return typeof data === 'string' ? data : JSON.stringify(data ?? {})
+    }
+    if (data && typeof data === 'object') {
+        const formData = new FormData();
+        const keys = Object.keys(data);
+        for (let i = 0; i < keys.length; i++) {
+            formData.append(keys[i], data[keys[i]]);//不能编码
+        }
+        return formData
+    }
+    return data
+}
+
+const withJsonContentType = (headers: any) => {
+    if (headers && typeof headers.get === 'function' && typeof headers.set === 'function') {
+        if (!headerValue(headers, 'content-type')) {
+            headers.set('Content-Type', 'application/json')
+        }
+        return headers
+    }
+    const next = headers && typeof headers === 'object' ? { ...headers } : {}
+    if (!headerValue(next, 'content-type')) {
+        next['Content-Type'] = 'application/json'
+    }
+    return next
+}
+
+const throwIfHttpFailed = async (response: Response): Promise<never> => {
+    const text = await response.text().catch(() => '')
+    const suffix = text ? `,message: ${text}` : ''
+    if (response.status == 404) {
+        throw new Error(`File not found! status: ${response.status}${suffix}`)
+    }
+    if (response.status == 403) {
+        throw new Error(`Forbidden! status: ${response.status}${suffix}`)
+    }
+    if (response.status == 401) {
+        throw new Error(`Unauthorized! status: ${response.status}${suffix}`)
+    }
+    throw new Error(`HTTP error! status: ${response.status}${suffix}`)
 }

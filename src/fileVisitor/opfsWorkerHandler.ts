@@ -93,6 +93,38 @@ const saveFile = async (filePath: string, data: ArrayBuffer, mimetype: string): 
   }
 }
 
+const writeAt = async (filePath: string, position: number, data: ArrayBuffer) => {
+  if (!filePath || typeof filePath !== 'string') {
+    throw new Error('Invalid file path: filePath must be a non-empty string')
+  }
+  if (!data || !(data instanceof ArrayBuffer)) {
+    throw new Error('Invalid data: data must be an ArrayBuffer')
+  }
+  const normalizedPath = normalizeOpfsPath(filePath)
+  if (!normalizedPath) {
+    throw new Error('Invalid file path: path cannot be empty')
+  }
+  const parentDir = await getParentDirectory(normalizedPath)
+  const fileName = normalizedPath.split('/').pop() || ''
+  if (!fileName) {
+    throw new Error('Invalid file path: file name cannot be empty')
+  }
+  let fileHandle: FileSystemFileHandle
+  try {
+    fileHandle = await parentDir.getFileHandle(fileName)
+  } catch {
+    fileHandle = await parentDir.getFileHandle(fileName, { create: true })
+  }
+  const writable = await fileHandle.createWritable({ keepExistingData: true })
+  try {
+    await writable.write({ type: 'write', position, data })
+    await writable.close()
+  } catch (error) {
+    await discardWritable(writable)
+    throw error
+  }
+}
+
 const discardWritable = async (writable: FileSystemWritableFileStream) => {
   const stream = writable as FileSystemWritableFileStream & { abort?: () => Promise<void> }
   if (typeof stream.abort === 'function') {
@@ -296,6 +328,16 @@ export const handleOpfsWorkerMessage = async (data: Record<string, unknown>) => 
   const action = data.action
   try {
     switch (action) {
+      case 'writeAt': {
+        const filePath = data.filePath as string
+        const fileData = data.fileData as ArrayBuffer
+        const position = Number(data.position)
+        if (!filePath || !Number.isInteger(position) || position < 0) {
+          throw new Error('filePath and position are required for writeAt action')
+        }
+        await writeAt(filePath, position, fileData)
+        return postSuccess({ eventId, action, message: 'File range written' })
+      }
       case 'saveFile': {
         const filePath = data.filePath as string
         const fileData = data.fileData as ArrayBuffer

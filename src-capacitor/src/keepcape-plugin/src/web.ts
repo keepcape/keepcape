@@ -33,6 +33,9 @@ export class KeepcapeCapacitorWeb extends WebPlugin implements KeepcapeCapacitor
   copyFile(_options: { url: string; fileName?: string; }): Promise<{ uri: string; }> {
     throw new Error('Method not implemented.');
   }
+  appendFile(_options: { source: string; destination: string; }): Promise<{ bytes: number; }> {
+    throw new Error('Method not implemented.');
+  }
   startServer(options: any): Promise<any> {
     throw new Error('Method not implemented.');
   }

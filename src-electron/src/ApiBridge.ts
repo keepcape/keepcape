@@ -47,6 +47,7 @@ export class ApiBridge {
         ipcMain.handle(ApiBridgeKeys.WindowIsMaximizedKey, this.isMaximized)
         ipcMain.handle(ApiBridgeKeys.ToggleWindowMaximizeKey, this.toggleMaximize)
         ipcMain.handle(ApiBridgeKeys.HttpGetKey, this.httpGet);
+        ipcMain.handle(ApiBridgeKeys.HttpGetRangeKey, this.httpGetRange);
         ipcMain.handle(ApiBridgeKeys.HttpPostKey, this.httpPost);
         ipcMain.handle(ApiBridgeKeys.HttpGetConfigKey, this.httpGetConfig);
         ipcMain.handle(ApiBridgeKeys.HttpAbortKey, this.httpAbort)
@@ -100,6 +101,7 @@ export class ApiBridge {
         ipcMain.removeHandler(ApiBridgeKeys.WindowIsMaximizedKey)
         ipcMain.removeHandler(ApiBridgeKeys.ToggleWindowMaximizeKey)
         ipcMain.removeHandler(ApiBridgeKeys.HttpGetKey);
+        ipcMain.removeHandler(ApiBridgeKeys.HttpGetRangeKey);
         ipcMain.removeHandler(ApiBridgeKeys.HttpPostKey)
         ipcMain.removeHandler(ApiBridgeKeys.HttpGetConfigKey)
         ipcMain.removeHandler(ApiBridgeKeys.HttpAbortKey)
@@ -182,6 +184,10 @@ export class ApiBridge {
 
     private httpGet = async (event: any, url: any, options: any) => {
         return await this.nodeHttpClient.get(url, options);
+    }
+
+    private httpGetRange = async (event: any, url: any, range: any, options: any) => {
+        return await this.nodeHttpClient.getRange(url, range, options);
     }
 
     private toggleMaximize = async () => {
@@ -355,7 +361,7 @@ export class ApiBridge {
             }
         }
     }
-    private saveFile = async (event: any, options: { filePath: string, bookmark: any, data: any }) => {
+    private saveFile = async (event: any, options: { filePath: string, bookmark: any, data: any, position?: number }) => {
         let stopAccessingSecurityScopedResource: Function | undefined;
         try {
             if (options?.bookmark) {
@@ -367,10 +373,23 @@ export class ApiBridge {
             if (!dirInfo || !dirInfo.isDirectory()) {
                 await fs.mkdir(dir, { recursive: true });
             }
-            await fs.writeFile(options.filePath, Buffer.from(options.data));
+            const buffer = Buffer.from(options.data)
+            if (typeof options.position === 'number') {
+                const handle = await fs.open(options.filePath, 'r+').catch(async () => fs.open(options.filePath, 'w+'))
+                try {
+                    await handle.write(buffer, 0, buffer.length, options.position)
+                } finally {
+                    await handle.close()
+                }
+            } else {
+                await fs.writeFile(options.filePath, buffer);
+            }
             return options.filePath;
         }
         catch (e) {
+            if (typeof options?.position === 'number') {
+                throw e
+            }
             return options.filePath;
         }
         finally {

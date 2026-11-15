@@ -10,6 +10,7 @@ import {
 import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import type { IFileVisitor } from '@/fileVisitor'
 import { COLLECTED_IMAGES_DIR } from '@/image/collectedImage'
+import { abortRemoteDownloads } from '@/reader/remoteDownloadSession'
 
 export const IMPORTED_FONT_DIR = 'fonts/imported'
 
@@ -63,6 +64,8 @@ const listLocalBookPaths = async (): Promise<string[]> => {
   return [...paths]
 }
 
+const partPathFor = (path: string) => (path.endsWith('.part') ? path : `${path}.part`)
+
 const sumBookFileSize = async (fileVisitor: IFileVisitor, paths: string[]): Promise<number> => {
   let total = 0
   for (const path of paths) {
@@ -70,6 +73,11 @@ const sumBookFileSize = async (fileVisitor: IFileVisitor, paths: string[]): Prom
       total += await fileVisitor.getFileLength(path)
     } catch {
       // Skip missing files.
+    }
+    try {
+      total += await fileVisitor.getFileLength(partPathFor(path))
+    } catch {
+      // An unfinished download fragment is optional.
     }
   }
   return total
@@ -200,10 +208,12 @@ const clearImportedFonts = async (fileVisitor: IFileVisitor): Promise<void> => {
 const clearLocalBookFiles = async (fileVisitor: IFileVisitor): Promise<void> => {
   const paths = await listLocalBookPaths()
   for (const path of paths) {
-    try {
-      await fileVisitor.deleteFile(path)
-    } catch {
-      // Skip files that are already gone.
+    for (const target of [path, partPathFor(path)]) {
+      try {
+        await fileVisitor.deleteFile(target)
+      } catch {
+        // Skip files that are already gone.
+      }
     }
   }
 }
@@ -217,6 +227,9 @@ export const clearAppCacheItems = async (ids: AppCacheItemId[]): Promise<void> =
   abandonInflightScan()
   notifyAppCacheChange()
   const { fileVisitor } = getHostContext()
+  if (selected.has('books') || selected.has('cacheFolder')) {
+    abortRemoteDownloads()
+  }
   if (selected.has('fulltext')) {
     await safeDeleteDirectory(fileVisitor, FULLTEXT_TRANSLATE_DIR)
   }

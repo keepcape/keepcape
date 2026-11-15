@@ -160,6 +160,16 @@ const createMockOpfsWorker = (): IOPFSWorker & {
       files.clear()
     },
     getDirectorySize: async () => [...files.values()].reduce((sum, file) => sum + file.size, 0),
+    writeAt: async (filePath, position, data) => {
+      const current = files.get(filePath)
+      const size = Math.max(position + data.byteLength, current?.size ?? 0)
+      const merged = new Uint8Array(size)
+      if (current) {
+        merged.set(new Uint8Array(await current.blob.arrayBuffer()))
+      }
+      merged.set(new Uint8Array(data), position)
+      files.set(filePath, { blob: new Blob([merged]), size })
+    },
     dispose: async () => {},
   }
 }

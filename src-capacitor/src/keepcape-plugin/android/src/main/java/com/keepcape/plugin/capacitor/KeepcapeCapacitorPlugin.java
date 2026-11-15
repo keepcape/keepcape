@@ -245,6 +245,58 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
         return Uri.fromFile(target).toString();
     }
 
+    @PluginMethod
+    public void appendFile(PluginCall call) {
+        String sourceUrl = call.getString("source");
+        String destinationUrl = call.getString("destination");
+        if (sourceUrl == null || sourceUrl.isEmpty() || destinationUrl == null || destinationUrl.isEmpty()) {
+            call.reject("Missing file path");
+            return;
+        }
+        try {
+            long bytes = appendFile(Uri.parse(sourceUrl), Uri.parse(destinationUrl));
+            JSObject result = new JSObject();
+            result.put("bytes", bytes);
+            call.resolve(result);
+        } catch (Exception ex) {
+            call.reject(ex.getMessage() != null ? ex.getMessage() : "Unable to append the file");
+        }
+    }
+
+    private long appendFile(Uri source, Uri destination) throws IOException {
+        File target = fileFromUri(destination);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
+            throw new IOException("Unable to create cache directory");
+        }
+        try (InputStream input = openCopySource(source);
+             OutputStream output = new FileOutputStream(target, true)) {
+            if (input == null) {
+                throw new IOException("Unable to open the file");
+            }
+            byte[] buffer = new byte[1024 * 1024];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+                total += read;
+            }
+            return total;
+        }
+    }
+
+    private File fileFromUri(Uri uri) throws IOException {
+        String scheme = uri.getScheme();
+        if (scheme == null || "file".equalsIgnoreCase(scheme)) {
+            String path = uri.getPath();
+            if (path == null || path.isEmpty()) {
+                throw new IOException("Missing path");
+            }
+            return new File(path);
+        }
+        throw new IOException("Unable to open the file");
+    }
+
     private InputStream openCopySource(Uri source) throws IOException {
         String scheme = source.getScheme();
         if (scheme == null || "file".equalsIgnoreCase(scheme)) {
