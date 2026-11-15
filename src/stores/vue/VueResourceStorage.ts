@@ -29,13 +29,16 @@ export class VueResourceStorage implements IResourceStorage {
       await stampLocalSyncMeta(payload, this.options.account)
     }
     const saved = await this.storage.add(payload.ownerId || ownerId, payload, from)
-    emitTableChange(
-      this.options.events,
-      TableNames.ResourceTableName,
-      'set',
-      { key: resourceLocalKey(saved) ?? '', content: saved },
-      from,
-    )
+    const key = resourceLocalKey(saved) ?? ''
+    if (key) {
+      emitTableChange(
+        this.options.events,
+        TableNames.ResourceTableName,
+        'set',
+        { key, content: saved },
+        from,
+      )
+    }
     return saved
   }
 
@@ -60,11 +63,15 @@ export class VueResourceStorage implements IResourceStorage {
       )
     }
     await this.storage.update(ownerId, payload, from)
+    const key = resourceLocalKey(payload) ?? ''
+    if (!key) {
+      return
+    }
     emitTableChange(
       this.options.events,
       TableNames.ResourceTableName,
       'set',
-      { key: resourceLocalKey(payload) ?? '', content: payload },
+      { key, content: payload },
       from,
     )
   }
@@ -72,11 +79,15 @@ export class VueResourceStorage implements IResourceStorage {
   delete = async (ownerId: string, id: number, from?: StorageOrigin) => {
     const existing = await this.storage.get(ownerId, id)
     await this.storage.delete(ownerId, id, from)
+    const key = resourceLocalKey(existing) ?? ''
+    if (!key) {
+      return
+    }
     emitTableChange(
       this.options.events,
       TableNames.ResourceTableName,
       'delete',
-      { key: resourceLocalKey(existing) ?? '', resource: existing },
+      { key, resource: existing },
       from,
     )
   }

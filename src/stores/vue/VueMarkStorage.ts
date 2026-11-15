@@ -3,6 +3,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import type { DataSearchOptions, StorageOrigin } from '@/storage/IStorage'
 import type { IMarkStorage, PagingMarks, StoredMark } from '@/storage/IMarkStorage'
 import { TableNames } from '../TableNames'
+import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
 import {
   clearSyncingData,
   emitTableChange,
@@ -33,11 +34,18 @@ export class VueMarkStorage implements IMarkStorage {
       await clearSyncingData(this.kv, TableNames.MarksTableName, mark.markId)
     }
     await this.storage.put(resolvedOwnerId, payload, from)
+    if (isProvisionalSimpleId(payload.simpleId)) {
+      return
+    }
     emitTableChange(this.options.events, TableNames.MarksTableName, 'set', { key: mark.markId, content: mark }, from)
   }
 
   delete = async (ownerId: string, markId: string, from?: StorageOrigin) => {
+    const existing = await this.storage.get(ownerId, markId)
     await this.storage.delete(ownerId, markId, from)
+    if (!existing || isProvisionalSimpleId(existing.simpleId)) {
+      return
+    }
     emitTableChange(this.options.events, TableNames.MarksTableName, 'delete', { key: markId }, from)
   }
 

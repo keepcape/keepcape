@@ -44,6 +44,12 @@ const resolveOpenParser = (resource: Resource): FileParserSession | undefined =>
   }
 }
 
+/** PDF cover rendering issues many small ranges. A local cache matches a normal open. */
+const isPdfResource = (extension: string | undefined) => {
+  const value = extension?.trim().toLowerCase() ?? ''
+  return value === '.pdf' || value === 'pdf'
+}
+
 const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSession> => {
   const source = await resolveBookshelfSource(resource)
   if (source == null && !hasOfficialCloudFile(resource)) {
@@ -62,7 +68,7 @@ const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSess
       createOpenOptions(source, {
         extension: resource.extension,
         fileName: resource.fileName,
-        preferRemoteRange: true,
+        ...(isPdfResource(resource.extension) ? {} : { preferRemoteRange: true }),
         ...resource.simpleId ? { id: resource.simpleId } : {},
       }),
     )
@@ -101,12 +107,21 @@ const toCoverDataUrl = async (blob: Blob) => {
 }
 
 const persistCoverStatus = async (resource: Resource, patch: Partial<Resource>) => {
-  const next = { ...resource, ...patch }
-  if (!hasHostContext() || next.id == null) {
-    return next
+  if (!hasHostContext() || resource.id == null) {
+    return { ...resource, ...patch }
   }
   const { storage, account } = getHostContext()
   const ownerId = await account.getOwnerId()
+  const current = await storage.resource.get(ownerId, resource.id)
+  if (!current) {
+    return resource
+  }
+  const next = {
+    ...current,
+    ...patch,
+    id: current.id,
+    simpleId: current.simpleId,
+  }
   await storage.resource.update(ownerId, next)
   return next
 }

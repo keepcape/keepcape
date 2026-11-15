@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
-import { EventNames } from '@foxycape/core/kernal'
+import { EventNames, type Reader } from '@foxycape/core/kernal'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { CloudAssistant, asBookSyncScope, isBookInSyncSet } from '@/cloud'
 import { UserEventNames, currentUser } from '@/user'
@@ -46,6 +46,12 @@ import { invalidateAppCacheItems } from '@/app-shell/appCache'
 import { composeRemoteCachePath } from '@/reader/remoteCachePath'
 import { isShelfAddableSource } from './fileHandle'
 import { openBookshelfResource, openWorkspaceSource } from './openBookshelfResource'
+import { isProvisionalSimpleId } from './provisionalSimpleId'
+import {
+  adoptProvisionalBookData,
+  discardProvisionalBookData,
+  sampleShelfSimpleId,
+} from './settleProvisionalSimpleId'
 import {
   ALL_FOLDER_ID,
   UNCATEGORIZED_FOLDER_ID,
@@ -861,7 +867,15 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     const ownerId = await getOwnerId()
     const now = Date.now()
-    const existing = await store.getBySimpleId(ownerId, input.simpleId)
+    const remoteId = input.customFileId.trim()
+    const byRemote = remoteId
+      ? (await store.list(ownerId)).find(
+          (row) => row.from === input.from && (row.customFileId?.trim() ?? '') === remoteId,
+        )
+      : undefined
+    const existing = byRemote?.id != null
+      ? byRemote
+      : await store.getBySimpleId(ownerId, input.simpleId)
     const nextFolderId = resolveImportFolderId(input.folderId)
     const importedFields = {
       from: input.from,
@@ -897,6 +911,148 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const item = markRaw(toBookshelfItem(saved))
     resources.value = upsertResourceInList(resources.value, item)
     enqueueCoverExtract([item])
+  }
+
+  const replaceShelfSimpleId = (fromId: string, toId: string) => {
+    resources.value = resources.value.map((item) =>
+      item.simpleId === fromId ? markRaw({ ...item, simpleId: toId }) : item,
+    )
+    selectedIds.value = selectedIds.value.map((id) => (id === fromId ? toId : id))
+    if (detailKey.value === fromId) {
+      detailKey.value = toId
+    }
+  }
+
+  const rememberCover = (simpleId: string, cover?: { cover?: string; customCover?: string }) => {
+    const src = displayCoverSrc(cover)
+    if (!simpleId) {
+      return
+    }
+    if (src) {
+      coverCache.set(simpleId, src)
+    } else {
+      coverCache.delete(simpleId)
+    }
+    bumpCoverEpoch()
+  }
+
+  const pointReaderAtSimpleId = (reader: Reader, simpleId: string) => {
+    if (!reader.context) {
+      return
+    }
+    reader.context.id = simpleId
+    reader.context.openOptions.id = simpleId
+  }
+
+  const stampTabIdentity = (
+    tabId: string | undefined,
+    saved: { id?: number; simpleId?: string },
+  ) => {
+    if (!tabId) {
+      return
+    }
+    const workspace = useWorkspaceStore()
+    const current = workspace.tabs[tabId]
+    if (!current) {
+      return
+    }
+    workspace.updateTab(tabId, {
+      payload: {
+        ...current.payload,
+        ...(typeof saved.id === 'number' ? { bookshelfId: saved.id } : {}),
+        ...(saved.simpleId ? { simpleId: saved.simpleId } : {}),
+      },
+    })
+  }
+
+  const settleOpenedProvisional = async (reader: Reader, tabId?: string) => {
+    const provisionalId = reader.context?.id?.trim() ?? ''
+    if (!isProvisionalSimpleId(provisionalId) || !hasHostContext()) {
+      return
+    }
+    const store = getResourceStore()
+    if (!store) {
+      return
+    }
+    coverQueue.cancel([provisionalId])
+    const ownerId = await getOwnerId()
+    const current = await store.getBySimpleId(ownerId, provisionalId)
+    if (current?.id == null || reader.context?.id !== provisionalId) {
+      return
+    }
+    let sampled: { simpleId: string; size: number }
+    try {
+      sampled = await sampleShelfSimpleId(current)
+    } catch {
+      return
+    }
+    const realId = sampled.simpleId.trim()
+    if (!realId || !isProvisionalSimpleId(reader.context?.id) || reader.context.id !== provisionalId) {
+      return
+    }
+    const host = getHostContext()
+    const size = sampled.size > 0 ? sampled.size : current.size
+    const existing = await store.getBySimpleId(ownerId, realId)
+    if (existing?.id != null && existing.id !== current.id) {
+      const updated = {
+        ...existing,
+        handle: current.handle,
+        from: current.from,
+        customFileId: current.customFileId,
+        extension: current.extension || existing.extension,
+        fileName: current.fileName || existing.fileName,
+        size,
+        updateDate: Date.now(),
+      }
+      resources.value = resources.value.map((item) =>
+        item.simpleId === realId ? markRaw(toBookshelfItem(updated)) : item,
+      )
+      await store.update(ownerId, updated)
+      const stored = await host.storage.readingProgress.get(ownerId, realId)
+      let retarget = reader.context?.id === provisionalId
+      if (retarget && stored?.location) {
+        try {
+          await reader.goto(stored.location)
+        } catch {
+          retarget = false
+        }
+      } else if (retarget && stored) {
+        retarget = false
+      }
+      if (retarget && reader.context?.id === provisionalId) {
+        pointReaderAtSimpleId(reader, realId)
+        if (stored && reader.context) {
+          reader.context.progress = stored
+        }
+      }
+      const cover = await discardProvisionalBookData(host.storage, ownerId, provisionalId, realId)
+      await store.delete(ownerId, current.id)
+      dropShelfResource(current)
+      rememberCover(realId, cover)
+      coverCache.delete(provisionalId)
+      stampTabIdentity(tabId, { id: updated.id, simpleId: realId })
+      enqueueCoverExtract([toBookshelfItem(updated)])
+      return
+    }
+    replaceShelfSimpleId(provisionalId, realId)
+    const promoted = {
+      ...current,
+      simpleId: realId,
+      size,
+      updateDate: Date.now(),
+    }
+    await store.update(ownerId, promoted)
+    const cover = await adoptProvisionalBookData(host.storage, ownerId, provisionalId, realId)
+    if (reader.context?.id === provisionalId) {
+      pointReaderAtSimpleId(reader, realId)
+    }
+    rememberCover(realId, cover)
+    coverCache.delete(provisionalId)
+    stampTabIdentity(tabId, { id: promoted.id, simpleId: realId })
+    resources.value = resources.value.map((item) =>
+      item.id === promoted.id ? markRaw(toBookshelfItem(promoted)) : item,
+    )
+    enqueueCoverExtract([toBookshelfItem(promoted)])
   }
 
   const runImportBatch = async <T>(
@@ -2537,6 +2693,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     importFiles,
     runImportBatch,
     saveImportedResource,
+    settleOpenedProvisional,
     importFolders,
     importHandles,
     importDirectoryHandles,

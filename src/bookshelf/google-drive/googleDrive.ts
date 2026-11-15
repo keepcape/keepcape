@@ -4,6 +4,7 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { releaseUnusedOauthPopup } from '@/account/oauthPopup'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
 import { nativeNetdiskOptions } from '../import/nativeNetdisk'
@@ -365,11 +366,22 @@ const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
 export const materializeGoogleDriveFile = async (
   file: GoogleDrivePickedFile,
 ): Promise<GoogleDriveMaterial> => {
+  const extension = getBookExtension(file.name)
+  const handle = googleDriveMediaUrl(file.id)
+  const provisional = provisionalRemoteMaterial('googledrive', file.id, file.size)
+  if (provisional) {
+    return {
+      simpleId: provisional.simpleId,
+      handle,
+      fileName: file.name,
+      extension,
+      size: provisional.size,
+      customFileId: provisional.customFileId,
+    }
+  }
   if (!hasHostContext()) {
     throw new Error('Could not download from Google Drive')
   }
-  const extension = getBookExtension(file.name)
-  const handle = googleDriveMediaUrl(file.id)
   const sampled = await withAccessToken(async (accessToken) => {
     const source = await openHttpByteSource(
       getHostContext().httpClient,

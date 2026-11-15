@@ -27,6 +27,9 @@ describe('remoteCachePath', () => {
     ).toBe('simple-1.epub')
     expect(remoteCacheFileName({ simpleId: 'sha-1', extension: '.pdf' })).toBe('sha-1.pdf')
     expect(remoteCacheFileName({ fallbackName: 'Book.EPUB' })).toBe('book.epub')
+    expect(remoteCacheFileName({ simpleId: 'googledrive:File/1', extension: '.PDF' })).toBe(
+      'googledrive_file_1.pdf',
+    )
   })
 
   it('uses the host cache directory when composing a path', async () => {

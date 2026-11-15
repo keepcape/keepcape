@@ -2,6 +2,7 @@ import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { opdsDownloadFileName, parseOpenSearchTemplate, parseOpdsFeed, type OpdsFeedPage } from './opdsFeed'
 
 export type OpdsPickedBook = {
@@ -106,6 +107,20 @@ export const fetchOpdsFeed = async (
 }
 
 export const materializeOpdsBook = async (book: OpdsPickedBook) => {
+  const extension = book.extension.startsWith('.') ? book.extension : `.${book.extension}`
+  const fileName = opdsDownloadFileName(book.title, book.extension)
+  const remoteId = book.id.trim() || book.downloadUrl.trim()
+  const provisional = provisionalRemoteMaterial('opds', remoteId, 0)
+  if (provisional) {
+    return {
+      simpleId: provisional.simpleId,
+      handle: book.downloadUrl,
+      fileName,
+      extension,
+      size: provisional.size,
+      customFileId: book.downloadUrl.trim() || provisional.customFileId,
+    }
+  }
   if (!hasHostContext()) {
     throw new Error('Could not download this book')
   }
@@ -117,8 +132,8 @@ export const materializeOpdsBook = async (book: OpdsPickedBook) => {
     return {
       simpleId,
       handle: book.downloadUrl,
-      fileName: opdsDownloadFileName(book.title, book.extension),
-      extension: book.extension.startsWith('.') ? book.extension : `.${book.extension}`,
+      fileName,
+      extension,
       size: source.size,
       customFileId: book.downloadUrl,
     }

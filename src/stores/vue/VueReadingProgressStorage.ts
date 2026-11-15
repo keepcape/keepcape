@@ -4,6 +4,7 @@ import type { StorageOrigin } from '@/storage/IStorage'
 import type { IReadingProgressStore } from '@/storage/IReadingProgressStore'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import { TableNames } from '../TableNames'
+import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
 import {
   clearSyncingData,
   emitTableChange,
@@ -34,6 +35,9 @@ export class VueReadingProgressStorage implements IReadingProgressStore {
       await clearSyncingData(this.kv, TableNames.ReadingProgressTableName, simpleId)
     }
     await this.storage.save(resolvedOwnerId, simpleId, payload, from)
+    if (isProvisionalSimpleId(simpleId)) {
+      return
+    }
     emitTableChange(
       this.options.events,
       TableNames.ReadingProgressTableName,
@@ -46,7 +50,7 @@ export class VueReadingProgressStorage implements IReadingProgressStore {
   delete = async (ownerId: string, simpleId: string, from?: StorageOrigin) => {
     const existing = await this.storage.get(ownerId, simpleId)
     await this.storage.delete(ownerId, simpleId, from)
-    if (!existing) {
+    if (!existing || isProvisionalSimpleId(simpleId)) {
       return
     }
     emitTableChange(

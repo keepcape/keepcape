@@ -3,6 +3,7 @@ import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
 import {
@@ -269,11 +270,22 @@ const md5OfBlob = async (blob: Blob) => {
 }
 
 export const materializeDropboxFile = async (file: DropboxPickedFile): Promise<DropboxMaterial> => {
+  const extension = getBookExtension(file.name)
+  const handle = dropboxShelfHandle(file.id)
+  const provisional = provisionalRemoteMaterial('dropbox', file.id, file.size)
+  if (provisional) {
+    return {
+      simpleId: provisional.simpleId,
+      handle,
+      fileName: file.name,
+      extension,
+      size: provisional.size,
+      customFileId: provisional.customFileId,
+    }
+  }
   if (!hasHostContext()) {
     throw new Error('Could not download from Dropbox')
   }
-  const extension = getBookExtension(file.name)
-  const handle = dropboxShelfHandle(file.id)
   const sampled = await withAccessToken(async (accessToken) => {
     const link = await fetchDropboxTemporaryLink(file.id, accessToken)
     const source = await openHttpByteSource(getHostContext().httpClient, link, {

@@ -16,6 +16,8 @@ import { useSettingsStore, useWorkspaceStore } from '@/stores'
 import { applyStoredReaderTheme, isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { EventNames, type OpenOptions, type Reader, type Theme } from '@foxycape/core/kernal'
 import { persistOpenedResourceCover } from '@/bookshelf/cover/extractResourceCover'
+import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { readTabCover, type TabContent, type TabCover } from '@/tabs'
@@ -205,6 +207,11 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
     await reader.value.open(source, host, root, openOptions)
     if (generation !== openGeneration) {
       return
+    }
+    const openedReader = reader.value
+    const tabId = props.tab?.id
+    if (openedReader && isProvisionalSimpleId(openedReader.context?.id)) {
+      void useBookshelfStore().settleOpenedProvisional(openedReader, tabId)
     }
     readerThemeName.value = reader.value?.options.themeName || resolveHostReaderThemeName()
     openedLabel.value = resolveOpenedTabTitle({

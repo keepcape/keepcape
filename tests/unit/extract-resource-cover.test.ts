@@ -34,20 +34,27 @@ const createResource = (): Resource => ({
   coverErrorCount: 0,
 })
 
+let storedResource: Resource | undefined
+
 describe('extractResourceCover', () => {
   afterEach(() => {
     setHostContext(undefined as never)
+    storedResource = undefined
     loaderContext.id = 'sha-1'
     vi.clearAllMocks()
   })
 
-  const installHost = () => {
+  const installHost = (resource: Resource = createResource()) => {
+    storedResource = resource
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
-          get: async () => ({ id: 1 }),
-          update: updateResource,
+          get: async () => storedResource,
+          update: async (ownerId: string, next: Resource) => {
+            storedResource = next
+            return updateResource(ownerId, next)
+          },
         },
         cover: { get: getCoverRow, put: putCover },
       },
@@ -99,6 +106,7 @@ describe('extractResourceCover', () => {
       expect.objectContaining({
         id: 'simple-1',
         fileName: 'book.epub',
+        preferRemoteRange: true,
       }),
     )
     expect(result.resource.coverStatus).toBe('done')
@@ -111,19 +119,20 @@ describe('extractResourceCover', () => {
   })
 
   it('fills bibliographic fields when cover is already done', async () => {
-    installHost()
     getMetadata.mockResolvedValue({
       title: 'Book',
       author: ['Jane', 'John'],
       publisher: 'Press',
       issueDate: '2020-01-01',
     })
-    const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
-    const result = await extractResourceCover({
+    const resource = {
       ...createResource(),
       resourceId: 'sha-db',
-      coverStatus: 'done',
-    })
+      coverStatus: 'done' as const,
+    }
+    installHost(resource)
+    const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
+    const result = await extractResourceCover(resource)
     expect(load).toHaveBeenCalledWith(
       'cache/book.epub',
       expect.objectContaining({
@@ -165,11 +174,27 @@ describe('extractResourceCover', () => {
     expect(putCover.mock.calls[0]?.[1]).not.toHaveProperty('resourceId')
   })
 
+  it('reads a pdf cover from the local cache instead of remote ranges', async () => {
+    getCover.mockResolvedValue(null)
+    getMetadata.mockResolvedValue(null)
+    const resource = {
+      ...createResource(),
+      handle: 'https://pan.baidu.com/rest/2.0/xpan/multimedia#1',
+      fileName: 'book.PDF',
+      extension: '.PDF',
+    }
+    installHost(resource)
+    const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
+    await extractResourceCover(resource)
+    const options = load.mock.calls.at(-1)?.[1] as { preferRemoteRange?: boolean }
+    expect(options.preferRemoteRange).not.toBe(true)
+  })
+
   it('stops retrying after three extract errors', async () => {
-    installHost()
     getCover.mockRejectedValue(new Error('parse failed'))
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
     let resource = createResource()
+    installHost(resource)
     for (let index = 0; index < 3; index += 1) {
       resource = (await extractResourceCover(resource)).resource
     }

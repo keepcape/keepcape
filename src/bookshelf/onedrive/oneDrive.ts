@@ -3,6 +3,7 @@ import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
@@ -189,11 +190,25 @@ export const materializeOneDriveFile = async (
   file: OneDrivePickedFile,
 ): Promise<OneDriveMaterial> => {
   const account = oneDriveAccount(kind)
-  if (!account.supported || !hasHostContext()) {
+  if (!account.supported) {
     throw new Error('Could not download from OneDrive')
   }
   const extension = getBookExtension(file.name)
   const handle = oneDriveContentUrl(file.id)
+  const provisional = provisionalRemoteMaterial('onedrive', file.id, file.size)
+  if (provisional) {
+    return {
+      simpleId: provisional.simpleId,
+      handle,
+      fileName: file.name,
+      extension,
+      size: provisional.size,
+      customFileId: provisional.customFileId,
+    }
+  }
+  if (!account.supported || !hasHostContext()) {
+    throw new Error('Could not download from OneDrive')
+  }
   const sampled = await withAccessToken(kind, async (accessToken) => {
     const source = await openHttpByteSource(
       getHostContext().httpClient,

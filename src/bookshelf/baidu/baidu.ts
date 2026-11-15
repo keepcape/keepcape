@@ -4,6 +4,7 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { baiduRangeError } from '@/fileVisitor/rangedDownload'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
 import { getBookExtension } from '../chooseBookFiles'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
@@ -227,11 +228,22 @@ const md5OfBlob = async (blob: Blob) => {
 }
 
 export const materializeBaiduFile = async (file: BaiduPickedFile): Promise<BaiduMaterial> => {
+  const extension = getBookExtension(file.name)
+  const handle = baiduShelfHandle(file.id)
+  const provisional = provisionalRemoteMaterial('baidu', file.id, file.size)
+  if (provisional) {
+    return {
+      simpleId: provisional.simpleId,
+      handle,
+      fileName: file.name,
+      extension,
+      size: provisional.size,
+      customFileId: provisional.customFileId,
+    }
+  }
   if (!hasHostContext()) {
     throw new Error('Could not download from Baidu Netdisk')
   }
-  const extension = getBookExtension(file.name)
-  const handle = baiduShelfHandle(file.id)
   const sampled = await withAccessToken(async (accessToken) => {
     const link = await fetchBaiduDlink(file.id, accessToken)
     const source = await openHttpByteSource(getHostContext().httpClient, link, {

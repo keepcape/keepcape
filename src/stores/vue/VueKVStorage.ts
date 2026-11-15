@@ -1,6 +1,7 @@
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '../TableNames'
+import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
 import {
   clearSyncingData,
   emitTableChange,
@@ -46,6 +47,9 @@ export class VueKVStorage implements IKVStorage {
       await clearSyncingData(this.storage, tableName, key)
     }
     await this.storage.set(tableName, key, payload, from)
+    if (tableName.toLowerCase() === TableNames.ResourceSettingsTableName && isProvisionalSimpleId(key)) {
+      return
+    }
     emitTableChange(this.options.events, tableName, 'set', { key, content }, from)
   }
 
@@ -55,6 +59,9 @@ export class VueKVStorage implements IKVStorage {
     const existing = await this.storage.get(tableName, key)
     await this.storage.delete(tableName, key, from)
     if (existing == null) {
+      return
+    }
+    if (tableName.toLowerCase() === TableNames.ResourceSettingsTableName && isProvisionalSimpleId(key)) {
       return
     }
     const resource =
