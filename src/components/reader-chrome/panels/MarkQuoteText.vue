@@ -28,11 +28,18 @@ const markColor = computed(() => {
   )
 })
 
+const showsQuoteStyle = computed(() => props.mark.type === 'drawline')
+
 const textStyle = computed(() =>
-  getMarkListTextStyle(props.mark.styleName, markColor.value),
+  showsQuoteStyle.value
+    ? getMarkListTextStyle(props.mark.styleName, markColor.value)
+    : {},
 )
 
 const isMarkPen = computed(() => {
+  if (!showsQuoteStyle.value) {
+    return false
+  }
   const styleName = props.mark.styleName
   return styleName === 'mark_pen' || styleName.startsWith('mark_pen')
 })
