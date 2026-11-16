@@ -35,7 +35,7 @@ const emit = defineEmits<{
   close: []
   navigated: []
   toggleFixed: []
-  openNotes: [mark: Mark, mode: 'list' | 'edit']
+  openNotes: [mark: Mark, mode: 'add' | 'list' | 'edit']
   'update:tab': [tab: MarksTab]
 }>()
 

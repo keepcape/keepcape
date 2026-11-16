@@ -40,7 +40,7 @@ const sortMenuRoot = ref<HTMLElement | null>(null)
 
 const emit = defineEmits<{
   close: []
-  openNotes: [mark: Mark, mode: 'list' | 'edit']
+  openNotes: [mark: Mark, mode: 'add' | 'list' | 'edit']
 }>()
 
 const ITEM_MIN_SIZE = 72

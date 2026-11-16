@@ -15,7 +15,7 @@ import { useLocale } from '@/i18n'
 import MarkQuoteText from './MarkQuoteText.vue'
 import NoteCard from './NoteCard.vue'
 
-type NotesOpenMode = 'list' | 'edit'
+type NotesOpenMode = 'add' | 'list' | 'edit'
 
 const props = defineProps<{
   mark: Mark
@@ -108,7 +108,7 @@ const gotoMark = async () => {
 
 const addNote = () => {
   closeMenu()
-  emit('openNotes', 'edit')
+  emit('openNotes', 'add')
 }
 
 const editNote = () => {

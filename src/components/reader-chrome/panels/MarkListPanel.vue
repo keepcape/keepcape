@@ -77,7 +77,7 @@ const {
 const emit = defineEmits<{
   close: []
   navigated: []
-  openNotes: [mark: Mark, mode: 'list' | 'edit']
+  openNotes: [mark: Mark, mode: 'add' | 'list' | 'edit']
 }>()
 
 const ITEM_MIN_SIZE = 28

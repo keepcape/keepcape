@@ -61,6 +61,8 @@ export type Mark = {
     updatedAt: number;
 };
 
+export const NOTE_MAX_LENGTH = 4000;
+
 export const getNotes = (mark: Pick<Mark, "notes">): Note[] => mark.notes ?? [];
 
 export const getLatestNote = (mark: Pick<Mark, "notes">): Note | undefined => {
@@ -74,6 +76,9 @@ export const getLatestNote = (mark: Pick<Mark, "notes">): Note | undefined => {
 };
 
 export const upsertNote = (mark: Mark, input: UpsertNoteInput): Note => {
+    if (input.content.length > NOTE_MAX_LENGTH) {
+        throw new Error(`Note content exceeds ${NOTE_MAX_LENGTH} characters`);
+    }
     const now = Date.now();
     if (input.id) {
         const existing = mark.notes?.find((note) => note.id === input.id);

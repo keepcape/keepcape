@@ -255,14 +255,16 @@ const desktopSearchBar = ref<{ forceResearch: () => Promise<void> } | null>(null
 const compactSearchBar = ref<{ forceResearch: () => Promise<void> } | null>(null)
 const searchOpen = ref(false)
 const notesOverlayMarkId = ref('')
-const notesOverlayMode = ref<'list' | 'edit'>('list')
+const notesOverlayExpanded = ref(false)
+const notesOverlayMode = ref<'add' | 'list' | 'edit'>('list')
 const shownNotesMarkId = ref('')
-const shownNotesMode = ref<'list' | 'edit'>('list')
+const shownNotesMode = ref<'add' | 'list' | 'edit'>('list')
 
 watch(
   () => [notesOverlayMarkId.value, notesOverlayMode.value] as const,
   ([markId, mode]) => {
     if (!markId) {
+      notesOverlayExpanded.value = false
       return
     }
     shownNotesMarkId.value = markId
@@ -1366,13 +1368,15 @@ const openTranslateList = () => {
   chrome.showMarks.value = true
 }
 
-const openNotesOverlay = (mark: Mark, mode: 'list' | 'edit' = 'list') => {
+const openNotesOverlay = (mark: Mark, mode: 'add' | 'list' | 'edit' = 'list') => {
+  notesOverlayExpanded.value = false
   notesOverlayMarkId.value = mark.markId
   notesOverlayMode.value = mode
   closeFloatingMarks()
 }
 
 const openNotesFromSelection = (markId: string) => {
+  notesOverlayExpanded.value = false
   notesOverlayMarkId.value = markId
   notesOverlayMode.value = 'edit'
   closeFloatingMarks()
@@ -1380,6 +1384,7 @@ const openNotesFromSelection = (markId: string) => {
 
 const closeNotesOverlay = () => {
   notesOverlayMarkId.value = ''
+  notesOverlayExpanded.value = false
 }
 
 const openAi = (draft?: AiDraft) => {
@@ -2359,13 +2364,19 @@ onBeforeUnmount(async () => {
             class="pop-backdrop absolute inset-0 bg-black/20"
             @click="closeNotesOverlay"
           />
-          <div class="pop-scale pop-origin-center relative w-[min(500px,90%)]">
+          <div
+            class="pop-scale pop-origin-center relative"
+            :class="notesOverlayExpanded
+              ? 'flex h-[calc((100%-var(--safe-t)-var(--safe-b))*0.9)] w-[min(768px,calc(100%-var(--safe-l)-var(--safe-r)))] flex-col'
+              : 'w-[min(500px,90%)]'"
+          >
             <MarkNotesPanel
               :key="`${shownNotesMarkId}:${shownNotesMode}`"
               :mark-id="shownNotesMarkId"
               :get-marker="getMarker"
-              :show-list-back="false"
               :start-mode="shownNotesMode"
+              :expanded="notesOverlayExpanded"
+              @toggle-expanded="notesOverlayExpanded = !notesOverlayExpanded"
             />
           </div>
         </div>
