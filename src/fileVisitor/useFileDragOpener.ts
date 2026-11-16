@@ -170,7 +170,7 @@ export const useFileDragOpener = () => {
     if (columnId) {
       workspace.setActiveColumn(columnId)
     }
-    void bookshelf.openExternalFile(file)
+    void bookshelf.openExternalFile(file, { offerShelf: true })
   }
 
   const onDragEnd = () => {

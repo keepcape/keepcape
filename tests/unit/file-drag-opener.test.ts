@@ -99,6 +99,7 @@ describe('file drag opener', () => {
     expect(openExternalFile).toHaveBeenCalledTimes(1)
     expect(openExternalFile.mock.calls[0]?.[0]).toBeInstanceOf(File)
     expect((openExternalFile.mock.calls[0]?.[0] as File).name).toBe('story.epub')
+    expect(openExternalFile.mock.calls[0]?.[1]).toEqual({ offerShelf: true })
     expect(wrapper.find('[data-id="file-drag-overlay"]').exists()).toBe(false)
     wrapper.unmount()
   })
