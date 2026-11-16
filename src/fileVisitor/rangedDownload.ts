@@ -104,58 +104,76 @@ export const pullRemoteFile = async (input: {
       return { mode: 'full', size: acceptedBytes(probe) }
     }
     if (!knownTotal) {
-      knownTotal = probe.totalSize ?? 0
+      knownTotal = storedByteLength(probe.totalSize)
     }
-    if (knownTotal <= 0) {
-      throw new Error('Incomplete download')
-    }
-    if (offset > knownTotal) {
+    if (knownTotal > 0 && offset > knownTotal) {
       offset = 0
     }
-    if (offset === knownTotal) {
+    if (knownTotal > 0 && offset === knownTotal) {
       await progress?.(knownTotal, offset, true)
       return { mode: 'ranged', size: knownTotal }
     }
   }
-  const first = await readSlice(
-    offset,
-    Math.min(offset + RANGE_SLICE_BYTES, knownTotal || offset + RANGE_SLICE_BYTES),
-    true,
-  )
+  const sliceEnd = (start: number) =>
+    Math.min(start + RANGE_SLICE_BYTES, knownTotal || start + RANGE_SLICE_BYTES)
+  const firstEnd = sliceEnd(offset)
+  const first = await readSlice(offset, firstEnd, true)
   if (!first.partial) {
     if (!alreadyStored(first)) {
       await input.onFullBody(first.data)
     }
     return { mode: 'full', size: acceptedBytes(first) }
   }
-  const total = storedLength || first.totalSize || knownTotal
-  if (!total || total <= 0) {
+  if (!knownTotal) {
+    knownTotal = storedByteLength(first.totalSize)
+  }
+  const firstLength = acceptedBytes(first)
+  if (firstLength === 0) {
     throw new Error('Incomplete download')
   }
-  if (acceptedBytes(first) === 0) {
-    throw new Error('Incomplete download')
+  const firstAsked = firstEnd - offset
+  if (!knownTotal && firstLength < firstAsked) {
+    knownTotal = offset + firstLength
   }
   if (!alreadyStored(first)) {
     await input.writeAt(offset, first.data)
   }
-  offset += acceptedBytes(first)
-  await progress?.(total, offset, offset >= total)
-  while (offset < total) {
-    const slice = await readSlice(offset, Math.min(offset + RANGE_SLICE_BYTES, total), true)
+  offset += firstLength
+  if (knownTotal > 0) {
+    await progress?.(knownTotal, offset, offset >= knownTotal)
+  }
+  while (!knownTotal || offset < knownTotal) {
+    const end = knownTotal
+      ? Math.min(offset + RANGE_SLICE_BYTES, knownTotal)
+      : offset + RANGE_SLICE_BYTES
+    const slice = await readSlice(offset, end, true)
     if (!slice.partial) {
       if (!alreadyStored(slice)) {
         await input.onFullBody(slice.data)
       }
       return { mode: 'full', size: acceptedBytes(slice) }
     }
-    if (acceptedBytes(slice) === 0) {
+    const length = acceptedBytes(slice)
+    if (length === 0) {
+      if (!knownTotal) {
+        knownTotal = offset
+        break
+      }
       throw new Error('Incomplete download')
+    }
+    if (!knownTotal) {
+      knownTotal = storedByteLength(slice.totalSize)
     }
     if (!alreadyStored(slice)) {
       await input.writeAt(offset, slice.data)
     }
-    offset += acceptedBytes(slice)
-    await progress?.(total, offset, offset >= total)
+    offset += length
+    if (!knownTotal && length < end - (offset - length)) {
+      knownTotal = offset
+    }
+    if (knownTotal > 0) {
+      await progress?.(knownTotal, offset, offset >= knownTotal)
+    }
   }
-  return { mode: 'ranged', size: total }
+  return { mode: 'ranged', size: knownTotal }
 }

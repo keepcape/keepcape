@@ -707,7 +707,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const importOne = async (
     handle: FileHandle,
     folderId?: string,
-    options?: { fileName?: string; copyIntoApp?: boolean },
+    options?: { fileName?: string; copyIntoApp?: boolean; opfs?: boolean },
   ): Promise<Resource | undefined> => {
     const store = getResourceStore()
     if (!store || !hasHostContext()) {
@@ -718,7 +718,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       copyIntoApp: options?.copyIntoApp,
     })
     const fileName = imported.fileName || options?.fileName || (await getBookFileName(handle))
-    const { simpleId, size, opfs } = imported
+    const { simpleId, size } = imported
+    const opfs = options?.opfs === true || imported.opfs
     const resourceId = imported.resourceId?.trim()
     const persistedHandle = imported.handle
     const ownerId = await getOwnerId()
@@ -805,7 +806,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const importHandles = async (
     handles: FileHandle[],
     folderId?: string,
-    displayName?: string,
+    displayName?: string | readonly (string | { fileName: string; opfs?: boolean })[],
   ) => {
     if (handles.length === 0) {
       return { savedCount: 0, cancelled: false }
@@ -825,9 +826,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
           break
         }
         const handle = handles[index]
-        const fileName = displayName || (await getBookFileName(handle))
+        const named = Array.isArray(displayName) ? displayName[index] : displayName
+        const givenName = typeof named === 'string' ? named : named?.fileName
+        const fileName = givenName?.trim() || (await getBookFileName(handle))
         importProgress.value = { current: index, total: handles.length, fileName }
-        const saved = await importOne(handle, folderId, { fileName })
+        const saved = await importOne(handle, folderId, {
+          fileName,
+          ...(typeof named === 'object' && named?.opfs ? { opfs: true } : {}),
+        })
         if (saved) {
           savedCount += 1
           const item = markRaw(toBookshelfItem(saved))

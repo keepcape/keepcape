@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowLeft, FolderInput, Plus, X } from '@lucide/vue'
+import { ArrowLeft, FolderInput, Link, Plus, X } from '@lucide/vue'
 import { AppOverlay } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
@@ -29,6 +29,7 @@ import { oneDriveIconPath, oneDrivePersonalImportId } from './onedrive/catalog'
 import OneDriveBrowser from './onedrive/OneDriveBrowser.vue'
 import { baiduIconPath, baiduImportId } from './baidu/catalog'
 import BaiduBrowser from './baidu/BaiduBrowser.vue'
+import UrlImportForm from './import/UrlImportForm.vue'
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
@@ -44,6 +45,7 @@ const isWebHost = computed(
 const showDropZone = computed(() => isDesktopDevice.value && !isCompact.value)
 const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
 const cloudBrowserId = ref<string | null>(null)
+const isUrlFormOpen = ref(false)
 const isDropActive = ref(false)
 const authorizedCloudIds = ref<string[]>([])
 const revokingCloudId = ref('')
@@ -93,7 +95,7 @@ const destinationFolderName = computed(() => {
 })
 
 const isCloudBrowserOpen = computed(() => cloudBrowserId.value != null)
-const isRemoteBrowserOpen = computed(() => isCloudBrowserOpen.value)
+const isRemoteBrowserOpen = computed(() => isCloudBrowserOpen.value || isUrlFormOpen.value)
 
 const panelTitle = computed(() => {
   if (cloudBrowserId.value === dropboxImportId) {
@@ -111,12 +113,16 @@ const panelTitle = computed(() => {
 const canChooseDirectories = computed(() => bookshelf.canChooseDirectories())
 
 const isCloudBrowserLayerOpen = computed(() => isPanelOpen.value && cloudBrowserId.value != null)
+const isUrlFormLayerOpen = computed(() => isPanelOpen.value && isUrlFormOpen.value)
 
 useHistoryLayer(isPanelOpen, () => {
   bookshelf.closeImportPanel()
 })
 useHistoryLayer(isCloudBrowserLayerOpen, () => {
   cloudBrowserId.value = null
+})
+useHistoryLayer(isUrlFormLayerOpen, () => {
+  isUrlFormOpen.value = false
 })
 
 const isCloudAuthorized = (id: string) => authorizedCloudIds.value.includes(id)
@@ -144,6 +150,7 @@ watch(isPanelOpen, (open) => {
   isDropActive.value = false
   if (!open) {
     cloudBrowserId.value = null
+    isUrlFormOpen.value = false
     revokingCloudId.value = ''
     return
   }
@@ -165,11 +172,19 @@ const leaveCloudBrowser = () => {
 }
 
 const onBack = () => {
+  if (isUrlFormOpen.value) {
+    isUrlFormOpen.value = false
+    return
+  }
   if (cloudBrowserId.value) {
     leaveCloudBrowser()
     return
   }
   closePanel()
+}
+
+const openUrlForm = () => {
+  isUrlFormOpen.value = true
 }
 
 const importFolderId = () => destinationFolderId.value || undefined
@@ -370,8 +385,22 @@ const onDrop = async (event: DragEvent) => {
               : ['min-h-0 flex-1 overflow-y-auto overscroll-contain', THIN_SCROLLBAR_CLASS]
           "
         >
+          <UrlImportForm
+            v-if="isUrlFormOpen"
+            :folder-id="destinationFolderId || undefined"
+            :is-compact="isCompact"
+            :destination-label="
+              destinationFolderName
+                ? t('bookshelf.importDestination', 'Adding to {name}', {
+                    name: destinationFolderName,
+                  })
+                : ''
+            "
+            @back="isUrlFormOpen = false"
+            @close="closePanel"
+          />
           <DropboxBrowser
-            v-if="cloudBrowserId === dropboxImportId"
+            v-else-if="cloudBrowserId === dropboxImportId"
             :shelf-folder-id="destinationFolderId || undefined"
             :destination-label="
               destinationFolderName
@@ -489,6 +518,27 @@ const onDrop = async (event: DragEvent) => {
                       alt=""
                       class="size-6 object-contain"
                     />
+                  </template>
+                </ImportSourceRow>
+              </section>
+              <section>
+                <h3 class="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+                  {{ t('bookshelf.importSourceUrl', 'From a link') }}
+                </h3>
+                <ImportSourceRow
+                  data-id="bookshelf-import-url"
+                  :title="t('bookshelf.importFromUrl', 'Import from a link')"
+                  :description="
+                    t(
+                      'bookshelf.importFromUrlHint',
+                      'Paste links to book files and add them to your shelf',
+                    )
+                  "
+                  :disabled="bookshelf.isImporting"
+                  @select="openUrlForm"
+                >
+                  <template #icon>
+                    <Link class="size-5" />
                   </template>
                 </ImportSourceRow>
               </section>

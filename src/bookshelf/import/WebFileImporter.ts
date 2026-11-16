@@ -7,6 +7,11 @@ import { getHandleFileName, isFileSystemFileHandle } from '../fileHandle'
 import { FileImporter } from './FileImporter'
 import type { FileImportOptions, PersistImportResult } from './IFileImporter'
 
+const isBooksCachePath = (path: string) => {
+  const normalized = path.replace(/\\/g, '/')
+  return normalized === BOOKS_CACHE_DIR || normalized.startsWith(`${BOOKS_CACHE_DIR}/`) || normalized.includes(`/${BOOKS_CACHE_DIR}/`)
+}
+
 /**
  * Keep a File System Access handle when the picker is available.
  * Copy into OPFS only when the browser cannot persist a handle.
@@ -16,6 +21,9 @@ export class WebFileImporter extends FileImporter {
     source: FileHandle,
     _options?: FileImportOptions,
   ): Promise<PersistImportResult> => {
+    if (typeof source === 'string' && isBooksCachePath(source)) {
+      return { handle: source, opfs: true }
+    }
     if (supportFilePicker() && isFileSystemFileHandle(source)) {
       return { handle: source, opfs: false }
     }

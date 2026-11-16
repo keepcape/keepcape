@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
-import { X } from '@lucide/vue'
+import { ExternalLink, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
 import AiSettingsOverlay from '@/components/reader-chrome/ai/AiSettingsOverlay.vue'
@@ -26,6 +26,8 @@ const DeleteAccountDialog = defineAsyncComponent(
 const ChangelogDialog = defineAsyncComponent(() => import('@/user-center/ChangelogDialog.vue'))
 const AppReviewDialog = defineAsyncComponent(() => import('@/app-review/AppReviewDialog.vue'))
 const ClearCacheDialog = defineAsyncComponent(() => import('./ClearCacheDialog.vue'))
+
+const OFFICIAL_SITE_URL = 'https://www.keepcape.com/'
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
@@ -69,6 +71,15 @@ const isOverlayOpen = computed(() => homeShell.isRailOverlay)
 const isLoginOpen = computed(() => homeShell.isLoginOpen)
 const isDeleteAccountOpen = computed(() => homeShell.isDeleteAccountOpen)
 const isAboutOpen = computed(() => homeShell.moreDialog === 'about')
+
+const onOpenWebsite = () => {
+  if (!hasHostContext()) {
+    window.open(OFFICIAL_SITE_URL, '_blank', 'noopener,noreferrer')
+    return
+  }
+  void getHostContext().urlOpener.openUrl(OFFICIAL_SITE_URL)
+}
+
 const hasBlockingOverlay = computed(
   () =>
     homeShell.isLoginOpen ||
@@ -266,6 +277,20 @@ onBeforeUnmount(() => {
       <p class="mt-1 text-sm text-muted-foreground">
         {{ t('app.slogan', 'Make the hard parts clear.') }}
       </p>
+      <button
+        class="group mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"
+        type="button"
+        data-id="app-about-website"
+        @click="onOpenWebsite"
+      >
+        <span class="underline-offset-4 group-hover:underline">
+          {{ t('bookshelf.emptyWebsite', 'See the full introduction') }}
+        </span>
+        <ExternalLink
+          class="size-3.5 shrink-0"
+          aria-hidden="true"
+        />
+      </button>
       <p class="mt-3 text-xs text-muted-foreground">
         {{ t('app.version', 'Version {version}', { version: AppConstants.version }) }}
       </p>

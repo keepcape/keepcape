@@ -66,6 +66,28 @@ describe('pullRemoteFile', () => {
     )
   })
 
+  it('finishes a short partial body when Content-Range total is hidden', async () => {
+    const body = new Uint8Array(104302).fill(9)
+    const writes: Array<{ offset: number; length: number }> = []
+    const pulled = await pullRemoteFile({
+      httpClient: client(async (_url, range) => ({
+        data: body.slice(0, Math.max(0, body.byteLength - range.start)),
+        status: 206,
+        partial: true,
+      })),
+      url: 'https://cdn.example/book.epub',
+      existingLength: 0,
+      writeAt: async (offset, bytes) => {
+        writes.push({ offset, length: bytes.byteLength })
+      },
+      onFullBody: async () => {
+        throw new Error('full body')
+      },
+    })
+    expect(pulled).toEqual({ mode: 'ranged', size: body.byteLength })
+    expect(writes).toEqual([{ offset: 0, length: body.byteLength }])
+  })
+
   it('uses a 200 body when the server ignores Range', async () => {
     const body = new Uint8Array([1, 2, 3])
     const full: Uint8Array[] = []

@@ -14,6 +14,7 @@ import {
   Star,
   Trash2,
   X,
+  Info,
 } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { Button } from '@/components/ui/button'
@@ -356,7 +357,7 @@ const backLabel = computed(() =>
                 <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
                 <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
               </button>
-              <!--
+              
               <button
                 :class="menuItemClass(false)"
                 type="button"
@@ -366,7 +367,7 @@ const backLabel = computed(() =>
                 <Info class="size-4 shrink-0 text-muted-foreground" />
                 <span class="min-w-0 flex-1 truncate">{{ t('app.about', 'About') }}</span>
               </button>
-              -->
+             
               <button
                 v-if="canRateApp"
                 :class="menuItemClass(false)"

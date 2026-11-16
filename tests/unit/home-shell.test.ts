@@ -485,6 +485,9 @@ describe('HomePage shell', () => {
     homeShell.openMoreDialog('about')
     await nextTick()
     expect(document.querySelector('[data-id="app-about-dialog"]')).toBeTruthy()
+    expect(document.querySelector('[data-id="app-about-website"]')?.textContent).toContain(
+      'See the full introduction',
+    )
   })
 
   it('opens the app review dialog from the rail', async () => {

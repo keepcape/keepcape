@@ -67,6 +67,17 @@ describe('WebFileImporter', () => {
     expect(result.resourceId).toBeUndefined()
   })
 
+  it('keeps a file that is already in the book cache', async () => {
+    supportFilePicker.mockReturnValue(false)
+    const saveFile = vi.fn(async () => 'books/again.epub')
+    const importer = new WebFileImporter(createVisitor({ saveFile }), createSimpleIdProvider())
+    const result = await importer.importFile('books/already.epub', { fileName: 'already.epub' })
+    expect(saveFile).not.toHaveBeenCalled()
+    expect(result.handle).toBe('books/already.epub')
+    expect(result.opfs).toBe(true)
+    expect(result.fileName).toBe('already.epub')
+  })
+
   it('copies into OPFS when the file picker is unavailable', async () => {
     supportFilePicker.mockReturnValue(false)
     const saveFile = vi.fn(async () => 'opfs/a.epub')
