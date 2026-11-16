@@ -129,63 +129,9 @@ describe('PlansPage', () => {
     const { wrapper } = mountPlans()
     await flushPromises()
     expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-center-membership"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-membership"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plans-redeem-toggle"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-center-plans-empty"]').exists()).toBe(true)
-  })
-
-  it('expands a redeem code field under the current plan', async () => {
-    const { wrapper } = mountPlans()
-    await flushPromises()
-    const toggle = wrapper.get('[data-id="user-center-plans-redeem-toggle"]')
-    const membership = wrapper.get('[data-id="user-center-membership"]').element
-    const subscriptions = wrapper.get('[data-id="user-center-plans-subscriptions"]').element
-    expect(membership.compareDocumentPosition(toggle.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(toggle.element.compareDocumentPosition(subscriptions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(wrapper.find('[data-id="user-center-plans-redeem-input"]').exists()).toBe(false)
-    await toggle.trigger('click')
-    const input = wrapper.get('[data-id="user-center-plans-redeem-input"]')
-    expect(input.exists()).toBe(true)
-    await wrapper.get('[data-id="user-center-plans-redeem-form"]').trigger('submit')
-    expect(wrapper.get('[data-id="user-center-plans-redeem-error"]').text()).toContain('Enter a redeem code')
-    await input.setValue('  ')
-    await wrapper.get('[data-id="user-center-plans-redeem-form"]').trigger('submit')
-    expect(wrapper.get('[data-id="user-center-plans-redeem-error"]').text()).toContain('Enter a redeem code')
-    await toggle.trigger('click')
-    expect(wrapper.find('[data-id="user-center-plans-redeem-input"]').exists()).toBe(false)
-  })
-
-  it('redeems a code and refreshes the current user', async () => {
-    const post = vi.fn(async () => ({ success: true }))
-    const refreshUser = vi.fn(async () => undefined)
-    setPlansHost({
-      apiClient: { get, post },
-      account: { refreshUser },
-    })
-    const { wrapper } = mountPlans()
-    await flushPromises()
-    await wrapper.get('[data-id="user-center-plans-redeem-toggle"]').trigger('click')
-    await wrapper.get('[data-id="user-center-plans-redeem-input"]').setValue('GIFT-YEAR')
-    await wrapper.get('[data-id="user-center-plans-redeem-form"]').trigger('submit')
-    await flushPromises()
-    expect(post).toHaveBeenCalledWith('/reader/pay/redeemcoupon', { couponCode: 'GIFT-YEAR' }, true)
-    expect(refreshUser).toHaveBeenCalledWith(true)
-    expect(wrapper.find('[data-id="user-center-plans-redeem-input"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-center-plans-redeem-error"]').exists()).toBe(false)
-  })
-
-  it('shows a used redeem code error', async () => {
-    const post = vi.fn(async () => ({ success: false, description: 'coupon_used' }))
-    setPlansHost({
-      apiClient: { get, post },
-      account: { refreshUser: vi.fn() },
-    })
-    const { wrapper } = mountPlans()
-    await flushPromises()
-    await wrapper.get('[data-id="user-center-plans-redeem-toggle"]').trigger('click')
-    await wrapper.get('[data-id="user-center-plans-redeem-input"]').setValue('USED-CODE')
-    await wrapper.get('[data-id="user-center-plans-redeem-form"]').trigger('submit')
-    await flushPromises()
-    expect(wrapper.get('[data-id="user-center-plans-redeem-error"]').text()).toContain('already been used')
   })
 
   it('renders membership cards without token packs or period tabs when there are few SKUs', async () => {
@@ -234,17 +180,6 @@ describe('PlansPage', () => {
     })
     await flushPromises()
     expect(findOverlay('user-center-plans-tokens')).toBeTruthy()
-  })
-
-  it('opens the token pack dialog from the remaining AI quota buy button', async () => {
-    get.mockResolvedValue(catalog)
-    setPlansHost()
-    const { wrapper } = mountPlans()
-    await flushPromises()
-    await wrapper.get('[data-id="user-center-plan-buy-tokens"]').trigger('click')
-    expect(findOverlay('user-center-plans-tokens')).toBeTruthy()
-    expect(findOverlay('user-center-plan-sku-token')).toBeTruthy()
-    expect(findOverlay('user-center-plan-sku-token')?.querySelector('[data-id="user-center-plan-sync-more"]')).toBeNull()
   })
 
   it('groups membership SKUs into period tabs when more than three are available', async () => {

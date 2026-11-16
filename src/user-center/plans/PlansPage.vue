@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ExternalLink, LoaderCircle } from '@lucide/vue'
-import { Button } from '@/components/ui/button'
-import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
+import { useHistoryLayer } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
@@ -11,13 +10,10 @@ import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { resolvePlanRequestLanguage, searchVipPlans } from './fetchPlans'
 import { loadStoreDisplayPrices, storeDisplayPrices } from './storeDisplayPrices'
 import PlanSkuCard from './PlanSkuCard.vue'
-import PlanStatusCard from './PlanStatusCard.vue'
 import TokenPacksDialog from './TokenPacksDialog.vue'
 import { useCheckout } from './useCheckout'
-import { getAppNotifier } from '@/notifier/getAppNotifier'
 import { legalDocHrefs } from '../legalDocHrefs'
 import { canRestoreApplePurchases, restoreApplePurchases } from '../restorePurchases'
-import { redeemCoupon } from './redeemCoupon'
 import {
   groupMembershipSkusByPeriod,
   groupPlanSkus,
@@ -31,7 +27,6 @@ import {
 } from './planTypes'
 
 const { t, language } = useLocale()
-const { isCoarsePointer } = useAdaptiveChrome()
 const legalHrefs = computed(() => legalDocHrefs(language.value))
 
 const onOpenLegalDoc = (href: string) => {
@@ -48,11 +43,6 @@ const isLoading = ref(true)
 const hasError = ref(false)
 const isTokenPacksOpen = ref(false)
 const isRestoringPurchases = ref(false)
-const isRedeemOpen = ref(false)
-const isRedeeming = ref(false)
-const redeemCode = ref('')
-const redeemError = ref('')
-const redeemInputRef = ref<HTMLInputElement>()
 
 useHistoryLayer(isTokenPacksOpen, () => {
   isTokenPacksOpen.value = false
@@ -112,10 +102,6 @@ const load = async () => {
   }
 }
 
-const openTokenPacks = () => {
-  isTokenPacksOpen.value = true
-}
-
 const onBuySku = (sku: PlanSku) => {
   isTokenPacksOpen.value = false
   checkout.startCheckout(sku, skus.value)
@@ -130,55 +116,6 @@ const onRestorePurchases = async () => {
     await restoreApplePurchases(t)
   } finally {
     isRestoringPurchases.value = false
-  }
-}
-
-const onToggleRedeem = async () => {
-  isRedeemOpen.value = !isRedeemOpen.value
-  redeemError.value = ''
-  if (!isRedeemOpen.value) {
-    return
-  }
-  await nextTick()
-  redeemInputRef.value?.focus()
-}
-
-const redeemErrorText = (message: string) => {
-  if (message === 'coupon_used') {
-    return t('userCenter.plansRedeemUsed', 'This redeem code has already been used')
-  }
-  if (message === 'coupon_expired') {
-    return t('userCenter.plansRedeemExpired', 'This redeem code has expired')
-  }
-  if (message === 'coupon_invalid') {
-    return t('userCenter.plansRedeemInvalid', 'This redeem code is not valid')
-  }
-  return t('userCenter.plansRedeemFailed', 'Could not redeem this code. Try again later.')
-}
-
-const onRedeem = async () => {
-  const code = redeemCode.value.trim()
-  if (!code) {
-    redeemError.value = t('userCenter.plansRedeemRequired', 'Enter a redeem code')
-    return
-  }
-  if (isRedeeming.value || !hasHostContext()) {
-    redeemError.value = redeemErrorText('coupon_invalid')
-    return
-  }
-  isRedeeming.value = true
-  redeemError.value = ''
-  try {
-    await redeemCoupon(getHostContext().apiClient, code)
-    await getHostContext().account.refreshUser(true).catch(() => undefined)
-    redeemCode.value = ''
-    isRedeemOpen.value = false
-    getAppNotifier().success(t('userCenter.plansRedeemSuccess', 'Redeemed'))
-  } catch (error) {
-    const message = error instanceof Error ? error.message : ''
-    redeemError.value = redeemErrorText(message)
-  } finally {
-    isRedeeming.value = false
   }
 }
 
@@ -198,60 +135,6 @@ onMounted(async () => {
     data-id="user-center-plans-page"
   >
     <div class="mx-auto flex w-full max-w-xl flex-col gap-4">
-      <PlanStatusCard @buy-tokens="openTokenPacks" />
-
-      <section data-id="user-center-plans-redeem">
-        <button
-          type="button"
-          class="px-1 text-start text-sm text-muted-foreground hover:text-foreground"
-          :class="isCoarsePointer ? 'min-h-11' : ''"
-          data-id="user-center-plans-redeem-toggle"
-          :aria-expanded="isRedeemOpen"
-          @click="onToggleRedeem"
-        >
-          {{ t('userCenter.plansRedeemCode', 'Redeem code') }}
-        </button>
-        <form
-          v-if="isRedeemOpen"
-          class="mt-2 flex flex-col gap-2"
-          data-id="user-center-plans-redeem-form"
-          @submit.prevent="onRedeem"
-        >
-          <div class="flex items-center gap-2">
-            <input
-              ref="redeemInputRef"
-              v-model="redeemCode"
-              type="text"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              class="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-base md:h-9 md:text-sm"
-              :placeholder="t('userCenter.plansRedeemPlaceholder', 'Enter a redeem code')"
-              data-id="user-center-plans-redeem-input"
-            >
-            <Button
-              type="submit"
-              class="h-11 shrink-0 md:h-9"
-              :disabled="isRedeeming"
-              data-id="user-center-plans-redeem-submit"
-            >
-              <LoaderCircle
-                v-if="isRedeeming"
-                class="size-4 animate-spin"
-              />
-              {{ t('userCenter.plansRedeemSubmit', 'Redeem') }}
-            </Button>
-          </div>
-          <p
-            v-if="redeemError"
-            class="px-1 text-sm text-destructive"
-            data-id="user-center-plans-redeem-error"
-          >
-            {{ redeemError }}
-          </p>
-        </form>
-      </section>
-
       <section data-id="user-center-plans-subscriptions">
         <h3 class="px-1 text-xs font-medium text-muted-foreground">
           {{ t('userCenter.plansSubscriptions', 'Membership') }}

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ChevronRight } from '@lucide/vue'
+import { computed, nextTick, ref } from 'vue'
+import { LoaderCircle } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { useAdaptiveChrome } from '@/composables'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
+import { getAppNotifier } from '@/notifier/getAppNotifier'
 import { currentUser } from '@/user'
+import { redeemCoupon } from './redeemCoupon'
 import { getPlanTitleText, resolveVisibleServiceKind } from './planTypes'
 import { formatPlanExpiry, readPlanStatus } from './planStatus'
 
@@ -20,7 +24,13 @@ const emit = defineEmits<{
 }>()
 
 const { t, language } = useLocale()
+const { isCoarsePointer } = useAdaptiveChrome()
 const status = computed(() => readPlanStatus(currentUser.value))
+const isRedeemOpen = ref(false)
+const isRedeeming = ref(false)
+const redeemCode = ref('')
+const redeemError = ref('')
+const redeemInputRef = ref<HTMLInputElement>()
 
 const title = computed(() => {
   const resolved = getPlanTitleText(status.value.tier, currentUser.value)
@@ -52,16 +62,6 @@ const expiryLabel = computed(() => {
   return t('userCenter.plansExpiresOn', 'Valid until {date}', { date })
 })
 
-const arrowLabel = computed(() =>
-  status.value.hasSubscription
-    ? t('userCenter.plansManage', 'Manage plans')
-    : t('userCenter.plansOpen', 'View plans'),
-)
-
-const onArrowClick = (event: MouseEvent) => {
-  emit('click', event)
-}
-
 const buyButtonClass = computed(() =>
   status.value.isBuyHighlighted
     ? 'border-0 bg-brand-primary text-brand-primary-foreground shadow-none hover:bg-brand-primary/90 hover:text-brand-primary-foreground'
@@ -71,6 +71,55 @@ const buyButtonClass = computed(() =>
 const onBuyTokens = () => {
   emit('buyTokens')
 }
+
+const onToggleRedeem = async () => {
+  isRedeemOpen.value = !isRedeemOpen.value
+  redeemError.value = ''
+  if (!isRedeemOpen.value) {
+    return
+  }
+  await nextTick()
+  redeemInputRef.value?.focus()
+}
+
+const redeemErrorText = (message: string) => {
+  if (message === 'coupon_used') {
+    return t('userCenter.plansRedeemUsed', 'This redeem code has already been used')
+  }
+  if (message === 'coupon_expired') {
+    return t('userCenter.plansRedeemExpired', 'This redeem code has expired')
+  }
+  if (message === 'coupon_invalid') {
+    return t('userCenter.plansRedeemInvalid', 'This redeem code is not valid')
+  }
+  return t('userCenter.plansRedeemFailed', 'Could not redeem this code. Try again later.')
+}
+
+const onRedeem = async () => {
+  const code = redeemCode.value.trim()
+  if (!code) {
+    redeemError.value = t('userCenter.plansRedeemRequired', 'Enter a redeem code')
+    return
+  }
+  if (isRedeeming.value || !hasHostContext()) {
+    redeemError.value = redeemErrorText('coupon_invalid')
+    return
+  }
+  isRedeeming.value = true
+  redeemError.value = ''
+  try {
+    await redeemCoupon(getHostContext().apiClient, code)
+    await getHostContext().account.refreshUser(true).catch(() => undefined)
+    redeemCode.value = ''
+    isRedeemOpen.value = false
+    getAppNotifier().success(t('userCenter.plansRedeemSuccess', 'Redeemed'))
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    redeemError.value = redeemErrorText(message)
+  } finally {
+    isRedeeming.value = false
+  }
+}
 </script>
 
 <template>
@@ -78,42 +127,30 @@ const onBuyTokens = () => {
     class="w-full rounded-xl border px-3 py-3 text-start"
     data-id="user-center-membership"
   >
-    <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0 flex-1">
-        <p class="text-xs font-medium text-muted-foreground min-h-5">
-          {{ t('userCenter.plansCurrent', 'Current plan') }}
-        </p>
-        <p
-          class="relative mt-1 inline-block max-w-full text-base font-medium"
-          data-id="user-center-plan-title"
-        >
-          {{ title }}
-          <span
-            v-if="serviceKindLabel"
-            class="absolute -top-1 start-full ms-0.5 whitespace-nowrap rounded-md bg-amber-400/20 px-1.5 py-px text-xs font-normal leading-none text-amber-900/80 dark:bg-amber-300/15 dark:text-amber-100"
-            data-id="user-center-plan-kind"
-          >
-            {{ serviceKindLabel }}
-          </span>
-        </p>
-        <p
-          v-if="expiryLabel"
-          class="mt-1 text-xs text-muted-foreground"
-          data-id="user-center-plan-expiry"
-        >
-          {{ expiryLabel }}
-        </p>
-      </div>
-      <!-- <button
-        v-if="clickable"
-        type="button"
-        class="-me-1 -mt-1 rounded-md p-1 text-muted-foreground hover:bg-accent"
-        :aria-label="arrowLabel"
-        data-id="user-center-plan-open"
-        @click="onArrowClick"
+    <div class="min-w-0">
+      <p class="text-xs font-medium text-muted-foreground min-h-5">
+        {{ t('userCenter.plansCurrent', 'Current plan') }}
+      </p>
+      <p
+        class="relative mt-1 inline-block max-w-full text-base font-medium"
+        data-id="user-center-plan-title"
       >
-        <ChevronRight class="size-4 rtl:-scale-x-100" />
-      </button> -->
+        {{ title }}
+        <span
+          v-if="serviceKindLabel"
+          class="absolute -top-1 start-full ms-0.5 whitespace-nowrap rounded-md bg-amber-400/20 px-1.5 py-px text-xs font-normal leading-none text-amber-900/80 dark:bg-amber-300/15 dark:text-amber-100"
+          data-id="user-center-plan-kind"
+        >
+          {{ serviceKindLabel }}
+        </span>
+      </p>
+      <p
+        v-if="expiryLabel"
+        class="mt-1 text-xs text-muted-foreground"
+        data-id="user-center-plan-expiry"
+      >
+        {{ expiryLabel }}
+      </p>
     </div>
     <dl class="mt-3 flex flex-col gap-2 text-xs">
       <div
@@ -160,5 +197,54 @@ const onBuyTokens = () => {
         </dd>
       </div>
     </dl>
+    <button
+      type="button"
+      class="mt-3 pe-1 text-start text-sm text-muted-foreground hover:text-foreground"
+      :class="isCoarsePointer ? 'min-h-11' : ''"
+      data-id="user-center-plans-redeem-toggle"
+      :aria-expanded="isRedeemOpen"
+      @click="onToggleRedeem"
+    >
+      {{ t('userCenter.plansRedeemCode', 'Redeem code') }}
+    </button>
+    <form
+      v-if="isRedeemOpen"
+      class="mt-2 flex flex-col gap-2"
+      data-id="user-center-plans-redeem-form"
+      @submit.prevent="onRedeem"
+    >
+      <div class="flex items-center gap-2">
+        <input
+          ref="redeemInputRef"
+          v-model="redeemCode"
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          class="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-base md:h-9 md:text-sm"
+          :placeholder="t('userCenter.plansRedeemPlaceholder', 'Enter a redeem code')"
+          data-id="user-center-plans-redeem-input"
+        >
+        <Button
+          type="submit"
+          class="h-11 shrink-0 md:h-9"
+          :disabled="isRedeeming"
+          data-id="user-center-plans-redeem-submit"
+        >
+          <LoaderCircle
+            v-if="isRedeeming"
+            class="size-4 animate-spin"
+          />
+          {{ t('userCenter.plansRedeemSubmit', 'Redeem') }}
+        </Button>
+      </div>
+      <p
+        v-if="redeemError"
+        class="px-1 text-sm text-destructive"
+        data-id="user-center-plans-redeem-error"
+      >
+        {{ redeemError }}
+      </p>
+    </form>
   </section>
 </template>
