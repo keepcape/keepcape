@@ -13,7 +13,7 @@ import { listExplainMarks } from '@/fulltext-translate/unstuck/explainStore'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import ExplainListItem from './ExplainListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
-import { type MarkSortMode } from './markListGroup'
+import { hasNavInfo, navGroupKey, navGroupTitle, type MarkSortMode } from './markListGroup'
 
 type SortOption = {
   mode: MarkSortMode
@@ -99,12 +99,12 @@ const grouped = computed<ExplainGroup[]>(() => {
   if (items.length === 0) {
     return []
   }
-  if (!items.some((item) => item.navTitle?.trim())) {
+  if (!items.some(hasNavInfo)) {
     return [{ key: '', title: '', items: sortMarks(items, sortMode.value) }]
   }
   const buckets = new Map<string, ExplainMark[]>()
   for (const item of items) {
-    const key = item.navTitle?.trim() || ''
+    const key = navGroupKey(item)
     const list = buckets.get(key)
     if (list) {
       list.push(item)
@@ -114,10 +114,11 @@ const grouped = computed<ExplainGroup[]>(() => {
   }
   const groups: ExplainGroup[] = []
   let ungrouped: ExplainGroup | undefined
+  const ungroupedTitle = t('reader.marksUngrouped', 'Ungrouped')
   for (const [key, bucket] of buckets) {
     const group: ExplainGroup = {
       key,
-      title: key || t('reader.marksUngrouped', 'Ungrouped'),
+      title: key ? navGroupTitle(bucket, ungroupedTitle) : ungroupedTitle,
       items: sortMarks(bucket, sortMode.value),
     }
     if (!key) {

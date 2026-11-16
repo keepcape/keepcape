@@ -38,15 +38,77 @@ const loadBookshelfResource = async (simpleId?: string): Promise<Resource | unde
   }
 }
 
-const resolveChapterTitle = async (reader: Reader): Promise<string> => {
-  const renderer = reader.getRenderer() as
-    | { navPointProvider?: { getCurrentNavPoint?: () => Promise<{ title?: string } | null> } }
+type NavPointLike = {
+  url?: string
+  title?: string
+}
+
+type NavPointProviderLike = {
+  getNavPoint?: (
+    url: string,
+    target: Element | number,
+    symbolType: 'char',
+  ) => Promise<NavPointLike | null | undefined>
+  getCurrentNavPoint?: () => Promise<NavPointLike | null | undefined>
+}
+
+export type SelectionNav = {
+  navUrl?: string
+  navTitle?: string
+}
+
+const pickNav = (point: NavPointLike | null | undefined): SelectionNav => {
+  const navUrl = point?.url?.trim() || undefined
+  const navTitle = point?.title?.trim() || undefined
+  if (!navUrl && !navTitle) {
+    return {}
+  }
+  return { navUrl, navTitle }
+}
+
+const rangeStartElement = (range: Range | null): Element | undefined => {
+  if (!range) {
+    return undefined
+  }
+  const node = range.startContainer
+  if (node.nodeType === Node.ELEMENT_NODE) {
+    return node as Element
+  }
+  return node.parentElement ?? undefined
+}
+
+/** TOC entry for a selection. Falls back to the visible chapter when the range cannot be resolved. */
+export const resolveSelectionNav = async (input: {
+  reader: Reader
+  range: Range | null
+  url?: string
+  pageNumber?: number
+}): Promise<SelectionNav> => {
+  const renderer = input.reader.getRenderer() as
+    | { navPointProvider?: NavPointProviderLike }
     | undefined
+  const provider = renderer?.navPointProvider
+  if (!provider) {
+    return {}
+  }
+  const startElement = rangeStartElement(input.range)
+  const pageNumber = Number.isFinite(input.pageNumber) ? input.pageNumber : undefined
+  const target = startElement ?? pageNumber
+  const url = input.url?.trim()
+  if (url && target != null && provider.getNavPoint) {
+    try {
+      const nav = pickNav(await provider.getNavPoint(url, target, 'char'))
+      if (nav.navUrl || nav.navTitle) {
+        return nav
+      }
+    } catch {
+      // The visible chapter is still a usable label.
+    }
+  }
   try {
-    const navPoint = await renderer?.navPointProvider?.getCurrentNavPoint?.()
-    return navPoint?.title?.trim() || ''
+    return pickNav(await provider.getCurrentNavPoint?.())
   } catch {
-    return ''
+    return {}
   }
 }
 
@@ -210,12 +272,18 @@ export const collectExplainContext = async (input: {
         }
       : {}
   const bookTitle = context?.getTitle?.()?.trim() || ''
-  const chapterTitle = await resolveChapterTitle(input.reader)
+  const pageNumber = Number.isFinite(currentPage) ? currentPage : undefined
+  const nav = await resolveSelectionNav({
+    reader: input.reader,
+    range: input.range,
+    url: doc?.url,
+    pageNumber,
+  })
   return {
     book: {
       bookTitle,
       author: (context?.metadata?.author ?? []).filter(Boolean).join(' / '),
-      chapterTitle,
+      chapterTitle: nav.navTitle ?? '',
       abstract: blurb.abstract,
       backgroundInfo: blurb.backgroundInfo,
       nearbyText: resolveNearbyText(input.range, contentRoot),
@@ -225,9 +293,10 @@ export const collectExplainContext = async (input: {
       resourceTitle: bookTitle || input.untitledTitle,
       url: doc?.url,
       selectedText: input.passage,
-      pageNumber: Number.isFinite(currentPage) ? currentPage : undefined,
+      pageNumber,
       fileIndex: await resolveFileIndex(input.reader, doc?.url),
-      navPointTitle: chapterTitle || undefined,
+      navPointTitle: nav.navTitle,
+      navUrl: nav.navUrl,
       ...offsets,
     }),
   }

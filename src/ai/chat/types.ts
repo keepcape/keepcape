@@ -23,6 +23,8 @@ export type DocumentCitation = {
   endTextOffset?: number
   snippet?: string
   navPointTitle?: string
+  /** TOC entry href, such as `chapter.xhtml#anchor`. Distinct from the spine {@link url}. */
+  navUrl?: string
 }
 
 export type LlmChatType = 'chat' | (string & {})

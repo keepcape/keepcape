@@ -24,7 +24,7 @@ import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import type { FulltextTextScope } from '@/fulltext-translate'
 import { isDomElement, isDomNode } from '@foxycape/core/kernal/html/realm'
 import { createSelectionCitation, type AiDraft, type DocumentCitation } from '@/ai/chat'
-import { collectExplainContext } from '@/fulltext-translate/unstuck/collectExplainContext'
+import { collectExplainContext, resolveSelectionNav } from '@/fulltext-translate/unstuck/collectExplainContext'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import type { ExplainPassageBookContext } from '@/fulltext-translate/unstuck/explainPassage'
 import type { LookupWordBookContext } from '@/fulltext-translate/unstuck/lookupWord'
@@ -1153,14 +1153,23 @@ export const useMarkToolbar = (options: {
       doc && typeof (doc as { getContentContainer?: () => Element | null }).getContentContainer === 'function'
         ? (doc as { getContentContainer: () => Element | null }).getContentContainer()
         : undefined
+    const pageNumber = Number.isFinite(currentPage) ? currentPage : undefined
+    const nav = await resolveSelectionNav({
+      reader: options.reader,
+      range,
+      url: doc?.url,
+      pageNumber,
+    })
     options.onOpenAi?.({
       citation: createSelectionCitation({
         simpleId: getSimpleId(options.reader),
         resourceTitle: context?.getTitle?.() || options.t('reader.untitledDocument', 'Untitled'),
         url: doc?.url,
         selectedText: text,
-        pageNumber: Number.isFinite(currentPage) ? currentPage : undefined,
+        pageNumber,
         fileIndex: await resolveSelectionFileIndex(options.reader, doc?.url),
+        navPointTitle: nav.navTitle,
+        navUrl: nav.navUrl,
         ...resolveSelectionOffsets(range, contentRoot),
       }),
     })

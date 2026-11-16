@@ -6,8 +6,10 @@ import {
   normalizeLookupWord,
 } from '@/fulltext-translate/unstuck/lookupWord'
 import {
+  applyLookupCitation,
   buildLookupMark,
   findLookupRecord,
+  lookupMarkToCitation,
   upsertLookupRecord,
 } from '@/fulltext-translate/unstuck/lookupMark'
 
@@ -74,6 +76,25 @@ describe('normalizeLookupWord', () => {
     expect(normalizeLookupWord('一。二。三。四。五。六。七。', 'detailed')).toBe(
       '一。二。三。四。五。六。七。',
     )
+  })
+})
+
+describe('applyLookupCitation', () => {
+  it('stores the toc url and reads it back into a citation', () => {
+    const mark = buildLookupMark({
+      markId: 'position-1',
+      simpleId: 'book-1',
+      text: 'ward',
+    })
+    applyLookupCitation(mark, {
+      id: '1',
+      simpleId: 'book-1',
+      resourceTitle: 'The Silent City',
+      navPointTitle: 'Section 2',
+      navUrl: ' ch.xhtml#s2 ',
+    })
+    expect(mark.navUrl).toBe('ch.xhtml#s2')
+    expect(lookupMarkToCitation(mark, 'book-1').navUrl).toBe('ch.xhtml#s2')
   })
 })
 

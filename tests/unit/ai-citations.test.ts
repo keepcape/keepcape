@@ -33,6 +33,7 @@ describe('ai citations', () => {
       resourceTitle: 'Guide',
       selectedText: 'hello world',
       navPointTitle: 'Ch 1',
+      navUrl: ' ch.xhtml#s1 ',
       fileIndex: 2,
       startTextOffset: 10,
       endTextOffset: 21,
@@ -41,6 +42,7 @@ describe('ai citations', () => {
     expect(created?.fileIndex).toBe(2)
     expect(created?.startTextOffset).toBe(10)
     expect(created?.endTextOffset).toBe(21)
+    expect(created?.navUrl).toBe('ch.xhtml#s1')
     expect(formatCitationContext([created!])).toContain('[1] Guide / Ch 1')
   })
 

@@ -22,6 +22,7 @@ export type LookupMark = {
   startTextOffset?: number
   endTextOffset?: number
   snippet?: string
+  navUrl?: string
   navTitle?: string
   resourceTitle?: string
   createdAt: number
@@ -80,6 +81,9 @@ export const applyLookupCitation = (
   if (citation?.resourceTitle?.trim()) {
     mark.resourceTitle = citation.resourceTitle.trim()
   }
+  if (citation?.navUrl?.trim()) {
+    mark.navUrl = citation.navUrl.trim()
+  }
   const navTitle = citation?.navPointTitle?.trim() || chapterTitle?.trim()
   if (navTitle) {
     mark.navTitle = navTitle
@@ -100,6 +104,7 @@ export const lookupMarkToCitation = (
   endTextOffset: mark.endTextOffset,
   snippet: mark.snippet || mark.text,
   navPointTitle: mark.navTitle,
+  navUrl: mark.navUrl,
 })
 
 export const upsertLookupRecord = (

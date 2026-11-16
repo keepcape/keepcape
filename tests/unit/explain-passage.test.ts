@@ -7,13 +7,16 @@ import {
   normalizeExplainPassage,
   UNSTUCK_MAX_SOURCE_CHARS,
 } from '@/fulltext-translate/unstuck/explainPassage'
-import { pickBookBlurb } from '@/fulltext-translate/unstuck/collectExplainContext'
+import { pickBookBlurb, resolveSelectionNav } from '@/fulltext-translate/unstuck/collectExplainContext'
 import {
+  applyExplainCitation,
   buildExplainMark,
   computeExplainMarkId,
+  explainMarkToCitation,
   findExplainRecord,
   upsertExplainRecord,
 } from '@/fulltext-translate/unstuck/explainMark'
+import type { Reader } from '@foxycape/core/kernal'
 
 describe('clipUnstuckPassage', () => {
   it('keeps a short passage intact', () => {
@@ -125,6 +128,93 @@ describe('upsertExplainRecord', () => {
     const second = buildExplainMark({ simpleId: 'book-1', text: 'The ward collapsed.' })
     expect(first.markId).toBe(second.markId)
     expect(first.markId).toBe(computeExplainMarkId('book-1', 'The ward collapsed.'))
+  })
+})
+
+describe('resolveSelectionNav', () => {
+  const readerWith = (provider: object) =>
+    ({ getRenderer: () => ({ navPointProvider: provider }) }) as unknown as Reader
+
+  it('uses the toc entry that contains the selection', async () => {
+    const element = document.createElement('p')
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    let target: Element | number | undefined
+    const nav = await resolveSelectionNav({
+      reader: readerWith({
+        getNavPoint: async (_url: string, next: Element | number) => {
+          target = next
+          return { url: 'ch.xhtml#s2', title: 'Section 2' }
+        },
+        getCurrentNavPoint: async () => ({ url: 'ch.xhtml', title: 'Chapter' }),
+      }),
+      range,
+      url: 'ch.xhtml',
+      pageNumber: 4,
+    })
+    expect(target).toBe(element)
+    expect(nav).toEqual({ navUrl: 'ch.xhtml#s2', navTitle: 'Section 2' })
+  })
+
+  it('uses the page number when the range has no element', async () => {
+    let target: Element | number | undefined
+    const nav = await resolveSelectionNav({
+      reader: readerWith({
+        getNavPoint: async (_url: string, next: Element | number) => {
+          target = next
+          return { url: '3', title: 'Page 3' }
+        },
+      }),
+      range: null,
+      url: '3',
+      pageNumber: 3,
+    })
+    expect(target).toBe(3)
+    expect(nav.navUrl).toBe('3')
+  })
+
+  it('falls back to the visible chapter when the selection cannot be resolved', async () => {
+    const nav = await resolveSelectionNav({
+      reader: readerWith({
+        getNavPoint: async () => {
+          throw new Error('missing')
+        },
+        getCurrentNavPoint: async () => ({ url: 'ch.xhtml#s1', title: 'Section 1' }),
+      }),
+      range: null,
+      url: 'ch.xhtml',
+      pageNumber: 1,
+    })
+    expect(nav).toEqual({ navUrl: 'ch.xhtml#s1', navTitle: 'Section 1' })
+  })
+})
+
+describe('applyExplainCitation', () => {
+  it('stores the toc url and reads it back into a citation', () => {
+    const mark = buildExplainMark({ simpleId: 'book-1', text: 'The ward collapsed.' })
+    applyExplainCitation(mark, {
+      id: '1',
+      simpleId: 'book-1',
+      resourceTitle: 'The Silent City',
+      navPointTitle: 'Section 2',
+      navUrl: ' ch.xhtml#s2 ',
+    })
+    expect(mark.navUrl).toBe('ch.xhtml#s2')
+    expect(mark.navTitle).toBe('Section 2')
+    expect(explainMarkToCitation(mark, 'book-1').navUrl).toBe('ch.xhtml#s2')
+  })
+
+  it('keeps an existing toc url when a later citation has none', () => {
+    const mark = buildExplainMark({ simpleId: 'book-1', text: 'The ward collapsed.' })
+    mark.navUrl = 'ch.xhtml#s2'
+    mark.navTitle = 'Section 2'
+    applyExplainCitation(mark, {
+      id: '1',
+      simpleId: 'book-1',
+      resourceTitle: 'The Silent City',
+    })
+    expect(mark.navUrl).toBe('ch.xhtml#s2')
+    expect(mark.navTitle).toBe('Section 2')
   })
 })
 

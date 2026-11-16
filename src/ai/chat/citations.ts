@@ -69,6 +69,7 @@ export const createSelectionCitation = (input: {
   resourceTitle?: string
   url?: string
   navPointTitle?: string
+  navUrl?: string
   selectedText?: string
   startTextOffset?: number
   endTextOffset?: number
@@ -90,6 +91,7 @@ export const createSelectionCitation = (input: {
     endTextOffset: input.endTextOffset,
     snippet,
     navPointTitle: input.navPointTitle,
+    navUrl: input.navUrl?.trim() || undefined,
   }
 }
 

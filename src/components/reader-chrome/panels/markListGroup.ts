@@ -8,12 +8,18 @@ export type MarkListGroup = {
   items: Mark[]
 }
 
-export const hasMarkNavInfo = (mark: Mark) =>
-  Boolean(mark.navUrl?.trim() || mark.navTitle?.trim())
+type NavGroupSource = {
+  navUrl?: string
+  navTitle?: string
+}
 
-const getNavKey = (mark: Mark) => mark.navUrl?.trim() || mark.navTitle?.trim() || ''
+export const hasNavInfo = (item: NavGroupSource) =>
+  Boolean(item.navUrl?.trim() || item.navTitle?.trim())
 
-const resolveGroupTitle = (items: Mark[], ungroupedTitle: string) => {
+export const navGroupKey = (item: NavGroupSource) =>
+  item.navUrl?.trim() || item.navTitle?.trim() || ''
+
+export const navGroupTitle = (items: NavGroupSource[], ungroupedTitle: string) => {
   const titled = items.find((item) => item.navTitle?.trim())
   if (titled?.navTitle?.trim()) {
     return titled.navTitle.trim()
@@ -24,6 +30,13 @@ const resolveGroupTitle = (items: Mark[], ungroupedTitle: string) => {
   }
   return ungroupedTitle
 }
+
+export const hasMarkNavInfo = (mark: Mark) => hasNavInfo(mark)
+
+const getNavKey = (mark: Mark) => navGroupKey(mark)
+
+const resolveGroupTitle = (items: Mark[], ungroupedTitle: string) =>
+  navGroupTitle(items, ungroupedTitle)
 
 const getProgress = (mark: Mark) =>
   typeof mark.progress === 'number' ? mark.progress : Number.POSITIVE_INFINITY

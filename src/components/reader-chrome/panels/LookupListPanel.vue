@@ -13,7 +13,7 @@ import { listLookupMarks } from '@/fulltext-translate/unstuck/lookupStore'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import LookupListItem from './LookupListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
-import { type MarkSortMode } from './markListGroup'
+import { hasNavInfo, navGroupKey, navGroupTitle, type MarkSortMode } from './markListGroup'
 
 type SortOption = {
   mode: MarkSortMode
@@ -99,12 +99,12 @@ const grouped = computed<LookupGroup[]>(() => {
   if (items.length === 0) {
     return []
   }
-  if (!items.some((item) => item.navTitle?.trim())) {
+  if (!items.some(hasNavInfo)) {
     return [{ key: '', title: '', items: sortMarks(items, sortMode.value) }]
   }
   const buckets = new Map<string, LookupMark[]>()
   for (const item of items) {
-    const key = item.navTitle?.trim() || ''
+    const key = navGroupKey(item)
     const list = buckets.get(key)
     if (list) {
       list.push(item)
@@ -114,10 +114,11 @@ const grouped = computed<LookupGroup[]>(() => {
   }
   const groups: LookupGroup[] = []
   let ungrouped: LookupGroup | undefined
+  const ungroupedTitle = t('reader.marksUngrouped', 'Ungrouped')
   for (const [key, bucket] of buckets) {
     const group: LookupGroup = {
       key,
-      title: key || t('reader.marksUngrouped', 'Ungrouped'),
+      title: key ? navGroupTitle(bucket, ungroupedTitle) : ungroupedTitle,
       items: sortMarks(bucket, sortMode.value),
     }
     if (!key) {
