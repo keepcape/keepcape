@@ -48,6 +48,11 @@
   height: 24px;
 }
 
+.imageviewer-icon--dots {
+  fill: currentColor;
+  stroke: none;
+}
+
 .imageviewer-icon--loading {
   animation: imageviewer-spin 0.8s linear infinite;
 }
@@ -103,8 +108,27 @@
   margin-inline-end: 20px;
   font-size: 14px;
   line-height: 30px;
-  color: #fff;
-  text-shadow: 1px 1px 3px var(--pswp-icon-color-secondary);
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: none;
+}
+
+.pswp .pswp__counter {
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: none;
+  opacity: 1;
+}
+
+html.is-mobile .keepcape-pswp-zoom-ui {
+  display: none;
+}
+
+html.is-mobile .pswp .pswp__counter {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  margin-top: 15px;
+  margin-inline: 0;
+  transform: translateX(-50%);
 }
 
 .keepcape-pswp-bottom-ui {
@@ -124,6 +148,11 @@ html.is-mobile .keepcape-pswp-bottom-ui {
   bottom: 16px;
 }
 
+html.is-mobile .pswp .keepcape-pswp-bottom-ui .button-containers {
+  min-width: 0;
+  max-width: calc(100% - 1.5rem);
+}
+
 html.is-mobile .keepcape-pswp-bottom-ui .keepcape-image-close-button {
   display: none;
 }
@@ -136,6 +165,28 @@ html.is-mobile .keepcape-pswp-bottom-ui .keepcape-image-close-button {
 
 .pswp .keepcape-pswp-bottom-ui .button-containers {
   pointer-events: auto;
+}
+
+html.is-mobile .button-containers.is-collapsed .keepcape-image-toolbar-actions,
+html.is-mobile .button-containers:not(.is-collapsed) .keepcape-image-toolbar-toggle {
+  display: none;
+}
+
+html.is-mobile .button-containers:not(.is-collapsed) .keepcape-image-toolbar-actions {
+  display: grid;
+  grid-template-columns: repeat(var(--keepcape-toolbar-columns, 4), 44px);
+  justify-content: center;
+  justify-items: center;
+  column-gap: 20px;
+  row-gap: 2px;
+  min-width: 0;
+  max-width: none;
+  overflow: visible;
+  touch-action: manipulation;
+}
+
+html.is-mobile .keepcape-image-toolbar-actions .pswp__button {
+  flex: 0 0 auto;
 }
 
 .keepcape-iframe-no-pointer-events {
@@ -176,6 +227,39 @@ html.is-mobile .keepcape-pswp-bottom-ui .keepcape-image-close-button {
   .button-containers {
     gap: 0.25rem;
     max-width: calc(100% - 1.5rem);
+  }
+}
+
+html.is-mobile .button-containers.is-collapsed {
+  border-radius: 10px;
+  padding: 2px 6px;
+}
+
+html.is-mobile .button-containers.is-collapsed .keepcape-image-toolbar-toggle {
+  width: 40px;
+  min-width: 40px;
+  height: 32px;
+}
+
+html.is-mobile .button-containers:not(.is-collapsed) {
+  border-radius: 12px;
+  transform-origin: center center;
+  animation: keepcape-image-toolbar-pop 0.18s ease-out;
+}
+
+html.is-mobile .button-containers:not(.is-collapsed) .pswp__button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+
+@keyframes keepcape-image-toolbar-pop {
+  from {
+    transform: scale(0.25);
+  }
+
+  to {
+    transform: scale(1);
   }
 }
 

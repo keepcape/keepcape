@@ -27,11 +27,14 @@ export type ImageViewerExportSource = {
 export type ImageViewerTexts = {
   copy: string
   download: string
+  share: string
   rotate: string
   close: string
   loading: string
   copied: string
   downloaded: string
+  more: string
+  hideToolbar: string
   locate?: string
   /** Supports `{message}` placeholder for action name. */
   error: string

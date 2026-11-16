@@ -5,6 +5,7 @@ import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { compareTagName } from '@foxycape/core/kernal/html/finder'
 import { getBlob } from '@foxycape/core/kernal/html/image'
 import { copyExportedImage } from '@/image/saveImage'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { existsElement, injectCssContent, removeElement } from '@foxycape/core/kernal/html/injector'
 import type PhotoSwipe from 'photoswipe'
 import type Lightbox from 'photoswipe/lightbox'
@@ -30,11 +31,14 @@ import type {
 
 const ICONS = {
   download: IMAGE_ICONS.download,
+  share: IMAGE_ICONS.share,
   copy: IMAGE_ICONS.copy,
   rotate: IMAGE_ICONS.rotate,
   locate: IMAGE_ICONS.locate,
   close: IMAGE_ICONS.close,
   loader: IMAGE_ICONS.loader,
+  more: IMAGE_ICONS.moreHorizontal,
+  chevronDown: IMAGE_ICONS.chevronDown,
 } as const
 
 const DEFAULT_HTML_DATA_KEY = 'defaultHtml'
@@ -65,6 +69,9 @@ export class ImageViewer {
   private readonly historyTarget: ImageViewerHistoryTarget = { layer: 'image-viewer' }
   private initialized = false
   private locateButton: HTMLElement | null = null
+  private shareButton: HTMLButtonElement | null = null
+  private shareReady: { blob: Blob; fileName: string } | null = null
+  private sharePrepareToken = 0
   private extraActionButtons = new Map<string, HTMLElement>()
   private arrowPrevButton: HTMLElement | null = null
   private arrowNextButton: HTMLElement | null = null
@@ -262,6 +269,7 @@ export class ImageViewer {
       closeOnVerticalDrag: this.viewerOptions.closeOnVerticalDrag ?? true,
       bgClickAction: this.viewerOptions.closeOnBgClick ? 'close' : false,
       returnFocus: false,
+      bgOpacity: 1,
       maxZoomLevel: 4,
       ...createPhotoSwipeZoomInteractionOptions(),
       preload: [0, 0],
@@ -304,6 +312,8 @@ export class ImageViewer {
 
     this.lightbox.on('close', () => {
       this.cancelLayoutFrame()
+      this.invalidateShareReady()
+      this.shareButton = null
       this.loadGeneration += 1
       this.loadPromises.clear()
       this.pendingItems = []
@@ -343,6 +353,10 @@ export class ImageViewer {
         element.dataset.pdfFlipTransform = flipMatrix.toStyle()
         element.style.transform = flipMatrix.toStyle()
       }
+      const pswp = this.lightbox?.pswp
+      if (pswp && slide === pswp.currSlide) {
+        this.scheduleSharePrepare(pswp)
+      }
     })
 
     this.lightbox.on('change', () => {
@@ -367,6 +381,7 @@ export class ImageViewer {
         }
         this.anchorCommitted = true
       }
+      this.scheduleSharePrepare(pswp)
     })
 
     this.lightbox.on('uiRegister', () => {
@@ -601,6 +616,9 @@ export class ImageViewer {
         actionButton.title = defaultTitle
       }
     })
+    if (!loading) {
+      this.setShareButtonEnabled(this.shareReady != null)
+    }
   }
 
   private createAsyncActionButton = (
@@ -624,7 +642,150 @@ export class ImageViewer {
     return button
   }
 
+  private isHandheldViewer = () =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('is-mobile')
+
+  private canUseSystemShare = () => {
+    if (!hasHostContext()) return false
+    const visitor = getHostContext().fileVisitor
+    if (visitor.prepareShare) return true
+    return typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+  }
+
+  private isShareAbort = (error: unknown) =>
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name?: string }).name === 'AbortError'
+
+  private setShareButtonEnabled = (enabled: boolean) => {
+    if (!this.shareButton) return
+    this.shareButton.disabled = !enabled
+  }
+
+  private invalidateShareReady = () => {
+    this.sharePrepareToken += 1
+    this.shareReady = null
+    this.setShareButtonEnabled(false)
+  }
+
+  private scheduleSharePrepare = (pswp: PhotoSwipe) => {
+    if (!this.shareButton) return
+    const token = ++this.sharePrepareToken
+    this.shareReady = null
+    this.setShareButtonEnabled(false)
+    void this.prepareShareBlob(pswp, token)
+  }
+
+  private prepareShareBlob = async (pswp: PhotoSwipe, token: number) => {
+    try {
+      const current = await this.ensureCurrentItemReady(pswp)
+      if (!current || token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
+      const rotationDegree = this.getSlideRotationDegree(pswp)
+      const { source, matrix } = await this.resolveExportSource(current.item, rotationDegree)
+      if (token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
+      const blobObject = await getBlob(source, matrix)
+      if (token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
+      const fileName = getFileName(
+        (current.item.fileName ?? current.item.src ?? 'image') + blobObject.extension,
+      )
+      const prepare = hasHostContext() ? getHostContext().fileVisitor.prepareShare : undefined
+      if (prepare) {
+        await prepare(blobObject.data, fileName)
+      }
+      if (token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
+      this.shareReady = { blob: blobObject.data, fileName }
+      this.setShareButtonEnabled(true)
+    } catch {
+      if (token === this.sharePrepareToken) {
+        this.shareReady = null
+        this.setShareButtonEnabled(false)
+      }
+    }
+  }
+
+  private shareCurrentImage = () => {
+    const ready = this.shareReady
+    if (!ready || !hasHostContext()) return
+    let pending: Promise<void>
+    try {
+      pending = getHostContext().fileVisitor.share(ready.blob, ready.fileName)
+    } catch (error) {
+      if (!this.isShareAbort(error)) {
+        this.notifyError(this.callbacks.texts.share)
+      }
+      return
+    }
+    void pending.catch((error: unknown) => {
+      if (this.isShareAbort(error)) return
+      this.notifyError(this.callbacks.texts.share)
+    })
+  }
+
   private appendButtons = (parent: HTMLElement, pswp: PhotoSwipe) => {
+    if (!this.isHandheldViewer()) {
+      this.appendActionButtons(parent, pswp)
+      return
+    }
+    const { texts } = this.callbacks
+    parent.classList.add('is-collapsed')
+    // The tap's click is hit-tested again after the toolbar opens, so it lands
+    // on whatever button is now under the finger. Button actions run on
+    // pointerup; stop that follow-up click before it reaches them.
+    parent.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+      },
+      true,
+    )
+    const moreButton = this.createActionButton(parent, ICONS.more, texts.more, () => {
+      setTimeout(() => {
+        parent.classList.remove('is-collapsed')
+      }, 0)
+    })
+    moreButton.classList.add('keepcape-image-toolbar-toggle')
+
+    const actions = appendEl(parent, 'div', { cls: 'keepcape-image-toolbar-actions' })
+    const isolate = (event: Event) => {
+      event.stopPropagation()
+    }
+    actions.addEventListener('pointerdown', isolate)
+    actions.addEventListener('pointermove', isolate)
+    this.appendActionButtons(actions, pswp)
+    const hideButton = this.createActionButton(actions, ICONS.chevronDown, texts.hideToolbar, () => {
+      setTimeout(() => {
+        parent.classList.add('is-collapsed')
+      }, 0)
+    })
+    hideButton.classList.add('keepcape-image-toolbar-hide')
+    this.placeShareButtonAtFirstRowEnd(actions)
+    const actionCount = actions.querySelectorAll(
+      'button:not(.keepcape-image-close-button)',
+    ).length
+    actions.style.setProperty(
+      '--keepcape-toolbar-columns',
+      String(Math.max(1, Math.ceil(actionCount / 2))),
+    )
+  }
+
+  private placeShareButtonAtFirstRowEnd = (actions: HTMLElement) => {
+    const share = this.shareButton
+    if (!share || share.parentElement !== actions) return
+    const buttons = [...actions.querySelectorAll('button')].filter(
+      (button) => button !== share && !button.classList.contains('keepcape-image-close-button'),
+    )
+    const columns = Math.max(1, Math.ceil((buttons.length + 1) / 2))
+    const anchor = buttons[columns - 1]
+    if (anchor) {
+      actions.insertBefore(share, anchor)
+      return
+    }
+    actions.appendChild(share)
+  }
+
+  private appendActionButtons = (parent: HTMLElement, pswp: PhotoSwipe) => {
     const { texts } = this.callbacks
     const loadingTitle = texts.loading
 
@@ -633,6 +794,17 @@ export class ImageViewer {
       if (!current) return
       await this.downloadImage(current.item, pswp)
     })
+
+    if (this.isHandheldViewer() && this.canUseSystemShare()) {
+      const shareButton = this.createActionButton(parent, ICONS.share, texts.share, () => {
+        this.shareCurrentImage()
+      })
+      if (shareButton instanceof HTMLButtonElement) {
+        this.shareButton = shareButton
+        this.shareButton.disabled = true
+        this.shareButton.classList.add('keepcape-image-share-button')
+      }
+    }
 
     this.createAsyncActionButton(parent, ICONS.copy, texts.copy, loadingTitle, async () => {
       const current = await this.ensureCurrentItemReady(pswp)
@@ -1164,6 +1336,7 @@ export class ImageViewer {
     const scale = degree === 180 ? '' : ` scale(${scalePercentage})`
     const flipTransform = img.dataset.pdfFlipTransform ?? ''
     img.style.transform = `${flipTransform} rotate(${degree}deg)${scale}`.trim()
+    this.scheduleSharePrepare(pswp)
   }
 
   private removeElementAnimation = (event: TransitionEvent) => {
