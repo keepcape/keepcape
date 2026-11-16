@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Dossier de cache personnalisé",
   "app.cacheFonts": "Polices importées",
   "app.cacheBooks": "Fichiers de livres locaux",
+  "app.cacheTts": "Cache de la lecture à voix haute",
   "app.cacheCollectedImages": "Images collectées",
   "app.cacheFontsSideEffect": "Il faudra réimporter les polices. Les livres qui les utilisent reviendront à la police par défaut.",
   "app.cacheBooksSideEffect": "Ces livres ne s’ouvriront plus et devront être réimportés. Les entrées de la bibliothèque, les notes et les surlignages sont conservés.",

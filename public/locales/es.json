@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Carpeta de caché personalizada",
   "app.cacheFonts": "Fuentes importadas",
   "app.cacheBooks": "Archivos de libros locales",
+  "app.cacheTts": "Caché de lectura en voz alta",
   "app.cacheCollectedImages": "Imágenes guardadas",
   "app.cacheFontsSideEffect": "Tendrás que importar las fuentes de nuevo. Los libros que las usan volverán a la fuente predeterminada.",
   "app.cacheBooksSideEffect": "Estos libros ya no se abrirán y habrá que importarlos de nuevo. Se conservan las entradas de la estantería, las notas y los resaltados.",

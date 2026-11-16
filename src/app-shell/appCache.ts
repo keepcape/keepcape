@@ -1,5 +1,5 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { composeRemoteCachePath } from '@/reader/remoteCachePath'
+import { BOOKS_CACHE_DIR, resolveCachePath, TTS_CACHE_DIR } from '@/reader/remoteCachePath'
 import { FULLTEXT_TRANSLATE_DIR } from '@/fulltext-translate/cache'
 import {
   CURRENT_FONT_KEY,
@@ -14,13 +14,28 @@ import { abortRemoteDownloads } from '@/reader/remoteDownloadSession'
 
 export const IMPORTED_FONT_DIR = 'fonts/imported'
 
-export type AppCacheItemId = 'fulltext' | 'spineTexts' | 'cacheFolder' | 'fonts' | 'books' | 'collectedImages'
+export type AppCacheItemId = 'fulltext' | 'spineTexts' | 'fonts' | 'books' | 'collectedImages' | 'tts'
 
 export type AppCacheItem = {
   id: AppCacheItemId
   size: number
   isSafe: boolean
 }
+
+type CacheFeature = {
+  id: AppCacheItemId
+  relative: string
+  isSafe: boolean
+}
+
+const cacheFeatures: CacheFeature[] = [
+  { id: 'fulltext', relative: FULLTEXT_TRANSLATE_DIR, isSafe: true },
+  { id: 'spineTexts', relative: SPINE_TEXTS_DIR, isSafe: true },
+  { id: 'tts', relative: TTS_CACHE_DIR, isSafe: true },
+  { id: 'fonts', relative: IMPORTED_FONT_DIR, isSafe: false },
+  { id: 'books', relative: BOOKS_CACHE_DIR, isSafe: false },
+  { id: 'collectedImages', relative: COLLECTED_IMAGES_DIR, isSafe: false },
+]
 
 const safeDirectorySize = async (fileVisitor: IFileVisitor, path: string): Promise<number> => {
   if (!path) {
@@ -42,45 +57,6 @@ const safeDeleteDirectory = async (fileVisitor: IFileVisitor, path: string): Pro
   } catch {
     // Missing or already-empty directories are fine.
   }
-}
-
-const listLocalBookPaths = async (): Promise<string[]> => {
-  const { account, storage } = getHostContext()
-  const ownerId = await account.getOwnerId()
-  const resources = await storage.resource.list(ownerId)
-  const paths = new Set<string>()
-  for (const resource of resources) {
-    if (typeof resource.handle === 'string' && resource.handle) {
-      paths.add(resource.handle)
-    }
-    const cachePath = await composeRemoteCachePath({
-      simpleId: resource.simpleId,
-      extension: resource.extension,
-    })
-    if (cachePath) {
-      paths.add(cachePath)
-    }
-  }
-  return [...paths]
-}
-
-const partPathFor = (path: string) => (path.endsWith('.part') ? path : `${path}.part`)
-
-const sumBookFileSize = async (fileVisitor: IFileVisitor, paths: string[]): Promise<number> => {
-  let total = 0
-  for (const path of paths) {
-    try {
-      total += await fileVisitor.getFileLength(path)
-    } catch {
-      // Skip missing files.
-    }
-    try {
-      total += await fileVisitor.getFileLength(partPathFor(path))
-    } catch {
-      // An unfinished download fragment is optional.
-    }
-  }
-  return total
 }
 
 export const canUseAppCache = () => hasHostContext() && getHostContext().fileVisitor.supportFileSystem()
@@ -129,44 +105,14 @@ const loadAppCacheItems = async (token: number): Promise<AppCacheItem[]> => {
     return commitCacheItems(token, [])
   }
   const { fileVisitor } = getHostContext()
-  const cacheDir = (await fileVisitor.getCacheDirectory())?.trim() ?? ''
-  const bookPaths = await listLocalBookPaths()
-  const items: AppCacheItem[] = [
-    {
-      id: 'fulltext',
-      size: await safeDirectorySize(fileVisitor, FULLTEXT_TRANSLATE_DIR),
-      isSafe: true,
-    },
-    {
-      id: 'spineTexts',
-      size: await safeDirectorySize(fileVisitor, SPINE_TEXTS_DIR),
-      isSafe: true,
-    },
-  ]
-  if (cacheDir) {
+  const items: AppCacheItem[] = []
+  for (const feature of cacheFeatures) {
     items.push({
-      id: 'cacheFolder',
-      size: await safeDirectorySize(fileVisitor, cacheDir),
-      isSafe: true,
+      id: feature.id,
+      size: await safeDirectorySize(fileVisitor, await resolveCachePath(feature.relative)),
+      isSafe: feature.isSafe,
     })
   }
-  items.push(
-    {
-      id: 'fonts',
-      size: await safeDirectorySize(fileVisitor, IMPORTED_FONT_DIR),
-      isSafe: false,
-    },
-    {
-      id: 'books',
-      size: await sumBookFileSize(fileVisitor, bookPaths),
-      isSafe: false,
-    },
-    {
-      id: 'collectedImages',
-      size: await safeDirectorySize(fileVisitor, COLLECTED_IMAGES_DIR),
-      isSafe: false,
-    },
-  )
   return commitCacheItems(
     token,
     items.filter((item) => item.size > 0),
@@ -196,7 +142,7 @@ export const getAppCacheTotalSize = async (refresh = false): Promise<number> => 
 }
 
 const clearImportedFonts = async (fileVisitor: IFileVisitor): Promise<void> => {
-  await safeDeleteDirectory(fileVisitor, IMPORTED_FONT_DIR)
+  await safeDeleteDirectory(fileVisitor, await resolveCachePath(IMPORTED_FONT_DIR))
   const { storage } = getHostContext()
   await storage.kv.dropTable(IMPORTED_FONTS_TABLE)
   const current = await loadCurrentFontRecord(storage.kv)
@@ -205,17 +151,8 @@ const clearImportedFonts = async (fileVisitor: IFileVisitor): Promise<void> => {
   }
 }
 
-const clearLocalBookFiles = async (fileVisitor: IFileVisitor): Promise<void> => {
-  const paths = await listLocalBookPaths()
-  for (const path of paths) {
-    for (const target of [path, partPathFor(path)]) {
-      try {
-        await fileVisitor.deleteFile(target)
-      } catch {
-        // Skip files that are already gone.
-      }
-    }
-  }
+const clearFeatureDirectory = async (fileVisitor: IFileVisitor, relative: string) => {
+  await safeDeleteDirectory(fileVisitor, await resolveCachePath(relative))
 }
 
 export const clearAppCacheItems = async (ids: AppCacheItemId[]): Promise<void> => {
@@ -227,27 +164,24 @@ export const clearAppCacheItems = async (ids: AppCacheItemId[]): Promise<void> =
   abandonInflightScan()
   notifyAppCacheChange()
   const { fileVisitor } = getHostContext()
-  if (selected.has('books') || selected.has('cacheFolder')) {
+  if (selected.has('books')) {
     abortRemoteDownloads()
+    await clearFeatureDirectory(fileVisitor, BOOKS_CACHE_DIR)
   }
   if (selected.has('fulltext')) {
-    await safeDeleteDirectory(fileVisitor, FULLTEXT_TRANSLATE_DIR)
+    await clearFeatureDirectory(fileVisitor, FULLTEXT_TRANSLATE_DIR)
   }
   if (selected.has('spineTexts')) {
-    await safeDeleteDirectory(fileVisitor, SPINE_TEXTS_DIR)
+    await clearFeatureDirectory(fileVisitor, SPINE_TEXTS_DIR)
   }
-  if (selected.has('cacheFolder')) {
-    const cacheDir = (await fileVisitor.getCacheDirectory())?.trim() ?? ''
-    await safeDeleteDirectory(fileVisitor, cacheDir)
+  if (selected.has('tts')) {
+    await clearFeatureDirectory(fileVisitor, TTS_CACHE_DIR)
   }
   if (selected.has('fonts')) {
     await clearImportedFonts(fileVisitor)
   }
-  if (selected.has('books')) {
-    await clearLocalBookFiles(fileVisitor)
-  }
   if (selected.has('collectedImages')) {
-    await safeDeleteDirectory(fileVisitor, COLLECTED_IMAGES_DIR)
+    await clearFeatureDirectory(fileVisitor, COLLECTED_IMAGES_DIR)
   }
   abandonInflightScan()
   notifyAppCacheChange()

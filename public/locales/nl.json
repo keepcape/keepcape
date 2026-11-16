@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Aangepaste cachemap",
   "app.cacheFonts": "Geïmporteerde lettertypen",
   "app.cacheBooks": "Lokale boekbestanden",
+  "app.cacheTts": "Cache van voorlezen",
   "app.cacheCollectedImages": "Bewaarde afbeeldingen",
   "app.cacheFontsSideEffect": "Je moet de lettertypen opnieuw importeren. Boeken die ze gebruiken vallen terug op het standaardlettertype.",
   "app.cacheBooksSideEffect": "Deze boeken openen niet meer en moeten opnieuw worden geïmporteerd. Items op de plank, notities en markeringen blijven.",

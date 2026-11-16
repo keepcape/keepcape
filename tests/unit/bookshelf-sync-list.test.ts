@@ -245,7 +245,7 @@ describe('bookshelf sync list', () => {
     expect(deletedFiles).toEqual(
       expect.arrayContaining([
         'opfs/book.epub',
-        'cache/simple-1.epub',
+        'cache/books/simple-1.epub',
         toSpineTextsFilePath('simple-1'),
       ]),
     )

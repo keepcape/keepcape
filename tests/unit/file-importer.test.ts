@@ -73,7 +73,7 @@ describe('WebFileImporter', () => {
     const importer = new WebFileImporter(createVisitor({ saveFile }), createSimpleIdProvider())
     const file = new File(['web-book'], 'a.epub')
     const result = await importer.importFile(file, { fileName: 'a.epub' })
-    expect(saveFile).toHaveBeenCalledWith(file, expect.stringMatching(/^[0-9a-f-]+\.epub$/i), {
+    expect(saveFile).toHaveBeenCalledWith(file, expect.stringMatching(/^books\/[0-9a-f-]+\.epub$/i), {
       opfs: true,
     })
     const storedName = String(saveFile.mock.calls[0]?.[1])

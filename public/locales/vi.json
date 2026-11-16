@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Thư mục bộ nhớ đệm tùy chỉnh",
   "app.cacheFonts": "Phông đã nhập",
   "app.cacheBooks": "Tệp sách cục bộ",
+  "app.cacheTts": "Bộ nhớ đệm đọc thành tiếng",
   "app.cacheCollectedImages": "Ảnh đã lưu",
   "app.cacheFontsSideEffect": "Bạn sẽ cần nhập lại phông. Sách đang dùng chúng sẽ về phông mặc định.",
   "app.cacheBooksSideEffect": "Những cuốn này sẽ không mở được và phải nhập lại. Mục trên giá, ghi chú và đánh dấu được giữ.",

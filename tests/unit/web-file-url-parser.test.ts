@@ -184,7 +184,7 @@ describe('WebFileUrlParser', () => {
   it('downloads an official remote http file without rewriting handle', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-1.epub',
+      filePath: 'cache/books/simple-1.epub',
       data: new Blob(['cached-bytes']),
     }))
     const update = vi.fn(async () => undefined)
@@ -221,7 +221,7 @@ describe('WebFileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      'cache/simple-1.epub',
+      'cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1' }),
     )
     expect(httpGet).not.toHaveBeenCalled()
@@ -266,8 +266,8 @@ describe('WebFileUrlParser', () => {
       id: 'simple-1',
     })
 
-    expect(exists).toHaveBeenCalledWith('cache/simple-1.epub')
-    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(exists).toHaveBeenCalledWith('cache/books/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
     expect(downloadFile).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
     expect(invalidateAppCacheItems).not.toHaveBeenCalled()
@@ -375,7 +375,7 @@ describe('WebFileUrlParser', () => {
   it('downloads a cached OPDS book through the CORS proxy', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-opds.epub',
+      filePath: 'cache/books/simple-opds.epub',
       data: new Blob(['opds-bytes']),
     }))
     setHostContext({
@@ -407,7 +407,7 @@ describe('WebFileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       'https://www.gutenberg.org/ebooks/2641.epub3.images',
-      'cache/simple-opds.epub',
+      'cache/books/simple-opds.epub',
       expect.objectContaining({ requireCORSProxy: true }),
     )
     expect(httpGet).not.toHaveBeenCalled()
@@ -417,7 +417,7 @@ describe('WebFileUrlParser', () => {
     const httpGet = vi.fn()
     const payload = new Uint8Array([1, 2, 3, 4])
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-1.epub',
+      filePath: 'cache/books/simple-1.epub',
       data: new Blob(['cached-bytes']),
     }))
     const readFile = vi.fn(async () => new Blob([payload]))
@@ -452,14 +452,14 @@ describe('WebFileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      'cache/simple-1.epub',
+      'cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1' }),
     )
     expect(httpGet).not.toHaveBeenCalled()
     expect(invalidateAppCacheItems).toHaveBeenCalledTimes(1)
     const bytes = await result.byteSource?.read(1, 3)
     expect(Array.from(bytes ?? [])).toEqual([2, 3])
-    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
     expect(readFileChunk).not.toHaveBeenCalled()
     expect(result.data).toBeUndefined()
   })
@@ -503,7 +503,7 @@ describe('WebFileUrlParser', () => {
     expect(invalidateAppCacheItems).not.toHaveBeenCalled()
     const bytes = await result.byteSource?.read(0, 2)
     expect(Array.from(bytes ?? [])).toEqual([1, 2])
-    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
     expect(readFileChunk).not.toHaveBeenCalled()
     expect(result.data).toBeUndefined()
   })
@@ -543,7 +543,7 @@ describe('WebFileUrlParser', () => {
   it('re-downloads when the cached file is shorter than the bookshelf size', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-1.epub',
+      filePath: 'cache/books/simple-1.epub',
       data: new Blob(['cached-bytes']),
     }))
     const deleteFile = vi.fn(async () => undefined)
@@ -577,10 +577,10 @@ describe('WebFileUrlParser', () => {
       id: 'simple-1',
     })
 
-    expect(deleteFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(deleteFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      'cache/simple-1.epub',
+      'cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1', fileSize: 100 }),
     )
     expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
@@ -595,7 +595,7 @@ describe('WebFileUrlParser', () => {
           release = () => {
             void options?.fileDownloadingCallback?.(12, 12, true)
             resolve({
-              filePath: 'cache/simple-1.epub',
+              filePath: 'cache/books/simple-1.epub',
               data: new Blob(['cached-bytes']),
             })
           }
@@ -692,7 +692,7 @@ describe('WebFileUrlParser', () => {
     let stored = false
     const downloadFile = vi.fn(async () => {
       stored = true
-      return { filePath: 'cache/simple-1.epub', data: new Blob([payload]) }
+      return { filePath: 'cache/books/simple-1.epub', data: new Blob([payload]) }
     })
     signInNetdisk('google', 'google-token')
     setHostContext(netdiskHost('googledrive', downloadFile, () => stored, payload))
@@ -707,7 +707,7 @@ describe('WebFileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       googleDriveMediaUrl('file-1'),
-      'cache/simple-1.epub',
+      'cache/books/simple-1.epub',
       expect.objectContaining({
         id: 'simple-1',
         authorizationKey: 'Authorization',
@@ -730,7 +730,7 @@ describe('WebFileUrlParser', () => {
     let stored = false
     const downloadFile = vi.fn(async () => {
       stored = true
-      return { filePath: 'cache/simple-1.epub', data: new Blob([payload]) }
+      return { filePath: 'cache/books/simple-1.epub', data: new Blob([payload]) }
     })
     signInNetdisk('microsoft', 'onedrive-token')
     setHostContext(netdiskHost('onedrive', downloadFile, () => stored, payload))
@@ -745,7 +745,7 @@ describe('WebFileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       oneDriveContentUrl('file-1'),
-      'cache/simple-1.epub',
+      'cache/books/simple-1.epub',
       expect.objectContaining({
         id: 'simple-1',
         authorizationKey: 'Authorization',
@@ -767,7 +767,7 @@ describe('WebFileUrlParser', () => {
     let stored = false
     const downloadFile = vi.fn(async () => {
       stored = true
-      return { filePath: 'cache/simple-1.epub', data: new Blob([payload]) }
+      return { filePath: 'cache/books/simple-1.epub', data: new Blob([payload]) }
     })
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
@@ -788,7 +788,7 @@ describe('WebFileUrlParser', () => {
 
       expect(downloadFile).toHaveBeenCalledWith(
         contentUrl,
-        'cache/simple-1.epub',
+        'cache/books/simple-1.epub',
         expect.objectContaining({ id: '' }),
       )
       expect(String(downloadFile.mock.calls[0]?.[0])).not.toContain('get_temporary_link')
@@ -901,7 +901,7 @@ describe('WebFileUrlParser', () => {
     const payload = new Uint8Array([1, 2, 3, 4])
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-1.epub',
+      filePath: 'cache/books/simple-1.epub',
       data: new Blob([payload]),
     }))
     const getRange = vi.fn(async () => ({
@@ -941,7 +941,7 @@ describe('WebFileUrlParser', () => {
     expect(getRange).toHaveBeenCalled()
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      'cache/simple-1.epub',
+      'cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1' }),
     )
     expect(httpGet).not.toHaveBeenCalled()
@@ -951,7 +951,7 @@ describe('WebFileUrlParser', () => {
   it('still caches a materialized cover extract', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-1.mobi',
+      filePath: 'cache/books/simple-1.mobi',
       data: new Blob(['cached-bytes']),
     }))
     const getRange = vi.fn()
@@ -986,7 +986,7 @@ describe('WebFileUrlParser', () => {
     expect(getRange).not.toHaveBeenCalled()
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.mobi',
-      'cache/simple-1.mobi',
+      'cache/books/simple-1.mobi',
       expect.objectContaining({ id: 'simple-1' }),
     )
     expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
@@ -1030,14 +1030,14 @@ describe('WebFileUrlParser', () => {
     expect(downloadFile).not.toHaveBeenCalled()
     expect(getRange).not.toHaveBeenCalled()
     expect(httpGet).not.toHaveBeenCalled()
-    expect(readFile).toHaveBeenCalledWith('cache/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
     expect(Array.from((await result.byteSource?.read(0, 2)) ?? [])).toEqual([1, 2])
   })
 
   it('caches an OPDS cover extract when the proxy cannot serve ranges', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/simple-opds.epub',
+      filePath: 'cache/books/simple-opds.epub',
       data: new Blob(['opds-bytes']),
     }))
     const getRange = vi.fn(async () => ({
@@ -1076,7 +1076,7 @@ describe('WebFileUrlParser', () => {
     expect(getRange).toHaveBeenCalled()
     expect(downloadFile).toHaveBeenCalledWith(
       'https://www.gutenberg.org/ebooks/2641.epub3.images',
-      'cache/simple-opds.epub',
+      'cache/books/simple-opds.epub',
       expect.objectContaining({ requireCORSProxy: true }),
     )
   })

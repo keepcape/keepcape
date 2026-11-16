@@ -150,6 +150,11 @@ export interface IFileVisitor {
   deleteFile: (filePath: string) => Promise<void>
 
   /**
+   * Move a file. The destination directory is created when it is missing.
+   */
+  moveFile?: (from: string, to: string) => Promise<void>
+
+  /**
    * Download a remote file into OPFS.
    * @returns Saved path and optional blob
    */

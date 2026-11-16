@@ -1,4 +1,5 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
+import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { FileHandle } from '@/fileVisitor'
 import { supportFilePicker, supportOPFS } from '@/fileVisitor/browserSupport'
@@ -31,7 +32,7 @@ export class WebFileImporter extends FileImporter {
       (await this.fileVisitor.getFileName(source).catch(() => '')) ||
       getHandleFileName(source)
     const extension = getExtension(fileName) || ''
-    const path = await this.fileVisitor.saveFile(blob, `${getUuid(true)}${extension}`, { opfs: true })
+    const path = await this.fileVisitor.saveFile(blob, `${BOOKS_CACHE_DIR}/${getUuid(true)}${extension}`, { opfs: true })
     if (!path) {
       return { handle: source, opfs: false }
     }

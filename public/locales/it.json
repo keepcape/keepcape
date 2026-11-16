@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Cartella cache personalizzata",
   "app.cacheFonts": "Caratteri importati",
   "app.cacheBooks": "File dei libri locali",
+  "app.cacheTts": "Cache della lettura ad alta voce",
   "app.cacheCollectedImages": "Immagini raccolte",
   "app.cacheFontsSideEffect": "Dovrai reimportare i caratteri. I libri che li usano torneranno al carattere predefinito.",
   "app.cacheBooksSideEffect": "Questi libri non si apriranno più e andranno reimportati. Restano le voci in libreria, le note e le evidenziazioni.",

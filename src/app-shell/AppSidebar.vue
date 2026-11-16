@@ -20,7 +20,6 @@ import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
-import AppWindowControls from '@/window/AppWindowControls.vue'
 import { useLocale } from '@/i18n'
 import { useCloudSyncHealth } from '@/cloud'
 import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
@@ -275,10 +274,9 @@ const backLabel = computed(() =>
         </h2>
         <div
           v-if="!homeShell.isWide"
-          class="flex h-full min-w-0 items-center justify-end"
-        >
-          <AppWindowControls />
-        </div>
+          class="min-w-0"
+          aria-hidden="true"
+        />
       </header>
       <template v-if="showMenu">
         <div
@@ -514,7 +512,6 @@ const backLabel = computed(() =>
           <X class="size-4" />
           <span class="sr-only">{{ t('tabs.hideSidebar', 'Hide sidebar') }}</span>
         </Button>
-        <AppWindowControls />
       </header>
       <div
         v-if="!homeShell.userSection"

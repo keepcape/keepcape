@@ -9,6 +9,7 @@ import { resolveBookshelfSource } from '../openBookshelfResource'
 import { hasOfficialCloudFile } from '../syncStatus'
 import type { Resource, ResourceCover } from '../types'
 import { blobToDataUrl } from './blobToDataUrl'
+import { finishCoverOnlyCache, noteMissingCoverCache } from './coverOnlyCache'
 import { applyCoverExtractError, COVER_IMAGE_SIZE, needsCoverExtract } from './coverStatus'
 
 export { COVER_IMAGE_SIZE } from './coverStatus'
@@ -153,7 +154,10 @@ export const extractResourceCover = async (
   let bibliographic: Partial<Resource> = {}
   try {
     session = preferOpenReader ? resolveOpenParser(resource) : undefined
-    session ??= await resolveHeadlessParser(resource)
+    if (!session) {
+      await noteMissingCoverCache(resource)
+      session = await resolveHeadlessParser(resource)
+    }
     const sessionSimpleId = session.simpleId?.trim() || simpleId
     if (shouldExtractMetadata) {
       bibliographic = await readBibliographicPatch(session.fileParser)
@@ -208,7 +212,11 @@ export const extractResourceCover = async (
     })
     return { resource: next }
   } finally {
-    await session?.release?.()
+    try {
+      await session?.release?.()
+    } finally {
+      await finishCoverOnlyCache(resource)
+    }
   }
 }
 

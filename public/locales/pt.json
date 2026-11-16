@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Pasta de cache personalizada",
   "app.cacheFonts": "Tipos de letra importados",
   "app.cacheBooks": "Ficheiros locais dos livros",
+  "app.cacheTts": "Cache da leitura em voz alta",
   "app.cacheCollectedImages": "Imagens guardadas",
   "app.cacheFontsSideEffect": "Terás de importar os tipos de letra de novo. Os livros que os usam voltam ao tipo de letra predefinido.",
   "app.cacheBooksSideEffect": "Estes livros deixam de abrir e têm de ser importados de novo. As entradas da estante, as anotações e os destaques mantêm-se.",

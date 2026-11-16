@@ -7,6 +7,7 @@ import type { TtsPlayMetadata } from '@/services/tts/ITtsPlayer'
 import { NativeEdgeTtsAudioProvider } from './tts/NativeEdgeTtsAudioProvider'
 import { NativeTtsPlayer } from './tts/NativeTtsPlayer'
 import { NativeFileVisitor } from './NativeFileVisitor'
+import { joinRemoteCachePath, TTS_CACHE_DIR } from '@/reader/remoteCachePath'
 
 export const createNativeTts = async (fileVisitor: NativeFileVisitor): Promise<ITextToSpeech> => {
   const ctx = getHostContext()
@@ -14,7 +15,7 @@ export const createNativeTts = async (fileVisitor: NativeFileVisitor): Promise<I
   await edge.initialize()
   const player = new NativeTtsPlayer({
     persistQueue: async (utterances) => {
-      const cacheDir = `${await fileVisitor.getCacheDirectory()}ttsTemp/`
+      const cacheDir = `${joinRemoteCachePath(await fileVisitor.getCacheDirectory(), TTS_CACHE_DIR)}/`
       await fileVisitor.deleteDirectory(cacheDir).catch(() => undefined)
       const path = `${cacheDir}texts-${getRandomId(true)?.toLowerCase()}.json`
       return fileVisitor.saveTtsFile(
@@ -52,7 +53,7 @@ const saveCoverUrl = async (fileVisitor: NativeFileVisitor, cover?: string | Arr
   if (!blob) {
     return undefined
   }
-  const cacheDir = await fileVisitor.getCacheDirectory()
-  const path = `${cacheDir}cover-${getRandomId(true)?.toLowerCase()}.png`
+  const cacheDir = joinRemoteCachePath(await fileVisitor.getCacheDirectory(), TTS_CACHE_DIR)
+  const path = `${cacheDir}/cover-${getRandomId(true)?.toLowerCase()}.png`
   return fileVisitor.saveTtsFile(blob, path)
 }

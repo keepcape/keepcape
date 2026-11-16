@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Własny folder pamięci podręcznej",
   "app.cacheFonts": "Zaimportowane czcionki",
   "app.cacheBooks": "Lokalne pliki książek",
+  "app.cacheTts": "Pamięć czytania na głos",
   "app.cacheCollectedImages": "Obrazy z kolekcji",
   "app.cacheFontsSideEffect": "Czcionki trzeba będzie zaimportować ponownie. Książki, które z nich korzystają, wrócą do czcionki domyślnej.",
   "app.cacheBooksSideEffect": "Te książki nie otworzą się i trzeba je zaimportować ponownie. Wpisy na półce, notatki i zakreślenia zostaną.",

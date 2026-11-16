@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Özel önbellek klasörü",
   "app.cacheFonts": "İçe aktarılan yazı tipleri",
   "app.cacheBooks": "Yerel kitap dosyaları",
+  "app.cacheTts": "Sesli okuma önbelleği",
   "app.cacheCollectedImages": "Kaydedilen görseller",
   "app.cacheFontsSideEffect": "Yazı tiplerini yeniden içe aktarman gerekir. Bunları kullanan kitaplar varsayılan yazı tipine düşer.",
   "app.cacheBooksSideEffect": "Bu kitaplar artık açılmaz ve yeniden içe aktarılmalıdır. Kitaplık girdileri, notlar ve vurgular korunur.",

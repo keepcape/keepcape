@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "自訂快取目錄",
   "app.cacheFonts": "匯入字型",
   "app.cacheBooks": "本機書籍檔案",
+  "app.cacheTts": "朗讀快取",
   "app.cacheCollectedImages": "收藏的圖片",
   "app.cacheFontsSideEffect": "刪除後需重新匯入字型，正在使用這些字型的書籍會回到預設字型。",
   "app.cacheBooksSideEffect": "刪除後這些書無法開啟，需重新匯入。書架條目、筆記和畫線會保留。",

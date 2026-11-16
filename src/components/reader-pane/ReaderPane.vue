@@ -16,6 +16,7 @@ import { useSettingsStore, useWorkspaceStore } from '@/stores'
 import { applyStoredReaderTheme, isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { EventNames, type OpenOptions, type Reader, type Theme } from '@foxycape/core/kernal'
 import { persistOpenedResourceCover } from '@/bookshelf/cover/extractResourceCover'
+import { keepCoverCache } from '@/bookshelf/cover/coverOnlyCache'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
@@ -204,6 +205,7 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
     if (generation !== openGeneration) {
       return
     }
+    keepCoverCache(openOptions.id)
     await reader.value.open(source, host, root, openOptions)
     if (generation !== openGeneration) {
       return

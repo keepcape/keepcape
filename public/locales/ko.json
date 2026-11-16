@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "사용자 지정 캐시 폴더",
   "app.cacheFonts": "가져온 글꼴",
   "app.cacheBooks": "기기의 책 파일",
+  "app.cacheTts": "소리내어 읽기 캐시",
   "app.cacheCollectedImages": "담아 둔 이미지",
   "app.cacheFontsSideEffect": "글꼴을 다시 가져와야 합니다. 쓰던 책은 기본 글꼴로 돌아갑니다.",
   "app.cacheBooksSideEffect": "이 책들은 더 이상 열리지 않으며 다시 가져와야 합니다. 책장 항목, 노트, 하이라이트는 남습니다.",

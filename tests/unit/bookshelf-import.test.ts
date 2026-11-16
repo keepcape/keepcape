@@ -425,7 +425,7 @@ describe('bookshelf import', () => {
     const bookshelf = useBookshelfStore()
     await bookshelf.loadResources()
     await bookshelf.deleteResource(saved)
-    expect(deleted).toContain('cache/simple-1.epub')
+    expect(deleted).toContain('cache/books/simple-1.epub')
   })
 
   it('keeps the all filter when the first import fills an empty shelf', async () => {

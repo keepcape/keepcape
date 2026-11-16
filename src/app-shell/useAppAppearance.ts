@@ -64,7 +64,9 @@ export const useAppAppearance = (options?: { refreshWhen?: () => boolean }) => {
 
   const canClearCache = computed(() => canUseAppCache())
 
+  let refreshToken = 0
   const refreshCacheSize = async () => {
+    const token = ++refreshToken
     if (!canClearCache.value) {
       cacheTotalSize.value = 0
       isCacheSizeLoading.value = false
@@ -73,9 +75,14 @@ export const useAppAppearance = (options?: { refreshWhen?: () => boolean }) => {
     isCacheSizeLoading.value = true
     try {
       const items = await listAppCacheItems(true)
+      if (token !== refreshToken) {
+        return
+      }
       cacheTotalSize.value = items.reduce((sum, item) => sum + item.size, 0)
     } finally {
-      isCacheSizeLoading.value = false
+      if (token === refreshToken) {
+        isCacheSizeLoading.value = false
+      }
     }
   }
 

@@ -18,6 +18,8 @@ import {
 } from '@/mediaTypes/html/font/fontStorage'
 import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import { setHostContext } from '@/hostContext'
+import * as remoteDownloadSession from '@/reader/remoteDownloadSession'
+import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 
 const createHost = (overrides?: {
   sizes?: Record<string, number>
@@ -30,6 +32,8 @@ const createHost = (overrides?: {
     size?: number
   }>
   currentFont?: { name: string; family: string; title: string; source: string }
+  directories?: Record<string, string[]>
+  extraFiles?: Record<string, number>
 }) => {
   const deletedDirs: string[] = []
   const deletedFiles: string[] = []
@@ -51,7 +55,11 @@ const createHost = (overrides?: {
         }
         return sizes[path]
       },
+      getDirectories: async (path: string) => overrides?.directories?.[path] ?? [],
       getFileLength: async (path: string) => {
+        if (overrides?.extraFiles && path in overrides.extraFiles) {
+          return overrides.extraFiles[path]
+        }
         const books = overrides?.books ?? []
         const byHandle = books.find((item) => item.handle === path)
         if (byHandle) {
@@ -116,9 +124,9 @@ describe('appCache', () => {
           [SPINE_TEXTS_DIR]: 0,
           [IMPORTED_FONT_DIR]: 8,
           [COLLECTED_IMAGES_DIR]: 6,
+          [BOOKS_CACHE_DIR]: 40,
         },
-        cacheFolder: 'tmp-cache',
-        books: [{ handle: 'book.epub', size: 40 }],
+        cacheFolder: '',
       }) as never,
     )
 
@@ -178,59 +186,47 @@ describe('appCache', () => {
     expect(host.deletedKeys).toEqual([{ table: FONTS_TABLE, key: CURRENT_FONT_KEY }])
   })
 
-  it('counts official cloud books from the composed cache path', async () => {
+  it('measures each feature directory under the cache root', async () => {
     setHostContext(
       createHost({
         sizes: {
-          [FULLTEXT_TRANSLATE_DIR]: 0,
-          [SPINE_TEXTS_DIR]: 0,
-          [IMPORTED_FONT_DIR]: 0,
+          [`cache/${FULLTEXT_TRANSLATE_DIR}`]: 12,
+          [`cache/${BOOKS_CACHE_DIR}`]: 80,
         },
-        books: [{ simpleId: 'simple-1', extension: '.epub', size: 80 }],
+        cacheFolder: 'cache',
       }) as never,
     )
 
     const items = await listAppCacheItems(true)
-    expect(items.map((item) => item.id)).toEqual(['books'])
+    expect(items.map((item) => item.id)).toEqual(['fulltext', 'books'])
     expect(items.find((item) => item.id === 'books')?.size).toBe(80)
-    expect(await getAppCacheTotalSize()).toBe(80)
+    expect(await getAppCacheTotalSize()).toBe(92)
   })
 
-  it('does not double-count a book whose handle is the composed cache path', async () => {
-    setHostContext(
-      createHost({
-        sizes: {
-          [FULLTEXT_TRANSLATE_DIR]: 0,
-          [SPINE_TEXTS_DIR]: 0,
-          [IMPORTED_FONT_DIR]: 0,
-        },
-        books: [{ handle: 'simple-1.epub', simpleId: 'simple-1', extension: '.epub', size: 80 }],
-      }) as never,
-    )
-
-    const items = await listAppCacheItems(true)
-    expect(items.find((item) => item.id === 'books')?.size).toBe(80)
-  })
-
-  it('deletes only OPFS book files when books are selected', async () => {
+  it('deletes only the books directory when books are selected', async () => {
+    const abort = vi.spyOn(remoteDownloadSession, 'abortRemoteDownloads').mockImplementation(() => undefined)
     const host = createHost({
-      books: [{ handle: 'kept-in-opfs.epub', size: 9 }, { handle: { name: 'local-picker.epub' } }],
+      books: [{ handle: 'D:/books/local.epub', size: 9 }],
+      cacheFolder: 'cache/',
     })
     setHostContext(host as never)
 
     await clearAppCacheItems(['books'])
-    expect(host.deletedFiles).toEqual(['kept-in-opfs.epub', 'kept-in-opfs.epub.part'])
-    expect(host.deletedDirs).toEqual([])
+    expect(abort).toHaveBeenCalledTimes(1)
+    expect(host.deletedFiles).toEqual([])
+    expect(host.deletedDirs).toEqual([`cache/${BOOKS_CACHE_DIR}`])
+    abort.mockRestore()
   })
 
-  it('clears official cache files that have no handle', async () => {
-    const host = createHost({
-      books: [{ simpleId: 'simple-1', extension: '.epub', size: 80 }],
-    })
+  it('does not abort downloads when another directory is cleared', async () => {
+    const abort = vi.spyOn(remoteDownloadSession, 'abortRemoteDownloads').mockImplementation(() => undefined)
+    const host = createHost({ cacheFolder: '' })
     setHostContext(host as never)
 
-    await clearAppCacheItems(['books'])
-    expect(host.deletedFiles).toEqual(['simple-1.epub', 'simple-1.epub.part'])
+    await clearAppCacheItems(['fulltext'])
+    expect(abort).not.toHaveBeenCalled()
+    expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR])
+    abort.mockRestore()
   })
 
   it('deletes collected images only when selected', async () => {
@@ -259,8 +255,8 @@ describe('appCache', () => {
           [SPINE_TEXTS_DIR]: 0,
           [IMPORTED_FONT_DIR]: 8,
           [COLLECTED_IMAGES_DIR]: 6,
+          [BOOKS_CACHE_DIR]: 40,
         },
-        books: [{ handle: 'book.epub', size: 40 }],
       }) as never,
     )
 
@@ -280,8 +276,8 @@ describe('appCache', () => {
         [SPINE_TEXTS_DIR]: 0,
         [IMPORTED_FONT_DIR]: 8,
         [COLLECTED_IMAGES_DIR]: 6,
+        [BOOKS_CACHE_DIR]: 40,
       },
-      books: [{ handle: 'book.epub', size: 40 }],
     })
     setHostContext(host as never)
     await listAppCacheItems(true)
@@ -312,3 +308,4 @@ describe('appCache', () => {
     stop()
   })
 })
+

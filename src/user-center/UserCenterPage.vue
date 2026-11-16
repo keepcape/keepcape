@@ -16,7 +16,6 @@ import {
 } from './userSectionNav'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
-import AppWindowControls from '@/window/AppWindowControls.vue'
 import PlanStatusCard from './plans/PlanStatusCard.vue'
 import { useCheckoutStore } from './plans/useCheckout'
 import ChangeNicknameDialog from './ChangeNicknameDialog.vue'
@@ -349,7 +348,6 @@ const onAvatarCropped = async (blob: Blob) => {
           {{ title }}
         </h2>
       </div>
-      <AppWindowControls />
     </header>
 
     <div

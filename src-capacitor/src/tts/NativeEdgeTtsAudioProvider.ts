@@ -1,4 +1,5 @@
 import { KeepcapeCapacitor } from 'keepcape-plugin'
+import { joinRemoteCachePath, TTS_CACHE_DIR } from '@/reader/remoteCachePath'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ITtsAudioProvider, TtsAudioOptions, TtsAudioResult } from '@/services/tts/ITtsAudioProvider'
 import {
@@ -133,7 +134,7 @@ export class NativeEdgeTtsAudioProvider implements ITtsAudioProvider {
 
   private getTtsCacheDir = async () => {
     if (!this.cacheDir) {
-      this.cacheDir = `${await this.getCacheDir()}ttsTemp/`
+      this.cacheDir = `${joinRemoteCachePath(await this.getCacheDir(), TTS_CACHE_DIR)}/`
     }
     return this.cacheDir
   }

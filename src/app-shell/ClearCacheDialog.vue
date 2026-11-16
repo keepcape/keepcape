@@ -33,8 +33,8 @@ const itemLabel = (id: AppCacheItemId) => {
       return t('app.cacheFulltext', 'Full-text translation cache')
     case 'spineTexts':
       return t('app.cacheSpineTexts', 'Document text cache')
-    case 'cacheFolder':
-      return t('app.cacheFolder', 'Custom cache folder')
+    case 'tts':
+      return t('app.cacheTts', 'Speech cache')
     case 'fonts':
       return t('app.cacheFonts', 'Imported fonts')
     case 'books':

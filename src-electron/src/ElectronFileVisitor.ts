@@ -21,6 +21,7 @@ import { enqueueOpenExternalFile } from './openExternalFile'
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
+import { placeInCache } from '@/reader/remoteCachePath'
 
 const BOOKMARK_TABLE = 'mas-bookmarks'
 const FOLDER_BOOKMARK_TABLE = 'mas-bookmarks-folders'
@@ -94,6 +95,29 @@ export class ElectronFileVisitor implements IFileVisitor {
 
   supportFileSystem = () => true
 
+  private place = async (path: string) => {
+    const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
+    return placeInCache(cacheDir, path)
+  }
+
+  moveFile = async (from: string, to: string) => {
+    const source = await this.place(from)
+    const target = await this.place(to)
+    const parentIndex = Math.max(target.lastIndexOf('/'), target.lastIndexOf('\\'))
+    if (parentIndex > 0) {
+      await this.createDirectory(target.slice(0, parentIndex))
+    }
+    const bookmark = await this.getBookmark(source)
+    const renamed = await this.localApi.invoke(ApiBridgeKeys.RenameKey, {
+      from: source,
+      to: target,
+      bookmark,
+    })
+    if (!renamed) {
+      throw new Error('Unable to move the file')
+    }
+  }
+
   async getFileCount(
     directory: DirectoryHandle,
     includeSubfolders: boolean,
@@ -107,7 +131,7 @@ export class ElectronFileVisitor implements IFileVisitor {
       }
       totalCount = await this.localApi.invoke(
         ApiBridgeKeys.GetFileCountKey,
-        directory,
+        await this.place(directory),
         includeSubfolders,
         extensions.join(','),
       )
@@ -120,14 +144,18 @@ export class ElectronFileVisitor implements IFileVisitor {
 
   async getFiles(directory: DirectoryHandle, extensions: string[]): Promise<FileHandle[]> {
     if (typeof directory === 'string') {
-      return await this.localApi.invoke(ApiBridgeKeys.GetFilesKey, directory, extensions.join(','))
+      return await this.localApi.invoke(
+        ApiBridgeKeys.GetFilesKey,
+        await this.place(directory),
+        extensions.join(','),
+      )
     }
     return []
   }
 
   async getDirectories(directory: DirectoryHandle): Promise<DirectoryHandle[]> {
     if (typeof directory === 'string') {
-      return await this.localApi.invoke(ApiBridgeKeys.GetDirectoriesKey, directory)
+      return await this.localApi.invoke(ApiBridgeKeys.GetDirectoriesKey, await this.place(directory))
     }
     return []
   }
@@ -187,7 +215,7 @@ export class ElectronFileVisitor implements IFileVisitor {
       return file
     }
     if (typeof file === 'string') {
-      const filePath = toOsFilePath(file)
+      const filePath = toOsFilePath(await this.place(file))
       const bookmark = await this.getBookmark(filePath)
       const data = await this.localApi.invoke(ApiBridgeKeys.ReadFileKey, {
         filePath,
@@ -205,7 +233,7 @@ export class ElectronFileVisitor implements IFileVisitor {
     if (fileLength <= 0) {
       return new Uint8Array(0)
     }
-    const filePath = toOsFilePath(file)
+    const filePath = toOsFilePath(await this.place(file))
     const bookmark = await this.getBookmark(filePath)
     const data = await this.localApi.invoke(ApiBridgeKeys.ReadFileChunkKey, {
       filePath,
@@ -221,7 +249,7 @@ export class ElectronFileVisitor implements IFileVisitor {
       return file.size
     }
     if (typeof file === 'string') {
-      const filePath = toOsFilePath(file)
+      const filePath = toOsFilePath(await this.place(file))
       const bookmark = await this.getBookmark(filePath)
       return await this.localApi.invoke(ApiBridgeKeys.GetFileLengthKey, { filePath, bookmark })
     }
@@ -233,7 +261,7 @@ export class ElectronFileVisitor implements IFileVisitor {
       return true
     }
     if (typeof file === 'string') {
-      const filePath = toOsFilePath(file)
+      const filePath = toOsFilePath(await this.place(file))
       const bookmark = await this.getBookmark(filePath)
       return await this.localApi.invoke(ApiBridgeKeys.ExistsFileKey, { filePath, bookmark })
     }
@@ -275,7 +303,7 @@ export class ElectronFileVisitor implements IFileVisitor {
     if (typeof directory === 'string') {
       return await this.localApi.invoke(
         ApiBridgeKeys.CheckContainFilesKey,
-        directory,
+        await this.place(directory),
         extensions.join(','),
       )
     }
@@ -284,8 +312,9 @@ export class ElectronFileVisitor implements IFileVisitor {
 
   async getDirectorySize(path: DirectoryHandle): Promise<number> {
     if (typeof path === 'string') {
-      const bookmark = await this.getBookmark(path)
-      return await this.localApi.invoke(ApiBridgeKeys.GetDirectorySizeKey, { filePath: path, bookmark })
+      const filePath = await this.place(path)
+      const bookmark = await this.getBookmark(filePath)
+      return await this.localApi.invoke(ApiBridgeKeys.GetDirectorySizeKey, { filePath, bookmark })
     }
     return 0
   }
@@ -304,17 +333,19 @@ export class ElectronFileVisitor implements IFileVisitor {
 
   async createDirectory(folder: string): Promise<string> {
     if (typeof folder === 'string') {
-      const bookmark = await this.getBookmark(folder)
-      await this.localApi.invoke(ApiBridgeKeys.GetMkDirKey, { filePath: folder, bookmark })
-      return folder
+      const filePath = await this.place(folder)
+      const bookmark = await this.getBookmark(filePath)
+      await this.localApi.invoke(ApiBridgeKeys.GetMkDirKey, { filePath, bookmark })
+      return filePath
     }
     return ''
   }
 
   async deleteDirectory(folder: string): Promise<void> {
     if (typeof folder === 'string') {
-      const bookmark = await this.getBookmark(folder)
-      await this.localApi.invoke(ApiBridgeKeys.GetRmDirKey, { filePath: folder, bookmark })
+      const filePath = await this.place(folder)
+      const bookmark = await this.getBookmark(filePath)
+      await this.localApi.invoke(ApiBridgeKeys.GetRmDirKey, { filePath, bookmark })
     }
   }
 
@@ -324,8 +355,9 @@ export class ElectronFileVisitor implements IFileVisitor {
     if (!filePath) {
       return
     }
-    const bookmark = await this.getBookmark(filePath)
-    await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath, bookmark })
+    const placed = await this.place(filePath)
+    const bookmark = await this.getBookmark(placed)
+    await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: placed, bookmark })
   }
 
   async downloadFile(
@@ -456,7 +488,7 @@ export class ElectronFileVisitor implements IFileVisitor {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
       }
-      const path = (await this.getCacheDirectory()) + fileName
+      const path = await this.place(fileName)
       const bookmark = await this.getBookmark(path)
       await this.localApi.invoke(ApiBridgeKeys.SaveFileKey, {
         filePath: path,

@@ -673,6 +673,14 @@ export class NativeFileVisitor implements IFileVisitor {
     }
   }
 
+  moveFile = async (from: string, to: string) => {
+    const parentIndex = Math.max(to.lastIndexOf('/'), to.lastIndexOf('\\'))
+    if (parentIndex > 0) {
+      await Filesystem.mkdir({ path: to.slice(0, parentIndex), recursive: true }).catch(() => undefined)
+    }
+    await Filesystem.rename({ from, to })
+  }
+
   deleteFile = async (filePath: string) => {
     const relative = this.cacheRelativePath(filePath)
     if (relative === null) {

@@ -118,7 +118,7 @@ describe('Capacitor FileUrlParser', () => {
   it('persists an official remote http file through the inherited downloadFile path', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: '/data/cache/simple-1.epub',
+      filePath: '/data/cache/books/simple-1.epub',
     }))
     const readFile = vi.fn(async () => new Blob(['cached-bytes']))
     setHostContext({
@@ -153,10 +153,10 @@ describe('Capacitor FileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      '/data/cache/simple-1.epub',
+      '/data/cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1' }),
     )
-    expect(readFile).toHaveBeenCalledWith('/data/cache/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('/data/cache/books/simple-1.epub')
     expect(httpGet).not.toHaveBeenCalled()
     expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
   })
@@ -209,7 +209,7 @@ describe('Capacitor FileUrlParser', () => {
     const httpGet = vi.fn()
     const payload = new Uint8Array([1, 2, 3, 4])
     const downloadFile = vi.fn(async () => ({
-      filePath: '/data/cache/simple-1.epub',
+      filePath: '/data/cache/books/simple-1.epub',
     }))
     const readFile = vi.fn(async () => new Blob([payload]))
     const readFileChunk = vi.fn()
@@ -243,13 +243,13 @@ describe('Capacitor FileUrlParser', () => {
 
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      '/data/cache/simple-1.epub',
+      '/data/cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1' }),
     )
     expect(httpGet).not.toHaveBeenCalled()
     const bytes = await result.byteSource?.read(1, 3)
     expect(Array.from(bytes ?? [])).toEqual([2, 3])
-    expect(readFile).toHaveBeenCalledWith('/data/cache/simple-1.epub')
+    expect(readFile).toHaveBeenCalledWith('/data/cache/books/simple-1.epub')
     expect(readFileChunk).not.toHaveBeenCalled()
     expect(result.data).toBeUndefined()
   })
@@ -286,7 +286,7 @@ describe('Capacitor FileUrlParser', () => {
   it('re-downloads when the cached file is shorter than the bookshelf size', async () => {
     const httpGet = vi.fn()
     const downloadFile = vi.fn(async () => ({
-      filePath: '/data/cache/simple-1.epub',
+      filePath: '/data/cache/books/simple-1.epub',
       data: new Blob(['cached-bytes']),
     }))
     const deleteFile = vi.fn(async () => undefined)
@@ -319,10 +319,10 @@ describe('Capacitor FileUrlParser', () => {
       id: 'simple-1',
     })
 
-    expect(deleteFile).toHaveBeenCalledWith('/data/cache/simple-1.epub')
+    expect(deleteFile).toHaveBeenCalledWith('/data/cache/books/simple-1.epub')
     expect(downloadFile).toHaveBeenCalledWith(
       'https://cdn.example/book.epub',
-      '/data/cache/simple-1.epub',
+      '/data/cache/books/simple-1.epub',
       expect.objectContaining({ id: 'simple-1', fileSize: 100 }),
     )
     expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
@@ -336,7 +336,7 @@ describe('Capacitor FileUrlParser', () => {
         new Promise<{ filePath: string; data: Blob }>((resolve) => {
           release = () => {
             resolve({
-              filePath: '/data/cache/simple-1.epub',
+              filePath: '/data/cache/books/simple-1.epub',
               data: new Blob(['cached-bytes']),
             })
           }

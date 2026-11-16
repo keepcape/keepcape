@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Folder cache kustom",
   "app.cacheFonts": "Font yang diimpor",
   "app.cacheBooks": "File buku lokal",
+  "app.cacheTts": "Cache baca nyaring",
   "app.cacheCollectedImages": "Gambar terkumpul",
   "app.cacheFontsSideEffect": "Kamu perlu mengimpor font lagi. Buku yang memakainya akan kembali ke font default.",
   "app.cacheBooksSideEffect": "Buku-buku ini tidak bisa dibuka lagi dan harus diimpor ulang. Entri rak, catatan, dan sorotan tetap ada.",

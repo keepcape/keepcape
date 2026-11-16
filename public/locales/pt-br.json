@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Pasta de cache personalizada",
   "app.cacheFonts": "Fontes importadas",
   "app.cacheBooks": "Arquivos locais dos livros",
+  "app.cacheTts": "Cache da leitura em voz alta",
   "app.cacheCollectedImages": "Imagens coletadas",
   "app.cacheFontsSideEffect": "Você vai precisar importar as fontes de novo. Os livros que as usam voltam à fonte padrão.",
   "app.cacheBooksSideEffect": "Esses livros deixam de abrir e precisam ser importados de novo. As entradas da estante, as notas e os destaques ficam.",

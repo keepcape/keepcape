@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "Eigener Cache-Ordner",
   "app.cacheFonts": "Importierte Schriften",
   "app.cacheBooks": "Lokale Buchdateien",
+  "app.cacheTts": "Vorlese-Cache",
   "app.cacheCollectedImages": "Gesammelte Bilder",
   "app.cacheFontsSideEffect": "Du musst die Schriften erneut importieren. Bücher, die sie nutzen, fallen auf die Standardschrift zurück.",
   "app.cacheBooksSideEffect": "Diese Bücher lassen sich nicht mehr öffnen und müssen erneut importiert werden. Einträge im Bücherregal, Notizen und Markierungen bleiben.",

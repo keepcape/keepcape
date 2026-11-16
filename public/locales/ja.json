@@ -1219,6 +1219,7 @@
   "app.cacheFolder": "カスタムキャッシュフォルダー",
   "app.cacheFonts": "取り込んだフォント",
   "app.cacheBooks": "端末内の本のファイル",
+  "app.cacheTts": "読み上げのキャッシュ",
   "app.cacheCollectedImages": "保存した画像",
   "app.cacheFontsSideEffect": "フォントの取り込み直しが必要です。使っていた本はデフォルトのフォントに戻ります。",
   "app.cacheBooksSideEffect": "これらの本は開けなくなり、取り込み直しが必要です。本棚の項目、メモ、ハイライトは残ります。",

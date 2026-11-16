@@ -22,6 +22,7 @@ import { saveBlob } from './saveBlob'
 import { shareImageBlob } from './shareImageBlob'
 import { pullRemoteFile } from './rangedDownload'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
+import { placeInCache } from '@/reader/remoteCachePath'
 
 const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
   typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
@@ -50,12 +51,24 @@ export class WebFileVisitor implements IFileVisitor {
 
   supportFileSystem = () => supportOPFS()
 
+  private place = async (path: string) => {
+    const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
+    return placeInCache(cacheDir, path)
+  }
+
+  moveFile = async (from: string, to: string) => {
+    if (!supportOPFS()) {
+      return
+    }
+    await this.opfsWorker.moveFile(await this.place(from), await this.place(to))
+  }
+
   async getDirectorySize(path: DirectoryHandle): Promise<number> {
     if (typeof path === 'string') {
       if (!supportOPFS()) {
         return 0
       }
-      return await this.opfsWorker.getDirectorySize(path)
+      return await this.opfsWorker.getDirectorySize(await this.place(path))
     }
 
     if (isDirectoryHandle(path)) {
@@ -104,7 +117,7 @@ export class WebFileVisitor implements IFileVisitor {
     if (!supportOPFS()) {
       return
     }
-    await this.opfsWorker.deleteDirectory(folder)
+    await this.opfsWorker.deleteDirectory(await this.place(folder))
   }
 
   async checkContainFiles(directory: DirectoryHandle, extensions: string[]): Promise<boolean> {
@@ -114,7 +127,7 @@ export class WebFileVisitor implements IFileVisitor {
       if (!supportOPFS()) {
         return false
       }
-      const files = await this.opfsWorker.listFiles(directory)
+      const files = await this.opfsWorker.listFiles(await this.place(directory))
       if (!files || files.length === 0) {
         return false
       }
@@ -215,7 +228,7 @@ export class WebFileVisitor implements IFileVisitor {
       if (!supportOPFS()) {
         return 0
       }
-      const files = await this.opfsWorker.listFiles(directory)
+      const files = await this.opfsWorker.listFiles(await this.place(directory))
       if (!files || files.length === 0) {
         return 0
       }
@@ -270,7 +283,7 @@ export class WebFileVisitor implements IFileVisitor {
         if (data) {
           return await data.getFile()
         }
-        return await this.opfsWorker.readFile(file)
+        return await this.opfsWorker.readFile(await this.place(file))
       } catch {
         return new Blob()
       }
@@ -290,7 +303,7 @@ export class WebFileVisitor implements IFileVisitor {
       if (data) {
         return (await data.getFile()).size
       }
-      return await this.opfsWorker.getFileSize(file)
+      return await this.opfsWorker.getFileSize(await this.place(file))
     }
     if (isFileHandle(file)) {
       return (await file.getFile()).size
@@ -307,7 +320,7 @@ export class WebFileVisitor implements IFileVisitor {
       if (data) {
         return true
       }
-      return await this.opfsWorker.fileExists(file)
+      return await this.opfsWorker.fileExists(await this.place(file))
     }
     if (isFileHandle(file)) {
       return true
@@ -342,7 +355,8 @@ export class WebFileVisitor implements IFileVisitor {
       const raw = data instanceof Blob ? data : await data.getFile()
       const buffer = await raw.arrayBuffer()
       const mimetype = raw.type
-      const result = await this.opfsWorker.saveFile(fileName, buffer, mimetype)
+      const path = await this.place(fileName)
+      const result = await this.opfsWorker.saveFile(path, buffer, mimetype)
       return result.filePath
     }
     if (data instanceof Blob) {
@@ -365,7 +379,7 @@ export class WebFileVisitor implements IFileVisitor {
       return
     }
     if (supportOPFS()) {
-      await this.opfsWorker.deleteFile(filePath)
+      await this.opfsWorker.deleteFile(await this.place(filePath))
     }
   }
 

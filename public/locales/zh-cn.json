@@ -1232,6 +1232,7 @@
   "app.cacheFolder": "自定义缓存目录",
   "app.cacheFonts": "导入字体",
   "app.cacheBooks": "本地书籍文件",
+  "app.cacheTts": "朗读缓存",
   "app.cacheCollectedImages": "收藏的图片",
   "app.cacheFontsSideEffect": "删除后需重新导入字体，正在使用这些字体的书籍会回退到默认字体。",
   "app.cacheBooksSideEffect": "删除后这些书无法打开，需重新导入。书架条目、笔记和划线会保留。",

@@ -1,4 +1,5 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
+import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 import { pickFilesWithInput, type DirectoryHandle, type FileHandle } from '@/fileVisitor'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { resourceAccept, resourceExtensions } from './bookExtensions'
@@ -9,7 +10,7 @@ const persistFile = async (file: File): Promise<FileHandle | undefined> => {
     return undefined
   }
   try {
-    const path = await getHostContext().fileVisitor.saveFile(file, file.name, { opfs: true })
+    const path = await getHostContext().fileVisitor.saveFile(file, `${BOOKS_CACHE_DIR}/${file.name}`, { opfs: true })
     return path || undefined
   } catch {
     return undefined

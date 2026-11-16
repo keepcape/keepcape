@@ -1232,6 +1232,7 @@
   "app.cacheFolder": "Custom cache folder",
   "app.cacheFonts": "Imported fonts",
   "app.cacheBooks": "Local book files",
+  "app.cacheTts": "Speech cache",
   "app.cacheCollectedImages": "Collected images",
   "app.cacheFontsSideEffect": "You will need to import the fonts again. Books using them will fall back to the default font.",
   "app.cacheBooksSideEffect": "These books will no longer open and must be imported again. Shelf entries, notes, and highlights are kept.",
