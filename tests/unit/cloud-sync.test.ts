@@ -8,7 +8,7 @@ import { CloudDataSynchronizer } from '@/cloud/CloudDataSynchronizer'
 import { CloudSyncSettingsStore } from '@/cloud/CloudSyncSettingsStore'
 import { DeletedDataStorage } from '@/cloud/DeletedDataStorage'
 import { SynchronizedDataConvert } from '@/cloud/SynchronizedDataConvert'
-import { SynchronizedExecuter } from '@/cloud/SynchronizedExecuter'
+import { SynchronizedExecuter, syncRequestTimeoutMs } from '@/cloud/SynchronizedExecuter'
 import {
   CLOUD_SYNC_OFF_WARN_MS,
   CLOUD_SYNC_STALE_MS,
@@ -1840,6 +1840,83 @@ describe('CloudDataSynchronizer', () => {
       expect(synchronizer.state).not.toBe('unstart')
     })
     await synchronizer.dispose()
+  })
+
+  it('marks an unsuccessful pull as a failure and keeps retrying', async () => {
+    const kv = new MemoryKVStorage()
+    const settings = new CloudSyncSettingsStore(kv)
+    const get = vi.fn(async () => ({ success: false }))
+    const synchronizer = new CloudDataSynchronizer({
+      events: new EventEmitter(),
+      apiClient: { get, post: async () => ({ success: true }) } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      storage: createStorage(kv),
+      account: createAccount({
+        id: 'user-1',
+        enableCloudDataSync: true,
+        isVip: 1,
+        vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
+      }),
+      objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
+      fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      settings,
+    })
+    await synchronizer.initialize()
+    await synchronizer.startIfEnabled()
+    await vi.waitFor(() => {
+      expect(synchronizer.state).toBe('exception')
+    })
+    expect(settings.lastCloudSynchronizationDate).toBeUndefined()
+    expect(get).toHaveBeenCalledWith(
+      '/reader/synchronizer/pull',
+      expect.any(Object),
+      true,
+      expect.objectContaining({ timeout: syncRequestTimeoutMs }),
+    )
+    await synchronizer.dispose()
+  })
+
+  it('pulls again when the document becomes visible', async () => {
+    const kv = new MemoryKVStorage()
+    const get = vi.fn(async () => ({
+      success: true,
+      data: { datas: [], more: false, serverTime: '2026-01-01T00:00:00.000Z' },
+    }))
+    const synchronizer = new CloudDataSynchronizer({
+      events: new EventEmitter(),
+      apiClient: { get, post: async () => ({ success: true }) } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      storage: createStorage(kv),
+      account: createAccount({
+        id: 'user-1',
+        enableCloudDataSync: true,
+        isVip: 1,
+        vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
+      }),
+      objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
+      fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      settings: new CloudSyncSettingsStore(kv),
+    })
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    try {
+      await synchronizer.initialize()
+      await synchronizer.startIfEnabled()
+      await vi.waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(1)
+      })
+      visibility.mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect(get).toHaveBeenCalledTimes(1)
+
+      visibility.mockReturnValue('visible')
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(2)
+      })
+    } finally {
+      visibility.mockRestore()
+      await synchronizer.dispose()
+    }
   })
 })
 

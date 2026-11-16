@@ -22,7 +22,7 @@ const signedIn = (overrides: Partial<User> = {}): User =>
 const host = {
   cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
   cloudSynchronizer: { state: 'idle' },
-  settings: {},
+  settings: { appearance: { language: 'en' } },
   storage: {},
   events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
   passport: { updateSyncState: vi.fn() },
@@ -64,6 +64,33 @@ describe('CloudSyncSettings paid sync', () => {
     expect(wrapper.get('[data-id="cloud-sync-enable"] [role="switch"]').attributes('aria-checked')).toBe(
       'false',
     )
+  })
+
+  it('refreshes a stale sync time when the page becomes visible', async () => {
+    const settings = host.cloudSyncSettings as { lastCloudSynchronizationDate?: Date }
+    settings.lastCloudSynchronizationDate = new Date(Date.now() - 20 * 60 * 1000)
+    setHostContext(host as never)
+    setCurrentUser(
+      signedIn({
+        isVip: 1,
+        vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
+      }),
+    )
+    const { wrapper } = mountSettings()
+    try {
+      await flushPromises()
+      expect(wrapper.get('[data-id="cloud-sync-status"]').text()).toContain('10 minutes')
+
+      settings.lastCloudSynchronizationDate = new Date()
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushPromises()
+      const status = wrapper.get('[data-id="cloud-sync-status"]').text()
+      expect(status).toContain('Last synced')
+      expect(status).not.toContain('10 minutes')
+    } finally {
+      settings.lastCloudSynchronizationDate = undefined
+      wrapper.unmount()
+    }
   })
 
   it('lets a Basic subscriber keep the usage bar and upgrade when storage is full', async () => {

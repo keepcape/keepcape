@@ -274,7 +274,36 @@ describe('SyncPullSchedule', () => {
     schedule.onAppForeground()
     expect(links[0]?.start).toHaveBeenCalledTimes(2)
     expect(links[0]?.reconnect).toHaveBeenCalledTimes(1)
+    expect(run).toHaveBeenCalledTimes(2)
+    schedule.stop()
+  })
+
+  it('pulls once more after the current sync when the app returns mid-sync', async () => {
+    let syncing = false
+    let returnedDuringSync = true
+    let schedule: SyncPullSchedule
+    const run = vi.fn(async () => {
+      syncing = true
+      if (returnedDuringSync) {
+        returnedDuringSync = false
+        schedule.onAppForeground()
+      }
+      syncing = false
+      schedule.afterSynchronize()
+    })
+    schedule = new SyncPullSchedule({
+      apiClient: sseClient,
+      run,
+      isStopped: () => false,
+      isSyncing: () => syncing,
+      needsRetry: () => false,
+    })
+    schedule.start('token-a')
     await vi.advanceTimersByTimeAsync(0)
+    expect(run).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersToNextTimerAsync()
+    expect(run).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(syncPullIntervalMs)
     expect(run).toHaveBeenCalledTimes(2)
     schedule.stop()
   })

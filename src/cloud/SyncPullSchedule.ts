@@ -113,6 +113,8 @@ export class SyncPullSchedule {
   /**
    * The app returned to the foreground.
    * A stopped schedule does nothing. A running one re-signs the listen stream and pulls once.
+   * The pull is started directly. A timer queued while the WebView was frozen often never fires.
+   * A pull that is already running is followed by one more when it finishes.
    */
   onAppForeground = () => {
     if (this.stopped) {
@@ -122,7 +124,14 @@ export class SyncPullSchedule {
       this.link.start()
       this.link.reconnect()
     }
-    this.arm(0)
+    if (this.deps.isStopped()) {
+      return
+    }
+    if (this.deps.isSyncing()) {
+      this.pullAfterCurrent = true
+      return
+    }
+    void this.runNow()
   }
 
   /** Re-sign the listen stream when the access token changes. */

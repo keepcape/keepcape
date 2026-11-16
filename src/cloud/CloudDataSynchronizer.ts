@@ -166,6 +166,9 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     this.deps.events.on(UserEventNames.LoginSuccessfully, this.onLoginSuccessfully)
     this.deps.events.on(UserEventNames.RefreshUserSuccessfully, this.onUserRefreshed)
     this.deps.events.on(UserEventNames.Logout, this.onLogout)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onDocumentVisibilityChange)
+    }
   }
 
   private unbindEvents = () => {
@@ -174,6 +177,16 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     this.deps.events.off(UserEventNames.LoginSuccessfully, this.onLoginSuccessfully)
     this.deps.events.off(UserEventNames.RefreshUserSuccessfully, this.onUserRefreshed)
     this.deps.events.off(UserEventNames.Logout, this.onLogout)
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onDocumentVisibilityChange)
+    }
+  }
+
+  private onDocumentVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      return
+    }
+    this.onAppForeground()
   }
 
   private onLoginSuccessfully = async () => {

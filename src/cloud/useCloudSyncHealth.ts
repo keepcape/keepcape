@@ -57,11 +57,21 @@ export const useCloudSyncHealth = () => {
     refresh()
   }
 
+  const onDocumentVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      return
+    }
+    refresh()
+  }
+
   onMounted(() => {
     refresh()
     tick = setInterval(() => {
       now.value = Date.now()
     }, TICK_MS)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onDocumentVisibilityChange)
+    }
     if (!hasHostContext()) {
       return
     }
@@ -72,6 +82,9 @@ export const useCloudSyncHealth = () => {
   onBeforeUnmount(() => {
     if (tick) {
       clearInterval(tick)
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onDocumentVisibilityChange)
     }
     if (!hasHostContext()) {
       return

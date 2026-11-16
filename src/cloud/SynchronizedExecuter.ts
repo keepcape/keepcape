@@ -2,7 +2,7 @@ import { JsonConvert } from '@foxycape/core/kernal'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import type { Entry, FileEntry } from '@zip.js/zip.js'
 import { loadZip } from '@/zip/loadZip'
-import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { HttpClientOptions, IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { asApiResult, isRecord } from '@/account/apiResult'
 import type { IAccount } from '@/account'
 import type { IApiClient } from '@/network/IApiClient'
@@ -126,6 +126,20 @@ const isLaterTime = (next?: Date | string, current?: Date | string) => {
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** A frozen socket must not leave sync in `syncing` until the next local edit. */
+export const syncRequestTimeoutMs = 60_000
+
+const withSyncTimeout = (options?: HttpClientOptions): HttpClientOptions => ({
+  ...options,
+  timeout: syncRequestTimeoutMs,
+})
+
+const fetchWithTimeout = (url: string, init: RequestInit) => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), syncRequestTimeoutMs)
+  return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 const isZipFile = (entry: Entry): entry is FileEntry => !entry.directory
 
 const findZipEntry = (entries: Entry[], objectName: string): FileEntry | undefined => {
@@ -166,13 +180,13 @@ export class SynchronizedExecuter {
       query.startTime = startIso
     }
     const result = asApiResult<SynchronizeTransferData>(
-      await this.deps.apiClient.get('/reader/synchronizer/pull', query, true),
+      await this.deps.apiClient.get('/reader/synchronizer/pull', query, true, withSyncTimeout()),
     )
     if (result?.code === ResponseCode.DisabledCloudDataSync) {
       throw new Error('DisabledCloudDataSync')
     }
     if (!result?.success || !result.data) {
-      return
+      throw new Error('pull failed')
     }
     const transferData = result.data
     await this.prepareTableDatas(transferData)
@@ -256,6 +270,7 @@ export class SynchronizedExecuter {
     if (transferData.dataZipUrl) {
       const zipData = await this.deps.httpClient.get(transferData.dataZipUrl, {
         responseType: 'blob',
+        timeout: syncRequestTimeoutMs,
       })
       if (isNullOrWhiteSpace(zipData)) {
         return
@@ -291,7 +306,7 @@ export class SynchronizedExecuter {
           downloadBody,
           true,
           undefined,
-          { requestBodyType: 'raw' },
+          withSyncTimeout({ requestBodyType: 'raw' }),
         ),
       )
       if (!result?.success) {
@@ -309,7 +324,10 @@ export class SynchronizedExecuter {
       if (!downloadUrl) {
         continue
       }
-      const value = await this.deps.httpClient.get(downloadUrl, { responseType: 'text' })
+      const value = await this.deps.httpClient.get(downloadUrl, {
+        responseType: 'text',
+        timeout: syncRequestTimeoutMs,
+      })
       if (isNullOrWhiteSpace(value)) {
         continue
       }
@@ -457,7 +475,7 @@ export class SynchronizedExecuter {
         { datas },
         true,
         undefined,
-        { requestBodyType: 'raw' },
+        withSyncTimeout({ requestBodyType: 'raw' }),
       ),
     )
     if (result?.code === ResponseCode.DisabledCloudDataSync) {
@@ -528,9 +546,13 @@ export class SynchronizedExecuter {
       return data
     })
     const response = asApiResult<UrlSignTransfer[]>(
-      await this.deps.apiClient.post('/reader/synchronizer/getputurls', body, true, undefined, {
-        requestBodyType: 'raw',
-      }),
+      await this.deps.apiClient.post(
+        '/reader/synchronizer/getputurls',
+        body,
+        true,
+        undefined,
+        withSyncTimeout({ requestBodyType: 'raw' }),
+      ),
     )
     if (!response?.success) {
       throw new Error(response?.description ?? 'getputurls failed')
@@ -556,7 +578,7 @@ export class SynchronizedExecuter {
   }
 
   private uploadDataAsJson = async (url: string, data: unknown) => {
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JsonConvert.stringify(data),
@@ -597,6 +619,7 @@ export class SynchronizedExecuter {
         '/reader/synchronizer/getbatchputurl',
         { contentType: 'application/zip' },
         true,
+        withSyncTimeout(),
       ),
     )
     const putUrl = isRecord(result?.data) ? undefined : result?.data
@@ -604,7 +627,7 @@ export class SynchronizedExecuter {
     if (!url) {
       throw new Error('missing batch put url')
     }
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/zip' },
       body: file,
