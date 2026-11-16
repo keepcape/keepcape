@@ -10,12 +10,12 @@ type ShareNavigator = {
   }
 }
 
-export const captureShareCard = async (node: HTMLElement): Promise<Blob> => {
+export const captureShareCard = async (node: HTMLElement, scale = 1): Promise<Blob> => {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready
   }
   return domToBlob(node, {
-    scale: 1,
+    scale,
     width: node.offsetWidth,
     height: node.offsetHeight,
     backgroundColor: null,

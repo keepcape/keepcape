@@ -25,6 +25,20 @@ describe('DomNotifier', () => {
     await notifier.dispose()
   })
 
+  it('pins an action notice to the bottom when asked', async () => {
+    const notifier = new DomNotifier()
+    await notifier.initialize(document)
+    notifier.success('Exported', {
+      placement: 'bottom',
+      action: { label: 'View', onClick: () => undefined },
+    })
+    const notice = document.querySelector<HTMLElement>('.keepcape-notice')
+    expect(notice?.style.bottom).toBe('calc(var(--safe-b) + var(--safe-gutter))')
+    expect(notice?.style.top).toBe('auto')
+    expect(document.querySelector('[data-id="keepcape-notice-action"]')?.textContent).toBe('View')
+    await notifier.dispose()
+  })
+
   it('sizes a short notice by content instead of leftover viewport width', async () => {
     const notifier = new DomNotifier()
     await notifier.initialize(document)

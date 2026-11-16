@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
-import { ArrowUpDown, Search } from '@lucide/vue'
+import { ArrowUpDown, Search, Share } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { useLocale } from '@/i18n'
+import { mapLookupItem } from '@/export/mapAnnotationItems'
+import { selectedCaptureGroups, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
+import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
+import { useAnnotationSelection } from '@/export/useAnnotationSelection'
 import {
   lookupMarkMatchesKeyword,
   type LookupMark,
 } from '@/fulltext-translate/unstuck/lookupMark'
 import { listLookupMarks } from '@/fulltext-translate/unstuck/lookupStore'
 import { getSimpleId } from '@/mediaTypes/relatedId'
+import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
+import AnnotationListCapture from './AnnotationListCapture.vue'
+import AnnotationExportDialog from './AnnotationExportDialog.vue'
+import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
+import AnnotationSelectRow from './AnnotationSelectRow.vue'
 import LookupListItem from './LookupListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import { hasNavInfo, navGroupKey, navGroupTitle, type MarkSortMode } from './markListGroup'
@@ -28,6 +37,7 @@ type LookupGroup = {
 
 const props = defineProps<{
   reader: Reader | null
+  active?: boolean
 }>()
 
 const { t } = useLocale()
@@ -52,6 +62,9 @@ const emit = defineEmits<{
 }>()
 
 const listRoot = ref<HTMLElement | null>(null)
+const captureHost = ref<{ element: HTMLElement | null } | null>(null)
+const listCapture = useAnnotationListCapture(listRoot, () => captureHost.value)
+const captureSelectedList = listCapture.capture
 const stickyTitle = ref('')
 let loadSeq = 0
 
@@ -75,6 +88,64 @@ const sortOptions = computed<SortOption[]>(() => [
 const filteredMarks = computed(() =>
   marks.value.filter((item) => lookupMarkMatchesKeyword(item, keyword.value)),
 )
+
+const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId))
+const selection = useAnnotationSelection(visibleIds)
+selection.stopWhenInactive(() => props.active)
+const lookupSectionTitle = (detail: string) =>
+  detail === 'detailed'
+    ? t('reader.lookupWordDetailed', 'Detailed')
+    : t('reader.lookupWordBrief', 'Brief')
+const exportActions = useAnnotationExportActions({
+  reader: () => props.reader,
+  kind: 'lookup',
+  onDone: () => selection.cancel(),
+  loadItems: async (ids) => {
+    const selected = new Set(ids)
+    return filteredMarks.value
+      .filter((item) => selected.has(item.markId))
+      .map((item) => mapLookupItem(item, lookupSectionTitle))
+  },
+})
+
+const beginSelect = () => {
+  searchOpen.value = false
+  sortMenuOpen.value = false
+  selection.start()
+}
+
+const exportOpen = exportActions.exportOpen
+const exportBusy = exportActions.busy
+
+const shareSelected = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  void exportActions.share(captureSelectedList)
+}
+
+const saveImageSelected = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  void exportActions.saveImage(captureSelectedList)
+}
+
+const copySelected = () => {
+  void exportActions.copyMarkdown(selection.selectedIds.value)
+}
+
+const copyTextSelected = () => {
+  void exportActions.copyPlainText(selection.selectedIds.value)
+}
+
+const openExport = () => {
+  exportOpen.value = true
+}
+
+const confirmExport = () => {
+  void exportActions.confirmExport(selection.selectedIds.value)
+}
 
 const sortMarks = (items: LookupMark[], mode: MarkSortMode) =>
   [...items].sort((left, right) => {
@@ -141,6 +212,10 @@ const grouped = computed<LookupGroup[]>(() => {
   }
   return groups
 })
+
+const captureGroups = computed(() =>
+  selectedCaptureGroups(grouped.value, selection.selectedIds.value),
+)
 
 const isFilterEmpty = computed(() => Boolean(keyword.value.trim()))
 const isTrulyEmpty = computed(() => marks.value.length === 0 && !isFilterEmpty.value)
@@ -259,14 +334,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="relative flex h-full min-h-0 flex-col">
     <header
       v-if="marks.length > 0"
       class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
-      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !searchOpen }"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': selection.selecting.value || !searchOpen }"
     >
+      <AnnotationSelectHeader
+        v-if="selection.selecting.value"
+        :count="selection.selectedCount.value"
+        :all-selected="selection.allSelected.value"
+        @cancel="selection.cancel()"
+        @select-all="selection.selectAll(visibleIds)"
+      />
       <MarkListSearchBar
-        v-if="searchOpen"
+        v-else-if="searchOpen"
         v-model="keyword"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchLookupsHint', 'Filter {count} lookups', { count: marks.length })"
@@ -281,6 +363,17 @@ onBeforeUnmount(() => {
           {{ filteredMarks.length }}
         </span>
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            type="button"
+            class="size-7 text-muted-foreground"
+            :title="t('reader.annotationShare', 'Share')"
+            :aria-label="t('reader.annotationShare', 'Share')"
+            @click="beginSelect"
+          >
+            <Share class="size-3.5" />
+          </Button>
           <Button
             size="icon-sm"
             :variant="keyword.trim() ? 'secondary' : 'ghost'"
@@ -368,7 +461,7 @@ onBeforeUnmount(() => {
           {{ t('reader.lookupsEmptyHint', 'Lookups in this document will appear here') }}
         </p>
       </div>
-      <div v-else class="pb-1">
+      <div v-else :class="selection.selecting.value ? 'pb-20' : 'pb-1'">
         <template v-for="group in grouped" :key="group.key || '__ungrouped__'">
           <h3
             v-if="group.title"
@@ -377,17 +470,60 @@ onBeforeUnmount(() => {
           >
             {{ group.title }}
           </h3>
-          <LookupListItem
+          <AnnotationSelectRow
             v-for="(item, index) in group.items"
             :key="item.markId"
-            :mark="item"
-            :reader="props.reader"
-            :hide-divider="index === group.items.length - 1"
-            @deleted="loadMarks"
-            @navigated="emit('navigated')"
-          />
+            :selecting="selection.selecting.value"
+            :selected="selection.isSelected(item.markId)"
+            @toggle="selection.toggle(item.markId)"
+          >
+            <LookupListItem
+              :mark="item"
+              :reader="props.reader"
+              :hide-divider="index === group.items.length - 1"
+              @deleted="loadMarks"
+              @navigated="emit('navigated')"
+            />
+          </AnnotationSelectRow>
         </template>
       </div>
     </div>
+    <AnnotationListCapture
+      v-if="listCapture.capturing.value"
+      ref="captureHost"
+      :width="listCapture.width.value"
+      :background="listCapture.background.value"
+    >
+      <template v-for="group in captureGroups" :key="group.key || '__ungrouped__'">
+        <h3
+          v-if="group.title"
+          class="bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground"
+        >
+          {{ group.title }}
+        </h3>
+        <LookupListItem
+          v-for="(item, index) in group.items"
+          :key="item.markId"
+          :mark="item"
+          :reader="props.reader"
+          :hide-divider="index === group.items.length - 1"
+        />
+      </template>
+    </AnnotationListCapture>
+    <AnnotationExportCapsule
+      v-if="selection.selecting.value"
+      :count="selection.selectedCount.value"
+      :busy="exportBusy"
+      @share="shareSelected"
+      @save-image="saveImageSelected"
+      @copy="copySelected"
+      @copy-text="copyTextSelected"
+      @export="openExport"
+    />
+    <AnnotationExportDialog
+      v-model:open="exportOpen"
+      :busy="exportBusy"
+      @confirm="confirmExport"
+    />
   </div>
 </template>

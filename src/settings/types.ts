@@ -40,6 +40,9 @@ export type ReaderChromeSettings = {
     displayExplainPassageInToolbar: boolean
     displayLookupWordInToolbar: boolean
     displayAiInToolbar: boolean
+    exportAnnotationIcon: boolean
+    exportAnnotationTime: boolean
+    exportAnnotationLocation: boolean
 }
 
 export type ReaderChromeField = keyof ReaderChromeSettings
@@ -96,6 +99,9 @@ export const READER_DEFAULTS: ReaderChromeSettings = {
     displayExplainPassageInToolbar: true,
     displayLookupWordInToolbar: true,
     displayAiInToolbar: true,
+    exportAnnotationIcon: true,
+    exportAnnotationTime: true,
+    exportAnnotationLocation: true,
 }
 
 export const READER_FIELDS = Object.keys(READER_DEFAULTS) as ReaderChromeField[]

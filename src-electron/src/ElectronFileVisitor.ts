@@ -484,6 +484,13 @@ export class ElectronFileVisitor implements IFileVisitor {
     options?: SaveFileOptions,
   ): Promise<string> {
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
+    if (options?.externalStorage) {
+      const savedPath = await this.localApi.invoke(ApiBridgeKeys.SaveExternalFileKey, {
+        fileName: saveFileName,
+        data: await this.toArrayBuffer(data),
+      })
+      return typeof savedPath === 'string' ? savedPath : ''
+    }
     if (options?.opfs) {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
@@ -510,6 +517,10 @@ export class ElectronFileVisitor implements IFileVisitor {
   }
 
   share = (data: Blob, fileName: string) => shareImageBlob(data, fileName)
+
+  showFile = async (url: string) => {
+    await this.localApi.invoke(ApiBridgeKeys.OpenPathKey, url)
+  }
 
   private async pathSep() {
     return await this.localApi.invoke(ApiBridgeKeys.PathSepKey)

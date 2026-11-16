@@ -624,6 +624,9 @@ export class NativeFileVisitor implements IFileVisitor {
 
   saveFile = async (data: Blob | FileSystemFileHandle, fileName: string, options?: SaveFileOptions) => {
     const blob = data instanceof Blob ? data : await data.getFile()
+    if (options?.externalStorage) {
+      return this.saveToExternalStorage(blob, fileName)
+    }
     if (options?.opfs) {
       const relative = toStableCacheRelativePath(fileName)
       if (!relative) {
@@ -802,6 +805,29 @@ export class NativeFileVisitor implements IFileVisitor {
       return
     }
     this.stagedShare = { data, uri }
+  }
+
+  private saveToExternalStorage = async (data: Blob, fileName: string) => {
+    const saveFileName = sanitizeFileName(formatSaveFileName(fileName, false))
+    if (this.isAndroid()) {
+      try {
+        const uri = await Filesystem.getUri({
+          path: `Download/${saveFileName}`,
+          directory: Directory.ExternalStorage,
+        })
+        if (uri.uri) {
+          return await this.executeSaveFile(data, uri.uri)
+        }
+      } catch {
+        // Scoped storage can reject the public Download directory.
+      }
+    }
+    const path = await this.getNativePath('download', saveFileName)
+    return this.executeSaveFile(data, path)
+  }
+
+  showFile = async (url: string) => {
+    await KeepcapeCapacitor.showFileInNativeApp({ url })
   }
 
   share = (data: Blob, _fileName: string): Promise<void> => {

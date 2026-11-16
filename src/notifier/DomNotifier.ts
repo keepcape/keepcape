@@ -7,9 +7,12 @@ export type NoticeAction = {
   onClick: () => void
 }
 
+export type NoticePlacement = 'top' | 'bottom'
+
 export type NoticeOptions = {
   duration?: number
   action?: NoticeAction
+  placement?: NoticePlacement
 }
 
 const NOTICE_BACKGROUNDS: Record<NoticeTone, string> = {
@@ -60,9 +63,11 @@ export class DomNotifier implements INotifier {
     el.setAttribute('role', 'status')
     el.setAttribute('aria-live', 'polite')
     const action = options?.action
+    const placement = options?.placement === 'bottom' ? 'bottom' : 'top'
     Object.assign(el.style, {
       position: 'fixed',
-      top: 'calc(var(--safe-t) + var(--safe-gutter))',
+      top: placement === 'bottom' ? 'auto' : 'calc(var(--safe-t) + var(--safe-gutter))',
+      bottom: placement === 'bottom' ? 'calc(var(--safe-b) + var(--safe-gutter))' : 'auto',
       left: '50%',
       transform: 'translateX(-50%)',
       zIndex: '10050',

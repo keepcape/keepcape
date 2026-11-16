@@ -102,6 +102,8 @@ export class ApiBridgeKeys {
     //------------侧边栏结束----------------
 
     static readonly ShowItemInFolderKey = "showItemInFolder";
+    static readonly SaveExternalFileKey = "fs:saveExternalFile";
+    static readonly OpenPathKey = "shell:openPath";
 
     /**设置 User-Agent，用于 WebSocket 和侧边栏请求（由渲染进程通过服务器配置传入） */
     static readonly SetUserAgentKey = "setUserAgent";

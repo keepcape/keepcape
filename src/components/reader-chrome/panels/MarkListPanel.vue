@@ -10,6 +10,7 @@ import {
   Highlighter,
   Image,
   ListFilter,
+  Share,
   SpellCheck2,
   SquarePen,
 } from '@lucide/vue'
@@ -20,6 +21,15 @@ import { getMarkCheckColor } from '@/components/reader-chrome/mark/markToolbarCo
 import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { useLocale } from '@/i18n'
+import { mapHighlightItem } from '@/export/mapAnnotationItems'
+import { selectedMarkCaptureRows, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
+import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
+import { useAnnotationSelection } from '@/export/useAnnotationSelection'
+import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
+import AnnotationListCapture from './AnnotationListCapture.vue'
+import AnnotationExportDialog from './AnnotationExportDialog.vue'
+import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
+import AnnotationSelectRow from './AnnotationSelectRow.vue'
 import MarkListItem from './MarkListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import {
@@ -42,6 +52,7 @@ type SortOption = {
 const props = defineProps<{
   reader: Reader | null
   marker?: IMarker | null
+  active?: boolean
 }>()
 
 const { t } = useLocale()
@@ -135,6 +146,63 @@ const filteredMarks = computed(() => {
   })
 })
 
+const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId))
+const selection = useAnnotationSelection(visibleIds)
+selection.stopWhenInactive(() => props.active)
+const exportActions = useAnnotationExportActions({
+  reader: () => props.reader,
+  kind: 'highlight',
+  onDone: () => selection.cancel(),
+  loadItems: async (ids) => {
+    const selected = new Set(ids)
+    const marker = getMarker()
+    const chosen = filteredMarks.value.filter((item) => selected.has(item.markId))
+    return Promise.all(chosen.map((item) => mapHighlightItem(
+      item,
+      marker?.getDefaultColor(item.type, item.styleName),
+    )))
+  },
+})
+
+const beginSelect = () => {
+  filterOpen.value = false
+  sortMenuOpen.value = false
+  selection.start()
+}
+
+const exportOpen = exportActions.exportOpen
+const exportBusy = exportActions.busy
+
+const shareSelected = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  void exportActions.share(captureSelectedList)
+}
+
+const saveImageSelected = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  void exportActions.saveImage(captureSelectedList)
+}
+
+const copySelected = () => {
+  void exportActions.copyMarkdown(selection.selectedIds.value)
+}
+
+const copyTextSelected = () => {
+  void exportActions.copyPlainText(selection.selectedIds.value)
+}
+
+const openExport = () => {
+  exportOpen.value = true
+}
+
+const confirmExport = () => {
+  void exportActions.confirmExport(selection.selectedIds.value)
+}
+
 const grouped = computed(() =>
   groupAndSortMarks(
     filteredMarks.value,
@@ -144,8 +212,14 @@ const grouped = computed(() =>
 )
 
 const scrollerRows = computed(() => flattenMarkGroups(grouped.value))
+const captureRows = computed(() =>
+  selectedMarkCaptureRows(scrollerRows.value, selection.selectedIds.value),
+)
 const stickyTitle = ref('')
 const listRoot = ref<HTMLElement | null>(null)
+const captureHost = ref<{ element: HTMLElement | null } | null>(null)
+const listCapture = useAnnotationListCapture(listRoot, () => captureHost.value)
+const captureSelectedList = listCapture.capture
 const scrollerRef = ref<{
   findItemIndex?: (offset: number) => number
   getItemOffset?: (index: number) => number
@@ -372,14 +446,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="relative flex h-full min-h-0 flex-col">
     <header
       v-if="marks.length > 0"
       class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
-      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !filterOpen }"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': selection.selecting.value || !filterOpen }"
     >
+      <AnnotationSelectHeader
+        v-if="selection.selecting.value"
+        :count="selection.selectedCount.value"
+        :all-selected="selection.allSelected.value"
+        @cancel="selection.cancel()"
+        @select-all="selection.selectAll(visibleIds)"
+      />
       <MarkListSearchBar
-        v-if="filterOpen"
+        v-else-if="filterOpen"
         v-model="keyword"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchMarksHint', 'Filter {count} highlights', { count: marks.length })"
@@ -394,6 +475,17 @@ onBeforeUnmount(() => {
           {{ filteredMarks.length }}
         </span>
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            type="button"
+            class="size-7 text-muted-foreground"
+            :title="t('reader.annotationShare', 'Share')"
+            :aria-label="t('reader.annotationShare', 'Share')"
+            @click="beginSelect"
+          >
+            <Share class="size-3.5" />
+          </Button>
           <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
             :title="t('reader.filterMarks', 'Filter highlights')" :aria-label="t('reader.filterMarks', 'Filter highlights')"
             :aria-expanded="filterOpen" :aria-pressed="hasActiveFilters" @click="toggleFilter">
@@ -468,7 +560,7 @@ onBeforeUnmount(() => {
         {{ t('reader.clearMarkFilters', 'Clear filters') }}
       </button>
     </div>
-    <div ref="listRoot" class="relative flex min-h-0 flex-1 flex-col" @scroll.passive.capture="syncStickyTitle">
+    <div ref="listRoot" class="relative flex min-h-0 flex-1 flex-col" :class="selection.selecting.value ? 'pb-20' : ''" @scroll.passive.capture="syncStickyTitle">
       <h3 v-if="stickyTitle"
         class="pointer-events-none absolute inset-x-0 top-0 z-[2] bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground me-4">
         {{ stickyTitle }}
@@ -504,18 +596,62 @@ onBeforeUnmount(() => {
             <h3 v-if="item.type === 'header'" class="bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground">
               {{ item.title }}
             </h3>
-            <MarkListItem v-else :mark="item.mark" :reader="reader" :get-marker="getMarker"
-              :hide-divider="item.hideDivider" @deleted="loadMarks"
-              @navigated="emit('navigated')"
-              @resized="bumpItemSize(item.mark.markId)"
-              @open-notes="(mode) => emit('openNotes', item.mark, mode)" />
+            <AnnotationSelectRow
+              v-else
+              :selecting="selection.selecting.value"
+              :selected="selection.isSelected(item.mark.markId)"
+              @toggle="selection.toggle(item.mark.markId)"
+            >
+              <MarkListItem :mark="item.mark" :reader="reader" :get-marker="getMarker"
+                :hide-divider="item.hideDivider" @deleted="loadMarks"
+                @navigated="emit('navigated')"
+                @resized="bumpItemSize(item.mark.markId)"
+                @open-notes="(mode) => emit('openNotes', item.mark, mode)" />
+            </AnnotationSelectRow>
           </DynamicScrollerItem>
         </template>
         <template #after>
-          <div class="h-1" />
+          <div :class="selection.selecting.value ? 'h-20' : 'h-1'" />
         </template>
       </DynamicScroller>
     </div>
+    <AnnotationListCapture
+      v-if="listCapture.capturing.value"
+      ref="captureHost"
+      :width="listCapture.width.value"
+      :background="listCapture.background.value"
+    >
+      <template v-for="row in captureRows" :key="row.id">
+        <h3
+          v-if="row.type === 'header'"
+          class="bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground"
+        >
+          {{ row.title }}
+        </h3>
+        <MarkListItem
+          v-else
+          :mark="row.mark"
+          :reader="reader"
+          :get-marker="getMarker"
+          :hide-divider="row.hideDivider"
+        />
+      </template>
+    </AnnotationListCapture>
+    <AnnotationExportCapsule
+      v-if="selection.selecting.value"
+      :count="selection.selectedCount.value"
+      :busy="exportBusy"
+      @share="shareSelected"
+      @save-image="saveImageSelected"
+      @copy="copySelected"
+      @copy-text="copyTextSelected"
+      @export="openExport"
+    />
+    <AnnotationExportDialog
+      v-model:open="exportOpen"
+      :busy="exportBusy"
+      @confirm="confirmExport"
+    />
   </div>
 </template>
 

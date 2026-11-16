@@ -176,10 +176,13 @@ const onSubmit = async () => {
       activeRowId.value = row.id
       const downloaded = await downloadUrlBook(url, extension, abortController)
       activeRowId.value = 0
-      if (leftForm || (downloaded.ok === false && downloaded.reason === 'aborted')) {
+      if (leftForm) {
         return
       }
-      if (!downloaded.ok) {
+      if (downloaded.ok === false) {
+        if (downloaded.reason === 'aborted') {
+          return
+        }
         failed = true
         failRow(
           row,

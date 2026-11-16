@@ -409,6 +409,7 @@ watch(tabs, () => {
             class="h-full min-h-0 px-1"
             :reader="props.reader"
             :marker="props.marker"
+            :active="currentTab === 'highlights'"
             @close="emit('close')"
             @navigated="emit('navigated')"
             @open-notes="(mark, mode) => emit('openNotes', mark, mode)"
@@ -423,6 +424,7 @@ watch(tabs, () => {
             class="h-full min-h-0 px-1"
             :reader="props.reader"
             :translate-marker="props.translateMarker"
+            :active="currentTab === 'translates'"
             @navigated="emit('navigated')"
           />
         </swiper-slide>
@@ -434,6 +436,7 @@ watch(tabs, () => {
           <ExplainListPanel
             class="h-full min-h-0 px-1"
             :reader="props.reader"
+            :active="currentTab === 'explains'"
             @navigated="emit('navigated')"
           />
         </swiper-slide>
@@ -445,6 +448,7 @@ watch(tabs, () => {
           <LookupListPanel
             class="h-full min-h-0 px-1"
             :reader="props.reader"
+            :active="currentTab === 'lookups'"
             @navigated="emit('navigated')"
           />
         </swiper-slide>

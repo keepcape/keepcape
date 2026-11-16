@@ -1,18 +1,27 @@
 <script setup lang="ts">
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
 import type { Mark } from '@/mark/Mark'
-import { ArrowUpDown, Search } from '@lucide/vue'
+import { ArrowUpDown, Search, Share } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 import 'vue-virtual-scroller/index.css'
 import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { useLocale } from '@/i18n'
+import { mapTranslateItem } from '@/export/mapAnnotationItems'
+import { selectedMarkCaptureRows, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
+import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
+import { useAnnotationSelection } from '@/export/useAnnotationSelection'
 import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
 import {
   translateMarkMatchesKeyword,
   type TranslateMark,
 } from '@/services/translator'
+import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
+import AnnotationListCapture from './AnnotationListCapture.vue'
+import AnnotationExportDialog from './AnnotationExportDialog.vue'
+import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
+import AnnotationSelectRow from './AnnotationSelectRow.vue'
 import TranslateListItem from './TranslateListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import {
@@ -30,6 +39,7 @@ type SortOption = {
 const props = defineProps<{
   reader: Reader | null
   translateMarker?: ITranslateMarker | null
+  active?: boolean
 }>()
 
 const { t } = useLocale()
@@ -78,6 +88,58 @@ const filteredMarks = computed(() =>
   marks.value.filter((item) => translateMarkMatchesKeyword(item, keyword.value)),
 )
 
+const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId))
+const selection = useAnnotationSelection(visibleIds)
+selection.stopWhenInactive(() => props.active)
+const exportActions = useAnnotationExportActions({
+  reader: () => props.reader,
+  kind: 'translate',
+  onDone: () => selection.cancel(),
+  loadItems: async (ids) => {
+    const selected = new Set(ids)
+    return filteredMarks.value.filter((item) => selected.has(item.markId)).map(mapTranslateItem)
+  },
+})
+
+const beginSelect = () => {
+  searchOpen.value = false
+  sortMenuOpen.value = false
+  selection.start()
+}
+
+const exportOpen = exportActions.exportOpen
+const exportBusy = exportActions.busy
+
+const shareSelected = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  void exportActions.share(captureSelectedList)
+}
+
+const saveImageSelected = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  void exportActions.saveImage(captureSelectedList)
+}
+
+const copySelected = () => {
+  void exportActions.copyMarkdown(selection.selectedIds.value)
+}
+
+const copyTextSelected = () => {
+  void exportActions.copyPlainText(selection.selectedIds.value)
+}
+
+const openExport = () => {
+  exportOpen.value = true
+}
+
+const confirmExport = () => {
+  void exportActions.confirmExport(selection.selectedIds.value)
+}
+
 const grouped = computed(() =>
   groupAndSortMarks(
     filteredMarks.value,
@@ -99,8 +161,14 @@ const scrollerRows = computed(() =>
     row.type === 'mark' ? { ...row, id: getTranslateRowId(row) } : row,
   ),
 )
+const captureRows = computed(() =>
+  selectedMarkCaptureRows(scrollerRows.value, selection.selectedIds.value),
+)
 const stickyTitle = ref('')
 const listRoot = ref<HTMLElement | null>(null)
+const captureHost = ref<{ element: HTMLElement | null } | null>(null)
+const listCapture = useAnnotationListCapture(listRoot, () => captureHost.value)
+const captureSelectedList = listCapture.capture
 const scrollerRef = ref<{
   findItemIndex?: (offset: number) => number
   getItemOffset?: (index: number) => number
@@ -300,14 +368,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col">
+  <div class="relative flex h-full min-h-0 flex-col">
     <header
       v-if="marks.length > 0"
       class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
-      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !searchOpen }"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': selection.selecting.value || !searchOpen }"
     >
+      <AnnotationSelectHeader
+        v-if="selection.selecting.value"
+        :count="selection.selectedCount.value"
+        :all-selected="selection.allSelected.value"
+        @cancel="selection.cancel()"
+        @select-all="selection.selectAll(visibleIds)"
+      />
       <MarkListSearchBar
-        v-if="searchOpen"
+        v-else-if="searchOpen"
         v-model="keyword"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchTranslatesHint', 'Filter {count} translations', { count: marks.length })"
@@ -322,6 +397,17 @@ onBeforeUnmount(() => {
           {{ filteredMarks.length }}
         </span>
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            type="button"
+            class="size-7 text-muted-foreground"
+            :title="t('reader.annotationShare', 'Share')"
+            :aria-label="t('reader.annotationShare', 'Share')"
+            @click="beginSelect"
+          >
+            <Share class="size-3.5" />
+          </Button>
           <Button
             size="icon-sm"
             :variant="keyword.trim() ? 'secondary' : 'ghost'"
@@ -444,22 +530,64 @@ onBeforeUnmount(() => {
             >
               {{ item.title }}
             </h3>
-            <TranslateListItem
+            <AnnotationSelectRow
               v-else
-              :mark="asTranslateMark(item.mark)"
-              :get-translate-marker="getTranslateMarker"
-              :hide-divider="item.hideDivider"
-              @deleted="loadMarks"
-              @navigated="emit('navigated')"
-              @resized="bumpItemSize(asTranslateMark(item.mark).markId)"
-            />
+              :selecting="selection.selecting.value"
+              :selected="selection.isSelected(asTranslateMark(item.mark).markId)"
+              @toggle="selection.toggle(asTranslateMark(item.mark).markId)"
+            >
+              <TranslateListItem
+                :mark="asTranslateMark(item.mark)"
+                :get-translate-marker="getTranslateMarker"
+                :hide-divider="item.hideDivider"
+                @deleted="loadMarks"
+                @navigated="emit('navigated')"
+                @resized="bumpItemSize(asTranslateMark(item.mark).markId)"
+              />
+            </AnnotationSelectRow>
           </DynamicScrollerItem>
         </template>
         <template #after>
-          <div class="h-1" />
+          <div :class="selection.selecting.value ? 'h-20' : 'h-1'" />
         </template>
       </DynamicScroller>
     </div>
+    <AnnotationListCapture
+      v-if="listCapture.capturing.value"
+      ref="captureHost"
+      :width="listCapture.width.value"
+      :background="listCapture.background.value"
+    >
+      <template v-for="row in captureRows" :key="row.id">
+        <h3
+          v-if="row.type === 'header'"
+          class="bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground"
+        >
+          {{ row.title }}
+        </h3>
+        <TranslateListItem
+          v-else
+          :mark="asTranslateMark(row.mark)"
+          :get-translate-marker="getTranslateMarker"
+          :hide-divider="row.hideDivider"
+        />
+      </template>
+    </AnnotationListCapture>
+    <AnnotationExportCapsule
+      v-if="selection.selecting.value"
+      :count="selection.selectedCount.value"
+      :busy="exportBusy"
+      @share="shareSelected"
+      @save-image="saveImageSelected"
+      @copy="copySelected"
+      @copy-text="copyTextSelected"
+      @export="openExport"
+    />
+    <AnnotationExportDialog
+      v-model:open="exportOpen"
+      :busy="exportBusy"
+      @confirm="confirmExport"
+    />
   </div>
 </template>
 

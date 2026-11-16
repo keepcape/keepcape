@@ -69,6 +69,8 @@ export class ApiBridge {
         ipcMain.handle(ApiBridgeKeys.ShowItemInFolderKey, (event: any, path: string) => {
             shell.showItemInFolder(path)
         })
+        ipcMain.handle(ApiBridgeKeys.SaveExternalFileKey, this.saveExternalFile)
+        ipcMain.handle(ApiBridgeKeys.OpenPathKey, this.openPath)
         ipcMain.handle(ApiBridgeKeys.PickGoogleDriveKey, this.pickGoogleDrive)
     }
 
@@ -118,6 +120,8 @@ export class ApiBridge {
         ipcMain.removeHandler(ApiBridgeKeys.PathSepKey);
         ipcMain.removeHandler(ApiBridgeKeys.CheckContainFilesKey);
         ipcMain.removeHandler(ApiBridgeKeys.OpenExternalKey);
+        ipcMain.removeHandler(ApiBridgeKeys.SaveExternalFileKey);
+        ipcMain.removeHandler(ApiBridgeKeys.OpenPathKey);
         ipcMain.removeHandler(ApiBridgeKeys.SetZoomFactorKey);
         ipcMain.removeHandler(ApiBridgeKeys.getZoomFactorKey);
         ipcMain.removeHandler(ApiBridgeKeys.PickGoogleDriveKey);
@@ -129,6 +133,22 @@ export class ApiBridge {
 
     private openExternal = async (event: any, url: string) => {
         return shell.openExternal(url)
+    }
+
+    private saveExternalFile = async (_event: unknown, options: { fileName: string; data: ArrayBuffer }) => {
+        const downloads = app.getPath('downloads')
+        const fileName = path.basename(options.fileName || 'export')
+        const filePath = path.join(downloads, fileName)
+        await fs.mkdir(downloads, { recursive: true })
+        await fs.writeFile(filePath, Buffer.from(options.data))
+        return filePath
+    }
+
+    private openPath = async (_event: unknown, filePath: string) => {
+        const error = await shell.openPath(filePath)
+        if (error) {
+            throw new Error(error)
+        }
     }
 
     private setZoomFactor = async (event: any, factor: number) => {

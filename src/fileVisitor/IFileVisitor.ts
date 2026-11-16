@@ -16,6 +16,12 @@ export type SaveFileOptions = {
    * reinstalling and saving a file with the same name.
    */
   allowAppendRandomSuffix?: boolean
+  /**
+   * Save outside the app, in a user-visible directory.
+   * Native and Electron hosts return a path that {@link IFileVisitor.showFile} can open.
+   * The web host still downloads the file and does not implement showFile.
+   */
+  externalStorage?: boolean
 }
 
 export type FileVisitorOptions = {
@@ -176,6 +182,12 @@ export interface IFileVisitor {
    * Hosts that can share a Blob directly omit this.
    */
   prepareShare?: (data: Blob, fileName: string) => Promise<void>
+
+  /**
+   * Open a previously saved file with the system viewer.
+   * Omitted on the web, where a download does not yield a path the page can open.
+   */
+  showFile?: (url: string) => Promise<void>
 }
 
 /** Show a save-success toast on mobile. Desktop native hosts stay silent. */
