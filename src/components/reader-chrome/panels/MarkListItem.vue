@@ -33,14 +33,14 @@ const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
 const { menuEl, menuStyle, menuAbove, rootEl, triggerDir, syncMenuPosition } = useReaderOverlayMenu(menuRoot)
 
-const displayNotes = computed(() =>
-  getNotes(props.mark)
-    .map((note) => ({
-      id: note.id,
-      text: note.content.trim(),
-    }))
-    .filter((note) => note.text),
-)
+const displayNotes = computed(() => {
+  const note = getNotes(props.mark)[0]
+  const text = note?.content.trim() ?? ''
+  if (!note || !text) {
+    return []
+  }
+  return [{ id: note.id, text }]
+})
 
 const closeMenu = () => {
   menuOpen.value = false
@@ -53,7 +53,7 @@ const toggleMenu = async () => {
   }
   menuOpen.value = true
   await syncMenuPosition({
-    maxHeight: displayNotes.value.length ? 160 : 120,
+    maxHeight: 120,
   })
 }
 
@@ -126,14 +126,9 @@ const gotoMark = async () => {
   await props.getMarker()?.goto(props.mark)
 }
 
-const addNote = () => {
+const openNote = () => {
   closeMenu()
-  emit('openNotes', 'add')
-}
-
-const editNote = () => {
-  closeMenu()
-  emit('openNotes', 'list')
+  emit('openNotes', displayNotes.value.length ? 'edit' : 'add')
 }
 
 const deleteMark = async () => {
@@ -242,20 +237,13 @@ const deleteMark = async () => {
                 type="button"
                 class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
                 role="menuitem"
-                @click.stop="addNote"
+                @click.stop="openNote"
               >
-                <SquarePen class="size-3.5 shrink-0" />
-                {{ t('reader.addNote', 'Add note') }}
-              </button>
-              <button
-                v-if="displayNotes.length"
-                type="button"
-                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-                role="menuitem"
-                @click.stop="editNote"
-              >
-                <Pencil class="size-3.5 shrink-0" />
-                {{ t('reader.editExistingNote', 'Edit note') }}
+                <Pencil v-if="displayNotes.length" class="size-3.5 shrink-0" />
+                <SquarePen v-else class="size-3.5 shrink-0" />
+                {{ displayNotes.length
+                  ? t('reader.editExistingNote', 'Edit note')
+                  : t('reader.addNote', 'Add note') }}
               </button>
               <button
                 type="button"

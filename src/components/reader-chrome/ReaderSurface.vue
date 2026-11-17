@@ -2376,6 +2376,7 @@ onBeforeUnmount(async () => {
               :get-marker="getMarker"
               :start-mode="shownNotesMode"
               :expanded="notesOverlayExpanded"
+              @saved="closeNotesOverlay"
               @toggle-expanded="notesOverlayExpanded = !notesOverlayExpanded"
             />
           </div>

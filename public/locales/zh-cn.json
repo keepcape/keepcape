@@ -471,7 +471,7 @@
   "reader.copyTranslatedText": "复制译文",
   "reader.askAi": "问 AI",
   "reader.editNote": "编辑",
-  "reader.editExistingNote": "编辑笔记",
+  "reader.editExistingNote": "修改笔记",
   "reader.saveNote": "保存",
   "reader.noteSaved": "笔记已保存",
   "reader.noteSaveFailed": "笔记保存失败",

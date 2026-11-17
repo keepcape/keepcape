@@ -4,7 +4,7 @@ const expandedQuoteIds = new Set<string>()
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { MoreHorizontal, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { MoreHorizontal, Pencil, Trash2 } from '@lucide/vue'
 import { getNotes, type Mark } from '@/mark/Mark'
 import type { IMarker } from '@/mark/IMarker'
 import type { Reader } from '@foxycape/core/kernal'
@@ -36,14 +36,14 @@ const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
 const { menuEl, menuStyle, menuAbove, rootEl, triggerDir, syncMenuPosition } = useReaderOverlayMenu(menuRoot)
 const quoteOpen = ref(expandedQuoteIds.has(props.mark.markId))
-const displayNotes = computed(() =>
-  getNotes(props.mark)
-    .map((note) => ({
-      id: note.id,
-      text: note.content.trim(),
-    }))
-    .filter((note) => note.text),
-)
+const displayNotes = computed(() => {
+  const note = getNotes(props.mark)[0]
+  const text = note?.content.trim() ?? ''
+  if (!note || !text) {
+    return []
+  }
+  return [{ id: note.id, text }]
+})
 
 watch(
   () => props.mark.markId,
@@ -63,7 +63,7 @@ const toggleMenu = async () => {
   }
   menuOpen.value = true
   await syncMenuPosition({
-    maxHeight: displayNotes.value.length ? 160 : 120,
+    maxHeight: 120,
   })
 }
 
@@ -106,14 +106,9 @@ const gotoMark = async () => {
   emit('navigated')
 }
 
-const addNote = () => {
-  closeMenu()
-  emit('openNotes', 'add')
-}
-
 const editNote = () => {
   closeMenu()
-  emit('openNotes', 'list')
+  emit('openNotes', 'edit')
 }
 
 const deleteMark = async () => {
@@ -202,16 +197,6 @@ const deleteMark = async () => {
               role="menu"
             >
               <button
-                type="button"
-                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-                role="menuitem"
-                @click.stop="addNote"
-              >
-                <Plus class="size-3.5 shrink-0" />
-                {{ t('reader.addNote', 'Add note') }}
-              </button>
-              <button
-                v-if="displayNotes.length"
                 type="button"
                 class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
                 role="menuitem"
