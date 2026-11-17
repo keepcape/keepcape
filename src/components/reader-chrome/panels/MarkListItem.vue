@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Bookmark, Eraser, Image, MoreHorizontal, Pencil, SquarePen } from '@lucide/vue'
+import { Baseline, Bookmark, Eraser, Heart, Highlighter, MoreHorizontal, Pencil, SpellCheck2, SquarePen } from '@lucide/vue'
 import { getNotes, type Mark } from '@/mark/Mark'
+import { getDisplayMarkColor } from '@/components/reader-chrome/mark/markToolbarColors'
+import { resolveMarkListColor } from './markListFilter'
 import type { IMarker } from '@/mark/IMarker'
 import type { Reader } from '@foxycape/core/kernal'
 import { Button } from '@/components/ui/button'
@@ -17,7 +19,6 @@ const props = defineProps<{
   mark: Mark
   reader?: Reader | null
   getMarker: () => IMarker | undefined
-  hideDivider?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -65,19 +66,49 @@ useDismissOnOutside({
 
 const displayDate = useDisplayDate(() => props.mark.updatedAt)
 
+const matchesDrawlineStyle = (
+  styleName: string,
+  kind: 'mark_pen' | 'wavy_line' | 'underline_straight',
+) => styleName === kind || styleName.startsWith(`${kind}-`) || styleName.startsWith(`${kind}_`)
+
+const drawlineIconKind = (styleName: string) => {
+  if (matchesDrawlineStyle(styleName, 'wavy_line')) {
+    return 'wavy_line' as const
+  }
+  if (matchesDrawlineStyle(styleName, 'underline_straight')) {
+    return 'underline_straight' as const
+  }
+  if (matchesDrawlineStyle(styleName, 'mark_pen')) {
+    return 'mark_pen' as const
+  }
+  return null
+}
+
 const typeIcon = computed(() => {
   if (props.mark.type === 'bookmark') {
     return {
       kind: 'bookmark' as const,
-      color:
+      color: getDisplayMarkColor(
         props.getMarker()?.getDefaultColor('bookmark') || '#14ae5c',
+      ),
     }
   }
   if (props.mark.type === 'favorite') {
     return {
       kind: 'favorite' as const,
-      color:
+      color: getDisplayMarkColor(
         props.getMarker()?.getDefaultColor('favorite') || '#ff5722',
+      ),
+    }
+  }
+  if (props.mark.type === 'drawline') {
+    const kind = drawlineIconKind(props.mark.styleName)
+    if (!kind) {
+      return null
+    }
+    return {
+      kind,
+      color: getDisplayMarkColor(resolveMarkListColor(props.mark, props.getMarker())),
     }
   }
   return null
@@ -122,106 +153,123 @@ const deleteMark = async () => {
 <template>
   <div
     :data-menu-open="menuOpen ? 'true' : undefined"
-    :class="cn(
-      'group relative flex flex-col gap-2.5 px-3 py-2.5 after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-[1px] after:bg-border/70',
-      menuOpen ? 'z-10' : '',
-      hideDivider ? 'after:hidden' : '',
-    )"
+    :class="cn('group relative px-2 py-1', menuOpen ? 'z-10' : '')"
   >
-    <div v-if="displayNotes.length" class="flex flex-col gap-2">
-      <NoteCard
-        v-for="note in displayNotes"
-        :key="note.id"
-        :persist-id="`mark-note:${mark.markId}:${note.id}`"
-        :text="note.text"
-        size="sm"
+    <div class="flex flex-col gap-2.5 rounded-lg bg-muted/25 px-3 py-2.5">
+      <div v-if="displayNotes.length" class="flex flex-col gap-2">
+        <NoteCard
+          v-for="note in displayNotes"
+          :key="note.id"
+          :persist-id="`mark-note:${mark.markId}:${note.id}`"
+          :text="note.text"
+          size="sm"
+          plain
+          @resized="emit('resized')"
+        />
+      </div>
+      <MarkQuoteText
+        :mark="mark"
+        :get-marker="getMarker"
+        plain
+        :muted="displayNotes.length > 0"
+        :class="displayNotes.length ? 'ps-3' : ''"
+        @click="gotoMark"
         @resized="emit('resized')"
       />
-    </div>
-    <MarkQuoteText
-      :mark="mark"
-      :get-marker="getMarker"
-      @click="gotoMark"
-      @resized="emit('resized')"
-    />
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs leading-4 text-muted-foreground">
-        <span v-if="pageLabel">{{ pageLabel }}</span>
-        <span v-if="pageLabel && displayDate.label" class="opacity-70">·</span>
-        <Bookmark
-          v-if="typeIcon?.kind === 'bookmark'"
-          class="size-3 shrink-0"
-          :style="{ color: typeIcon.color }"
-        />
-        <Image
-          v-else-if="typeIcon?.kind === 'favorite'"
-          class="size-3 shrink-0"
-          :style="{ color: typeIcon.color }"
-        />
-        <span v-if="displayDate.label" :title="displayDate.title">{{ displayDate.label }}</span>
-      </div>
-      <div
-        ref="menuRoot"
-        class="relative shrink-0"
-      >
-        <Button
-          size="icon-sm"
-          :variant="menuOpen ? 'secondary' : 'ghost'"
-          type="button"
-          class="size-7 text-muted-foreground opacity-90 hover:text-foreground hover:opacity-100 group-hover:opacity-70"
-          :title="t('reader.more', 'More')"
-          :aria-label="t('reader.more', 'More')"
-          :aria-expanded="menuOpen"
-          @click.stop="toggleMenu"
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs leading-4 text-muted-foreground">
+          <span v-if="pageLabel">{{ pageLabel }}</span>
+          <span v-if="pageLabel && displayDate.label" class="opacity-70">·</span>
+          <Bookmark
+            v-if="typeIcon?.kind === 'bookmark'"
+            class="size-3.5 shrink-0"
+            :style="{ color: typeIcon.color }"
+          />
+          <Heart
+            v-else-if="typeIcon?.kind === 'favorite'"
+            class="size-3.5 shrink-0 fill-current"
+            :style="{ color: typeIcon.color }"
+          />
+          <Highlighter
+            v-else-if="typeIcon?.kind === 'mark_pen'"
+            class="size-3.5 shrink-0"
+            :style="{ color: typeIcon.color }"
+          />
+          <SpellCheck2
+            v-else-if="typeIcon?.kind === 'wavy_line'"
+            class="size-3.5 shrink-0"
+            :style="{ color: typeIcon.color }"
+          />
+          <Baseline
+            v-else-if="typeIcon?.kind === 'underline_straight'"
+            class="size-3.5 shrink-0"
+            :style="{ color: typeIcon.color }"
+          />
+          <span v-if="displayDate.label" :title="displayDate.title">{{ displayDate.label }}</span>
+        </div>
+        <div
+          ref="menuRoot"
+          class="relative shrink-0"
         >
-          <MoreHorizontal class="size-3.5" />
-        </Button>
-        <Teleport
-          v-if="rootEl"
-          :to="rootEl"
-        >
-          <Transition name="pop-scale">
-          <div
-            v-if="menuOpen"
-            ref="menuEl"
-            :class="popFromTriggerClass(menuAbove)"
-            class="z-20 flex min-w-36 flex-col rounded-md border bg-popover p-2.5 gap-2 text-popover-foreground shadow-md"
-            data-reader-overlay
-            :dir="triggerDir"
-            :style="menuStyle"
-            role="menu"
+          <Button
+            size="icon-sm"
+            :variant="menuOpen ? 'secondary' : 'ghost'"
+            type="button"
+            class="size-7 text-muted-foreground opacity-90 hover:text-foreground hover:opacity-100 group-hover:opacity-70"
+            :title="t('reader.more', 'More')"
+            :aria-label="t('reader.more', 'More')"
+            :aria-expanded="menuOpen"
+            @click.stop="toggleMenu"
           >
-            <button
-              type="button"
-              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-              role="menuitem"
-              @click.stop="addNote"
+            <MoreHorizontal class="size-3.5" />
+          </Button>
+          <Teleport
+            v-if="rootEl"
+            :to="rootEl"
+          >
+            <Transition name="pop-scale">
+            <div
+              v-if="menuOpen"
+              ref="menuEl"
+              :class="popFromTriggerClass(menuAbove)"
+              class="z-20 flex min-w-36 flex-col rounded-md border bg-popover p-2.5 gap-2 text-popover-foreground shadow-md"
+              data-reader-overlay
+              :dir="triggerDir"
+              :style="menuStyle"
+              role="menu"
             >
-              <SquarePen class="size-3.5 shrink-0" />
-              {{ t('reader.addNote', 'Add note') }}
-            </button>
-            <button
-              v-if="displayNotes.length"
-              type="button"
-              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-              role="menuitem"
-              @click.stop="editNote"
-            >
-              <Pencil class="size-3.5 shrink-0" />
-              {{ t('reader.editExistingNote', 'Edit note') }}
-            </button>
-            <button
-              type="button"
-              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-              role="menuitem"
-              @click.stop="deleteMark"
-            >
-              <Eraser class="size-3.5 shrink-0" />
-              {{ t('reader.deleteMark', 'Delete annotation') }}
-            </button>
-          </div>
-          </Transition>
-        </Teleport>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="addNote"
+              >
+                <SquarePen class="size-3.5 shrink-0" />
+                {{ t('reader.addNote', 'Add note') }}
+              </button>
+              <button
+                v-if="displayNotes.length"
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="editNote"
+              >
+                <Pencil class="size-3.5 shrink-0" />
+                {{ t('reader.editExistingNote', 'Edit note') }}
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="deleteMark"
+              >
+                <Eraser class="size-3.5 shrink-0" />
+                {{ t('reader.deleteMark', 'Delete annotation') }}
+              </button>
+            </div>
+            </Transition>
+          </Teleport>
+        </div>
       </div>
     </div>
   </div>

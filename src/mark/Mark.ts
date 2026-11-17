@@ -61,7 +61,7 @@ export type Mark = {
     updatedAt: number;
 };
 
-export const NOTE_MAX_LENGTH = 4000;
+export const NOTE_MAX_LENGTH = 2000;
 
 export const getNotes = (mark: Pick<Mark, "notes">): Note[] => mark.notes ?? [];
 

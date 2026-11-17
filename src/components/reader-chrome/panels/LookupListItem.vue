@@ -153,7 +153,7 @@ const onDeleteRecord = async (record: LookupRecord) => {
         <ExpandableText
           :persist-id="`lookup-record:${record.id}`"
           :text="record.lookup"
-          class="m-0 text-[15px] font-normal leading-[1.55] text-foreground"
+          class="m-0 text-[15px] font-normal leading-[1.55] text-foreground/80"
           @expanded-change="emit('resized')"
         />
         <div

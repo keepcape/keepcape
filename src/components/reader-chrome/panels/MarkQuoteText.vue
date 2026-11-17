@@ -9,6 +9,8 @@ import ExpandableText from './ExpandableText.vue'
 const props = defineProps<{
   mark: Mark
   getMarker: () => IMarker | undefined
+  plain?: boolean
+  muted?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -28,7 +30,7 @@ const markColor = computed(() => {
   )
 })
 
-const showsQuoteStyle = computed(() => props.mark.type === 'drawline')
+const showsQuoteStyle = computed(() => !props.plain && props.mark.type === 'drawline')
 
 const textStyle = computed(() =>
   showsQuoteStyle.value
@@ -58,7 +60,11 @@ const textBoxClass =
   <ExpandableText
     :persist-id="`mark-source:${mark.markId}`"
     :text="displayText"
-    :class="cn(textBoxClass, 'text-sm font-normal leading-[1.55] text-foreground')"
+    :class="cn(
+      textBoxClass,
+      'text-sm font-normal leading-[1.55]',
+      props.muted ? 'text-muted-foreground' : 'text-foreground/80',
+    )"
     :style="blockStyle"
     @click="emit('click')"
     @expanded-change="emit('resized')"

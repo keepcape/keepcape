@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
               @toggle="selection.toggle(item.mark.markId)"
             >
               <MarkListItem :mark="item.mark" :reader="reader" :get-marker="getMarker"
-                :hide-divider="item.hideDivider" @deleted="loadMarks"
+                @deleted="loadMarks"
                 @navigated="emit('navigated')"
                 @resized="bumpItemSize(item.mark.markId)"
                 @open-notes="(mode) => emit('openNotes', item.mark, mode)" />
@@ -633,7 +633,6 @@ onBeforeUnmount(() => {
           :mark="row.mark"
           :reader="reader"
           :get-marker="getMarker"
-          :hide-divider="row.hideDivider"
         />
       </template>
     </AnnotationListCapture>
