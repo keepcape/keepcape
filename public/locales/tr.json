@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Zor yerleri açık etmek.",
-  "app.tagline": "Yabancı kitaplar, akademik metinler ve zor kitaplar — takıldığın yeri seç, anla, okumaya devam et.",
+  "app.slogan": "Anlamadığın yeri açık et.",
+  "app.tagline": "Yabancı dilde ya da akademik bir metinde bir parça anlaşılmıyorsa, o parçanın bağlamından açıklanır. Anlaşılınca okumaya devam et.",
   "window.minimize": "Küçült",
   "window.maximize": "Büyüt",
   "window.restore": "Geri yükle",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Hâlâ yardıma mı ihtiyacın var? Geri bildirim gönder",
   "app.about": "Hakkında",
   "app.rateApp": "Uygulamayı puanla",
-  "app.rateAppHint": "Zor yerler açıldıysa, mağaza puanı hoş gelir.",
+  "app.rateAppHint": "Anlamadığın yer açıldıysa, mağaza puanı hoş gelir.",
   "app.rateAppGo": "Şimdi puanla",
   "app.rateAppAlready": "Zaten puanladım",
   "app.version": "Sürüm {version}",

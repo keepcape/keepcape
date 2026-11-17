@@ -3,7 +3,7 @@
     "productName": "Keepcape",
     "desktopName": "keepcape",
     "version": "2.2.8",
-    "description": "Keepcape makes the hard parts clear. When a foreign book, a scholarly text, or a hard book stops you, select the passage, translate it or get a plain explanation, and read on.",
+    "description": "In a foreign-language or scholarly text, when a passage doesn't make sense, Keepcape explains it from that passage's context, without leaving the text to speak in general terms. Once you understand, read on.",
     "electron": {
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0"
     },

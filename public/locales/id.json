@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Memperjelas bagian yang sulit.",
-  "app.tagline": "Buku asing, teks ilmiah, dan buku sulit — pilih bagian yang macet, pahami, lalu lanjutkan.",
+  "app.slogan": "Jelaskan yang belum dipahami.",
+  "app.tagline": "Dalam teks berbahasa asing atau teks akademik, bagian yang belum dipahami dijelaskan dari konteks bagian itu. Setelah jelas, lanjutkan membaca.",
   "window.minimize": "Perkecil",
   "window.maximize": "Perbesar",
   "window.restore": "Pulihkan",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Masih butuh bantuan? Kirim masukan",
   "app.about": "Tentang",
   "app.rateApp": "Nilai aplikasi",
-  "app.rateAppHint": "Jika bagian yang sulit menjadi jelas, penilaian di toko kami sambut.",
+  "app.rateAppHint": "Jika yang belum dipahami menjadi jelas, penilaian di toko kami sambut.",
   "app.rateAppGo": "Nilai sekarang",
   "app.rateAppAlready": "Saya sudah menilai",
   "app.version": "Versi {version}",

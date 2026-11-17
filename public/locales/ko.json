@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "어려운 곳을 분명하게 설명한다.",
-  "app.tagline": "외국어 책, 문헌, 어려운 책. 막히면 선택하고, 이해하고, 이어서 읽으세요.",
+  "app.slogan": "모르는 곳을 분명하게.",
+  "app.tagline": "외국어나 학술 문헌에서 한 단락이 이해되지 않으면, 그 단락의 맥락으로 설명합니다. 이해하면 이어서 읽습니다.",
   "window.minimize": "최소화",
   "window.maximize": "최대화",
   "window.restore": "이전 크기로",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "아직 도움이 필요하신가요? 의견 보내기",
   "app.about": "정보",
   "app.rateApp": "앱 평가",
-  "app.rateAppHint": "어려운 곳이 분명해졌다면 스토어 평가를 환영합니다.",
+  "app.rateAppHint": "모르는 곳이 분명해졌다면 스토어 평가를 환영합니다.",
   "app.rateAppGo": "지금 평가",
   "app.rateAppAlready": "이미 평가함",
   "app.version": "버전 {version}",

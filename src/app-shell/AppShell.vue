@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
         {{ t('app.title', 'Keepcape') }}
       </p> 
       <p class="mt-1 text-sm text-muted-foreground">
-        {{ t('app.slogan', 'Make the hard parts clear.') }}
+        {{ t('app.slogan', 'Make clear what you don\'t understand.') }}
       </p>
       <button
         class="group mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"

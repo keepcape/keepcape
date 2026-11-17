@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Tornar claras as partes difíceis.",
-  "app.tagline": "Livros estrangeiros, textos académicos e livros difíceis — selecciona o que trava, percebe e continua.",
+  "app.slogan": "Torna claro o que não percebes.",
+  "app.tagline": "Num texto em língua estrangeira ou num texto académico, quando uma passagem não se percebe, é explicada a partir do contexto dessa passagem. Quando fica claro, continua a ler.",
   "window.minimize": "Minimizar",
   "window.maximize": "Maximizar",
   "window.restore": "Restaurar",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Ainda precisas de ajuda? Envia um comentário",
   "app.about": "Acerca de",
   "app.rateApp": "Avaliar a aplicação",
-  "app.rateAppHint": "Se as partes difíceis ficaram claras, uma avaliação na loja é bem-vinda.",
+  "app.rateAppHint": "Se ficou claro o que não percebias, uma avaliação na loja é bem-vinda.",
   "app.rateAppGo": "Avaliar agora",
   "app.rateAppAlready": "Já avaliei",
   "app.version": "Versão {version}",

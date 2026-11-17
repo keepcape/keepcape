@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Make the hard parts clear.",
-  "app.tagline": "Foreign books, scholarly texts, and hard books — select what’s stuck, understand it, and read on.",
+  "app.slogan": "Make clear what you don't understand.",
+  "app.tagline": "In a foreign-language or scholarly text, when a passage doesn't make sense, it is explained from that passage's context. Once you understand, read on.",
   "window.minimize": "Minimize",
   "window.maximize": "Maximize",
   "window.restore": "Restore",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Still need help? Send feedback",
   "app.about": "About",
   "app.rateApp": "Rate the app",
-  "app.rateAppHint": "If making the hard parts clear helped, a store rating is welcome.",
+  "app.rateAppHint": "If making clear what you don't understand helped, a store rating is welcome.",
   "app.rateAppGo": "Rate now",
   "app.rateAppAlready": "I already rated",
   "app.version": "Version {version}",

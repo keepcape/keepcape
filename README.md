@@ -1,47 +1,47 @@
 <div align="center">
   <img src="public/logo.svg" alt="Keepcape" width="64" height="64" />
   <h1>Keepcape</h1>
-  <p><strong>Make the hard parts clear.</strong></p>
-  <p>When a passage won't come clear, select it, understand it, and read on.</p>
+  <p><strong>Make clear what you don't understand.</strong></p>
+  <p>In a foreign-language or scholarly text, when a passage doesn't make sense, it is explained from that passage's context. Once you understand, read on.</p>
 </div>
 
 [English](README.md) | [中文](README.zh.md)
 
-Select it. Keepcape explains it from the context of this passage, and stays with the text. Once it makes sense, read on.
+In a foreign-language or scholarly text, when a passage doesn't make sense, Keepcape explains it from that passage's context, without leaving the text to speak in general terms. Once you understand, read on.
 
 ## Understand
 
 **Explain this passage**
 
-When a passage won't come clear, it is explained from the context, on the text.
+In a foreign-language or scholarly text, when a whole passage doesn't make sense, it is explained from the context, on the text. You stay on the reading page. Once you understand, read on.
 
 <img src="docs/images/explain_light_en-us.gif" alt="Explain this passage" />
 
 **Look up this word**
 
-Meaning, pronunciation, and part of speech follow this sentence.
+In a foreign-language text, it's just this one word you don't know. Meaning, pronunciation, and part of speech follow this sentence. Once you understand it, read on.
 
 <img src="docs/images/lookup_phone_en-us.jpg" alt="Look up this word" height="560" />
 
 ## Ask
 
-**Ask on, then return to the text**
+**Ask further. The answer can return you to the text.**
 
-Tap a citation in the answer to jump back to that place in the book.
+When the explanation or the lookup is not enough, go deeper. The answer brings more references with it, and a tap returns you to that place in the text.
 
-<img src="docs/images/ask_pc_en-us.png" alt="Ask on, then return to the text" />
+<img src="docs/images/ask_pc_en-us.png" alt="Ask further. The answer can return you to the text." />
 
 ## Translate
 
 **The translation sits under the line**
 
-Read the original and the translation together, without leaving the page.
+When a foreign-language or scholarly text is read against its translation, the translation sits under the line. Read the original and the translation together, without leaving the page.
 
 <img src="docs/images/translate_pad_en-us.png" alt="The translation sits under the line" />
 
 **Translate the whole book**
 
-Once the book is translated, read the original and the translation side by side, or the translation alone.
+Ebooks can be translated in full. You can read the original and the translation one above the other, or the translation alone.
 
 <img src="docs/images/translate_pc_en-us.png" alt="Translate the whole book" />
 
@@ -49,7 +49,7 @@ Once the book is translated, read the original and the translation side by side,
 
 **Listen when your eyes tire**
 
-Switch over and continue from this line. The current word stays highlighted, and you can follow along in the original or the translation.
+Listen on from this line. The current word stays highlighted. It can read the original aloud, and the translation too.
 
 <img src="docs/images/listen_pad_en-us.png" alt="Listen when your eyes tire" />
 
@@ -179,7 +179,7 @@ Progress, highlights, and notes stay on this device by default. There is no soci
 
 **Listen and translate**
 
-- **Read aloud.** Read on from this line. Follow along, with each word highlighted, in the original or the translation.
+- **Read aloud.** Listen on from this line. The current word stays highlighted. It can read the original aloud, and the translation too.
 - **Translate.** Translate a selection as you select it. For ebooks, translate the whole book, read original and translation together, or read the translation alone.
 
 **Bookshelf**

@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "De moeilijke plekken helder maken.",
-  "app.tagline": "Anderstalige boeken, vakteksten en moeilijke boeken — selecteer wat vastloopt, begrijp het, en lees verder.",
+  "app.slogan": "Maak duidelijk wat je niet begrijpt.",
+  "app.tagline": "In een anderstalige of academische tekst wordt een passage die je niet begrijpt uitgelegd vanuit de context van die passage. Als het duidelijk is, lees je verder.",
   "window.minimize": "Minimaliseren",
   "window.maximize": "Maximaliseren",
   "window.restore": "Herstellen",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Nog hulp nodig? Stuur feedback",
   "app.about": "Over",
   "app.rateApp": "App beoordelen",
-  "app.rateAppHint": "Als de moeilijke plekken helder werden, is een beoordeling in de winkel welkom.",
+  "app.rateAppHint": "Als duidelijk werd wat je niet begreep, is een beoordeling in de winkel welkom.",
   "app.rateAppGo": "Nu beoordelen",
   "app.rateAppAlready": "Al beoordeeld",
   "app.version": "Versie {version}",

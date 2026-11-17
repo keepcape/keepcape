@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Wyjaśniać trudne miejsca.",
-  "app.tagline": "Książki obce, teksty naukowe i trudne książki — zaznacz miejsce, które staje, zrozum je i czytaj dalej.",
+  "app.slogan": "Wyjaśnij to, czego nie rozumiesz.",
+  "app.tagline": "W tekście obcojęzycznym lub akademickim fragment, którego nie rozumiesz, jest wyjaśniany z kontekstu tego fragmentu. Gdy jest jasny, czytasz dalej.",
   "window.minimize": "Minimalizuj",
   "window.maximize": "Maksymalizuj",
   "window.restore": "Przywróć",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Nadal potrzebujesz pomocy? Napisz do nas",
   "app.about": "O aplikacji",
   "app.rateApp": "Oceń aplikację",
-  "app.rateAppHint": "Jeśli trudne miejsca stały się jasne, ocena w sklepie jest mile widziana.",
+  "app.rateAppHint": "Jeśli stało się jasne to, czego nie rozumiesz, ocena w sklepie jest mile widziana.",
   "app.rateAppGo": "Oceń teraz",
   "app.rateAppAlready": "Już oceniłem(-am)",
   "app.version": "Wersja {version}",

@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Rendere chiari i passi difficili.",
-  "app.tagline": "Libri stranieri, testi specialistici e libri difficili: seleziona il punto fermo, capiscilo e continua.",
+  "app.slogan": "Rendi chiaro ciò che non capisci.",
+  "app.tagline": "In un testo in lingua straniera o in un testo accademico, quando un passaggio non si capisce, viene spiegato a partire dal contesto di quel passaggio. Quando è chiaro, continua a leggere.",
   "window.minimize": "Riduci",
   "window.maximize": "Ingrandisci",
   "window.restore": "Ripristina",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Ti serve ancora aiuto? Invia un feedback",
   "app.about": "Informazioni",
   "app.rateApp": "Valuta l’app",
-  "app.rateAppHint": "Se i passi difficili sono diventati chiari, una valutazione nello store è benvenuta.",
+  "app.rateAppHint": "Se è diventato chiaro ciò che non capivi, una valutazione nello store è benvenuta.",
   "app.rateAppGo": "Valuta ora",
   "app.rateAppAlready": "L’ho già valutata",
   "app.version": "Versione {version}",

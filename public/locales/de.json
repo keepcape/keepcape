@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Schwierige Stellen klar machen.",
-  "app.tagline": "Fremdsprachige Bücher, Fachtexte und schwere Bücher — das Stockende auswählen, verstehen und weiterlesen.",
+  "app.slogan": "Mach verständlich, was du nicht verstehst.",
+  "app.tagline": "In einem fremdsprachigen oder akademischen Text wird eine Stelle, die du nicht verstehst, aus dem Zusammenhang dieser Stelle erklärt. Wenn es klar ist, lies weiter.",
   "window.minimize": "Minimieren",
   "window.maximize": "Maximieren",
   "window.restore": "Wiederherstellen",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Noch Hilfe nötig? Feedback senden",
   "app.about": "Über",
   "app.rateApp": "App bewerten",
-  "app.rateAppHint": "Wenn die schwierigen Stellen klarer wurden, ist eine Bewertung im Store willkommen.",
+  "app.rateAppHint": "Wenn verständlich wurde, was du nicht verstanden hast, ist eine Bewertung im Store willkommen.",
   "app.rateAppGo": "Jetzt bewerten",
   "app.rateAppAlready": "Schon bewertet",
   "app.version": "Version {version}",

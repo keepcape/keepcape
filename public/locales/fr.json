@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Rendre clairs les passages difficiles.",
-  "app.tagline": "Livres étrangers, textes savants et livres difficiles — sélectionnez ce qui bloque, comprenez, et continuez.",
+  "app.slogan": "Rends clair ce que tu ne comprends pas.",
+  "app.tagline": "Dans un texte en langue étrangère ou un texte savant, quand un passage ne se comprend pas, il est expliqué à partir du contexte de ce passage. Une fois que c’est clair, tu continues.",
   "window.minimize": "Réduire",
   "window.maximize": "Agrandir",
   "window.restore": "Restaurer",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Encore besoin d’aide ? Envoyer un commentaire",
   "app.about": "À propos",
   "app.rateApp": "Noter l’app",
-  "app.rateAppHint": "Si les passages difficiles sont devenus clairs, une note sur la boutique est bienvenue.",
+  "app.rateAppHint": "Si ce que tu ne comprenais pas est devenu clair, une note sur la boutique est bienvenue.",
   "app.rateAppGo": "Noter",
   "app.rateAppAlready": "Déjà noté",
   "app.version": "Version {version}",

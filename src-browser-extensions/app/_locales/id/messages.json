@@ -3,7 +3,7 @@
     "message": "Keepcape AI Pembaca"
   },
   "extensionDescription": {
-    "message": "Selesaikan buku yang kamu mulai. Lewati bagian yang sulit, terus baca."
+    "message": "Jelaskan yang belum dipahami. Dalam teks asing atau akademik, bagian itu dijelaskan dari konteksnya."
   },
   "scoreForPlugin": {
     "message": "Nilai ekstensi"

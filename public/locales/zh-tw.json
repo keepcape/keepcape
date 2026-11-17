@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "把難懂的地方講明白。",
-  "app.tagline": "外文、文獻、難書，卡住就選中，弄懂接著讀。",
+  "app.slogan": "把不懂的地方講明白。",
+  "app.tagline": "讀外文或文獻，遇到不懂的一段，按這一段的上下文講明白。弄懂了，再往下讀。",
   "window.minimize": "最小化",
   "window.maximize": "最大化",
   "window.restore": "還原",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "還有問題？去回饋",
   "app.about": "關於",
   "app.rateApp": "為 App 評分",
-  "app.rateAppHint": "如果難懂的地方被講明白了，歡迎去商店評個分。",
+  "app.rateAppHint": "如果不懂的地方被講明白了，歡迎去商店評個分。",
   "app.rateAppGo": "立即評分",
   "app.rateAppAlready": "我已經評過了",
   "app.version": "版本 {version}",

@@ -542,7 +542,7 @@ const backLabel = computed(() =>
           <span class="text-lg font-medium">{{ t('app.title', 'Keepcape') }}</span>
         </div>
         <p class="max-w-xs text-sm leading-relaxed text-muted-foreground">
-          {{ t('app.slogan', 'Make the hard parts clear.') }}
+          {{ t('app.slogan', 'Make clear what you don\'t understand.') }}
         </p>
         <WebDownloadList
           v-if="showPlatformDownloads"

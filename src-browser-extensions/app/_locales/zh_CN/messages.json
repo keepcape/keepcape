@@ -3,7 +3,7 @@
     "message": "Keepcape AI 阅读器"
   },
   "extensionDescription": {
-    "message": "把难懂的地方讲明白。外文、文献、难书，卡住就选中，弄懂接着读。"
+    "message": "把不懂的地方讲明白。读外文或文献，遇到不懂的一段，按上下文讲明白。"
   },
   "scoreForPlugin": {
     "message": "给插件评分"

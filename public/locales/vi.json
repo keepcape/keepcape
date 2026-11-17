@@ -1,7 +1,7 @@
 {
   "app.title": "Keepcape",
-  "app.slogan": "Làm rõ những chỗ khó.",
-  "app.tagline": "Sách ngoại văn, văn bản học thuật và sách khó — chọn chỗ bị kẹt, hiểu nó, rồi đọc tiếp.",
+  "app.slogan": "Làm rõ chỗ chưa hiểu.",
+  "app.tagline": "Trong văn bản ngoại ngữ hoặc văn bản học thuật, đoạn chưa hiểu được giải theo ngữ cảnh của đoạn đó. Hiểu rồi thì đọc tiếp.",
   "window.minimize": "Thu nhỏ",
   "window.maximize": "Phóng to",
   "window.restore": "Khôi phục",
@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Vẫn cần giúp? Gửi phản hồi",
   "app.about": "Giới thiệu",
   "app.rateApp": "Đánh giá ứng dụng",
-  "app.rateAppHint": "Nếu những chỗ khó đã rõ, một đánh giá trên cửa hàng là điều đáng quý.",
+  "app.rateAppHint": "Nếu chỗ chưa hiểu đã rõ, một đánh giá trên cửa hàng là điều đáng quý.",
   "app.rateAppGo": "Đánh giá ngay",
   "app.rateAppAlready": "Tôi đã đánh giá",
   "app.version": "Phiên bản {version}",
