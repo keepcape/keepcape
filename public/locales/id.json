@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "Sertakan waktu pembaruan",
   "reader.annotationExportTimeHint": "Tampilkan tanggal dan waktu setempat",
   "reader.annotationExportLocation": "Sertakan halaman atau progres",
-  "reader.annotationExportLocationHint": "Tampilkan nomor halaman atau progres baca"
+  "reader.annotationExportLocationHint": "Tampilkan nomor halaman atau progres baca",
+  "app.downloadLead": "Unduh aplikasinya untuk pengalaman yang lebih baik.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "Ekstensi peramban"
 }

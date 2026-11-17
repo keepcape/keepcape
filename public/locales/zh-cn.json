@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "包含更新时间",
   "reader.annotationExportTimeHint": "显示本地日期和时间",
   "reader.annotationExportLocation": "包含页码或进度",
-  "reader.annotationExportLocationHint": "显示页码或阅读进度"
+  "reader.annotationExportLocationHint": "显示页码或阅读进度",
+  "app.downloadLead": "下载 App，可获得更好体验。",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "浏览器插件"
 }

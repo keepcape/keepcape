@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "Bijwerktijd opnemen",
   "reader.annotationExportTimeHint": "Lokale datum en tijd tonen",
   "reader.annotationExportLocation": "Pagina of voortgang opnemen",
-  "reader.annotationExportLocationHint": "Paginanummer of leesvoortgang tonen"
+  "reader.annotationExportLocationHint": "Paginanummer of leesvoortgang tonen",
+  "app.downloadLead": "Download de app voor een betere ervaring.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "Browserextensie"
 }

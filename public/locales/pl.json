@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "Dołącz czas aktualizacji",
   "reader.annotationExportTimeHint": "Pokaż lokalną datę i godzinę",
   "reader.annotationExportLocation": "Dołącz stronę lub postęp",
-  "reader.annotationExportLocationHint": "Pokaż numer strony lub postęp czytania"
+  "reader.annotationExportLocationHint": "Pokaż numer strony lub postęp czytania",
+  "app.downloadLead": "Pobierz aplikację, aby czytać wygodniej.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "Rozszerzenie przeglądarki"
 }

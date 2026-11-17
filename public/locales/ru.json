@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "Включить время обновления",
   "reader.annotationExportTimeHint": "Показывать местные дату и время",
   "reader.annotationExportLocation": "Включить страницу или прогресс",
-  "reader.annotationExportLocationHint": "Показывать номер страницы или прогресс чтения"
+  "reader.annotationExportLocationHint": "Показывать номер страницы или прогресс чтения",
+  "app.downloadLead": "Скачайте приложение — так читать удобнее.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "Расширение браузера"
 }

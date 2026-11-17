@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "Includi l'ora di aggiornamento",
   "reader.annotationExportTimeHint": "Mostra data e ora locali",
   "reader.annotationExportLocation": "Includi pagina o avanzamento",
-  "reader.annotationExportLocationHint": "Mostra il numero di pagina o l'avanzamento di lettura"
+  "reader.annotationExportLocationHint": "Mostra il numero di pagina o l'avanzamento di lettura",
+  "app.downloadLead": "Scarica l’app per un’esperienza migliore.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "Estensione del browser"
 }

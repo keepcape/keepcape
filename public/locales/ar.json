@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "تضمين وقت التحديث",
   "reader.annotationExportTimeHint": "إظهار التاريخ والوقت المحليين",
   "reader.annotationExportLocation": "تضمين الصفحة أو التقدم",
-  "reader.annotationExportLocationHint": "إظهار رقم الصفحة أو تقدم القراءة"
+  "reader.annotationExportLocationHint": "إظهار رقم الصفحة أو تقدم القراءة",
+  "app.downloadLead": "نزّل التطبيق لتجربة أفضل.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "إضافة المتصفح"
 }

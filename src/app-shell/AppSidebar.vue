@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useCloudSyncHealth } from '@/cloud'
 import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
@@ -36,6 +37,7 @@ import {
 import type { AppMoreDialog, UserCenterSection } from './types'
 import AppSettingSelect from './AppSettingSelect.vue'
 import SettingGroup from './SettingGroup.vue'
+import WebDownloadList from './WebDownloadList.vue'
 import { useAppAppearance } from './useAppAppearance'
 import logoSrc from '@/assets/logo.svg?url'
 
@@ -203,6 +205,14 @@ const onHeaderBack = () => {
 }
 
 const canRateApp = computed(() => canRequestAppReview())
+
+const showPlatformDownloads = computed(() => {
+  if (!hasHostContext()) {
+    return false
+  }
+  const os = getHostContext().device.getOS(true)?.toLowerCase() ?? ''
+  return os !== 'macos' && os !== 'ios' && os !== 'ipados'
+})
 
 const onOpenDialog = (dialog: AppMoreDialog) => {
   homeShell.openMoreDialog(dialog)
@@ -403,6 +413,9 @@ const backLabel = computed(() =>
                 <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
               </button>
             </SettingGroup>
+            <WebDownloadList
+              v-if="showPlatformDownloads && !homeShell.isWide"
+            />
           </nav>
         </div>
         <div class="shrink-0 px-3 pb-3">
@@ -531,6 +544,9 @@ const backLabel = computed(() =>
         <p class="max-w-xs text-sm leading-relaxed text-muted-foreground">
           {{ t('app.slogan', 'Make the hard parts clear.') }}
         </p>
+        <WebDownloadList
+          v-if="showPlatformDownloads"
+        />
       </div>
       <div
         v-else

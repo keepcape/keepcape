@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "업데이트 시간 포함",
   "reader.annotationExportTimeHint": "현지 날짜와 시간 표시",
   "reader.annotationExportLocation": "페이지 또는 진행률 포함",
-  "reader.annotationExportLocationHint": "페이지 번호 또는 읽기 진행률 표시"
+  "reader.annotationExportLocationHint": "페이지 번호 또는 읽기 진행률 표시",
+  "app.downloadLead": "앱을 다운로드하면 더 나은 경험을 할 수 있습니다.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "브라우저 확장 프로그램"
 }

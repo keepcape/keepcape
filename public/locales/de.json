@@ -1308,5 +1308,12 @@
   "reader.annotationExportTime": "Aktualisierungszeit einschließen",
   "reader.annotationExportTimeHint": "Lokales Datum und Uhrzeit anzeigen",
   "reader.annotationExportLocation": "Seite oder Fortschritt einschließen",
-  "reader.annotationExportLocationHint": "Seitenzahl oder Lesefortschritt anzeigen"
+  "reader.annotationExportLocationHint": "Seitenzahl oder Lesefortschritt anzeigen",
+  "app.downloadLead": "Lade die App herunter und lies komfortabler.",
+  "app.download.platform.windows": "Windows",
+  "app.download.platform.macos": "macOS",
+  "app.download.platform.linux": "Linux",
+  "app.download.platform.android": "Android",
+  "app.download.platform.ios": "iOS",
+  "app.download.platform.chrome": "Browser-Erweiterung"
 }
