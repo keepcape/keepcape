@@ -2,7 +2,7 @@
     "name": "keepcape",
     "productName": "Keepcape",
     "desktopName": "keepcape",
-    "version": "2.2.9",
+    "version": "2.3.0",
     "description": "In a foreign-language or scholarly text, when a passage doesn't make sense, Keepcape explains it from that passage's context, without leaving the text to speak in general terms. Once you understand, read on.",
     "electron": {
         "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0"
