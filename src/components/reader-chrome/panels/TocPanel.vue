@@ -530,14 +530,14 @@ const tabClass = (tab: LeftNavTab) =>
         </div>
         <div
           v-if="showTocToolbar"
-          class="flex shrink-0 items-center"
+          class="flex shrink-0 items-center gap-1"
         >
           <Button
             v-if="hasNestedMenus"
             size="icon-sm"
             variant="ghost"
             type="button"
-            class="size-7"
+            class="size-7 text-muted-foreground"
             :title="isAllExpanded
               ? t('reader.tocCollapseAll', 'Collapse all')
               : t('reader.tocExpandAll', 'Expand all')"
@@ -554,7 +554,7 @@ const tabClass = (tab: LeftNavTab) =>
             size="icon-sm"
             variant="ghost"
             type="button"
-            class="size-7"
+            class="size-7 text-muted-foreground"
             :title="t('reader.searchToc', 'Filter contents')"
             :aria-label="t('reader.searchToc', 'Filter contents')"
             @click="openSearch"
