@@ -147,7 +147,8 @@ const filteredMarks = computed(() => {
 })
 
 const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId))
-const selection = useAnnotationSelection(visibleIds)
+const allIds = computed(() => marks.value.map((item) => item.markId))
+const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
@@ -156,7 +157,7 @@ const exportActions = useAnnotationExportActions({
   loadItems: async (ids) => {
     const selected = new Set(ids)
     const marker = getMarker()
-    const chosen = filteredMarks.value.filter((item) => selected.has(item.markId))
+    const chosen = marks.value.filter((item) => selected.has(item.markId))
     return Promise.all(chosen.map((item) => mapHighlightItem(
       item,
       marker?.getDefaultColor(item.type, item.styleName),
@@ -165,8 +166,11 @@ const exportActions = useAnnotationExportActions({
 })
 
 const beginSelect = () => {
-  filterOpen.value = false
   sortMenuOpen.value = false
+  if (selection.selecting.value) {
+    selection.cancel()
+    return
+  }
   selection.start()
 }
 
@@ -203,17 +207,16 @@ const confirmExport = () => {
   void exportActions.confirmExport(selection.selectedIds.value)
 }
 
-const grouped = computed(() =>
-  groupAndSortMarks(
-    filteredMarks.value,
+const rowsOf = (items: Mark[]) =>
+  flattenMarkGroups(groupAndSortMarks(
+    items,
     sortMode.value,
     t('reader.marksUngrouped', 'Ungrouped'),
-  ),
-)
+  ))
 
-const scrollerRows = computed(() => flattenMarkGroups(grouped.value))
+const scrollerRows = computed(() => rowsOf(filteredMarks.value))
 const captureRows = computed(() =>
-  selectedMarkCaptureRows(scrollerRows.value, selection.selectedIds.value),
+  selectedMarkCaptureRows(rowsOf(marks.value), selection.selectedIds.value),
 )
 const stickyTitle = ref('')
 const listRoot = ref<HTMLElement | null>(null)
@@ -450,22 +453,18 @@ onBeforeUnmount(() => {
     <header
       v-if="marks.length > 0"
       class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
-      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': selection.selecting.value || !filterOpen }"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !filterOpen }"
     >
-      <AnnotationSelectHeader
-        v-if="selection.selecting.value"
-        :count="selection.selectedCount.value"
-        :all-selected="selection.allSelected.value"
-        @cancel="selection.cancel()"
-        @select-all="selection.selectAll(visibleIds)"
-      />
       <MarkListSearchBar
-        v-else-if="filterOpen"
+        v-if="filterOpen"
         v-model="keyword"
+        :autofocus="false"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchMarksHint', 'Filter {count} highlights', { count: marks.length })"
         :search-label="t('reader.searchMarks', 'Filter highlights')"
         @cancel="closeFilter"
+        @share="beginSelect"
+        :selecting="selection.selecting.value"
       />
       <template v-else>
         <span
@@ -477,11 +476,12 @@ onBeforeUnmount(() => {
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Button
             size="icon-sm"
-            variant="ghost"
+            :variant="selection.selecting.value ? 'secondary' : 'ghost'"
             type="button"
             class="size-7 text-muted-foreground"
             :title="t('reader.annotationShare', 'Share')"
             :aria-label="t('reader.annotationShare', 'Share')"
+            :aria-pressed="selection.selecting.value"
             @click="beginSelect"
           >
             <Share class="size-3.5" />
@@ -559,6 +559,17 @@ onBeforeUnmount(() => {
         @click="clearFilters">
         {{ t('reader.clearMarkFilters', 'Clear filters') }}
       </button>
+    </div>
+    <div
+      v-if="selection.selecting.value && marks.length > 0"
+      class="mx-3 mt-1 mb-1 flex h-8 shrink-0 items-center rounded-md bg-muted/40 px-2"
+    >
+      <AnnotationSelectHeader
+        :count="selection.selectedCount.value"
+        :all-selected="selection.allSelected.value"
+        @cancel="selection.cancel()"
+        @select-all="selection.selectAll(visibleIds)"
+      />
     </div>
     <div ref="listRoot" class="relative flex min-h-0 flex-1 flex-col" :class="selection.selecting.value ? 'pb-20' : ''" @scroll.passive.capture="syncStickyTitle">
       <h3 v-if="stickyTitle"

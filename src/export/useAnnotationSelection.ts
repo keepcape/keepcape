@@ -1,15 +1,21 @@
 import { computed, ref, watch, type WatchSource } from 'vue'
 
-export const useAnnotationSelection = (visibleIds: WatchSource<string[]>) => {
+export const useAnnotationSelection = (
+  visibleIds: WatchSource<string[]>,
+  allIds: WatchSource<string[]>,
+) => {
   const selecting = ref(false)
   const selectedIds = ref<string[]>([])
   const currentIds = ref<string[]>([])
 
   watch(visibleIds, (ids) => {
     currentIds.value = ids
-    const visible = new Set(ids)
-    selectedIds.value = selectedIds.value.filter((id) => visible.has(id))
   }, { immediate: true })
+
+  watch(allIds, (ids) => {
+    const alive = new Set(ids)
+    selectedIds.value = selectedIds.value.filter((id) => alive.has(id))
+  })
 
   const selectedCount = computed(() => selectedIds.value.length)
 
@@ -38,11 +44,16 @@ export const useAnnotationSelection = (visibleIds: WatchSource<string[]>) => {
   }
 
   const selectAll = (ids: string[]) => {
+    const visible = new Set(ids)
     if (ids.length > 0 && ids.every((id) => selectedIds.value.includes(id))) {
-      selectedIds.value = []
+      selectedIds.value = selectedIds.value.filter((id) => !visible.has(id))
       return
     }
-    selectedIds.value = [...ids]
+    const merged = new Set(selectedIds.value)
+    for (const id of ids) {
+      merged.add(id)
+    }
+    selectedIds.value = [...merged]
   }
 
   const stopWhenInactive = (active: WatchSource<boolean | undefined>) => {

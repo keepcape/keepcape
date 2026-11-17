@@ -1,19 +1,25 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
+import { Search, Share } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 
 const keyword = defineModel<string>({ required: true })
 
-defineProps<{
+const props = withDefaults(defineProps<{
   count: number
   placeholder: string
   searchLabel: string
-}>()
+  autofocus?: boolean
+  selecting?: boolean
+}>(), {
+  autofocus: true,
+  selecting: false,
+})
 
 const emit = defineEmits<{
   cancel: []
+  share: []
 }>()
 
 const { t } = useLocale()
@@ -30,7 +36,9 @@ const onKeydown = (evt: KeyboardEvent) => {
 }
 
 onMounted(() => {
-  inputEl.value?.focus()
+  if (props.autofocus) {
+    inputEl.value?.focus()
+  }
 })
 </script>
 
@@ -61,6 +69,22 @@ onMounted(() => {
       @click="emit('cancel')"
     >
       {{ t('reader.cancel', 'Cancel') }}
+    </Button>
+    <span
+      class="h-4 w-px shrink-0 bg-border"
+      aria-hidden="true"
+    />
+    <Button
+      size="icon-sm"
+      :variant="selecting ? 'secondary' : 'ghost'"
+      type="button"
+      class="size-7 shrink-0 text-muted-foreground"
+      :title="t('reader.annotationShare', 'Share')"
+      :aria-label="t('reader.annotationShare', 'Share')"
+      :aria-pressed="selecting"
+      @click="emit('share')"
+    >
+      <Share class="size-3.5" />
     </Button>
   </div>
 </template>

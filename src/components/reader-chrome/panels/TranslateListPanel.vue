@@ -89,7 +89,8 @@ const filteredMarks = computed(() =>
 )
 
 const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId))
-const selection = useAnnotationSelection(visibleIds)
+const allIds = computed(() => marks.value.map((item) => item.markId))
+const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
@@ -97,13 +98,16 @@ const exportActions = useAnnotationExportActions({
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {
     const selected = new Set(ids)
-    return filteredMarks.value.filter((item) => selected.has(item.markId)).map(mapTranslateItem)
+    return marks.value.filter((item) => selected.has(item.markId)).map(mapTranslateItem)
   },
 })
 
 const beginSelect = () => {
-  searchOpen.value = false
   sortMenuOpen.value = false
+  if (selection.selecting.value) {
+    selection.cancel()
+    return
+  }
   selection.start()
 }
 
@@ -140,14 +144,6 @@ const confirmExport = () => {
   void exportActions.confirmExport(selection.selectedIds.value)
 }
 
-const grouped = computed(() =>
-  groupAndSortMarks(
-    filteredMarks.value,
-    sortMode.value,
-    t('reader.marksUngrouped', 'Ungrouped'),
-  ),
-)
-
 const getTranslateRowId = (row: MarkListRow) => {
   if (row.type !== 'mark') {
     return row.id
@@ -156,13 +152,16 @@ const getTranslateRowId = (row: MarkListRow) => {
   return `${row.id}:${results.map((item) => item.id).join(',')}`
 }
 
-const scrollerRows = computed(() =>
-  flattenMarkGroups(grouped.value).map((row) =>
-    row.type === 'mark' ? { ...row, id: getTranslateRowId(row) } : row,
-  ),
-)
+const rowsOf = (items: TranslateMark[]) =>
+  flattenMarkGroups(groupAndSortMarks(
+    items,
+    sortMode.value,
+    t('reader.marksUngrouped', 'Ungrouped'),
+  )).map((row) => (row.type === 'mark' ? { ...row, id: getTranslateRowId(row) } : row))
+
+const scrollerRows = computed(() => rowsOf(filteredMarks.value))
 const captureRows = computed(() =>
-  selectedMarkCaptureRows(scrollerRows.value, selection.selectedIds.value),
+  selectedMarkCaptureRows(rowsOf(marks.value), selection.selectedIds.value),
 )
 const stickyTitle = ref('')
 const listRoot = ref<HTMLElement | null>(null)
@@ -372,22 +371,17 @@ onBeforeUnmount(() => {
     <header
       v-if="marks.length > 0"
       class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
-      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': selection.selecting.value || !searchOpen }"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !searchOpen }"
     >
-      <AnnotationSelectHeader
-        v-if="selection.selecting.value"
-        :count="selection.selectedCount.value"
-        :all-selected="selection.allSelected.value"
-        @cancel="selection.cancel()"
-        @select-all="selection.selectAll(visibleIds)"
-      />
       <MarkListSearchBar
-        v-else-if="searchOpen"
+        v-if="searchOpen"
         v-model="keyword"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchTranslatesHint', 'Filter {count} translations', { count: marks.length })"
         :search-label="t('reader.searchTranslates', 'Filter translations')"
         @cancel="closeSearch"
+        @share="beginSelect"
+        :selecting="selection.selecting.value"
       />
       <template v-else>
         <span
@@ -399,11 +393,12 @@ onBeforeUnmount(() => {
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Button
             size="icon-sm"
-            variant="ghost"
+            :variant="selection.selecting.value ? 'secondary' : 'ghost'"
             type="button"
             class="size-7 text-muted-foreground"
             :title="t('reader.annotationShare', 'Share')"
             :aria-label="t('reader.annotationShare', 'Share')"
+            :aria-pressed="selection.selecting.value"
             @click="beginSelect"
           >
             <Share class="size-3.5" />
@@ -466,6 +461,17 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </header>
+    <div
+      v-if="selection.selecting.value && marks.length > 0"
+      class="mx-3 mb-1 flex h-8 shrink-0 items-center rounded-md bg-muted/40 px-2"
+    >
+      <AnnotationSelectHeader
+        :count="selection.selectedCount.value"
+        :all-selected="selection.allSelected.value"
+        @cancel="selection.cancel()"
+        @select-all="selection.selectAll(visibleIds)"
+      />
+    </div>
     <div
       ref="listRoot"
       class="relative flex min-h-0 flex-1 flex-col"

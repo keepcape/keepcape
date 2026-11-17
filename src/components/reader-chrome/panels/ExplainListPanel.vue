@@ -90,7 +90,8 @@ const filteredMarks = computed(() =>
 )
 
 const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId))
-const selection = useAnnotationSelection(visibleIds)
+const allIds = computed(() => marks.value.map((item) => item.markId))
+const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
 const explainSectionTitle = (detail: string) =>
   detail === 'detailed'
@@ -102,15 +103,18 @@ const exportActions = useAnnotationExportActions({
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {
     const selected = new Set(ids)
-    return filteredMarks.value
+    return marks.value
       .filter((item) => selected.has(item.markId))
       .map((item) => mapExplainItem(item, explainSectionTitle))
   },
 })
 
 const beginSelect = () => {
-  searchOpen.value = false
   sortMenuOpen.value = false
+  if (selection.selecting.value) {
+    selection.cancel()
+    return
+  }
   selection.start()
 }
 
@@ -165,8 +169,7 @@ const sortMarks = (items: ExplainMark[], mode: MarkSortMode) =>
     return (left.createdAt ?? 0) - (right.createdAt ?? 0)
   })
 
-const grouped = computed<ExplainGroup[]>(() => {
-  const items = filteredMarks.value
+const groupExplainMarks = (items: ExplainMark[]): ExplainGroup[] => {
   if (items.length === 0) {
     return []
   }
@@ -211,10 +214,12 @@ const grouped = computed<ExplainGroup[]>(() => {
     groups.push(ungrouped)
   }
   return groups
-})
+}
+
+const grouped = computed(() => groupExplainMarks(filteredMarks.value))
 
 const captureGroups = computed(() =>
-  selectedCaptureGroups(grouped.value, selection.selectedIds.value),
+  selectedCaptureGroups(groupExplainMarks(marks.value), selection.selectedIds.value),
 )
 
 const isFilterEmpty = computed(() => Boolean(keyword.value.trim()))
@@ -338,22 +343,17 @@ onBeforeUnmount(() => {
     <header
       v-if="marks.length > 0"
       class="mx-3 mt-1.5 mb-1 flex h-8 shrink-0 items-center text-sm"
-      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': selection.selecting.value || !searchOpen }"
+      :class="{ 'justify-between gap-2 rounded-md bg-muted/40 px-2': !searchOpen }"
     >
-      <AnnotationSelectHeader
-        v-if="selection.selecting.value"
-        :count="selection.selectedCount.value"
-        :all-selected="selection.allSelected.value"
-        @cancel="selection.cancel()"
-        @select-all="selection.selectAll(visibleIds)"
-      />
       <MarkListSearchBar
-        v-else-if="searchOpen"
+        v-if="searchOpen"
         v-model="keyword"
         :count="filteredMarks.length"
         :placeholder="t('reader.searchExplainsHint', 'Filter {count} explanations', { count: marks.length })"
         :search-label="t('reader.searchExplains', 'Filter explanations')"
         @cancel="closeSearch"
+        @share="beginSelect"
+        :selecting="selection.selecting.value"
       />
       <template v-else>
         <span
@@ -365,11 +365,12 @@ onBeforeUnmount(() => {
         <div class="flex shrink-0 items-center gap-1 text-muted-foreground">
           <Button
             size="icon-sm"
-            variant="ghost"
+            :variant="selection.selecting.value ? 'secondary' : 'ghost'"
             type="button"
             class="size-7 text-muted-foreground"
             :title="t('reader.annotationShare', 'Share')"
             :aria-label="t('reader.annotationShare', 'Share')"
+            :aria-pressed="selection.selecting.value"
             @click="beginSelect"
           >
             <Share class="size-3.5" />
@@ -432,6 +433,17 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </header>
+    <div
+      v-if="selection.selecting.value && marks.length > 0"
+      class="mx-3 mb-1 flex h-8 shrink-0 items-center rounded-md bg-muted/40 px-2"
+    >
+      <AnnotationSelectHeader
+        :count="selection.selectedCount.value"
+        :all-selected="selection.allSelected.value"
+        @cancel="selection.cancel()"
+        @select-all="selection.selectAll(visibleIds)"
+      />
+    </div>
     <div
       ref="listRoot"
       class="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
