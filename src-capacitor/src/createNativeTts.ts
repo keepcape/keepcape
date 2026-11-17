@@ -9,6 +9,9 @@ import { NativeTtsPlayer } from './tts/NativeTtsPlayer'
 import { NativeFileVisitor } from './NativeFileVisitor'
 import { joinRemoteCachePath, TTS_CACHE_DIR } from '@/reader/remoteCachePath'
 
+const TTS_ARTWORK_DIR = 'tts-artwork'
+const TTS_ARTWORK_FILE = 'cover.png'
+
 export const createNativeTts = async (fileVisitor: NativeFileVisitor): Promise<ITextToSpeech> => {
   const ctx = getHostContext()
   const edge = new NativeEdgeTtsAudioProvider(ctx.storage.kv, () => fileVisitor.getCacheDirectory())
@@ -50,10 +53,14 @@ const saveCoverUrl = async (fileVisitor: NativeFileVisitor, cover?: string | Arr
   } else {
     blob = new Blob([cover], { type: 'image/jpeg' })
   }
-  if (!blob) {
+  if (!blob || blob.size === 0) {
     return undefined
   }
-  const cacheDir = joinRemoteCachePath(await fileVisitor.getCacheDirectory(), TTS_CACHE_DIR)
-  const path = `${cacheDir}/cover-${getRandomId(true)?.toLowerCase()}.png`
-  return fileVisitor.saveTtsFile(blob, path)
+  const cacheDir = await fileVisitor.getCacheDirectory()
+  const path = joinRemoteCachePath(joinRemoteCachePath(cacheDir, TTS_ARTWORK_DIR), TTS_ARTWORK_FILE)
+  try {
+    return await fileVisitor.saveTtsFile(blob, path)
+  } catch {
+    return undefined
+  }
 }
