@@ -1233,7 +1233,7 @@
   "userCenter.helpFeedbackLink": "Still need help? Send feedback",
   "app.about": "About",
   "app.rateApp": "Rate the app",
-  "app.rateAppHint": "If making clear what you don't understand helped, a store rating is welcome.",
+  "app.rateAppHint": "If it helped while you were reading, a store rating is welcome.",
   "app.rateAppGo": "Rate now",
   "app.rateAppAlready": "I already rated",
   "app.version": "Version {version}",

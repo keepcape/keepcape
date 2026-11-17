@@ -143,7 +143,7 @@ watch([() => workspace.view, isForeignBlocked], () => {
       {{
         t(
           'app.rateAppHint',
-          'If Keepcape is helping you finish books, a store rating helps others find it.',
+          'If it helped while you were reading, a store rating is welcome.',
         )
       }}
     </p>
