@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CheckCheck, X } from '@lucide/vue'
+import { Check, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID } from './types'
@@ -58,9 +58,19 @@ const onClearSelectedFolder = () => {
       variant="ghost"
       data-id="bookshelf-select-all"
       :title="t('bookshelf.selectAll', 'Select all')"
+      :aria-pressed="bookshelf.isSelectAll"
       @click="bookshelf.toggleSelectAll()"
     >
-      <CheckCheck class="size-4" />
+      <span
+        class="flex size-4 items-center justify-center rounded-full border"
+        :class="bookshelf.isSelectAll ? 'border-brand-primary bg-brand-primary text-brand-primary-foreground' : 'border-muted-foreground/50'"
+      >
+        <Check
+          v-if="bookshelf.isSelectAll"
+          class="size-3"
+          :stroke-width="2.75"
+        />
+      </span>
     </Button>
   </div>
   <div
