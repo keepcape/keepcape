@@ -1,4 +1,5 @@
 mod fs;
+mod http;
 mod open_file;
 
 use std::sync::Mutex;
@@ -39,6 +40,13 @@ pub fn run() {
             fs::check_contain_files,
             fs::dir_size,
             open_file::take_pending_open,
+            http::http_get_value,
+            http::http_get_bytes,
+            http::http_post_value,
+            http::http_post_bytes,
+            http::http_get_range,
+            http::take_http_range_meta,
+            http::http_abort,
         ])
         .setup(|app| {
             let args: Vec<String> = std::env::args().skip(1).collect();

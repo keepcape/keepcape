@@ -1,6 +1,7 @@
 import type { IFileImporter } from '@/bookshelf/import'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { HostContext, HostServices } from '@/hostContext'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IAppWindow } from '@/window/IAppWindow'
@@ -15,6 +16,15 @@ import { TauriUrlOpener } from './TauriUrlOpener'
 
 export class TauriAppHost extends AppHost {
   private tauriDevice?: IDevice
+  private tauriHttp?: IHttpClient
+
+  protected override async getHttpClient() {
+    if (!this.tauriHttp) {
+      const { TauriHttpClient } = await import('./TauriHttpClient')
+      this.tauriHttp = new TauriHttpClient()
+    }
+    return this.tauriHttp
+  }
 
   protected override async getDevice() {
     if (!this.tauriDevice) {
