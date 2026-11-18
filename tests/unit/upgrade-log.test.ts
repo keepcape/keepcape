@@ -12,8 +12,10 @@ import {
   isChineseUiLanguage,
   limitUnreadLogs,
   linkifyUpgradeLine,
+  parseUpgradeLogPayload,
   parseUpgradeLogs,
   protectUpgradeUrls,
+  shouldMachineTranslateUpgradeLogs,
   resetUpgradeLogTranslationCache,
   restoreUpgradeUrls,
   splitUpgradeLines,
@@ -100,6 +102,41 @@ describe('parseUpgradeLogs', () => {
   })
 })
 
+describe('parseUpgradeLogPayload', () => {
+  it('reads the wrapped payload without a per-item translate state', () => {
+    expect(
+      parseUpgradeLogPayload(
+        {
+          translateState: 'yes',
+          upgrades: [{ version: '2.2.9', contents: 'Hello', createTime: '2026-11-01T00:00:00Z' }],
+        },
+        '2.2.9',
+      ),
+    ).toEqual({
+      logs: [{ version: '2.2.9', contents: 'Hello', createTime: '2026-11-01T00:00:00Z' }],
+      translateState: 'yes',
+    })
+  })
+
+  it('keeps the original list when the server did not wrap it', () => {
+    expect(
+      parseUpgradeLogPayload([{ version: '1.0.0', contents: 'Hello' }], '1.0.0'),
+    ).toEqual({
+      logs: [{ version: '1.0.0', contents: 'Hello' }],
+      translateState: '',
+    })
+  })
+})
+
+describe('shouldMachineTranslateUpgradeLogs', () => {
+  it('skips local translation only when the server already translated the batch', () => {
+    expect(shouldMachineTranslateUpgradeLogs('yes')).toBe(false)
+    expect(shouldMachineTranslateUpgradeLogs('YES')).toBe(false)
+    expect(shouldMachineTranslateUpgradeLogs('no')).toBe(true)
+    expect(shouldMachineTranslateUpgradeLogs('')).toBe(true)
+  })
+})
+
 describe('limitUnreadLogs', () => {
   it('keeps only the latest item on first install', () => {
     const logs = [
@@ -170,10 +207,13 @@ describe('fetchUpgradeLogs', () => {
       version: '1.0.0',
       displayLanguage: 'en-US',
       minVersion: '1.0.0',
-      requireTranslate: false,
+      showTranslateState: true,
       count: UPGRADE_LIST_COUNT,
     })
-    expect(logs).toEqual([{ version: '1.0.0', contents: 'Hello' }])
+    expect(logs).toEqual({
+      logs: [{ version: '1.0.0', contents: 'Hello' }],
+      translateState: '',
+    })
   })
 
   it('requests unread logs without count and treats NoRecord as empty', async () => {
@@ -188,9 +228,29 @@ describe('fetchUpgradeLogs', () => {
       version: '1.0.0',
       displayLanguage: 'zh-CN',
       minVersion: '1.0.0',
-      requireTranslate: false,
+      showTranslateState: true,
     })
-    expect(logs).toEqual([])
+    expect(logs).toEqual({ logs: [], translateState: '' })
+  })
+
+  it('reads translateState from the wrapped payload', async () => {
+    const post = vi.fn(async () => ({
+      success: true,
+      data: {
+        translateState: 'yes',
+        upgrades: [{ version: '2.2.9', contents: 'Translated' }],
+      },
+    }))
+    const logs = await fetchUpgradeLogs({ post } as never, {
+      mode: 'unread',
+      displayLanguage: 'en-us',
+      version: '2.2.9',
+      minVersion: '2.2.8',
+    })
+    expect(logs).toEqual({
+      logs: [{ version: '2.2.9', contents: 'Translated' }],
+      translateState: 'yes',
+    })
   })
 })
 

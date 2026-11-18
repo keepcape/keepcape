@@ -16,6 +16,13 @@ export type UpgradeLog = {
   createTime?: string
 }
 
+export type UpgradeTranslateState = 'yes' | 'no' | ''
+
+export type ParsedUpgradeLogs = {
+  logs: UpgradeLog[]
+  translateState: UpgradeTranslateState
+}
+
 export type UpgradeLogPart =
   | { type: 'text'; text: string }
   | { type: 'link'; href: string; text: string }
@@ -126,16 +133,37 @@ export const parseUpgradeLogs = (data: unknown, fallbackVersion: string): Upgrad
   ]
 }
 
+const readTranslateState = (value: unknown): UpgradeTranslateState => {
+  const state = readText(value).trim().toLowerCase()
+  return state === 'yes' || state === 'no' ? state : ''
+}
+
+export const parseUpgradeLogPayload = (data: unknown, fallbackVersion: string): ParsedUpgradeLogs => {
+  if (isRecord(data) && Array.isArray(data.upgrades)) {
+    return {
+      logs: parseUpgradeLogs(data.upgrades, fallbackVersion),
+      translateState: readTranslateState(data.translateState),
+    }
+  }
+  return {
+    logs: parseUpgradeLogs(data, fallbackVersion),
+    translateState: '',
+  }
+}
+
+export const shouldMachineTranslateUpgradeLogs = (translateState: string) =>
+  translateState.trim().toLowerCase() !== 'yes'
+
 export const fetchUpgradeLogs = async (
   apiClient: IApiClient,
   input: FetchUpgradeLogsInput,
-): Promise<UpgradeLog[]> => {
+): Promise<ParsedUpgradeLogs> => {
   const displayLanguage = input.displayLanguage.trim() || 'en'
   const parameters: Record<string, unknown> = {
     version: input.version,
     displayLanguage,
     minVersion: input.mode === 'latest' ? '1.0.0' : (input.minVersion ?? ''),
-    requireTranslate: false,
+    showTranslateState: true,
   }
   if (input.mode === 'latest') {
     parameters.count = UPGRADE_LIST_COUNT
@@ -146,11 +174,11 @@ export const fetchUpgradeLogs = async (
   }
   if (!result.success) {
     if (result.code === ResponseCode.NoRecord) {
-      return []
+      return { logs: [], translateState: '' }
     }
     throw new Error(result.description || result.message || 'upgrade log request failed')
   }
-  return parseUpgradeLogs(result.data, input.version)
+  return parseUpgradeLogPayload(result.data, input.version)
 }
 
 const translationCacheKey = (version: string, language: string) => `${version}\0${language}`

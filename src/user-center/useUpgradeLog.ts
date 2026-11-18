@@ -7,6 +7,7 @@ import {
   fetchUpgradeLogs,
   hasUnconfirmedUpgrade,
   limitUnreadLogs,
+  shouldMachineTranslateUpgradeLogs,
   translateUpgradeLogs,
   type UpgradeLog,
 } from './upgradeLog'
@@ -34,8 +35,10 @@ export const useUpgradeLog = () => {
         version,
         minVersion: mode === 'unread' ? confirmed : undefined,
       })
-      const limited = mode === 'unread' ? limitUnreadLogs(raw, confirmed) : raw
-      const translated = await translateUpgradeLogs(limited, language.value)
+      const limited = mode === 'unread' ? limitUnreadLogs(raw.logs, confirmed) : raw.logs
+      const translated = shouldMachineTranslateUpgradeLogs(raw.translateState)
+        ? await translateUpgradeLogs(limited, language.value)
+        : limited
       logs.value = translated
       return translated
     } catch {
