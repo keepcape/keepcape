@@ -397,7 +397,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
 <template>
   <div
     v-if="!useCompactMenu"
-    class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 overflow-visible border-b px-2 pt-safe-t [-webkit-app-region:drag]"
+    class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 overflow-visible border-b px-2 pt-safe-t [-webkit-app-region:drag]" data-tauri-drag-region
     :class="isRevealed ? '' : 'invisible'"
     :aria-hidden="!isRevealed"
     :style="{
@@ -408,7 +408,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     data-id="reader-float-menu"
     @dblclick="onCaptionDoubleClick"
   >
-    <div class="flex items-center gap-1 [-webkit-app-region:no-drag]">
+    <div class="flex items-center gap-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
       <AppWindowCaptionInset :visible="isLeadingColumn" />
       <Button
         size="icon-sm"
@@ -441,7 +441,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     />
     <div
       v-show="showSearch"
-      class="ms-auto flex w-full min-w-0 max-w-[480px] shrink-0 [-webkit-app-region:no-drag]"
+      class="ms-auto flex w-full min-w-0 max-w-[480px] shrink-0 [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
       :style="{ height: `${HEADER_BAR_PX}px` }"
     >
       <div
@@ -451,7 +451,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
         <slot name="search" />
       </div>
     </div>
-    <div class="flex h-full items-center gap-1 [-webkit-app-region:no-drag]">
+    <div class="flex h-full items-center gap-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
     <template v-if="!showSearch">
     <slot name="tools" />
     <Button
@@ -468,7 +468,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     <div
       v-if="canTts && isTtsBusy"
       ref="ttsNavEl"
-      class="relative flex items-center [-webkit-app-region:no-drag]"
+      class="relative flex items-center [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
     >
       <TtsSessionControls
         plain
@@ -482,7 +482,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <div
         v-if="showTtsSettings && tts"
         ref="ttsSettingsEl"
-        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]"
+        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         :dir="chromeTextDir"
       >
         <TtsSettingsPanel
@@ -500,7 +500,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     <div
       v-if="showFulltextTopButton"
       ref="fulltextNavEl"
-      class="relative [-webkit-app-region:no-drag]"
+      class="relative [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
     >
       <FulltextTranslateButton
         :is-busy="fulltextBusy"
@@ -511,7 +511,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <div
         v-if="showFulltextSettings && fulltextController"
         ref="fulltextSettingsEl"
-        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]"
+        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         :dir="chromeTextDir"
       >
         <FulltextTranslateSettings
@@ -524,7 +524,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     </div>
     <div
       ref="moreMenuEl"
-      class="relative [-webkit-app-region:no-drag]"
+      class="relative [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
     >
       <Button
         size="icon-sm"
@@ -538,7 +538,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <Transition name="pop-scale">
       <div
         v-if="moreOpen"
-        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 flex w-max min-w-44 max-w-[min(20rem,calc(100vw-2.5rem))] flex-col gap-1 rounded-md border bg-popover p-2.5 shadow-md [-webkit-app-region:no-drag]"
+        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 flex w-max min-w-44 max-w-[min(20rem,calc(100vw-2.5rem))] flex-col gap-1 rounded-md border bg-popover p-2.5 shadow-md [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         :dir="chromeTextDir"
       >
         <button
@@ -656,7 +656,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <div
         v-if="showSettings"
         ref="settingsPanelEl"
-        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]"
+        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         :dir="chromeTextDir"
       >
         <slot name="settings" />
@@ -666,7 +666,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <div
         v-if="showFulltextSettings && fulltextController && !showFulltextTopButton"
         ref="fulltextSettingsEl"
-        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]"
+        class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         :dir="chromeTextDir"
       >
         <FulltextTranslateSettings
@@ -725,7 +725,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
           v-if="moreOpen"
           ref="compactMoreMenuEl"
           :class="popFromTriggerClass(compactMoreAbove)"
-          class="pointer-events-auto z-40 [-webkit-app-region:no-drag]"
+          class="pointer-events-auto z-40 [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
           data-reader-overlay
           :dir="compactMoreDir"
           :style="compactMoreMenuStyle"
@@ -761,7 +761,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
           <div
             v-if="canUseFulltext"
             ref="fulltextNavEl"
-            class="relative [-webkit-app-region:no-drag]"
+            class="relative [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
           >
             <FulltextTranslateButton
               size="icon"

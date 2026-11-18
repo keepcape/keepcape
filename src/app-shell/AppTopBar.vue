@@ -119,7 +119,7 @@ onMounted(() => {
 
 <template>
   <header
-    class="h-12 shrink-0 items-center gap-2 [-webkit-app-region:drag]"
+    class="h-12 shrink-0 items-center gap-2 [-webkit-app-region:drag]" data-tauri-drag-region
     :class="[
       isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]',
       isNarrowViewport ? 'ps-3 pe-3' : 'ps-3 pe-3',
@@ -199,7 +199,7 @@ onMounted(() => {
           type="button"
           size="icon-sm"
           variant="ghost"
-          class="[-webkit-app-region:no-drag]"
+          class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
           data-id="bookshelf-folder-back"
           :title="t('reader.back', 'Back')"
           :aria-label="t('reader.back', 'Back')"
@@ -233,7 +233,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]"
+        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         data-id="bookshelf-search-toggle"
         :title="t('bookshelf.search', 'Search')"
         :aria-expanded="false"
@@ -246,7 +246,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]"
+        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         data-id="bookshelf-import"
         :disabled="bookshelf.isImporting"
         :title="t('bookshelf.import', 'Import')"
@@ -272,7 +272,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]"
+        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         data-id="toggle-user-rail"
         :title="t('app.systemSettings', 'System settings')"
         :aria-expanded="homeShell.isRailVisible"
@@ -285,7 +285,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]"
+        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
         data-id="app-fullscreen"
         :aria-pressed="isFullscreen"
         :title="isFullscreen ? t('reader.exitFullscreen', 'Exit fullscreen') : t('reader.fullscreen', 'Fullscreen')"

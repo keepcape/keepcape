@@ -328,10 +328,10 @@ const onAvatarCropped = async (blob: Blob) => {
   >
     <header
       v-if="!props.embedded"
-      class="flex h-11 shrink-0 items-center gap-2 border-b ps-3 [-webkit-app-region:drag]"
+      class="flex h-11 shrink-0 items-center gap-2 border-b ps-3 [-webkit-app-region:drag]" data-tauri-drag-region
       @dblclick="onCaptionDoubleClick"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2 [-webkit-app-region:no-drag]">
+      <div class="flex min-w-0 flex-1 items-center gap-2 [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
         <AppWindowCaptionInset :visible="!homeShell.isWide || !homeShell.isRailPinned" />
         <Button
           type="button"

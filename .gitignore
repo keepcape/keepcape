@@ -26,3 +26,7 @@ vendor/core/
 src-browser-extensions/dist/
 src-browser-extensions/packages/
 src-browser-extensions/node_modules/
+
+src-tauri/node_modules/
+src-tauri/target/
+src-tauri/dist/

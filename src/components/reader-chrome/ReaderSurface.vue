@@ -1717,7 +1717,7 @@ onBeforeUnmount(async () => {
   >
     <div
       v-if="isEmpty"
-      class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 border-b bg-background/95 pt-safe-t [-webkit-app-region:drag]"
+      class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 border-b bg-background/95 pt-safe-t [-webkit-app-region:drag]" data-tauri-drag-region
       :style="{
         paddingInlineStart: 'calc(0.5rem + var(--safe-l))',
         paddingInlineEnd: 'calc(0.5rem + var(--safe-r))',
@@ -1725,7 +1725,7 @@ onBeforeUnmount(async () => {
       data-id="empty-tab-header"
       @dblclick="onCaptionDoubleClick"
     >
-      <div class="flex items-center gap-1 [-webkit-app-region:no-drag]">
+      <div class="flex items-center gap-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
         <AppWindowCaptionInset :visible="isLeadingColumn" />
         <Button
           v-if="columnId"
@@ -1743,7 +1743,7 @@ onBeforeUnmount(async () => {
       <div class="min-w-0 flex-1 truncate px-2 text-center text-sm text-foreground">
         {{ t('tabs.newTabTitle', 'New tab') }}
       </div>
-      <div class="flex h-full items-center [-webkit-app-region:no-drag]">
+      <div class="flex h-full items-center [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
         <Button
           size="icon-sm"
           variant="ghost"

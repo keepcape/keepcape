@@ -11,6 +11,7 @@ const { shouldShowButtons, isMaximized, minimize, toggleMaximized, close } = use
   <div
     v-if="shouldShowButtons"
     class="flex h-full items-stretch [-webkit-app-region:no-drag]"
+    data-tauri-drag-region="false"
     data-id="app-window-controls"
   >
     <Button
