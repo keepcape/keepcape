@@ -291,7 +291,7 @@ const backLabel = computed(() =>
       </header>
       <template v-if="showMenu">
         <div
-          class="min-h-0 flex-auto overflow-y-auto"
+          class="min-h-0 mb-2 flex-auto overflow-y-auto"
           :class="THIN_SCROLLBAR_CLASS"
         >
           <nav class="flex flex-col gap-4 px-3 py-6">

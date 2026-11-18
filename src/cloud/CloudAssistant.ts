@@ -1,5 +1,4 @@
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
-import { getMimetype } from '@foxycape/core/kernal/common/mimetypes'
 import { getFileNameWithoutExtension } from '@foxycape/core/kernal/common/path'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IAccount } from '@/account'
@@ -181,12 +180,9 @@ export class CloudAssistant {
       throw new Error('File is empty')
     }
     const fileName = resource.fileName || `${getRandomId()}${resource.extension ?? ''}`
-    const data = new Blob([await file.arrayBuffer()], {
-      type: getMimetype(resource.extension ?? ''),
-    })
     const uploadResult = await this.deps.objectBackend.uploadFile(
       fileName,
-      data,
+      file,
       'content',
       { timeout: 600 * 1000 },
       resource.simpleId?.trim() || undefined,
