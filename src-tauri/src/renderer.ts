@@ -1,5 +1,6 @@
 import { VueActivator } from '@/VueActivator'
 import '@/style.css'
+import { bindDesktopOpen } from './bindDesktopOpen'
 import { TauriAppHost } from './TauriAppHost'
 
 const showBootError = (error: unknown) => {
@@ -15,7 +16,8 @@ const showBootError = (error: unknown) => {
 
 new TauriAppHost()
   .start()
-  .then(() => {
+  .then(async () => {
     VueActivator.initializeVue('#app')
+    await bindDesktopOpen()
   })
   .catch(showBootError)

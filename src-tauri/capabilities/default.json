@@ -17,6 +17,9 @@
     "core:event:default",
     "dialog:default",
     "opener:default",
-    "os:default"
+    "os:default",
+    "opener:allow-reveal-item-in-dir",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

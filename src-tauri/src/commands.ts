@@ -23,6 +23,8 @@ export const fileLength = (path: string) => invoke<number>('file_len', { path })
 
 export const fileExists = (path: string) => invoke<boolean>('exists_file', { path })
 
+export const isDirectory = (path: string) => invoke<boolean>('is_directory', { path })
+
 export const renamePath = (from: string, to: string) => invoke<boolean>('rename_path', { from, to })
 
 export const removeFile = (path: string) => invoke('remove_file', { path })

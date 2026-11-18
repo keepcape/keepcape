@@ -1,0 +1,8 @@
+# Copy to signing.properties (gitignored). Point TAURI_SIGNING_PROPERTIES
+# at a secrets file that lives outside this repository.
+
+TAURI_SIGNING_PROPERTIES=
+
+# The file above should contain:
+#   keyFile=tauri-updater.key
+#   keyPassword=...

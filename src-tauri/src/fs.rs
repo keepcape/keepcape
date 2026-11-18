@@ -239,6 +239,11 @@ pub fn exists_file(path: String) -> bool {
 }
 
 #[tauri::command]
+pub fn is_directory(path: String) -> bool {
+    fs::metadata(&path).map(|meta| meta.is_dir()).unwrap_or(false)
+}
+
+#[tauri::command]
 pub fn rename_path(from: String, to: String) -> bool {
     if let Some(parent) = Path::new(&to).parent() {
         if !parent.as_os_str().is_empty() {

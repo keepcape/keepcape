@@ -2,3 +2,7 @@ node_modules/
 dist/
 target/
 gen/schemas
+
+# Updater signing secrets — never commit
+signing.properties
+*.key

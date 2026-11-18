@@ -28,6 +28,39 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": ["epub"],
+        "name": "Keepcape.epub",
+        "mimeType": "application/epub+zip",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["pdf"],
+        "name": "Keepcape.pdf",
+        "mimeType": "application/pdf",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["fb2"],
+        "name": "Keepcape.fb2",
+        "mimeType": "application/x-fictionbook+xml",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["mobi"],
+        "name": "Keepcape.mobi",
+        "mimeType": "application/x-mobipocket-ebook",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["azw3"],
+        "name": "Keepcape.azw3",
+        "mimeType": "application/vnd.amazon.ebook",
+        "role": "Viewer"
+      }
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -35,5 +68,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYwRTMzNjkyNTk2QjNFQkIKUldTN1BtdFpramJqOExBWHhIcStJMUc4Nmxzbm0zdzRQZzRaSnIrblBnWGVWR0pxWUJTTjRsQlYK",
+      "endpoints": [
+        "https://cdn.tiefeiying.com/keepcape/tauri-updates/latest.json"
+      ]
+    }
   }
 }

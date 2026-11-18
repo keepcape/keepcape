@@ -1,17 +1,34 @@
 mod fs;
+mod open_file;
+
+use std::sync::Mutex;
+
+#[cfg(target_os = "macos")]
+use open_file::book_path;
+use open_file::{book_path_from_args, deliver_open, focus_main, OpenQueue};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            focus_main(&app);
+            if let Some(path) = book_path_from_args(&args) {
+                deliver_open(&app, path);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(Mutex::new(OpenQueue::default()))
         .invoke_handler(tauri::generate_handler![
             fs::read_file_chunk,
             fs::read_file,
             fs::write_file,
             fs::file_len,
             fs::exists_file,
+            fs::is_directory,
             fs::rename_path,
             fs::remove_file,
             fs::mkdir,
@@ -21,7 +38,30 @@ pub fn run() {
             fs::file_count,
             fs::check_contain_files,
             fs::dir_size,
+            open_file::take_pending_open,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .setup(|app| {
+            let args: Vec<String> = std::env::args().skip(1).collect();
+            if let Some(path) = book_path_from_args(&args) {
+                deliver_open(app.handle(), path);
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                for url in urls {
+                    let Ok(path) = url.to_file_path() else {
+                        continue;
+                    };
+                    if let Some(book) = book_path(&path.to_string_lossy()) {
+                        deliver_open(app, book);
+                    }
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

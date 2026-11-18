@@ -1,7 +1,7 @@
 import { appDataDir, sep } from '@tauri-apps/api/path'
 import { listen } from '@tauri-apps/api/event'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { openPath } from '@tauri-apps/plugin-opener'
+import { openPath, revealItemInDir } from '@tauri-apps/plugin-opener'
 import { formatSaveFileName, getFileName } from '@foxycape/core/kernal/common/path'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
@@ -416,5 +416,9 @@ export class TauriFileVisitor implements IFileVisitor {
 
   showFile = async (url: string) => {
     await openPath(url)
+  }
+
+  revealInFolder = async (path: string) => {
+    await revealItemInDir(path)
   }
 }
