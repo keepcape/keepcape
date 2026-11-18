@@ -191,7 +191,7 @@ describe('createChatService', () => {
     expect(user?.input).toBe('Explain this')
     const userApi = complete.mock.calls[0][0].messages.find((item: { role: string }) => item.role === 'user')
     expect(userApi?.content).toContain('Explain this')
-    expect(userApi?.content).toContain('User-selected passage (focus, not the answer source)')
+    expect(userApi?.content).toContain('Passage the reader does not understand (explain this, using the book as context)')
     expect(userApi?.content).toContain('quoted')
     expect(userApi?.content).not.toContain('Excerpts:')
     expect(complete).toHaveBeenCalledWith(
@@ -257,7 +257,7 @@ describe('createChatService', () => {
         ? userApi.content
         : userApi?.content?.find((part: { type: string }) => part.type === 'text')?.text
     expect(apiText).toContain('What is this?')
-    expect(apiText).toContain('User-selected passage (focus, not the answer source)')
+    expect(apiText).toContain('Passage the reader does not understand (explain this, using the book as context)')
     expect(apiText).toContain('quoted')
     expect(apiText).toContain(
       'Surrounding text of the attached image (context, not the answer source):\nThe river widened.',

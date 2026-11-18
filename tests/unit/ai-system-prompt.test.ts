@@ -11,7 +11,7 @@ describe('buildChatSystemPrompt', () => {
     })
     expect(prompt).toContain('Book First, Tool First')
     expect(prompt).toContain('MUST first call tools')
-    expect(prompt).toContain('Selected passage is focus, not the answer source')
+    expect(prompt).toContain('Selected passage is what to explain')
     expect(prompt).toContain('get_related_segment_summaries')
     expect(prompt).toContain('unnumbered summaries')
     expect(prompt).toContain('Never default to [1]')

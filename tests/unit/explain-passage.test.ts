@@ -63,6 +63,8 @@ describe('buildExplainPassagePrompt', () => {
       nearbyText: 'Before that the bells rang.',
     })
     expect(prompt).toContain('1 to 2 short sentences')
+    expect(prompt).toContain('does not understand this passage')
+    expect(prompt).toContain('Do not leave the passage to talk in general')
     expect(prompt).toContain('Do not summarize the rest of the book')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('A city loses its last ward.')
@@ -87,7 +89,8 @@ describe('buildDeeperExplainPrompt', () => {
       language: 'zh-cn',
       briefExplanation: 'The last protection failed.',
     })
-    expect(prompt).toContain('wants to go deeper')
+    expect(prompt).toContain('still does not understand this same passage')
+    expect(prompt).not.toContain('why this passage is hard')
     expect(prompt).toContain('The last protection failed.')
     expect(prompt).toContain('The ward collapsed.')
   })

@@ -160,7 +160,7 @@ const toUserApiContent = (
   const context = imageContext?.trim()
   const chunks = [text.trim()]
   if (focus) {
-    chunks.push(`User-selected passage (focus, not the answer source):\n${focus}`)
+    chunks.push(`Passage the reader does not understand (explain this, using the book as context):\n${focus}`)
   }
   if (context) {
     chunks.push(

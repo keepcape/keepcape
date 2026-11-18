@@ -14,7 +14,7 @@ export const relatedSegmentSummariesTool: ChatCompletionTool = {
         question: {
           type: 'string',
           description:
-            'JSON field name must be `question`, not `query`. Retrieval text for this book, not necessarily the user’s exact wording. Rephrase or expand the user’s intent into book-relevant terms for better matching (e.g. for a money-management book, map “I only have 50,000, what should I do?” to concepts the book is likely to cover—such as how to start investing, options for small capital, allocation, or risk-appropriate methods). If the user highlighted a passage, include the theme of that passage in this field. Prefer keywords and phrasing the table of contents or body would plausibly use; drop pure small talk. Use a language that fits the book and search index.',
+            'JSON field name must be `question`, not `query`. Retrieval text for this book, not necessarily the user’s exact wording. Rephrase the passage or point the reader does not understand into terms the book is likely to use, so the search can find the context that makes it clear. If the user highlighted a passage, include the wording and theme of that passage. Prefer keywords and phrasing the table of contents or body would plausibly use; drop pure small talk. Use a language that fits the book and search index.',
         },
       },
       required: ['question'],

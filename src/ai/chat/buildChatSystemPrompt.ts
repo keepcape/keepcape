@@ -61,7 +61,9 @@ export const buildChatSystemPrompt = (input: {
   hasImageContext?: boolean
 }) => {
   const titles = (input.documents ?? []).map((item) => item.title || item.simpleId).filter(Boolean)
-  const lines = ['You are a helpful reading assistant.']
+  const lines = [
+    'You explain the part of a book the reader does not understand. Stay on the passage and its context. Do not leave the original text to talk in general.',
+  ]
 
   if (titles.length > 0 || input.hasBookTools) {
     const titlePart = titles.length > 0 ? titles.map((title) => `《${title}》`).join('; ') : 'the currently bound book resources'
@@ -82,8 +84,8 @@ export const buildChatSystemPrompt = (input: {
     )
     if (input.hasSelectionFocus) {
       lines.push(
-        '4. **Selected passage is focus, not the answer source**',
-        '   - If the user included a highlighted passage, treat it as the topic they care about. Still search the book with tools. Do not merely translate or paraphrase that passage.',
+        '4. **Selected passage is what to explain**',
+        '   - If the user included a highlighted passage, explain that passage first. Use tools to find the context that makes it clear, then answer from those excerpts and cite back to the original.',
       )
     }
     if (input.hasCurrentImages) {

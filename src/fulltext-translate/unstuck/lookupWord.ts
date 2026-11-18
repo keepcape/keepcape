@@ -40,7 +40,7 @@ export const LOOKUP_PROMPT_REVISION = 2
 const sentenceLimit = (detail: LookupWordDetail | undefined) => (detail === 'detailed' ? 10 : 2)
 
 const pronunciationLine =
-  'Put the pronunciation in the same sentence as the meaning, before the sense, as in "ward /wɔːrd/ means a protective barrier." For a word or short phrase, show how that word is pronounced. For a sentence, give the sentence meaning, then the pronunciation and meaning of any hard words. Use the source word\'s own language: IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Do not rewrite the pronunciation in the reply language. Omit it when unsure. Do not invent one.'
+  'Put the pronunciation in the same sentence as the meaning, before the sense, as in "ward /wɔːrd/ means a protective barrier." For a word or short phrase, show how that word is pronounced. For a sentence, give the sentence meaning, then the pronunciation and meaning of any words in it the reader may not know. Use the source word\'s own language: IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Do not rewrite the pronunciation in the reply language. Omit it when unsure. Do not invent one.'
 
 const appendBookContext = (lines: string[], context: LookupWordBookContext) => {
   const title = context.bookTitle?.trim()
@@ -84,7 +84,7 @@ export const buildLookupWordPrompt = (input: LookupWordPromptInput) => {
     'Look up this selection as a dictionary entry for the current reading context.',
     detail === 'detailed'
       ? `Write 6 to 10 short sentences in ${input.language}. Cover the sense in context, part of speech or sentence structure, and notable words or collocations.`
-      : `Write 1 to 2 short sentences in ${input.language}. If it is a word or short phrase, give its meaning in this context, plus part of speech when clear. If it is a sentence, explain what the sentence means, then gloss any hard words.`,
+      : `Write 1 to 2 short sentences in ${input.language}. If it is a word or short phrase, give its meaning in this sentence, plus part of speech when clear. If it is a sentence, explain what the sentence means, then gloss any words in it the reader may not know.`,
     pronunciationLine,
     'Book blurb, era, and nearby text are for choosing the sense only. Do not recap them.',
     'Stay inside this excerpt. Do not spoil later plot, later chapters, or unseen outcomes.',
@@ -99,9 +99,9 @@ export const buildDeeperLookupPrompt = (input: DeeperLookupPromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
   const brief = input.briefLookup?.trim()
   const lines = [
-    'The reader already has a short dictionary gloss and wants a fuller lexical explanation of the same selection.',
+    'The reader already has a short dictionary gloss and wants a fuller lexical explanation of the same selection in the current sentence.',
     `Write in ${input.language}.`,
-    'Cover senses, grammar, collocations, and why the wording is hard — enough to keep reading.',
+    'Cover the senses, grammar, and collocations this selection needs in the current sentence — enough to keep reading.',
     pronunciationLine,
     'Do not spoil later plot, later chapters, or unseen outcomes.',
     'Do not summarize the whole book. Do not recap the blurb.',

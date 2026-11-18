@@ -73,7 +73,8 @@ export const buildRelatedQuestionsTaskPrompt = (language?: RelatedQuestionsLangu
   const code = language?.code?.trim() || title
   const lines = [
     'You are performing a structured extraction task (not chatting with the user).',
-    'Based on the conversation history above, generate follow-up questions for continued reading or deeper understanding.',
+    'Based on the conversation history above, generate follow-up questions about what in the passage or the latest answer may still be unclear.',
+    'Stay on that same passage or answer. Do not suggest after-reading plans or life-application questions.',
     'Do not continue as the assistant, evaluate the user, analyze in bullet points, or answer questions.',
     'Do not output anything outside JSON (no preamble such as OK, sure, etc.).',
     'Weight the most recent completed assistant reply highest; earlier turns are background only.',
@@ -98,7 +99,7 @@ export const buildRelatedQuestionsTaskPrompt = (language?: RelatedQuestionsLangu
 export const buildRelatedQuestionsSystemPrompt = (language?: RelatedQuestionsLanguage) => {
   const title = language?.title?.trim() || language?.code?.trim() || ''
   const lines = [
-    'You extract follow-up questions from a reading conversation.',
+    'You extract follow-up questions about what is still unclear in the passage just discussed.',
     'Do not answer the user, call tools, or continue the chat.',
     'Output only one JSON object: {"questions":["..."]}.',
   ]

@@ -22,6 +22,7 @@ describe('buildLookupWordPrompt', () => {
       nearbyText: 'Before that the bells rang.',
     })
     expect(prompt).toContain('1 to 2 short sentences')
+    expect(prompt).toContain('words in it the reader may not know')
     expect(prompt).toContain('part of speech')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('Before that the bells rang.')
@@ -60,6 +61,8 @@ describe('buildDeeperLookupPrompt', () => {
       briefLookup: '结界垮了。',
     })
     expect(prompt).toContain('fuller lexical explanation')
+    expect(prompt).toContain('current sentence')
+    expect(prompt).not.toContain('why the wording is hard')
     expect(prompt).toContain('结界垮了。')
     expect(prompt).toContain('Do not summarize the whole book')
     expect(prompt).toContain('kana for Japanese')

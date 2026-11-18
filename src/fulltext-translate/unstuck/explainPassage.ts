@@ -111,8 +111,9 @@ export const buildExplainPassagePrompt = (input: ExplainPassagePromptInput) => {
       ? `Write 6 to 10 short sentences in ${input.language}.`
       : `Write 1 to 2 short sentences in ${input.language}.`
   const lines = [
-    'Explain this passage so the reader can continue on the same page.',
+    'The reader does not understand this passage. Explain it from this passage and its nearby context, so they can keep reading on the same page.',
     lengthLine,
+    'Use nearby text only to make this passage clear. Do not explain the nearby block itself. Do not leave the passage to talk in general.',
     'Stay inside this excerpt. Do not summarize the rest of the book.',
     'Do not spoil later plot, later chapters, or unseen outcomes.',
     'Book blurb and era are orientation only. Do not recap them. Do not treat them as the answer.',
@@ -127,9 +128,9 @@ export const buildDeeperExplainPrompt = (input: DeeperExplainPromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
   const brief = input.briefExplanation?.trim()
   const lines = [
-    'The reader already has a short in-place explanation and wants to go deeper on the same passage.',
+    'The reader already has a short explanation and still does not understand this same passage.',
     `Write in ${input.language}.`,
-    'Cover background, referents, allusions, and why this passage is hard — enough to keep reading.',
+    'Explain the background, referents, and allusions this passage still needs — enough to keep reading.',
     'Do not spoil later plot, later chapters, or unseen outcomes.',
     'Do not summarize the whole book. Do not recap the blurb.',
   ]
@@ -143,8 +144,8 @@ export const buildDeeperExplainPrompt = (input: DeeperExplainPromptInput) => {
 
 export const explainPassageSystemPrompt = (detail: ExplainPassageDetail | undefined) =>
   detail === 'detailed'
-    ? 'You unstick a reader on one passage. Answer in 6-10 sentences. Never summarize the whole book. Blurb and era are orientation only.'
-    : 'You unstick a reader on one passage. Answer in 1-2 sentences. Never summarize the whole book. Blurb and era are orientation only.'
+    ? 'The reader does not understand this passage. Explain it from this passage and its nearby context, and stay on this passage. Answer in 6-10 sentences. Never summarize the whole book. Blurb and era are orientation only.'
+    : 'The reader does not understand this passage. Explain it from this passage and its nearby context, and stay on this passage. Answer in 1-2 sentences. Never summarize the whole book. Blurb and era are orientation only.'
 
 export const normalizeExplainPassage = (
   content: string,
