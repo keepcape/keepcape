@@ -103,8 +103,7 @@ class MockWorker {
           data.filePath = payload.filePath
         }
         if (action === 'readFile') {
-          data.fileData = new Uint8Array([1, 2]).buffer
-          data.mimetype = 'text/plain'
+          data.file = new File([new Uint8Array([1, 2])], 'a.epub', { type: 'text/plain' })
         }
         if (action === 'fileExists') {
           data.exists = true
@@ -139,7 +138,11 @@ const createMockOpfsWorker = (): IOPFSWorker & {
       files.set(filePath, { blob: new Blob([data], { type: mimetype }), size: data.byteLength })
       return { filePath }
     },
-    readFile: async (filePath) => files.get(filePath)?.blob ?? new Blob(),
+    readFile: async (filePath) => {
+      const stored = files.get(filePath)
+      const name = filePath.split('/').pop() || 'book'
+      return new File([stored?.blob ?? new Blob()], name, { type: stored?.blob.type })
+    },
     deleteFile: async (filePath) => {
       files.delete(filePath)
     },
@@ -216,8 +219,11 @@ describe('OPFSWorker', () => {
     expect(worker.posted[0].filePath).toBe('cache/a.epub')
 
     const blob = await opfs.readFile('cache/a.epub')
+    expect(blob).toBeInstanceOf(File)
     expect(blob.type).toBe('text/plain')
     expect((await blob.arrayBuffer()).byteLength).toBe(2)
+    expect(worker.posted.at(-1)?.action).toBe('readFile')
+    expect(worker.posted.at(-1)?.fileData).toBeUndefined()
 
     await expect(opfs.fileExists('cache/a.epub')).resolves.toBe(true)
     await expect(opfs.getFileSize('cache/a.epub')).resolves.toBe(42)
@@ -264,6 +270,7 @@ describe('WebFileVisitor', () => {
 
     const visitor = new WebFileVisitor(createMockHttpClient(), storage, opfs)
     const blob = await visitor.readFile('book.epub')
+    expect(blob).toBeInstanceOf(File)
     expect(await blob.text()).toBe('from-idb')
     expect(await visitor.exists('book.epub')).toBe(true)
     expect(await visitor.getFileLength('book.epub')).toBe('from-idb'.length)
@@ -279,7 +286,9 @@ describe('WebFileVisitor', () => {
     const visitor = new WebFileVisitor(createMockHttpClient(), storage, opfs)
     expect(await visitor.exists('cache/book.epub')).toBe(true)
     expect(await visitor.getFileLength('cache/book.epub')).toBe(payload.byteLength)
-    expect(await (await visitor.readFile('cache/book.epub')).text()).toBe('opfs-bytes')
+    const opened = await visitor.readFile('cache/book.epub')
+    expect(opened).toBeInstanceOf(File)
+    expect(await opened.text()).toBe('opfs-bytes')
     expect(await visitor.getDirectorySize('cache')).toBe(payload.byteLength)
     expect(await visitor.checkContainFiles('cache', ['.epub'])).toBe(true)
     expect(await visitor.getFileCount('cache', false, ['.epub'])).toBe(1)

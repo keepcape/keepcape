@@ -76,6 +76,7 @@ export interface IFileVisitor {
 
   /**
    * Read a file as a Blob.
+   * A saved handle or OPFS file stays on disk. Other hosts may return a full copy.
    */
   readFile: (file: FileHandle) => Promise<Blob>
 

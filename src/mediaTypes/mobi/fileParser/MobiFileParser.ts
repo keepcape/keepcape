@@ -3,12 +3,13 @@ import { convertStringToUint8Array } from '@foxycape/core/kernal/common/encoding
 import { getMimetype } from '@foxycape/core/kernal/common/mimetypes'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { startsWithAny } from '@foxycape/core/kernal/common/text'
-import { checkIsAbsoluteUrl, checkIsBlobUrl, getParameterValue } from '@foxycape/core/kernal/common/url'
+import { checkIsAbsoluteUrl, checkIsBlobUrl, checkIsHttpUrl, getParameterValue } from '@foxycape/core/kernal/common/url'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { fillMetadata, Metadata, Nav, NavPoint, SpineFile } from '@foxycape/core/kernal'
+import { FilePackage, fillMetadata, Metadata, Nav, NavPoint, SpineFile } from '@foxycape/core/kernal'
 import type { FileUrlParserOptions, UrlParseResult } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { HtmlFileParser } from '@foxycape/core/mediaTypes/html/fileParser/HtmlFileParser'
 import { HtmlOptions } from '@foxycape/core/mediaTypes/html/HtmlOptions'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import type { MobiBook, MobiTocItem } from '../mobi.js'
 
 const htmlBlockTags = new HtmlOptions().htmlBlockTags
@@ -18,7 +19,7 @@ const blockTagBreaks = new RegExp(
 )
 
 export class MobiFileParser extends HtmlFileParser {
-  private book: MobiBook
+  private book: MobiBook | undefined
   private sections = new Map<string, string>()
   private currentNav: Nav
   private currentSpineFiles: SpineFile[]
@@ -29,25 +30,55 @@ export class MobiFileParser extends HtmlFileParser {
     return result
   }
 
-  override async load(): Promise<void> {
-    const result = await this.parseUrl(this.url, { requireMaterializedFile: true })
-    const currentExtension = result.mainUrl
-      ? getExtension(result.mainUrl, true)
-      : (this.url?.extension ?? '.mobi')
+  /**
+   * A saved handle or OPFS file is already on disk. Remote and native paths
+   * have no browser File, so those still read once.
+   */
+  private async resolveOpenedFile(source: unknown): Promise<Blob | undefined> {
+    if (typeof Blob !== 'undefined' && source instanceof Blob) {
+      return source
+    }
+    if (typeof FileSystemFileHandle !== 'undefined' && source instanceof FileSystemFileHandle) {
+      return source.getFile()
+    }
+    if (typeof source !== 'string' || checkIsHttpUrl(source) || !hasHostContext()) {
+      return undefined
+    }
+    const blob = await getHostContext().fileVisitor.readFile(source)
+    return blob?.size ? blob : undefined
+  }
 
-    if (!result.isMultiFiles && result.data) {
+  override async load(): Promise<void> {
+    const packaged = this.url instanceof FilePackage ? this.url : undefined
+    const source = packaged?.fileUrl ?? this.url
+    let opened = await this.resolveOpenedFile(source)
+    const result = await this.parseUrl(opened ?? this.url, {
+      requireMaterializedFile: !opened,
+    })
+    if (packaged?.metadata && !result.metadata) {
+      result.metadata = packaged.metadata
+    }
+    if (packaged?.nav && !result.nav) {
+      result.nav = packaged.nav
+    }
+    if (!opened && result.data?.byteLength) {
+      const currentExtension = result.mainUrl
+        ? getExtension(result.mainUrl, true) || this.extension
+        : this.extension || '.mobi'
+      opened = new File([result.data], `${getRandomId(true)}${currentExtension}`)
+    }
+
+    if (!result.isMultiFiles && opened && opened.size > 0) {
       const [{ MOBI }, fflate] = await Promise.all([
         import('../mobi.js'),
         import('../fflate.js'),
       ])
       const mobi = new MOBI({ unzlib: fflate.unzlibSync })
-      this.book = await mobi.open(
-        new File([new Blob([result.data])], getRandomId(true) + currentExtension),
-      )
+      this.book = await mobi.open(opened)
       if (!result.metadata) {
         result.metadata = fillMetadata(new Metadata(), {
           ...this.book.metadata,
-          size: result.data.byteLength,
+          size: opened.size,
         })
         result.metadata.extension = this.extension
       }
@@ -198,5 +229,6 @@ export class MobiFileParser extends HtmlFileParser {
     this.currentNav = null
     this.sections?.clear()
     this.book?.destroy()
+    this.book = undefined
   }
 }

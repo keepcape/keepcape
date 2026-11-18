@@ -38,7 +38,7 @@ export type MobiBook = {
 
 export class MOBI {
   constructor(options: { unzlib: (data: Uint8Array, options?: unknown) => Uint8Array })
-  open(file: File, onProgress?: (percentage: number) => Promise<void> | void): Promise<MobiBook>
+  open(file: Blob, onProgress?: (percentage: number) => Promise<void> | void): Promise<MobiBook>
 }
 
 export default MOBI

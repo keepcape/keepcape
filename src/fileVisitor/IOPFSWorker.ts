@@ -15,7 +15,7 @@ export interface IOPFSWorker extends IDisposable {
   writeAt: (filePath: string, position: number, data: ArrayBuffer) => Promise<void>
 
   /**
-   * Read a file from OPFS.
+   * Return the OPFS file. Bytes stay on disk until the caller reads them.
    */
   readFile: (filePath: string) => Promise<Blob>
 

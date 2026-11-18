@@ -61,9 +61,11 @@ export class OPFSWorker implements IOPFSWorker {
     this.checkDisposed()
     const eventId = getUuid(true)
     return this.request(eventId, { eventId, action: 'readFile', filePath }, undefined, (result) => {
-      const buffer = result.fileData as ArrayBuffer
-      const mimetype = String(result.mimetype ?? '')
-      return new Blob([buffer], { type: mimetype })
+      const file = result.file
+      if (!(file instanceof File)) {
+        throw new Error('Unable to access the file')
+      }
+      return file
     })
   }
 

@@ -1,4 +1,11 @@
+import { invoke } from '@tauri-apps/api/core'
 import type { IFileImporter } from '@/bookshelf/import'
+import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
+import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
+import {
+  googleDrivePickerLocation,
+  readGoogleDriveCallback,
+} from '@/bookshelf/google-drive/googleDriveCallback'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { HostContext, HostServices } from '@/hostContext'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
@@ -59,6 +66,32 @@ export class TauriAppHost extends AppHost {
 
   protected override createUrlOpener() {
     return new TauriUrlOpener()
+  }
+
+  protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
+    return async (accessToken) => {
+      let token = accessToken.trim()
+      if (!token) {
+        const access = await ensureGoogleDriveAccessToken()
+        if (typeof access !== 'string') {
+          throw new GoogleDriveAuthError()
+        }
+        token = access
+      }
+      const state = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
+      const callbackUrl = await invoke<string | null>('open_google_drive_picker', {
+        url: googleDrivePickerLocation(token, state),
+        state,
+      })
+      if (!callbackUrl) {
+        return null
+      }
+      const parsed = readGoogleDriveCallback(callbackUrl)
+      if (!parsed || parsed.state !== state) {
+        return null
+      }
+      return parsed.files
+    }
   }
 
   protected override async onStarted(_context: HostContext) {

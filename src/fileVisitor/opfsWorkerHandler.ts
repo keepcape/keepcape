@@ -358,17 +358,13 @@ export const handleOpfsWorkerMessage = async (data: Record<string, unknown>) => 
       }
       case 'readFile': {
         const file = await readFile(data.filePath as string)
-        const buffer = await file.arrayBuffer()
-        return postSuccess(
-          {
-            eventId,
-            action,
-            fileData: buffer,
-            mimetype: file.type,
-            message: 'File read successfully',
-          },
-          [buffer],
-        )
+        // The File stays backed by OPFS. Cloning the message does not copy its bytes.
+        return postSuccess({
+          eventId,
+          action,
+          file,
+          message: 'File read successfully',
+        })
       }
       case 'deleteFile': {
         await deleteFile(data.filePath as string)

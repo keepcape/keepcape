@@ -1,4 +1,5 @@
 mod fs;
+mod google_drive;
 mod http;
 mod open_file;
 
@@ -47,6 +48,7 @@ pub fn run() {
             http::http_get_range,
             http::take_http_range_meta,
             http::http_abort,
+            google_drive::open_google_drive_picker,
         ])
         .setup(|app| {
             let args: Vec<String> = std::env::args().skip(1).collect();
