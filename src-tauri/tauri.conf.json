@@ -4,9 +4,9 @@
   "version": "2.3.0",
   "identifier": "com.keepcape.reader",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run vite:dev",
     "devUrl": "http://127.0.0.1:5210",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run vite:build",
     "frontendDist": "./dist"
   },
   "app": {
