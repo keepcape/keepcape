@@ -17,8 +17,7 @@ for (const formatDir of formatDirs) {
     const from = path.join(sourceDir, name)
     const to = path.join(bundleDir, name)
     if (fs.existsSync(to)) {
-      console.error(`Bundle output already exists: ${to}`)
-      process.exit(1)
+      fs.rmSync(to, { force: true })
     }
     fs.renameSync(from, to)
     console.log(`moved ${path.relative(root, to)}`)

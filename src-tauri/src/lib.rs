@@ -3,6 +3,8 @@ mod google_drive;
 mod http;
 mod open_file;
 mod popup;
+#[cfg(target_os = "macos")]
+mod traffic_lights;
 
 use std::sync::Mutex;
 

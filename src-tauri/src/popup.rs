@@ -82,13 +82,17 @@ pub fn open_main(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let user_agent = config.user_agent.clone().unwrap_or_default();
     let builder = WebviewWindowBuilder::from_config(app, &config)?;
     // Traffic lights are window decorations. Keep Windows and Linux frameless.
+    // macOS position is applied after build. Tao's `traffic_light_position`
+    // does not use the same y as Electron.
     #[cfg(target_os = "macos")]
     let builder = builder
         .decorations(true)
         .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(10.0, 15.0));
+        .hidden_title(true);
     let builder = install_open_handler(builder, app.clone(), user_agent, "main".to_string());
-    builder.build()?;
+    let window = builder.build()?;
+    #[cfg(target_os = "macos")]
+    crate::traffic_lights::install(&window);
+    let _ = window;
     Ok(())
 }
