@@ -15,6 +15,9 @@ export class KeepcapeCapacitorWeb extends WebPlugin implements KeepcapeCapacitor
   setSystemMenuDisabled(options: { disabled: boolean; }): Promise<void> {
     throw new Error('Method not implemented.');
   }
+  clearSystemBarBackdrop(): Promise<void> {
+    return Promise.resolve();
+  }
   pickFiles(options: { types?: string[]; limit?: number; }): Promise<{ files: { path?: string; name?: string; }[]; }> {
     throw new Error('Method not implemented.');
   }

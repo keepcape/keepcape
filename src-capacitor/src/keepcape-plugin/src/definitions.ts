@@ -5,6 +5,8 @@ export interface KeepcapeCapacitorPlugin {
   isWXAppInstalled(): Promise<{ installed: boolean }>;
   devicePixelRatio(): Promise<{ density: number }>;
   setSystemMenuDisabled(options: { disabled: boolean }): Promise<void>;
+  /** Drop the native black/white backdrop Safe Area paints behind the system bars. */
+  clearSystemBarBackdrop(): Promise<void>;
   pickFiles(options: { types?: string[], limit?: number; }): Promise<{ files: { path?: string, name?: string }[] }>;
   weChatPay(options: { appId: string, payRequestJson: string }): Promise<{ value: string }>;
   aliPay(orderInfo: { orderInfo: string; }): Promise<{ result: string; payResult: number; }>;

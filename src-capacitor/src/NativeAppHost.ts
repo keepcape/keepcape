@@ -36,6 +36,9 @@ export class NativeAppHost extends AppHost {
   private oauthSettings: NativeOauthSettings = {}
   private driveOauth?: NativeOauthAuthorize
   private incomingFileOpens = new Map<string, number>()
+  /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
+  private systemBarsContentDark: boolean | null = null
+  private applySystemBars?: () => void
 
   protected override async getHttpClient() {
     if (!this.httpProxy) {
@@ -95,6 +98,11 @@ export class NativeAppHost extends AppHost {
 
   protected override async setSystemStatusBarHidden(hidden: boolean) {
     await (hidden ? StatusBar.hide() : StatusBar.show()).catch(() => undefined)
+  }
+
+  protected override async setSystemBarsContentStyle(style: 'dark' | 'light' | null) {
+    this.systemBarsContentDark = style === null ? null : style === 'dark'
+    this.applySystemBars?.()
   }
 
   protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {
@@ -220,19 +228,22 @@ export class NativeAppHost extends AppHost {
     await CapacitorApp.addListener('resume', () => {
       context.cloudSynchronizer.onAppForeground()
     })
-    const applySystemBars = () => {
-      const isDark =
+    this.applySystemBars = () => {
+      const appDark =
         context.settings.getResolvedColorScheme(context.device.getOSThemeName()) === 'dark'
+      const isDark = this.systemBarsContentDark ?? appDark
       void SafeArea.setSystemBarsStyle({
         style: isDark ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
-      }).catch(() => undefined)
+      })
+        .then(() => KeepcapeCapacitor.clearSystemBarBackdrop())
+        .catch(() => undefined)
     }
-    applySystemBars()
+    this.applySystemBars()
     context.settings.subscribe((change) => {
       if (change?.namespace && change.namespace !== 'appearance') {
         return
       }
-      applySystemBars()
+      this.applySystemBars?.()
     })
   }
 

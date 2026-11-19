@@ -4,6 +4,7 @@ import {
   type NavPoint,
   type PageChangeOptions,
   type Reader,
+  type Theme,
 } from '@foxycape/core/kernal'
 import type { IMarker } from '@/mark/IMarker'
 import type { Mark } from '@/mark/Mark'
@@ -56,6 +57,8 @@ import TitleBar from './TitleBar.vue'
 import { bindReaderClick } from './composables/useReaderClick'
 import { createReaderChromeState } from './composables/useReaderChromeState'
 import { useReadingStatusBar } from './composables/useReadingStatusBar'
+import { useSystemBarsContentStyle } from './composables/useSystemBarsContentStyle'
+import { isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { useFlipPageButtons } from './composables/useFlipPageButtons'
 import { usePanelResize } from './composables/usePanelResize'
 import type { AiDraft } from '@/ai/chat/types'
@@ -185,6 +188,34 @@ const statusBarHidden = computed(
     !(chrome.isCompact.value && chrome.showFloatMenus.value),
 )
 useReadingStatusBar(statusBarHidden)
+
+const readerThemeName = ref(resolveHostReaderThemeName())
+let unbindReaderTheme: (() => void) | undefined
+const bindReaderTheme = (current: Reader | null) => {
+  unbindReaderTheme?.()
+  unbindReaderTheme = undefined
+  if (!current) {
+    readerThemeName.value = resolveHostReaderThemeName()
+    return
+  }
+  readerThemeName.value = current.options?.themeName || resolveHostReaderThemeName()
+  const onThemeChange = (theme?: Theme) => {
+    readerThemeName.value = theme?.name || current.options?.themeName || resolveHostReaderThemeName()
+  }
+  current.events.on(EventNames.ThemeChange, onThemeChange)
+  unbindReaderTheme = () => current.events.off(EventNames.ThemeChange, onThemeChange)
+}
+watch(() => props.reader, (current) => bindReaderTheme(current), { immediate: true })
+onBeforeUnmount(() => unbindReaderTheme?.())
+useSystemBarsContentStyle(() => ({
+  active:
+    workspace.view === 'workspace' &&
+    isActiveSurface.value &&
+    !isEmpty.value &&
+    !!props.reader,
+  contentDark: isReaderThemeDark(readerThemeName.value),
+  appChromeCoversBars: false,
+}))
 
 const closeFloatMenus = () => {
   chrome.setFloatMenus(false)

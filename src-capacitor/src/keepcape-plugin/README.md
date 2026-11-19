@@ -17,6 +17,7 @@ npx cap sync
 * [`isWXAppInstalled()`](#iswxappinstalled)
 * [`devicePixelRatio()`](#devicepixelratio)
 * [`setSystemMenuDisabled(...)`](#setsystemmenudisabled)
+* [`clearSystemBarBackdrop()`](#clearsystembarbackdrop)
 * [`pickFiles(...)`](#pickfiles)
 * [`weChatPay(...)`](#wechatpay)
 * [`aliPay(...)`](#alipay)
@@ -101,6 +102,17 @@ setSystemMenuDisabled(options: { disabled: boolean; }) => Promise<void>
 | Param         | Type                                |
 | ------------- | ----------------------------------- |
 | **`options`** | <code>{ disabled: boolean; }</code> |
+
+--------------------
+
+
+### clearSystemBarBackdrop()
+
+```typescript
+clearSystemBarBackdrop() => Promise<void>
+```
+
+Drop the native black/white backdrop Safe Area paints behind the system bars.
 
 --------------------
 

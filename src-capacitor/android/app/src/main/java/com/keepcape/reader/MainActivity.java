@@ -3,20 +3,26 @@ package com.keepcape.reader;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.Window;
 import android.webkit.WebView;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginHandle;
 import com.keepcape.plugin.capacitor.KeepcapeCapacitorPlugin;
+import com.keepcape.plugin.capacitor.SystemBarBackdrop;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,10 +37,18 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     // https://issues.chromium.org/issues/457682720
     private static final int WEBVIEW_VERSION_WITH_SAFE_AREA_KEYBOARD_FIX = 144;
 
+    private String injectedSafeAreaCss = "";
+    private int safeAreaInjectGeneration = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 //        WebView.setWebContentsDebuggingEnabled(true);
+        enableTransparentSystemBars();
         super.onCreate(savedInstanceState);
+        // BridgeActivity replaces the theme while loading plugins, and Safe Area paints the decor.
+        enableTransparentSystemBars();
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        SystemBarBackdrop.clear(this, webView);
         installStableStatusBarInsets();
         handleIntent(getIntent());
 //        try {
@@ -57,6 +71,13 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
 //                }
 //            }
 //        });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        SystemBarBackdrop.clear(this, webView);
     }
 
     @Override
@@ -126,9 +147,11 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     }
 
     /**
-     * Safe Area forwards the visible system insets. Hiding the status bar then drops that edge,
+     * The window draws behind the system bars. Hiding the status bar then drops that edge,
      * and landscape reading reflows. Keep the status-bar slot with the inset that ignores
      * visibility. Navigation bar, cutout, and the keyboard still follow what is actually visible.
+     * WebView before 140 reports env(safe-area-inset-*) as 0, so those builds get the same
+     * insets as CSS variables instead of padding the decor and leaving a blank bar.
      * Installed after plugin load so it replaces the Safe Area listener.
      */
     private void installStableStatusBarInsets() {
@@ -139,27 +162,63 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
             Insets imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
             boolean keyboardVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
             int bottom = statusBarStableBottom(bars, keyboardVisible, webViewMajorVersion);
-            boolean passThrough = webViewMajorVersion >= WEBVIEW_VERSION_WITH_SAFE_AREA_CORE_FIX;
 
-            if (passThrough) {
-                view.setPadding(0, 0, 0, keyboardVisible ? imeInsets.bottom : 0);
-                return new WindowInsetsCompat.Builder(windowInsets)
-                    .setInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout(),
-                        Insets.of(bars.left, bars.top, bars.right, bottom)
-                    )
-                    .build();
+            view.setPadding(0, 0, 0, keyboardVisible ? imeInsets.bottom : 0);
+            if (webViewMajorVersion < WEBVIEW_VERSION_WITH_SAFE_AREA_CORE_FIX) {
+                injectSafeAreaCss(bars.left, bars.top, bars.right, bottom);
             }
-
-            view.setPadding(bars.left, bars.top, bars.right, keyboardVisible ? imeInsets.bottom : bars.bottom);
             return new WindowInsetsCompat.Builder(windowInsets)
                 .setInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout(),
-                    Insets.of(0, 0, 0, 0)
+                    Insets.of(bars.left, bars.top, bars.right, bottom)
                 )
                 .build();
         });
         ViewCompat.requestApplyInsets(decor);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void enableTransparentSystemBars() {
+        Window window = getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.setStatusBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(false);
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+        }
+    }
+
+    private void injectSafeAreaCss(int leftPx, int topPx, int rightPx, int bottomPx) {
+        if (getBridge() == null || getBridge().getWebView() == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        if (density <= 0f) {
+            return;
+        }
+        String css = Math.round(topPx / density)
+            + "," + Math.round(rightPx / density)
+            + "," + Math.round(bottomPx / density)
+            + "," + Math.round(leftPx / density);
+        if (css.equals(injectedSafeAreaCss)) {
+            return;
+        }
+        String[] edges = css.split(",");
+        int generation = ++safeAreaInjectGeneration;
+        String script = "(function(){try{var root=document.documentElement;if(!root)return '0';"
+            + "root.style.setProperty('--safe-area-inset-top','" + edges[0] + "px');"
+            + "root.style.setProperty('--safe-area-inset-right','" + edges[1] + "px');"
+            + "root.style.setProperty('--safe-area-inset-bottom','" + edges[2] + "px');"
+            + "root.style.setProperty('--safe-area-inset-left','" + edges[3] + "px');"
+            + "return '1';}catch(e){return '0';}})()";
+        getBridge().getWebView().evaluateJavascript(script, value -> {
+            if (generation == safeAreaInjectGeneration && "\"1\"".equals(value)) {
+                injectedSafeAreaCss = css;
+            }
+        });
     }
 
     private static Insets stableSystemInsets(WindowInsetsCompat windowInsets) {

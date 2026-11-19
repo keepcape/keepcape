@@ -69,6 +69,7 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "loginWeChat", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "isWXAppInstalled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSystemMenuDisabled", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearSystemBarBackdrop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ttsProviderInitialize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ttsGetVoices", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ttsSetSettings", returnType: CAPPluginReturnPromise),
@@ -114,6 +115,10 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         KeepcapeCapacitorPlugin.isSystemMenuDisabled = disabled
+        call.resolve()
+    }
+
+    @objc func clearSystemBarBackdrop(_ call: CAPPluginCall) {
         call.resolve()
     }
     

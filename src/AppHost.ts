@@ -177,6 +177,10 @@ export abstract class AppHost {
         return;
     }
 
+    protected async setSystemBarsContentStyle(_style: 'dark' | 'light' | null) {
+        return;
+    }
+
     protected createCopyImageToClipboard(): HostContext["copyImageToClipboard"] {
         return undefined;
     }
@@ -408,6 +412,7 @@ export abstract class AppHost {
             appWindow: this.createAppWindow(),
             setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),
             setSystemStatusBarHidden: (hidden) => this.setSystemStatusBarHidden(hidden),
+            setSystemBarsContentStyle: (style) => this.setSystemBarsContentStyle(style),
             copyImageToClipboard: this.createCopyImageToClipboard(),
             createTts: this.createTtsFactory(),
             requestReview: this.createRequestReview(),

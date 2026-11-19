@@ -30,12 +30,14 @@ PODS:
   - CapacitorFileTransfer (2.0.6):
     - Capacitor
     - IONFileTransferLib (~> 2.0.0)
-  - CapacitorInappbrowser (4.0.4):
+  - CapacitorInappbrowser (4.1.0):
     - Capacitor
     - OSInAppBrowserLib (~> 3.0.0)
   - CapacitorShare (8.0.3):
     - Capacitor
   - CapacitorSplashScreen (8.0.2):
+    - Capacitor
+  - CapacitorStatusBar (8.0.4):
     - Capacitor
   - CapawesomeCapacitorFilePicker (8.1.0):
     - Capacitor
@@ -90,6 +92,7 @@ DEPENDENCIES:
   - "CapacitorInappbrowser (from `../../node_modules/@capacitor/inappbrowser`)"
   - "CapacitorShare (from `../../node_modules/@capacitor/share`)"
   - "CapacitorSplashScreen (from `../../node_modules/@capacitor/splash-screen`)"
+  - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
   - "CapawesomeCapacitorFilePicker (from `../../node_modules/@capawesome/capacitor-file-picker`)"
   - "CapgoCapacitorSocialLogin (from `../../node_modules/@capgo/capacitor-social-login`)"
   - CordovaPlugins (from `../capacitor-cordova-ios-plugins`)
@@ -136,6 +139,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/share"
   CapacitorSplashScreen:
     :path: "../../node_modules/@capacitor/splash-screen"
+  CapacitorStatusBar:
+    :path: "../../node_modules/@capacitor/status-bar"
   CapawesomeCapacitorFilePicker:
     :path: "../../node_modules/@capawesome/capacitor-file-picker"
   CapgoCapacitorSocialLogin:
@@ -157,9 +162,10 @@ SPEC CHECKSUMS:
   CapacitorFileChunk: c76aac01ac6c5db084efbb4f3a38a2bd90e8a949
   CapacitorFilesystem: 2f789f268b6be394c3fde3756afeccb91b31876a
   CapacitorFileTransfer: aca0f14a8d4e978dbe50b0f252facc47b4a7fcae
-  CapacitorInappbrowser: cade8a8fe399da1ed16809564280c0b73dd680ba
+  CapacitorInappbrowser: 8dc52f4548eeacc7e61e05132c2620f37480c2a1
   CapacitorShare: c19ef886b846555a4eca4f085d4414b6cac91d4b
   CapacitorSplashScreen: 120117d1b2264bba31a6e6f998f51e510144dd12
+  CapacitorStatusBar: 9b98299f3d119657ea338c047e0b876714c213ad
   CapawesomeCapacitorFilePicker: fef134def55f7bc3721efcf0f12dea41c2a9e53b
   CapgoCapacitorSocialLogin: f5a4b32074cd65064069c6370e52c4a3bab8af13
   CordovaPlugins: 19be2f22c2803566817893bfb81e096555b81ae1
@@ -176,6 +182,6 @@ SPEC CHECKSUMS:
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
   Starscream: 19b5533ddb925208db698f0ac508a100b884a1b9
 
-PODFILE CHECKSUM: 40d6177aef9828ed76e5a044a0190c2430ffa0d4
+PODFILE CHECKSUM: bffd2d44a23a4eba663482c2ddbbea388748f1ac
 
 COCOAPODS: 1.16.2

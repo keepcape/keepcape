@@ -61,6 +61,11 @@ export interface HostContext extends HostServices {
   setSystemMenuDisabled?: (disabled: boolean) => Promise<void>
   /** Hide or restore the OS status bar while reading (native hosts). */
   setSystemStatusBarHidden?: (hidden: boolean) => Promise<void>
+  /**
+   * Override the OS status-bar icon style while a surface covers the bars.
+   * `dark` means the surface is dark (light icons). `null` follows the app theme.
+   */
+  setSystemBarsContentStyle?: (style: 'dark' | 'light' | null) => Promise<void>
   /** Copy an image onto the system clipboard (native hosts). */
   copyImageToClipboard?: (data: Blob) => Promise<void>
   /** Host-specific TTS factory (native player + notification metadata). */

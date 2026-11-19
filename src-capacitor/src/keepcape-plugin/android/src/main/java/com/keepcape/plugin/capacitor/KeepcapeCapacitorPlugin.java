@@ -146,6 +146,14 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
     }
 
     @PluginMethod
+    public void clearSystemBarBackdrop(PluginCall call) {
+        getBridge().executeOnMainThread(() -> {
+            SystemBarBackdrop.clear(getActivity(), getBridge().getWebView());
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void copyImageToClipboard(PluginCall call) {
         String data = call.getString("data");
         String mimeType = call.getString("mimeType", "image/png");
