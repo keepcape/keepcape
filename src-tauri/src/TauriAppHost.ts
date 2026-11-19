@@ -7,7 +7,10 @@ import {
   readGoogleDriveCallback,
 } from '@/bookshelf/google-drive/googleDriveCallback'
 import type { IFileVisitor } from '@/fileVisitor'
+import { WebOauthAuthorize, type IOauthAuthorize } from '@/account'
+import type { AppConfigFile } from '@/config/appConfig'
 import type { HostContext, HostServices } from '@/hostContext'
+import type { DomNotifier } from '@/notifier/DomNotifier'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
@@ -19,6 +22,7 @@ import { TauriAppWindow } from './TauriAppWindow'
 import { TauriDevice } from './TauriDevice'
 import { TauriFileImporter } from './TauriFileImporter'
 import { TauriFileVisitor } from './TauriFileVisitor'
+import { closeOwnedPopup } from './closeAppPopups'
 import { TauriPay } from './TauriPay'
 import { TauriUrlOpener } from './TauriUrlOpener'
 
@@ -75,6 +79,23 @@ export class TauriAppHost extends AppHost {
 
   protected override createUrlOpener() {
     return new TauriUrlOpener()
+  }
+
+  protected override createOauthAuthorize(deps: {
+    apiClient: HostServices['apiClient']
+    account: HostServices['account']
+    events: HostServices['events']
+    notifier: DomNotifier
+    registerDevice?: () => Promise<void>
+    fileConfig: AppConfigFile
+  }): IOauthAuthorize {
+    return new WebOauthAuthorize({
+      apiClient: deps.apiClient,
+      account: deps.account,
+      events: deps.events,
+      openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
+      closeWindow: closeOwnedPopup,
+    })
   }
 
   protected override createPayment(services: HostServices): HostContext['payment'] {

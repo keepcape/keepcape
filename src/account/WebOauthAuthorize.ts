@@ -34,6 +34,8 @@ export type WebOauthAuthorizeDeps = {
   account: IAccount
   events: IEventEmitter
   openWindow?: () => Window | null
+  /** Hosts whose script `close()` does not destroy the native popup. */
+  closeWindow?: (target: Window | null) => void
 }
 
 export class WebOauthAuthorize implements IOauthAuthorize {
@@ -102,7 +104,7 @@ export class WebOauthAuthorize implements IOauthAuthorize {
       if (!parametersReady) {
         stopWatch()
         this.authorizeMap.delete(customToken)
-        targetWindow.close()
+        this.closeAuthorizeWindow(targetWindow)
       }
       throw error
     }
@@ -136,7 +138,7 @@ export class WebOauthAuthorize implements IOauthAuthorize {
               { type: 'finish', channelId },
               { targetOrigin: event.origin },
             )
-            loginObj.authorizeWindow?.close()
+            this.closeAuthorizeWindow(loginObj.authorizeWindow)
             if (loginObj.successCallback) {
               await loginObj.successCallback()
             }
@@ -151,7 +153,7 @@ export class WebOauthAuthorize implements IOauthAuthorize {
               { type: 'finish', channelId },
               { targetOrigin: event.origin },
             )
-            loginObj.authorizeWindow?.close()
+            this.closeAuthorizeWindow(loginObj.authorizeWindow)
             if (loginObj.successCallback) {
               await loginObj.successCallback()
             }
@@ -184,6 +186,14 @@ export class WebOauthAuthorize implements IOauthAuthorize {
         this.deps.events.emit(UserEventNames.JoinMemberSuccessfully)
       }
     })
+  }
+
+  private closeAuthorizeWindow = (target?: Window | null) => {
+    if (this.deps.closeWindow) {
+      this.deps.closeWindow(target ?? null)
+      return
+    }
+    target?.close()
   }
 
   private startLoginStatePolling = () => {
