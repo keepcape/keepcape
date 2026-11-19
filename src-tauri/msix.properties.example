@@ -1,0 +1,14 @@
+# Copy to msix.properties (gitignored). Point TAURI_MSIX_PROPERTIES
+# at a secrets file that lives outside this repository.
+
+TAURI_MSIX_PROPERTIES=
+
+# The file above should contain:
+#   certificate=keepcape-store.pfx
+#   password=...
+#
+# The certificate subject must be exactly:
+#   CN=D80A48F8-B6CC-4888-B854-15E57F32316A
+#
+# Create it in PowerShell, then export the .pfx next to that secrets file:
+#   New-SelfSignedCertificate -Type Custom -Subject "CN=D80A48F8-B6CC-4888-B854-15E57F32316A" -KeyUsage DigitalSignature -FriendlyName "Keepcape Microsoft Store" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")

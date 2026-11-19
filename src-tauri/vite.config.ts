@@ -50,7 +50,7 @@ const copyDesktopConfigPlugin = (): Plugin => ({
     if (!folder) {
       return
     }
-    const src = resolve(readerDir, `src-electron/custom-config/${folder}/appconfig.production.json`)
+    const src = resolve(tauriDir, `custom-config/${folder}/appconfig.production.json`)
     const destDir = resolve(tauriDir, 'dist/config')
     mkdirSync(destDir, { recursive: true })
     copyFileSync(src, resolve(destDir, 'appconfig.production.json'))

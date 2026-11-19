@@ -32,3 +32,5 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+# Store packages must not register the self-updater. pack-msix enables this.
+microsoft-store = []

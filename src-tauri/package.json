@@ -3,11 +3,12 @@
   "private": true,
   "version": "2.3.0",
   "type": "module",
-  "scripts": {
+    "scripts": {
     "vite:dev": "vite --config vite.config.ts",
     "vite:build": "vue-tsc --noEmit -p tsconfig.json --composite false && vite build --config vite.config.ts",
     "dev": "tauri dev",
     "build": "node scripts/tauri-signing-env.js tauri build && node scripts/flatten-bundle.js",
+    "tauri:msix": "node scripts/pack-msix.mjs",
     "gen:icons": "node scripts/generate-icons.js"
   },
   "dependencies": {

@@ -12,9 +12,14 @@ use std::sync::Mutex;
 use open_file::book_path;
 use open_file::{book_path_from_args, deliver_open, focus_main, OpenQueue};
 
+#[tauri::command]
+fn is_microsoft_store() -> bool {
+    cfg!(feature = "microsoft-store")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             focus_main(&app);
             if let Some(path) = book_path_from_args(&args) {
@@ -24,10 +29,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
+    #[cfg(not(feature = "microsoft-store"))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    builder
         .manage(Mutex::new(OpenQueue::default()))
         .invoke_handler(tauri::generate_handler![
+            is_microsoft_store,
             fs::read_file_chunk,
             fs::read_file,
             fs::write_file,

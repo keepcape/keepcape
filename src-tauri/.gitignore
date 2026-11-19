@@ -6,3 +6,7 @@ gen/schemas
 # Updater signing secrets — never commit
 signing.properties
 *.key
+
+# Microsoft Store signing secrets — never commit
+msix.properties
+*.pfx

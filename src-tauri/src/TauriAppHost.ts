@@ -141,6 +141,13 @@ export class TauriAppHost extends AppHost {
     if (import.meta.env.DEV) {
       return
     }
+    const storePackage = await invoke<boolean>('is_microsoft_store').catch((error: unknown) => {
+      console.error('Failed to read store package flag', error)
+      return false
+    })
+    if (storePackage) {
+      return
+    }
     const { check } = await import('@tauri-apps/plugin-updater')
     const { relaunch } = await import('@tauri-apps/plugin-process')
     let update: Awaited<ReturnType<typeof check>>
