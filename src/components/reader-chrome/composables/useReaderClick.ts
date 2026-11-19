@@ -159,8 +159,22 @@ export const bindReaderClick = (options: {
     })
   }
 
+  const tryToggleSystemStatusBar = (event: PointerEvent) => {
+    if (!isTouchUi() || !menuToggleArmed || event.isTrusted === false) {
+      return
+    }
+    if (!isInMiddleZone(event) || !isTapFromPointerDown(event) || hasActiveSelection(event)) {
+      return
+    }
+    chrome.toggleSystemStatusBar()
+  }
+
   const tryToggleFloatMenus = (event: PointerEvent, doc?: IDocument) => {
-    if (!chrome.isCompact.value || !menuToggleArmed) {
+    if (!menuToggleArmed) {
+      return
+    }
+    if (!chrome.isCompact.value) {
+      tryToggleSystemStatusBar(event)
       return
     }
     if (event.isTrusted === false) {

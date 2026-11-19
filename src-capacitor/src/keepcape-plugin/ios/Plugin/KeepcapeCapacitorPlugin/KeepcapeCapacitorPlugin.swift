@@ -4,6 +4,16 @@ import StoreKit
 import UIKit
 import WebKit
 
+/// Forwards safe-area changes that arrive after the status bar hide call returns.
+private final class StatusBarInsetWatcher: UIView {
+    var onChange: (() -> Void)?
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        onChange?()
+    }
+}
+
 /// Keeps the URL object iOS passed to `application(_:open:)`.
 /// Security scope is bound to that instance; rebuilding from `absoluteString` drops it.
 public enum OpenedFileUrls {
@@ -70,6 +80,7 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "isWXAppInstalled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSystemMenuDisabled", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearSystemBarBackdrop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setSystemStatusBarHidden", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ttsProviderInitialize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ttsGetVoices", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ttsSetSettings", returnType: CAPPluginReturnPromise),
@@ -93,6 +104,10 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private let implementation = KeepcapeCapacitor()
     private let textToSpeech = TextToSpeech.getInstance()
+    /// Top inset measured while the status bar is visible, keyed by interface orientation.
+    private var visibleStatusBarTop: [UIInterfaceOrientation: CGFloat] = [:]
+    private var readingStatusBarHidden = false
+    private var statusBarInsetWatcher: StatusBarInsetWatcher?
     
     // 标记是否禁用系统菜单（由前端调用 setSystemMenuDisabled 方法控制）
     // 使用 internal 访问级别，以便在 WKWebView extension 中访问
@@ -120,6 +135,23 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func clearSystemBarBackdrop(_ call: CAPPluginCall) {
         call.resolve()
+    }
+
+    /// Hide the status bar glyphs and keep the top slot that disappeared.
+    /// iPad's top inset is the status bar itself, so hiding it would otherwise collapse safeAreaInsets.top to 0.
+    @objc func setSystemStatusBarHidden(_ call: CAPPluginCall) {
+        guard let hidden = call.getBool("hidden") else {
+            call.reject("Missing 'hidden' parameter")
+            return
+        }
+        DispatchQueue.main.async {
+            guard let controller = self.bridge?.viewController as? CAPBridgeViewController else {
+                call.reject("Unable to get view controller")
+                return
+            }
+            self.applyReadingStatusBar(hidden: hidden, on: controller)
+            call.resolve()
+        }
     }
     
     @objc func showFileInNativeApp(_ call: CAPPluginCall) {
@@ -385,6 +417,162 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
         )
         textToSpeech.setNotifyListeners(self)
         textToSpeech.setAppInForeground(true)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(onViewWillTransition),
+            name: .capacitorViewWillTransition,
+            object: nil
+        )
+        installStatusBarInsetWatcher()
+    }
+
+    /// UIKit drops the status-bar inset after setNeedsStatusBarAppearanceUpdate returns.
+    /// A menu dismiss animation makes that drop land later, so the first measurement still sees the old top and writes 0.
+    private func installStatusBarInsetWatcher() {
+        guard statusBarInsetWatcher == nil, let view = bridge?.viewController?.view else {
+            return
+        }
+        let watcher = StatusBarInsetWatcher(frame: .zero)
+        watcher.isUserInteractionEnabled = false
+        watcher.backgroundColor = .clear
+        watcher.onChange = { [weak self] in
+            DispatchQueue.main.async {
+                guard let self, self.readingStatusBarHidden else {
+                    return
+                }
+                self.applyPreservedStatusBarInset()
+            }
+        }
+        view.addSubview(watcher)
+        statusBarInsetWatcher = watcher
+    }
+
+    @objc private func onViewWillTransition() {
+        if !readingStatusBarHidden {
+            rememberVisibleStatusBarTop()
+        }
+        guard let controller = bridge?.viewController else {
+            return
+        }
+        let apply = { [weak self] in
+            guard let self else {
+                return
+            }
+            if self.readingStatusBarHidden {
+                self.applyPreservedStatusBarInset()
+            } else {
+                self.rememberVisibleStatusBarTop()
+            }
+        }
+        if let coordinator = controller.transitionCoordinator {
+            coordinator.animate(alongsideTransition: nil) { _ in
+                apply()
+            }
+        } else {
+            DispatchQueue.main.async(execute: apply)
+        }
+    }
+
+    private func applyReadingStatusBar(hidden: Bool, on controller: CAPBridgeViewController) {
+        controller.statusBarAnimation = .none
+        if hidden {
+            if !readingStatusBarHidden {
+                rememberVisibleStatusBarTop()
+            }
+            readingStatusBarHidden = true
+            UIView.performWithoutAnimation {
+                controller.isStatusBarVisible = false
+                controller.setNeedsStatusBarAppearanceUpdate()
+                controller.view.layoutIfNeeded()
+                applyPreservedStatusBarInset(on: controller)
+            }
+            schedulePreservedStatusBarInset()
+            return
+        }
+        readingStatusBarHidden = false
+        UIView.performWithoutAnimation {
+            setAdditionalStatusBarTop(0, on: controller)
+            controller.isStatusBarVisible = true
+            controller.setNeedsStatusBarAppearanceUpdate()
+            controller.view.layoutIfNeeded()
+        }
+        rememberVisibleStatusBarTop()
+    }
+
+    private func schedulePreservedStatusBarInset() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.readingStatusBarHidden else {
+                return
+            }
+            self.applyPreservedStatusBarInset()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, self.readingStatusBarHidden else {
+                return
+            }
+            self.applyPreservedStatusBarInset()
+        }
+    }
+
+    private func applyPreservedStatusBarInset() {
+        guard let controller = bridge?.viewController as? CAPBridgeViewController else {
+            return
+        }
+        applyPreservedStatusBarInset(on: controller)
+    }
+
+    private func applyPreservedStatusBarInset(on controller: UIViewController) {
+        UIView.performWithoutAnimation {
+            setAdditionalStatusBarTop(preservedStatusBarTop(for: controller), on: controller)
+            controller.view.layoutIfNeeded()
+        }
+    }
+
+    /// Extra top inset that puts the safe area back where it was while the bar was drawn.
+    private func preservedStatusBarTop(for controller: UIViewController) -> CGFloat {
+        let orientation = interfaceOrientation(for: controller)
+        let systemTop = systemStatusBarTop(for: controller)
+        if UIDevice.current.userInterfaceIdiom == .phone && orientation.isLandscape {
+            return 0
+        }
+        let cached: CGFloat?
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            cached = visibleStatusBarTop[orientation] ?? visibleStatusBarTop.values.max()
+        } else {
+            cached = visibleStatusBarTop[orientation]
+        }
+        guard let cached else {
+            return 0
+        }
+        return max(0, cached - systemTop)
+    }
+
+    private func rememberVisibleStatusBarTop() {
+        guard !readingStatusBarHidden, let controller = bridge?.viewController else {
+            return
+        }
+        let top = systemStatusBarTop(for: controller)
+        guard top > 0 else {
+            return
+        }
+        visibleStatusBarTop[interfaceOrientation(for: controller)] = top
+    }
+
+    private func systemStatusBarTop(for controller: UIViewController) -> CGFloat {
+        max(0, controller.view.safeAreaInsets.top - controller.additionalSafeAreaInsets.top)
+    }
+
+    private func setAdditionalStatusBarTop(_ top: CGFloat, on controller: UIViewController) {
+        var insets = controller.additionalSafeAreaInsets
+        guard insets.top != top else {
+            return
+        }
+        insets.top = top
+        controller.additionalSafeAreaInsets = insets
+    }
+
+    private func interfaceOrientation(for controller: UIViewController) -> UIInterfaceOrientation {
+        controller.view.window?.windowScene?.interfaceOrientation ?? .portrait
     }
 
     @objc private func onAppWillResignActive() {

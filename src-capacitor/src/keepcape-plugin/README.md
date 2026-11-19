@@ -18,6 +18,7 @@ npx cap sync
 * [`devicePixelRatio()`](#devicepixelratio)
 * [`setSystemMenuDisabled(...)`](#setsystemmenudisabled)
 * [`clearSystemBarBackdrop()`](#clearsystembarbackdrop)
+* [`setSystemStatusBarHidden(...)`](#setsystemstatusbarhidden)
 * [`pickFiles(...)`](#pickfiles)
 * [`weChatPay(...)`](#wechatpay)
 * [`aliPay(...)`](#alipay)
@@ -113,6 +114,21 @@ clearSystemBarBackdrop() => Promise<void>
 ```
 
 Drop the native black/white backdrop Safe Area paints behind the system bars.
+
+--------------------
+
+
+### setSystemStatusBarHidden(...)
+
+```typescript
+setSystemStatusBarHidden(options: { hidden: boolean; }) => Promise<void>
+```
+
+Hide the status bar drawing and keep the top safe-area slot.
+
+| Param         | Type                              |
+| ------------- | --------------------------------- |
+| **`options`** | <code>{ hidden: boolean; }</code> |
 
 --------------------
 

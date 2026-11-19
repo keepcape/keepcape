@@ -7,6 +7,8 @@ export interface KeepcapeCapacitorPlugin {
   setSystemMenuDisabled(options: { disabled: boolean }): Promise<void>;
   /** Drop the native black/white backdrop Safe Area paints behind the system bars. */
   clearSystemBarBackdrop(): Promise<void>;
+  /** Hide the status bar drawing and keep the top safe-area slot. */
+  setSystemStatusBarHidden(options: { hidden: boolean }): Promise<void>;
   pickFiles(options: { types?: string[], limit?: number; }): Promise<{ files: { path?: string, name?: string }[] }>;
   weChatPay(options: { appId: string, payRequestJson: string }): Promise<{ value: string }>;
   aliPay(orderInfo: { orderInfo: string; }): Promise<{ result: string; payResult: number; }>;

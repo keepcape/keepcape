@@ -32,6 +32,7 @@ export const createReaderChromeState = (hostEl: Ref<HTMLElement | null>) => {
   const showProgress = ref(false)
   const showZoom = ref(false)
   const showFloatMenus = ref(false)
+  const showSystemStatusBar = ref(false)
   const searchQuickNavigator = ref(false)
   const isResizing = ref(false)
   const hostWidth = ref(readChromeWidth(hostEl))
@@ -61,21 +62,26 @@ export const createReaderChromeState = (hostEl: Ref<HTMLElement | null>) => {
     showZoom.value = false
   }
 
-  const closeOverlays = () => {
-    showMoreSheet.value = false
-    showFloatMenus.value = false
-    closeCompactPanels()
-  }
-
   const setFloatMenus = (value: boolean) => {
     if (!isCompact.value) {
       showFloatMenus.value = false
       return
     }
     showFloatMenus.value = value
+    showSystemStatusBar.value = value
     if (!value) {
       closeCompactPanels()
     }
+  }
+
+  const closeOverlays = () => {
+    showMoreSheet.value = false
+    setFloatMenus(false)
+    closeCompactPanels()
+  }
+
+  const toggleSystemStatusBar = () => {
+    showSystemStatusBar.value = !showSystemStatusBar.value
   }
 
   const toggleFloatMenus = () => {
@@ -104,6 +110,7 @@ export const createReaderChromeState = (hostEl: Ref<HTMLElement | null>) => {
     showProgress,
     showZoom,
     showFloatMenus,
+    showSystemStatusBar,
     searchQuickNavigator,
     isResizing,
     hostWidth,
@@ -119,6 +126,7 @@ export const createReaderChromeState = (hostEl: Ref<HTMLElement | null>) => {
     closeOverlays,
     setFloatMenus,
     toggleFloatMenus,
+    toggleSystemStatusBar,
     measureHost,
   }
 }

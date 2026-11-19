@@ -1,4 +1,5 @@
 import { App as CapacitorApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { StatusBar } from '@capacitor/status-bar'
 import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
 import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
@@ -97,6 +98,10 @@ export class NativeAppHost extends AppHost {
   }
 
   protected override async setSystemStatusBarHidden(hidden: boolean) {
+    if (Capacitor.getPlatform() === 'ios') {
+      await KeepcapeCapacitor.setSystemStatusBarHidden({ hidden }).catch(() => undefined)
+      return
+    }
     await (hidden ? StatusBar.hide() : StatusBar.show()).catch(() => undefined)
   }
 

@@ -18,6 +18,9 @@ export class KeepcapeCapacitorWeb extends WebPlugin implements KeepcapeCapacitor
   clearSystemBarBackdrop(): Promise<void> {
     return Promise.resolve();
   }
+  setSystemStatusBarHidden(_options: { hidden: boolean }): Promise<void> {
+    return Promise.resolve();
+  }
   pickFiles(options: { types?: string[]; limit?: number; }): Promise<{ files: { path?: string; name?: string; }[]; }> {
     throw new Error('Method not implemented.');
   }

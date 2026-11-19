@@ -185,7 +185,7 @@ const statusBarHidden = computed(
     workspace.view === 'workspace' &&
     isActiveSurface.value &&
     !isEmpty.value &&
-    !(chrome.isCompact.value && chrome.showFloatMenus.value),
+    !chrome.showSystemStatusBar.value,
 )
 useReadingStatusBar(statusBarHidden)
 
