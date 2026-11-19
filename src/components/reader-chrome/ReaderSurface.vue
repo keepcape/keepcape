@@ -2022,7 +2022,7 @@ onBeforeUnmount(async () => {
         <div
           v-if="reader && searcher && chrome.isCompact.value"
           class="pointer-events-none absolute inset-x-0 top-0 z-40 col-span-full row-span-full"
-          :style="{ bottom: showBottomBar ? `calc(${FOOTER_BAR_PX}px + var(--content-safe-b))` : '0' }"
+          :style="{ bottom: showBottomBar ? `calc(${FOOTER_BAR_PX}px + var(--safe-b))` : '0' }"
         >
           <SearchBar
             ref="compactSearchBar"

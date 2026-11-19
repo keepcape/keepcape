@@ -10,6 +10,6 @@ defineExpose({ hostEl })
   <div
     ref="hostEl"
     data-id="reader-root"
-    class="h-full w-full overflow-hidden ps-content-safe-l pe-content-safe-r"
+    class="h-full w-full overflow-hidden ps-safe-l pe-safe-r"
   />
 </template>

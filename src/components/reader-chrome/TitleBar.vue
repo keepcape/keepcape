@@ -17,7 +17,7 @@ const { t } = useLocale()
 
 <template>
   <div
-    class="pointer-events-none flex h-[calc(var(--chrome-top-compact)+var(--content-safe-t))] min-w-0 w-full items-center overflow-hidden pt-content-safe-t ps-[max(2.5rem,var(--safe-l))] pe-[var(--safe-r)] text-xs text-muted-foreground"
+    class="pointer-events-none flex h-[calc(var(--chrome-top-compact)+var(--safe-t))] min-w-0 w-full items-center overflow-hidden pt-safe-t ps-[max(2.5rem,var(--safe-l))] pe-[var(--safe-r)] text-xs text-muted-foreground"
     data-id="reader-title-bar"
     :style="{ background: 'var(--content-background)' }"
   >

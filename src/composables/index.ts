@@ -15,7 +15,6 @@ export {
   OVERLAY_ROOT_ID,
   readSafeAreaInsets,
   resolveOverlayRoot,
-  syncContentSafeArea,
   type SafeAreaInsets,
   type SafeViewportRect,
 } from './safeArea'
