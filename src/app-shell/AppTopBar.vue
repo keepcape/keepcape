@@ -12,6 +12,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import { useWindowDrag } from '@/window/windowDrag'
 import AppWindowControls from '@/window/AppWindowControls.vue'
 
 const props = defineProps<{
@@ -63,6 +64,7 @@ const searchPlaceholder = computed(() =>
 const hasKeyword = computed(() => bookshelf.keyword.trim() !== '')
 const matchedCount = computed(() => bookshelf.filteredResources.length)
 const { onCaptionDoubleClick, isFullscreen, toggleFullscreen } = useAppWindowControls()
+const { dragAttrs, noDragAttrs } = useWindowDrag()
 // Phones, tablets, and native shells are already edge-to-edge. Only a desktop can toggle fullscreen.
 const canShowShelfFullscreen = computed(
   () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
@@ -119,7 +121,7 @@ onMounted(() => {
 
 <template>
   <header
-    class="h-12 shrink-0 items-center gap-2 [-webkit-app-region:drag]" data-tauri-drag-region
+    class="h-12 shrink-0 items-center gap-2" v-bind="dragAttrs"
     :class="[
       isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]',
       isNarrowViewport ? 'ps-3 pe-3' : 'ps-3 pe-3',
@@ -199,7 +201,7 @@ onMounted(() => {
           type="button"
           size="icon-sm"
           variant="ghost"
-          class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+          v-bind="noDragAttrs"
           data-id="bookshelf-folder-back"
           :title="t('reader.back', 'Back')"
           :aria-label="t('reader.back', 'Back')"
@@ -233,7 +235,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+        v-bind="noDragAttrs"
         data-id="bookshelf-search-toggle"
         :title="t('bookshelf.search', 'Search')"
         :aria-expanded="false"
@@ -246,7 +248,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+        v-bind="noDragAttrs"
         data-id="bookshelf-import"
         :disabled="bookshelf.isImporting"
         :title="t('bookshelf.import', 'Import')"
@@ -272,7 +274,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+        v-bind="noDragAttrs"
         data-id="toggle-user-rail"
         :title="t('app.systemSettings', 'System settings')"
         :aria-expanded="homeShell.isRailVisible"
@@ -285,7 +287,7 @@ onMounted(() => {
         type="button"
         size="icon-sm"
         variant="ghost"
-        class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+        v-bind="noDragAttrs"
         data-id="app-fullscreen"
         :aria-pressed="isFullscreen"
         :title="isFullscreen ? t('reader.exitFullscreen', 'Exit fullscreen') : t('reader.fullscreen', 'Fullscreen')"
@@ -299,13 +301,3 @@ onMounted(() => {
     </template>
   </header>
 </template>
-
-<style scoped>
-:deep(button),
-:deep(input),
-:deep(textarea),
-:deep(select),
-:deep(a) {
-  -webkit-app-region: no-drag;
-}
-</style>

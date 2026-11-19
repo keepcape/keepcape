@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
 import { useAppWindowControls } from '@/composables/useAppWindowControls'
+import { useWindowDrag } from '@/window/windowDrag'
 import { useLocale } from '@/i18n'
 
 const { t } = useLocale()
 const { shouldShowButtons, isMaximized, minimize, toggleMaximized, close } = useAppWindowControls()
+const { noDragAttrs } = useWindowDrag()
 </script>
 
 <template>
   <div
     v-if="shouldShowButtons"
-    class="flex h-full items-stretch [-webkit-app-region:no-drag]"
-    data-tauri-drag-region="false"
+    class="flex h-full items-stretch"
+    v-bind="noDragAttrs"
     data-id="app-window-controls"
   >
     <Button

@@ -6,6 +6,7 @@ import { compareTagName } from '@foxycape/core/kernal/html/finder'
 import { getBlob } from '@foxycape/core/kernal/html/image'
 import { copyExportedImage } from '@/image/saveImage'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { useWindowDrag } from '@/window/windowDrag'
 import { existsElement, injectCssContent, removeElement } from '@foxycape/core/kernal/html/injector'
 import type PhotoSwipe from 'photoswipe'
 import type Lightbox from 'photoswipe/lightbox'
@@ -527,8 +528,11 @@ export class ImageViewer {
     title: string,
     onClick: () => void,
   ) => {
+    const noDragClass = useWindowDrag().noDragAttrs.class
     const button = appendEl(parent, 'button', {
-      cls: 'pswp__button pswp-button pswp-custom-button',
+      cls: noDragClass
+        ? `pswp__button pswp-button pswp-custom-button ${noDragClass}`
+        : 'pswp__button pswp-button pswp-custom-button',
       attr: { type: 'button', rel: 'noopener', title },
     })
     this.setButtonIconHtml(button, html)

@@ -9,6 +9,7 @@ import type { BookTextDirection } from '../textDirection'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import ChapterTitleLabel from '../ChapterTitleLabel.vue'
 import SidebarToggleIcon from '../SidebarToggleIcon.vue'
+import { useWindowDrag } from '@/window/windowDrag'
 
 defineProps<{
   title: string
@@ -33,6 +34,7 @@ defineExpose({ moreTriggerEl })
 
 const { t } = useLocale()
 const { isCoarsePointer, layoutSize } = useAdaptiveChrome()
+const { noDragAttrs } = useWindowDrag()
 const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCoarsePointer.value)
 </script>
 
@@ -48,8 +50,8 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
       variant="ghost"
       type="button"
       data-id="reader-compact-back"
-      data-tauri-drag-region="false"
-      :class="['[-webkit-app-region:no-drag]', isCloseClickGuarded ? 'pointer-events-none' : '']"
+      v-bind="noDragAttrs"
+      :class="isCloseClickGuarded ? 'pointer-events-none' : ''"
       :title="t('reader.back', 'Back')"
       :aria-label="t('reader.back', 'Back')"
       @click="emit('close')"
@@ -64,8 +66,7 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
         v-if="showSidebarToggle"
         size="icon"
         :variant="isSidebarOpen ? 'secondary' : 'ghost'"
-        class="[-webkit-app-region:no-drag]"
-        data-tauri-drag-region="false"
+        v-bind="noDragAttrs"
         type="button"
         data-id="toggle-sidebar"
         :title="isSidebarOpen ? t('tabs.hideSidebar', 'Hide sidebar') : t('tabs.showSidebar', 'Show sidebar')"
@@ -90,8 +91,7 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
         <Button
           size="icon"
           :variant="moreOpen ? 'secondary' : 'ghost'"
-          class="[-webkit-app-region:no-drag]"
-        data-tauri-drag-region="false"
+          v-bind="noDragAttrs"
           type="button"
           :title="t('reader.more', 'More')"
           @click="emit('more')"

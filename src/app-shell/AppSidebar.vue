@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useCloudSyncHealth } from '@/cloud'
@@ -59,6 +60,7 @@ const homeShell = useHomeShellStore()
 const { isLoggedIn } = useLoginSession()
 const { isCoarsePointer } = useAdaptiveChrome()
 const { onCaptionDoubleClick } = useAppWindowControls()
+const { dragAttrs, noDragAttrs } = useWindowDrag()
 const userCenterRef = ref<UserCenterHandle | null>(null)
 const wideDetailHost = ref<HTMLElement | null>(null)
 const {
@@ -242,7 +244,7 @@ const backLabel = computed(() =>
       "
     >
       <header
-        class="h-11 shrink-0 border-b [-webkit-app-region:drag]" data-tauri-drag-region
+        class="h-11 shrink-0 border-b" v-bind="dragAttrs"
         :class="
           homeShell.isWide
             ? 'flex items-center gap-1.5 px-3'
@@ -253,7 +255,7 @@ const backLabel = computed(() =>
       >
         <div
           v-if="!homeShell.isWide"
-          class="flex h-full min-w-0 items-center justify-start [-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+          class="flex h-full min-w-0 items-center justify-start" v-bind="noDragAttrs"
         >
           <AppWindowCaptionInset />
           <Button
@@ -487,7 +489,7 @@ const backLabel = computed(() =>
       data-id="menu-panel-detail"
     >
       <header
-        class="flex h-11 shrink-0 items-center gap-2 border-b ps-4 pe-2 [-webkit-app-region:drag]" data-tauri-drag-region
+        class="flex h-11 shrink-0 items-center gap-2 border-b ps-4 pe-2" v-bind="dragAttrs"
         data-id="menu-detail-header"
         @dblclick="onCaptionDoubleClick"
       >
@@ -496,7 +498,7 @@ const backLabel = computed(() =>
           type="button"
           size="icon-sm"
           variant="ghost"
-          class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+          v-bind="noDragAttrs"
           data-id="user-center-back"
           :title="t('userCenter.back', 'Back')"
           @click="onHeaderBack"
@@ -518,7 +520,7 @@ const backLabel = computed(() =>
           type="button"
           size="icon-sm"
           variant="ghost"
-          class="[-webkit-app-region:no-drag]" data-tauri-drag-region="false"
+          v-bind="noDragAttrs"
           data-id="menu-close"
           :title="t('tabs.hideSidebar', 'Hide sidebar')"
           @click="homeShell.closeRailOverlay()"

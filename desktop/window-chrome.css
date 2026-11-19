@@ -1,0 +1,8 @@
+.window-drag {
+  -webkit-app-region: drag;
+}
+
+.window-no-drag,
+.window-drag :is(button, a, input, textarea, select, [role="button"]) {
+  -webkit-app-region: no-drag;
+}

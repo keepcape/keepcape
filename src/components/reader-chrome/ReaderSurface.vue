@@ -47,6 +47,7 @@ import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { isShelfAddableSource } from '@/bookshelf/fileHandle'
 import { provideReaderDismissMask, useAppWindowControls, useSafeArea } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import { useWindowDrag } from '@/window/windowDrag'
 import AdaptiveReaderMenu from './AdaptiveReaderMenu.vue'
 import BottomBar from './BottomBar.vue'
 import { FOOTER_BAR_PX } from './constants'
@@ -112,6 +113,7 @@ const emit = defineEmits<{
 
 const { t, language } = useLocale()
 const { onCaptionDoubleClick } = useAppWindowControls()
+const { dragAttrs, noDragAttrs } = useWindowDrag()
 const workspace = useWorkspaceStore()
 const bookshelf = useBookshelfStore()
 const settings = useSettingsStore()
@@ -1748,7 +1750,7 @@ onBeforeUnmount(async () => {
   >
     <div
       v-if="isEmpty"
-      class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 border-b bg-background/95 pt-safe-t [-webkit-app-region:drag]" data-tauri-drag-region
+      class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 border-b bg-background/95 pt-safe-t" v-bind="dragAttrs"
       :style="{
         paddingInlineStart: 'calc(0.5rem + var(--safe-l))',
         paddingInlineEnd: 'calc(0.5rem + var(--safe-r))',
@@ -1756,7 +1758,7 @@ onBeforeUnmount(async () => {
       data-id="empty-tab-header"
       @dblclick="onCaptionDoubleClick"
     >
-      <div class="flex items-center gap-1 [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
+      <div class="flex items-center gap-1" v-bind="noDragAttrs">
         <AppWindowCaptionInset :visible="isLeadingColumn" />
         <Button
           v-if="columnId"
@@ -1774,7 +1776,7 @@ onBeforeUnmount(async () => {
       <div class="min-w-0 flex-1 truncate px-2 text-center text-sm text-foreground">
         {{ t('tabs.newTabTitle', 'New tab') }}
       </div>
-      <div class="flex h-full items-center [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
+      <div class="flex h-full items-center" v-bind="noDragAttrs">
         <Button
           size="icon-sm"
           variant="ghost"

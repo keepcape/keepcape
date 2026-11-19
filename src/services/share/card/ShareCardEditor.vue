@@ -9,6 +9,7 @@ import AppOverlay from '@/components/ui/overlay/AppOverlay.vue'
 import FontFamilyPicker from '@/components/reader-chrome/settings/FontFamilyPicker.vue'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import { useHistoryLayer } from '@/composables'
+import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { activateFont } from '@/services/font/fontActivator.ts'
 import { useLocale } from '@/i18n'
@@ -46,6 +47,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const { noDragAttrs } = useWindowDrag()
 const workspace = useWorkspaceStore()
 const settingsCovering = computed(
   () => workspace.showAiModelSettings || workspace.showAiLanguageSettings,
@@ -503,7 +505,7 @@ watch(overlayOpen, async (visible) => {
       class="flex h-full min-h-0 w-full flex-col text-white"
       @pointerdown.stop
     >
-      <div class="mx-auto flex w-full max-w-[768px] shrink-0 items-center justify-between px-3 pt-[calc(var(--safe-t)+1rem)] [-webkit-app-region:no-drag]">
+      <div class="mx-auto flex w-full max-w-[768px] shrink-0 items-center justify-between px-3 pt-[calc(var(--safe-t)+1rem)]" v-bind="noDragAttrs">
         <button
           type="button"
           class="inline-flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10"

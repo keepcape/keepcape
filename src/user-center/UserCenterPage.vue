@@ -16,6 +16,7 @@ import {
 } from './userSectionNav'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import { useWindowDrag } from '@/window/windowDrag'
 import PlanStatusCard from './plans/PlanStatusCard.vue'
 import { useCheckoutStore } from './plans/useCheckout'
 import ChangeNicknameDialog from './ChangeNicknameDialog.vue'
@@ -53,6 +54,7 @@ const homeShell = useHomeShellStore()
 const checkout = useCheckoutStore()
 const { isCoarsePointer } = useAdaptiveChrome()
 const { onCaptionDoubleClick } = useAppWindowControls()
+const { dragAttrs, noDragAttrs } = useWindowDrag()
 const confirmLogout = ref(false)
 const showNicknameDialog = ref(false)
 const showEmailDialog = ref(false)
@@ -328,10 +330,10 @@ const onAvatarCropped = async (blob: Blob) => {
   >
     <header
       v-if="!props.embedded"
-      class="flex h-11 shrink-0 items-center gap-2 border-b ps-3 [-webkit-app-region:drag]" data-tauri-drag-region
+      class="flex h-11 shrink-0 items-center gap-2 border-b ps-3" v-bind="dragAttrs"
       @dblclick="onCaptionDoubleClick"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2 [-webkit-app-region:no-drag]" data-tauri-drag-region="false">
+      <div class="flex min-w-0 flex-1 items-center gap-2" v-bind="noDragAttrs">
         <AppWindowCaptionInset :visible="!homeShell.isWide || !homeShell.isRailPinned" />
         <Button
           type="button"
