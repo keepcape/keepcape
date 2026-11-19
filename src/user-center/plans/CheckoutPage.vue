@@ -222,7 +222,7 @@ const onPaid = async () => {
     await getHostContext().account.refreshUser(true).catch(() => undefined)
   }
   getAppNotifier().success(t('userCenter.plansCheckoutSuccess', 'Payment succeeded. Your plan is updated.'))
-  checkout.closeCheckout()
+  checkout.completeCheckout()
 }
 
 const readPayError = (error: unknown) => {

@@ -19,6 +19,7 @@ import { TauriAppWindow } from './TauriAppWindow'
 import { TauriDevice } from './TauriDevice'
 import { TauriFileImporter } from './TauriFileImporter'
 import { TauriFileVisitor } from './TauriFileVisitor'
+import { TauriPay } from './TauriPay'
 import { TauriUrlOpener } from './TauriUrlOpener'
 
 export class TauriAppHost extends AppHost {
@@ -38,6 +39,14 @@ export class TauriAppHost extends AppHost {
       this.tauriDevice = new TauriDevice()
     }
     return this.tauriDevice
+  }
+
+  protected override async getBrowserName() {
+    const os = (await this.getDevice()).getOS(true)
+    if (os === 'macos' || os === 'ios') {
+      return 'Safari'
+    }
+    return ''
   }
 
   protected override async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
@@ -66,6 +75,19 @@ export class TauriAppHost extends AppHost {
 
   protected override createUrlOpener() {
     return new TauriUrlOpener()
+  }
+
+  protected override createPayment(services: HostServices): HostContext['payment'] {
+    const pay = new TauriPay({
+      apiClient: services.apiClient,
+      account: services.account,
+      appConfig: services.appConfig,
+    })
+    return {
+      purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
+      cancel: () => pay.cancel(),
+      restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+    }
   }
 
   protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {

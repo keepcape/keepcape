@@ -72,26 +72,35 @@ export class WebPayment {
     skuId: string,
     options?: PaymentPurchaseOptions,
   ): Promise<PayResult> {
-    this.cancel()
-    this.cancelCheck = false
-    const paymentPlatform = platform as PaymentPlatformName
-    const orderId = await this.prepareOrder(paymentPlatform, goodsId, skuId, options?.promotionCode)
-    if (paymentPlatform === 'alipay') {
-      if (!options?.payWindow) {
-        throw new Error('missing payWindow')
+    try {
+      this.cancel()
+      this.cancelCheck = false
+      const paymentPlatform = platform as PaymentPlatformName
+      const orderId = await this.prepareOrder(paymentPlatform, goodsId, skuId, options?.promotionCode)
+      if (paymentPlatform === 'alipay') {
+        if (!options?.payWindow) {
+          throw new Error('missing payWindow')
+        }
+        await this.executeAlipay(orderId, options)
+        return { from: 'web', status: 'pending', type: 'redirect', orderId }
       }
-      await this.executeAlipay(orderId, options)
-      return { from: 'web', status: 'pending', type: 'redirect', orderId }
+      if (paymentPlatform === 'wechatpay') {
+        const qrcodeUrl = await this.executeWechatPay(orderId, options)
+        return { from: 'web', status: 'pending', type: 'qrcode', qrcodeUrl, orderId }
+      }
+      if (paymentPlatform === 'paypal') {
+        await this.executePaypal(orderId, options)
+        return { from: 'web', status: 'pending', type: 'sdk', orderId }
+      }
+      throw new Error(`Unsupported platform ${platform}`)
+    } catch (error) {
+      this.closePayWindow(options?.payWindow)
+      throw error
     }
-    if (paymentPlatform === 'wechatpay') {
-      const qrcodeUrl = await this.executeWechatPay(orderId, options)
-      return { from: 'web', status: 'pending', type: 'qrcode', qrcodeUrl, orderId }
-    }
-    if (paymentPlatform === 'paypal') {
-      await this.executePaypal(orderId, options)
-      return { from: 'web', status: 'pending', type: 'sdk', orderId }
-    }
-    throw new Error(`Unsupported platform ${platform}`)
+  }
+
+  protected closePayWindow(payWindow?: Window | null) {
+    payWindow?.close()
   }
 
   protected async prepareOrder(
@@ -150,7 +159,7 @@ export class WebPayment {
         options.payWindow.location.href = payUrl
       }
     } catch (error) {
-      options.payWindow?.close()
+      this.closePayWindow(options.payWindow)
       throw error
     }
   }
@@ -245,7 +254,7 @@ export class WebPayment {
     if (result?.data === 2) {
       if (this.cancelCheck) {
         void options?.onCancel?.()
-        options?.payWindow?.close()
+        this.closePayWindow(options?.payWindow)
         return
       }
       void options?.onChecking?.(orderId)
@@ -256,10 +265,10 @@ export class WebPayment {
     }
     if (result?.data === 1) {
       await options?.onApprove?.(orderId)
-      options?.payWindow?.close()
+      this.closePayWindow(options?.payWindow)
       return
     }
     void options?.onError?.(result?.description || result?.message || 'Payment failed')
-    options?.payWindow?.close()
+    this.closePayWindow(options?.payWindow)
   }
 }

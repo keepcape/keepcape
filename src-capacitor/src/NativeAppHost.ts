@@ -57,8 +57,8 @@ export class NativeAppHost extends AppHost {
 
   protected override async getBrowserName(): Promise<string> {
     const currentDevice = await this.getDevice()
-    const deviceType = currentDevice.getDeviceType()
-    return deviceType == "mobileIOS" ? "Safari" : "";
+    const os = currentDevice.getOS(true)
+    return os == "ios" ? "Safari" : "";
   }
 
   protected override async createFileVisitor(_services: HostServices): Promise<IFileVisitor> {

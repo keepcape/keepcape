@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Keepcape",
         "width": 1280,
         "height": 800,
@@ -28,7 +29,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["msi", "appimage", "dmg"],
     "createUpdaterArtifacts": true,
     "fileAssociations": [
       {

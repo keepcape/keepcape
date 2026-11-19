@@ -7,7 +7,7 @@
     "dev": "vite --config vite.config.ts",
     "build": "vue-tsc --noEmit -p tsconfig.json --composite false && vite build --config vite.config.ts",
     "tauri:dev": "tauri dev",
-    "tauri:build": "node scripts/tauri-signing-env.js tauri build"
+    "tauri:build": "node scripts/tauri-signing-env.js tauri build && node scripts/flatten-bundle.js"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

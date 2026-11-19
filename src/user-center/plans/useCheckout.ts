@@ -54,6 +54,15 @@ export const useCheckoutStore = defineStore('checkout', () => {
     }
   }
 
+  const completeCheckout = () => {
+    pendingSku.value = null
+    catalogSkus.value = []
+    if (hasHostContext()) {
+      getHostContext().payment?.cancel?.()
+    }
+    homeShell.openUserSection('account')
+  }
+
   return {
     available,
     isOpen,
@@ -61,6 +70,7 @@ export const useCheckoutStore = defineStore('checkout', () => {
     catalogSkus,
     startCheckout,
     closeCheckout,
+    completeCheckout,
   }
 })
 

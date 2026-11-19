@@ -2,6 +2,7 @@ mod fs;
 mod google_drive;
 mod http;
 mod open_file;
+mod popup;
 
 use std::sync::Mutex;
 
@@ -51,6 +52,7 @@ pub fn run() {
             google_drive::open_google_drive_picker,
         ])
         .setup(|app| {
+            popup::open_main(app.handle())?;
             let args: Vec<String> = std::env::args().skip(1).collect();
             if let Some(path) = book_path_from_args(&args) {
                 deliver_open(app.handle(), path);
