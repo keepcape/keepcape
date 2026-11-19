@@ -28,17 +28,17 @@ import { loadStoreDisplayPrices, storeDisplayPrices } from './storeDisplayPrices
 import { toIapProducts } from './toIapProducts'
 import { useCheckoutStore } from './useCheckout'
 import type { StoreDisplayPrice } from '@/payment/types'
-import alipayLogo from '@/assets/images/alipay.png'
+import alipayLogo from '@/assets/images/alipay.svg?url'
 import wechatpayLogo from '@/assets/images/wechatpay.svg?url'
-import paypalLogo from '@/assets/images/paypal.png'
-import applePayLogo from '@/assets/images/apple-pay.png'
-import googlePayLogo from '@/assets/images/google-pay.png'
+import paypalLogo from '@/assets/images/paypal.svg?url'
+import applePayLogo from '@/assets/images/apple-pay.svg?raw'
+import googlePayLogo from '@/assets/images/google-pay.svg?url'
 
 const platformLogos: Record<CheckoutPlatform, string> = {
   alipay: alipayLogo,
   wechatpay: wechatpayLogo,
   paypal: paypalLogo,
-  applepay: applePayLogo,
+  applepay: '',
   googlepay: googlePayLogo,
 }
 
@@ -740,18 +740,24 @@ onBeforeUnmount(() => {
             v-for="platform in platforms"
             :key="platform"
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-start text-sm hover:bg-accent"
+            class="flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-start text-base hover:bg-accent"
             :class="selectedPlatform === platform ? 'border-primary/40 bg-primary/5' : ''"
             :disabled="isPaying"
             :data-id="`user-center-checkout-${platform}`"
             @click="selectPlatform(platform)"
           >
             <span
-              class="flex h-9 min-w-28 shrink-0 items-center rounded-md bg-white px-2"
+              class="flex size-9 shrink-0 items-center justify-center"
               aria-hidden="true"
             >
+              <span
+                v-if="platform === 'applepay'"
+                class="size-7 text-foreground [&_svg]:size-full"
+                v-html="applePayLogo"
+              />
               <img
-                class="h-9 w-auto max-w-36 object-contain object-left"
+                v-else
+                class="size-7 object-contain"
                 :src="platformLogos[platform]"
                 alt=""
               >
