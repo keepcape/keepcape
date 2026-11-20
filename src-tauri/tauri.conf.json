@@ -62,6 +62,12 @@
         "name": "Keepcape.azw3",
         "mimeType": "application/vnd.amazon.ebook",
         "role": "Viewer"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Keepcape.txt",
+        "mimeType": "text/plain",
+        "role": "Viewer"
       }
     ],
     "icon": [
