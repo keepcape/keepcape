@@ -141,6 +141,8 @@ const isDisabled = computed(
     action.value === 'current' ||
     action.value === 'included',
 )
+
+const badgeLabel = computed(() => props.sku.badge?.trim() || '')
 </script>
 
 <template>
@@ -154,10 +156,11 @@ const isDisabled = computed(
         {{ title }}
       </h3>
       <span
-        v-if="recommended || sku.badge?.trim()"
+        v-if="badgeLabel"
         class="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs leading-4 text-primary"
+        data-id="user-center-plan-sku-badge"
       >
-        {{ sku.badge?.trim() || t('userCenter.plansRecommended', 'Recommended') }}
+        {{ badgeLabel }}
       </span>
     </div>
     <div

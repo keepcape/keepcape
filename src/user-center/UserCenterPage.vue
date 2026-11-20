@@ -5,7 +5,7 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
-import { currentUser } from '@/user'
+import { currentUser, isLoggedIn as checkIsLoggedIn } from '@/user'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores'
 import type { UserCenterSection } from '@/app-shell/types'
@@ -85,6 +85,8 @@ const title = computed(() => {
   return t(item.key, item.fallback)
 })
 
+const isLoggedIn = computed(() => checkIsLoggedIn())
+
 const displayName = computed(() => {
   const user = currentUser.value
   return user?.nickName?.trim() || user?.email?.trim() || t('userCenter.account', 'Signed in')
@@ -150,6 +152,10 @@ const canRestorePurchases = computed(() => canRestoreApplePurchases())
 const isRestoringPurchases = ref(false)
 
 const onRestorePurchases = async () => {
+  if (!checkIsLoggedIn()) {
+    homeShell.openLogin()
+    return
+  }
   if (isRestoringPurchases.value) {
     return
   }
@@ -225,6 +231,10 @@ onMounted(() => {
 })
 
 const onBuyTokens = () => {
+  if (!checkIsLoggedIn()) {
+    homeShell.openLogin()
+    return
+  }
   isTokenPacksOpen.value = true
 }
 
@@ -249,8 +259,19 @@ defineExpose({
   retreat: onBack,
 })
 
+const sectionsRequiringLogin = new Set<UserCenterSection>([
+  'accountSettings',
+  'promotion',
+  'orders',
+  'aiUsage',
+])
+
 const onOpenChild = (next: UserCenterSection) => {
   resetDialogs()
+  if (!checkIsLoggedIn() && sectionsRequiringLogin.has(next)) {
+    homeShell.openLogin()
+    return
+  }
   homeShell.openUserSection(next)
 }
 
@@ -362,7 +383,7 @@ const onAvatarCropped = async (blob: Blob) => {
       <div class="flex flex-col items-center text-center">
         <div class="relative size-20">
           <img
-            v-if="currentUser?.userFace"
+            v-if="isLoggedIn && currentUser?.userFace"
             class="size-20 rounded-full object-cover"
             :src="currentUser.userFace"
             alt=""
@@ -373,9 +394,15 @@ const onAvatarCropped = async (blob: Blob) => {
             class="flex size-20 items-center justify-center rounded-full bg-primary/10 text-2xl font-medium text-primary"
             data-id="user-center-avatar"
           >
-            {{ avatarLetter }}
+            <UserRound
+              v-if="!isLoggedIn"
+              class="size-8"
+              data-id="user-center-avatar-guest"
+            />
+            <template v-else>{{ avatarLetter }}</template>
           </span>
           <Button
+            v-if="isLoggedIn"
             type="button"
             size="icon-sm"
             class="absolute -bottom-0.5 -end-0.5 size-7 rounded-full border bg-background text-foreground shadow-sm hover:bg-accent"
@@ -402,9 +429,22 @@ const onAvatarCropped = async (blob: Blob) => {
             @change="onAvatarSelected"
           >
         </div>
-        <p class="mt-3 text-sm font-medium">
+        <p
+          v-if="isLoggedIn"
+          class="mt-3 text-sm font-medium"
+          data-id="user-center-display-name"
+        >
           {{ displayName }}
         </p>
+        <Button
+          v-if="!isLoggedIn"
+          type="button"
+          class="mt-4"
+          data-id="user-center-login"
+          @click="homeShell.openLogin()"
+        >
+          {{ t('reader.login', 'Log in') }}
+        </Button>
       </div>
       <div class="mt-6 w-full">
         <PlanStatusCard
@@ -488,7 +528,10 @@ const onAvatarCropped = async (blob: Blob) => {
           <Settings class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.accountSettings', 'Account settings') }}</span>
         </button>
-        <PopoverRoot v-model:open="confirmLogout">
+        <PopoverRoot
+          v-if="isLoggedIn"
+          v-model:open="confirmLogout"
+        >
           <PopoverTrigger as-child>
             <button
               :class="rowClass"

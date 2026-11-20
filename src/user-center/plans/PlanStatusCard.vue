@@ -6,7 +6,8 @@ import { useAdaptiveChrome } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
-import { currentUser } from '@/user'
+import { useHomeShellStore } from '@/stores'
+import { currentUser, isLoggedIn } from '@/user'
 import { redeemCoupon } from './redeemCoupon'
 import { getPlanTitleText, resolveVisibleServiceKind } from './planTypes'
 import { formatPlanExpiry, readPlanStatus } from './planStatus'
@@ -24,7 +25,9 @@ const emit = defineEmits<{
 }>()
 
 const { t, language } = useLocale()
+const homeShell = useHomeShellStore()
 const { isCoarsePointer } = useAdaptiveChrome()
+const isSignedIn = computed(() => isLoggedIn())
 const status = computed(() => readPlanStatus(currentUser.value))
 const isRedeemOpen = ref(false)
 const isRedeeming = ref(false)
@@ -73,6 +76,10 @@ const onBuyTokens = () => {
 }
 
 const onToggleRedeem = async () => {
+  if (!isSignedIn.value) {
+    homeShell.openLogin()
+    return
+  }
   isRedeemOpen.value = !isRedeemOpen.value
   redeemError.value = ''
   if (!isRedeemOpen.value) {
@@ -152,7 +159,10 @@ const onRedeem = async () => {
         {{ expiryLabel }}
       </p>
     </div>
-    <dl class="mt-3 flex flex-col gap-2 text-xs">
+    <dl
+      v-if="isSignedIn"
+      class="mt-3 flex flex-col gap-2 text-xs"
+    >
       <div
         v-if="status.storageLabel"
         class="flex items-center justify-between gap-3"

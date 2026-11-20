@@ -531,16 +531,62 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="menu-panel-brand"]').exists()).toBe(true)
   })
 
-  it('toggles the user rail overlay and keeps login in the rail', async () => {
+  it('opens the account hub from the rail while signed out', async () => {
     const { wrapper, homeShell } = mountHome()
     expect(homeShell.isRailVisible).toBe(false)
     await openUserRail(wrapper)
     expect(homeShell.isRailVisible).toBe(true)
     expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
     expect(wrapper.get('[data-id="user-rail-panel"]').classes()).toContain('w-full')
-    expect(wrapper.find('[data-id="user-rail-login"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="user-rail-login"]').text()).toContain('My account')
     expect(wrapper.find('[data-id="user-rail-sync"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-rail-cloudStorage"]').exists()).toBe(false)
+
+    await wrapper.get('[data-id="user-rail-login"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.isLoginOpen).toBe(false)
+    expect(homeShell.userSection).toBe('account')
+    expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-display-name"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-login"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-avatar-guest"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-change-avatar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plan-storage"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plan-tokens"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plan-buy-tokens"]').exists()).toBe(false)
+
+    await wrapper.get('[data-id="user-center-orders"]').trigger('click')
+    expect(homeShell.isLoginOpen).toBe(true)
+    expect(homeShell.userSection).toBe('account')
+    homeShell.closeLogin()
+
+    await wrapper.get('[data-id="user-center-ai-usage"]').trigger('click')
+    expect(homeShell.isLoginOpen).toBe(true)
+    expect(homeShell.userSection).toBe('account')
+    expect(wrapper.find('[data-id="user-center-ai-usage-page"]').exists()).toBe(false)
+    homeShell.closeLogin()
+
+    await wrapper.get('[data-id="user-center-join-promotion"]').trigger('click')
+    expect(homeShell.isLoginOpen).toBe(true)
+    expect(homeShell.userSection).toBe('account')
+    homeShell.closeLogin()
+
+    await wrapper.get('[data-id="user-center-account-settings"]').trigger('click')
+    expect(homeShell.isLoginOpen).toBe(true)
+    expect(homeShell.userSection).toBe('account')
+    homeShell.closeLogin()
+
+    await wrapper.get('[data-id="user-center-plans-redeem-toggle"]').trigger('click')
+    expect(homeShell.isLoginOpen).toBe(true)
+    expect(wrapper.find('[data-id="user-center-plans-redeem-form"]').exists()).toBe(false)
+    homeShell.closeLogin()
+
+    await wrapper.get('[data-id="user-center-plans"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.isLoginOpen).toBe(false)
+    expect(homeShell.userSection).toBe('plans')
+    expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(true)
   })
 
   it('returns the rail sync button to data-sync when cloud sync is turned off', async () => {
@@ -735,6 +781,8 @@ describe('HomePage shell', () => {
 
   it('opens token packs on the account hub without leaving the page', async () => {
     const { wrapper, homeShell } = mountHome()
+    homeShell.openUserSection('account')
+    await settleAsyncViews()
     const future = new Date(Date.now() + 60_000)
     setCurrentUser({
       accessToken: 'tok',
@@ -743,8 +791,7 @@ describe('HomePage shell', () => {
       refreshTokenExpirationTime: future,
       availableAITokenCount: 12800,
     } as User)
-    homeShell.openUserSection('account')
-    await settleAsyncViews()
+    await nextTick()
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
     await wrapper.get('[data-id="user-center-plan-buy-tokens"]').trigger('click')
     await settleAsyncViews()

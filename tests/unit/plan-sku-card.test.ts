@@ -146,6 +146,36 @@ describe('PlanSkuCard', () => {
     wrapper.unmount()
   })
 
+  it('shows the membership badge and skips the generic recommended label', () => {
+    const ownBadge = mount(PlanSkuCard, {
+      attachTo: document.body,
+      props: {
+        sku: sku({ title: 'Pro', badge: 'Pro' }),
+        kind: 'pro',
+        tier: 'none',
+        canPay: false,
+        recommended: true,
+      },
+    })
+    expect(ownBadge.get('[data-id="user-center-plan-sku-badge"]').text()).toBe('Pro')
+    expect(ownBadge.text()).not.toContain('Recommended')
+    ownBadge.unmount()
+
+    const generic = mount(PlanSkuCard, {
+      attachTo: document.body,
+      props: {
+        sku: sku({ title: 'Pro' }),
+        kind: 'pro',
+        tier: 'none',
+        canPay: false,
+        recommended: true,
+      },
+    })
+    expect(generic.find('[data-id="user-center-plan-sku-badge"]').exists()).toBe(false)
+    expect(generic.text()).not.toContain('Recommended')
+    generic.unmount()
+  })
+
   it('lets a Basic member buy Pro with Subscribe or Buy, not Upgrade', () => {
     const subscribe = mount(PlanSkuCard, {
       attachTo: document.body,

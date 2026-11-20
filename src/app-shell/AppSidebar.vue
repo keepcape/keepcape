@@ -424,13 +424,14 @@ const backLabel = computed(() =>
           <SettingGroup data-id="user-rail-account">
             <button
               v-if="!isLoggedIn"
-              :class="menuItemClass(false)"
+              :class="menuItemClass(isSectionSelected('account'))"
               type="button"
               data-id="user-rail-login"
-              @click="homeShell.openLogin()"
+              @click="onToggleSection('account')"
             >
               <CircleUserRound class="size-4 shrink-0 text-muted-foreground" />
-              <span class="min-w-0 flex-1 truncate">{{ t('reader.login', 'Log in') }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ t('userCenter.home', 'My account') }}</span>
+              <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
             </button>
             <button
               v-else
