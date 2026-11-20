@@ -182,7 +182,7 @@ onMounted(async () => {
               {{ periodTabLabel(period) }}
               <span
                 v-if="period === 'year'"
-                class="absolute -end-1 -top-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-3 text-primary-foreground"
+                class="absolute -end-1 -top-1.5 rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] leading-3 text-brand-primary-foreground"
                 data-id="user-center-plans-period-year-off"
               >
                 {{ t('userCenter.plansYearlyOff', '20% off') }}

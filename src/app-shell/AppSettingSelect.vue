@@ -83,7 +83,7 @@ const select = (value: string) => {
     :class="
       cn(
         isRow
-          ? 'flex w-full items-stretch px-3 py-3 text-start text-sm hover:bg-foreground/5'
+          ? 'flex gap-2 w-full items-stretch px-3 py-3 text-start text-sm hover:bg-foreground/5'
           : 'relative flex items-center justify-between gap-2 px-2 py-0.5',
         isRow && isOpen ? 'bg-foreground/5' : '',
         isRow && isCoarsePointer ? 'min-h-11' : '',

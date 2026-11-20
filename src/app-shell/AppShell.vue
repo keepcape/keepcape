@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
         />
         <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div
-            class="import-panel pointer-events-auto flex h-[min(40rem,80%)] w-[min(46rem,100%)] overflow-hidden rounded-2xl border bg-background shadow-xl"
+            class="import-panel pointer-events-auto flex h-[min(40rem,80%)] w-[min(56rem,100%)] overflow-hidden rounded-2xl border bg-background shadow-xl"
             data-id="user-rail-panel"
             @pointerdown="onClosePointerDown"
             @click.capture="onRailClickCapture"

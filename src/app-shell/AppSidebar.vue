@@ -237,7 +237,7 @@ const backLabel = computed(() =>
       class="flex min-h-0 flex-col"
       :class="
         homeShell.isWide
-          ? 'w-1/3 shrink-0 border-e bg-muted/60 dark:bg-background'
+          ? 'w-1/3 max-w-[270px]  shrink-0 border-e bg-muted/60 dark:bg-background'
           : [
               'min-h-0 flex-1',
               homeShell.userSection ? 'bg-background' : 'bg-muted/60 dark:bg-background',
