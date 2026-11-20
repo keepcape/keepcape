@@ -40,6 +40,7 @@ export type PlanSku = {
   includesAITokenCount?: number
   storageSpaceSize?: number
   serviceKind?: PlanServiceKind | string
+  order?: number
 }
 
 export type PlanGoods = {
@@ -186,6 +187,10 @@ export const attachSkuGoods = (sku: PlanSku, goods: PlanGoods): PlanSku => ({
 export const flattenPlanSkus = (goods: PlanGoods[]): PlanSku[] =>
   goods.flatMap((item) => (item.skus ?? []).filter(isSkuOnShelf).map((sku) => attachSkuGoods(sku, item)))
 
+const comparePlanSkuOrder = (left: PlanSku, right: PlanSku) => (right.order ?? 0) - (left.order ?? 0)
+
+const sortPlanSkus = (skus: PlanSku[]) => [...skus].sort(comparePlanSkuOrder)
+
 export const groupPlanSkus = (skus: PlanSku[]): GroupedPlanSkus => {
   const grouped: GroupedPlanSkus = { basic: [], pro: [], tokens: [] }
   for (const sku of skus.filter(isSkuOnShelf)) {
@@ -201,6 +206,9 @@ export const groupPlanSkus = (skus: PlanSku[]): GroupedPlanSkus => {
       grouped.basic.push(sku)
     }
   }
+  grouped.basic.sort(comparePlanSkuOrder)
+  grouped.pro.sort(comparePlanSkuOrder)
+  grouped.tokens.sort(comparePlanSkuOrder)
   return grouped
 }
 
@@ -209,7 +217,7 @@ export const pickSubscriptionSku = (skus: PlanSku[]): PlanSku | undefined =>
 
 export const listMembershipSkus = (skus: PlanSku[]) => {
   const grouped = groupPlanSkus(skus)
-  return [...grouped.basic, ...grouped.pro]
+  return sortPlanSkus([...grouped.basic, ...grouped.pro])
 }
 
 export const resolveSkuBillingPeriod = (sku: PlanSku): PlanBillingPeriod => {

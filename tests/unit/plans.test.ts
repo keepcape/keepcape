@@ -195,6 +195,33 @@ describe('sku grouping and actions', () => {
     expect(listAvailableBillingPeriods(membership)).toEqual(['month', 'quarter', 'year'])
   })
 
+  it('sorts each sku group by order descending and keeps equal orders stable', () => {
+    const membership = [
+      sku({ id: 'basic-low', membershipType: 1, serviceKind: 'basic', order: 0 }),
+      sku({ id: 'basic-high', membershipType: 1, serviceKind: 'basic', order: 8 }),
+      sku({ id: 'basic-tie', membershipType: 2, serviceKind: 'basic' }),
+      sku({ id: 'pro-mid', membershipType: 1, serviceKind: 'pro', order: 3 }),
+      sku({ id: 'pro-year', membershipType: 4, serviceKind: 'pro', order: 9 }),
+      sku({ id: 'token-low', goodsType: 6, type: 1, includesAITokenCount: 1000, order: 1 }),
+      sku({ id: 'token-high', goodsType: 6, type: 1, includesAITokenCount: 2000, order: 6 }),
+    ]
+    const grouped = groupPlanSkus(membership)
+    expect(grouped.basic.map((item) => item.id)).toEqual(['basic-high', 'basic-low', 'basic-tie'])
+    expect(grouped.pro.map((item) => item.id)).toEqual(['pro-year', 'pro-mid'])
+    expect(grouped.tokens.map((item) => item.id)).toEqual(['token-high', 'token-low'])
+    expect(listMembershipSkus(membership).map((item) => item.id)).toEqual([
+      'pro-year',
+      'basic-high',
+      'pro-mid',
+      'basic-low',
+      'basic-tie',
+    ])
+    const periods = groupMembershipSkusByPeriod(membership)
+    expect(periods.month.map((item) => item.id)).toEqual(['basic-high', 'pro-mid', 'basic-low'])
+    expect(periods.quarter.map((item) => item.id)).toEqual(['basic-tie'])
+    expect(periods.year.map((item) => item.id)).toEqual(['pro-year'])
+  })
+
   it('uses concrete storage and AI quota benefit lines and omits zero values', () => {
     const translate = (key: string, fallback: string, named?: Record<string, string>) =>
       applyNamed(fallback, named)
