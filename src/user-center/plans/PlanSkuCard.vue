@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { CircleHelp } from '@lucide/vue'
 import type { StoreDisplayPrice } from '@/payment/types'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import SyncBenefitDialog from './SyncBenefitDialog.vue'
+import TokenQuotaDialog from './TokenQuotaDialog.vue'
 import {
   formatSkuMarketPrice,
   formatSkuMonthlyAveragePrice,
@@ -15,7 +17,8 @@ import {
   resolveSkuTokenAmount,
   shouldShowSkuMarketPrice,
   shouldShowSkuMonthlyAverage,
-  skuDisplayBenefitLines,
+  skuBenefitLines,
+  skuConcreteBenefitLines,
   type PlanServiceKind,
   type PlanSku,
   type UserPlanTier,
@@ -40,25 +43,54 @@ const { t, language } = useLocale()
 const action = computed(() => resolveSkuAction(props.kind, props.tier, props.sku))
 const isTokenPack = computed(() => props.kind === 'token')
 const tokenAmountLabel = computed(() => resolveSkuTokenAmount(props.sku))
-const showTokenHero = computed(() => isTokenPack.value && Boolean(tokenAmountLabel.value))
-const benefits = computed(() =>
-  skuDisplayBenefitLines(props.sku, t, { omitTokens: showTokenHero.value }),
-)
+const tokenCount = computed(() => {
+  const tokens = Number(props.sku.includesAITokenCount)
+  return Number.isFinite(tokens) && tokens > 0 ? tokens : 0
+})
+const showTokenHero = computed(() => isTokenPack.value && tokenCount.value > 0)
+const storageBenefits = computed(() => skuConcreteBenefitLines(props.sku, t, { omitTokens: true }))
+const extraBenefits = computed(() => skuBenefitLines(props.sku))
 const isMembership = computed(() => props.kind === 'basic' || props.kind === 'pro')
-const showBenefits = computed(() => isMembership.value || benefits.value.length > 0)
+const showMembershipTokens = computed(() => isMembership.value)
+const tokenBenefitLabel = computed(() =>
+  t('userCenter.plansBenefitTokens', 'AI quota: {tokens}', {
+    tokens: tokenAmountLabel.value || '0',
+  }),
+)
+const showBenefits = computed(
+  () =>
+    isMembership.value ||
+    showMembershipTokens.value ||
+    storageBenefits.value.length > 0 ||
+    extraBenefits.value.length > 0,
+)
 const isSyncDetailOpen = ref(false)
+const isTokenQuotaOpen = ref(false)
 
 useHistoryLayer(isSyncDetailOpen, () => {
   isSyncDetailOpen.value = false
 })
+useHistoryLayer(isTokenQuotaOpen, () => {
+  isTokenQuotaOpen.value = false
+})
 const learnMoreWrap = computed(() =>
   language.value.toLowerCase().startsWith('zh') ? { open: '（', close: '）' } : { open: ' (', close: ')' },
 )
+const learnMoreLabel = computed(() => t('userCenter.plansBenefitSyncMore', 'Learn more'))
 
-const onLearnMore = (event: MouseEvent) => {
+const stopRowClick = (event: MouseEvent) => {
   event.preventDefault()
   event.stopPropagation()
+}
+
+const onOpenSync = (event: MouseEvent) => {
+  stopRowClick(event)
   isSyncDetailOpen.value = true
+}
+
+const onOpenTokenQuota = (event: MouseEvent) => {
+  stopRowClick(event)
+  isTokenQuotaOpen.value = true
 }
 
 const title = computed(() => {
@@ -165,7 +197,7 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
     </div>
     <div
       v-if="showTokenHero"
-      class="mt-3 grid grid-cols-2 items-end gap-3"
+      class="mt-3 grid grid-cols-2 items-start gap-3"
       data-id="user-center-plan-sku-token-hero"
     >
       <div class="min-w-0">
@@ -178,6 +210,14 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
         <p class="mt-0.5 text-xs text-muted-foreground">
           {{ t('userCenter.plansTokenAmountLabel', 'Tokens') }}
         </p>
+        <button
+          type="button"
+          class="mt-2 text-start text-xs text-primary underline-offset-2 hover:underline"
+          data-id="user-center-plan-token-more"
+          @click="onOpenTokenQuota"
+        >
+          {{ learnMoreLabel }}
+        </button>
       </div>
       <div class="min-w-0 text-end">
         <p
@@ -239,15 +279,38 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
         v-if="isMembership"
         data-id="user-center-plan-sync-benefit"
       >
-        {{ t('userCenter.plansBenefitSync', 'Multi-device sync') }}{{ learnMoreWrap.open }}<button
+        {{ t('userCenter.plansBenefitSync', 'Multi-device sync') }}<button
           type="button"
-          class="text-primary underline-offset-2 hover:underline"
+          class="ms-1 inline-flex align-middle text-muted-foreground hover:text-foreground"
           data-id="user-center-plan-sync-more"
-          @click="onLearnMore"
-        >{{ t('userCenter.plansBenefitSyncMore', 'Learn more') }}</button>{{ learnMoreWrap.close }}
+          :aria-label="learnMoreLabel"
+          @click="onOpenSync"
+        >
+          <CircleHelp
+            class="size-3.5"
+            :stroke-width="1.5"
+          />
+        </button>
       </li>
       <li
-        v-for="line in benefits"
+        v-for="line in storageBenefits"
+        :key="line"
+      >
+        {{ line }}
+      </li>
+      <li
+        v-if="showMembershipTokens"
+        data-id="user-center-plan-token-benefit"
+      >
+        {{ tokenBenefitLabel }}{{ learnMoreWrap.open }}<button
+          type="button"
+          class="text-primary underline-offset-2 hover:underline"
+          data-id="user-center-plan-token-more"
+          @click="onOpenTokenQuota"
+        >{{ learnMoreLabel }}</button>{{ learnMoreWrap.close }}
+      </li>
+      <li
+        v-for="line in extraBenefits"
         :key="line"
       >
         {{ line }}
@@ -256,6 +319,11 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
     <SyncBenefitDialog
       :open="isSyncDetailOpen"
       @close="isSyncDetailOpen = false"
+    />
+    <TokenQuotaDialog
+      :open="isTokenQuotaOpen"
+      :tokens="tokenCount"
+      @close="isTokenQuotaOpen = false"
     />
     <div class="mt-auto w-full pt-4">
       <Button

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { setHostContext } from '@/hostContext'
 import PlanSkuCard from '@/user-center/plans/PlanSkuCard.vue'
 import type { PlanSku } from '@/user-center/plans/planTypes'
+import { estimateTokenQuota, formatQuotaCount } from '@/user-center/plans/tokenQuotaEstimate'
 
 const findOverlay = (id: string) => document.querySelector(`[data-id="${id}"]`)
 
@@ -32,11 +33,12 @@ describe('PlanSkuCard', () => {
     setHostContext(undefined as never)
   })
 
-  it('shows a learn-more sync benefit on membership cards and opens the detail dialog', async () => {
+  it('shows a sync help icon on membership cards and opens the detail dialog', async () => {
     const wrapper = mountCard('basic', sku({ storageSpaceSize: 0, includesAITokenCount: 0 }))
     const row = wrapper.get('[data-id="user-center-plan-sync-benefit"]')
     expect(row.text()).toContain('Multi-device sync')
-    expect(row.text()).toContain('Learn more')
+    expect(row.text()).not.toContain('Learn more')
+    expect(wrapper.get('[data-id="user-center-plan-sync-more"]').attributes('aria-label')).toBe('Learn more')
     expect(findOverlay('user-center-plans-sync-detail')).toBeNull()
     await wrapper.get('[data-id="user-center-plan-sync-more"]').trigger('click')
     const overlay = findOverlay('user-center-plans-sync-detail')
@@ -142,8 +144,68 @@ describe('PlanSkuCard', () => {
     expect(wrapper.get('[data-id="user-center-plan-sku-token-amount"]').text()).toBe('100K')
     expect(wrapper.get('[data-id="user-center-plan-sku-token-price"]').text()).toBe('¥6')
     expect(wrapper.text()).toContain('Tokens')
+    expect(wrapper.get('[data-id="user-center-plan-token-more"]').text()).toBe('Learn more')
     expect(wrapper.text()).not.toContain('AI quota: 100K')
     wrapper.unmount()
+  })
+
+  it('estimates each AI use from the token amount on its own', () => {
+    expect(estimateTokenQuota(10_000_000)).toEqual({
+      explain: 4000,
+      lookup: 5000,
+      selection: 2500,
+      qa: 500,
+      characters: 1_000_000,
+    })
+    expect(formatQuotaCount(1_000_000, 'zh-cn')).toBe('100万')
+    expect(formatQuotaCount(1_000_000, 'zh-tw')).toBe('100萬')
+    expect(formatQuotaCount(6666, 'zh-cn')).toBe('6666')
+    expect(formatQuotaCount(6666, 'en-us')).toBe('6,666')
+  })
+
+  it('opens the shared quota detail from a membership plan and a token pack', async () => {
+    const membership = mountCard('basic', sku({ includesAITokenCount: 10_000_000 }))
+    const benefit = membership.get('[data-id="user-center-plan-token-benefit"]')
+    expect(benefit.text()).toContain('AI quota: 10M')
+    expect(benefit.text()).toContain('(Learn more)')
+    await membership.get('[data-id="user-center-plan-token-more"]').trigger('click')
+    const membershipOverlay = findOverlay('user-center-plans-token-quota')
+    expect(membershipOverlay?.textContent).toContain('10M is about enough for any one of these:')
+    expect(membershipOverlay?.textContent).toContain('about 4,000 AI explanations')
+    expect(membershipOverlay?.textContent).toContain('or about 5,000 AI word lookups')
+    expect(membershipOverlay?.textContent).toContain('or about 2,500 AI selection translations')
+    expect(membershipOverlay?.textContent).toContain('or about 500 AI questions')
+    expect(membershipOverlay?.textContent).toContain('or about 1,000,000 characters of full-text translation')
+    membership.unmount()
+
+    const pack = mountCard(
+      'token',
+      sku({ title: '10M pack', includesAITokenCount: 10_000_000, currentPrice: 30, type: 1 }),
+    )
+    expect(pack.find('[data-id="user-center-plan-token-benefit"]').exists()).toBe(false)
+    await pack.get('[data-id="user-center-plan-token-more"]').trigger('click')
+    const packOverlay = findOverlay('user-center-plans-token-quota')
+    expect(packOverlay?.textContent).toContain('about 4,000 AI explanations')
+    expect(packOverlay?.textContent).toContain('or about 1,000,000 characters of full-text translation')
+    pack.unmount()
+  })
+
+  it('tells members with no AI quota to configure their own model', async () => {
+    const wrapper = mountCard('basic', sku({ includesAITokenCount: 0 }))
+    const benefit = wrapper.get('[data-id="user-center-plan-token-benefit"]')
+    expect(benefit.text()).toContain('AI quota: 0')
+    expect(benefit.text()).toContain('(Learn more)')
+    await wrapper.get('[data-id="user-center-plan-token-more"]').trigger('click')
+    const overlay = findOverlay('user-center-plans-token-quota')
+    expect(overlay?.textContent).toContain('You need to configure your own AI model.')
+    expect(overlay?.textContent).not.toContain('AI explanations')
+    expect(overlay?.querySelector('[data-id="user-center-plans-token-quota-foot"]')).toBeNull()
+    wrapper.unmount()
+
+    const pack = mountCard('token', sku({ title: 'Empty pack', includesAITokenCount: 0, type: 1 }))
+    expect(pack.find('[data-id="user-center-plan-token-more"]').exists()).toBe(false)
+    expect(pack.text()).not.toContain('Tokens')
+    pack.unmount()
   })
 
   it('shows the membership badge and skips the generic recommended label', () => {
