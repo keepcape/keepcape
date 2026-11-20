@@ -16,9 +16,10 @@ import { appendEl, createDiv, createEl, emptyEl, setSvgIcon } from '../dom'
 import { bindPhotoSwipeZoomInteraction } from './bindPhotoSwipeZoomInteraction'
 import { createPhotoSwipeZoomInteractionOptions } from './photoSwipeZoomLevels'
 import {
-  IMAGE_VIEWER_CAPTION_INSET_VAR,
+  IMAGE_VIEWER_CAPTION_INSET_LEFT_VAR,
+  IMAGE_VIEWER_CAPTION_INSET_RIGHT_VAR,
   IMAGE_VIEWER_DESKTOP_ARROWS_CLASS,
-  readImageViewerCaptionInsetPx,
+  readImageViewerCaptionPadding,
   shouldShowImageViewerArrows,
   subscribeImageViewerCaptionChanges,
 } from './imageViewerChrome'
@@ -484,9 +485,10 @@ export class ImageViewer {
     const generation = ++this.captionInsetGeneration
     const element = this.lightbox?.pswp?.element
     if (!element) return
-    const inset = this.isFullscreen ? await readImageViewerCaptionInsetPx() : 0
+    const padding = this.isFullscreen ? await readImageViewerCaptionPadding() : { left: 0, right: 0 }
     if (generation !== this.captionInsetGeneration) return
-    this.lightbox?.pswp?.element?.style.setProperty(IMAGE_VIEWER_CAPTION_INSET_VAR, `${inset}px`)
+    element.style.setProperty(IMAGE_VIEWER_CAPTION_INSET_LEFT_VAR, `${padding.left}px`)
+    element.style.setProperty(IMAGE_VIEWER_CAPTION_INSET_RIGHT_VAR, `${padding.right}px`)
   }
 
   private initArrowButton = (element: HTMLElement, pswp: PhotoSwipe, isNextButton: boolean) => {

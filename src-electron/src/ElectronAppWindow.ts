@@ -1,6 +1,6 @@
 import { ApiBridgeKeys } from './ApiBridgeKeys'
 import { appWindowChannels } from '@/window/appWindowChannels'
-import type { AppWindowBoundsListener, IAppWindow } from '@/window/IAppWindow'
+import type { AppWindowBoundsListener, CaptionSide, IAppWindow } from '@/window/IAppWindow'
 
 export class ElectronAppWindow implements IAppWindow {
   private readonly localApi = window.localApi
@@ -20,6 +20,9 @@ export class ElectronAppWindow implements IAppWindow {
   queryMaximized = () => this.localApi.invoke(appWindowChannels.queryMaximized) as Promise<boolean>
 
   queryFullscreen = () => this.localApi.invoke(ApiBridgeKeys.IsFullscreenKey) as Promise<boolean>
+
+  queryCaptionSide = () =>
+    this.localApi.invoke(appWindowChannels.queryCaptionSide) as Promise<CaptionSide>
 
   enterFullscreen = () => this.localApi.invoke(ApiBridgeKeys.EnterFullscreenKey) as Promise<void>
 

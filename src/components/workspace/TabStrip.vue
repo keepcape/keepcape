@@ -4,6 +4,7 @@ import { Columns2, FileText, LibraryBig, Plus, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
+import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { resourceTabIconPath } from '@/bookshelf/bookExtensions'
 import { joinHostAssetUrl } from '@/hostContext'
@@ -12,6 +13,7 @@ import { useWorkspaceStore } from '@/stores'
 import type { TabContent, WorkspaceColumn } from '@/tabs'
 import { migratePrefKey } from '@/lib/prefKeys'
 import { getTabSidebarWidth } from './tabSidebar'
+import { sidebarMeetsCaption } from '@/window/captionSide'
 
 const CLOSE_SECTION_TIP_KEY = migratePrefKey(
   'foxycape.workspace.closeSectionTipSeen',
@@ -26,16 +28,24 @@ const props = defineProps<{
 
 const { t } = useLocale()
 const { isCoarsePointer } = useAdaptiveChrome()
-const { needsCaptionInset } = useAppWindowControls()
+const { needsCaptionInset, captionSide } = useAppWindowControls()
+const uiDir = useUiTextDirection()
 const workspace = useWorkspaceStore()
 const showCloseTip = ref(false)
 const isShowSidebar = computed(() => workspace.isSidebarOpen(props.column.id))
 const closeSidebar = () => {
   workspace.closeSidebar(props.column.id)
 }
-const isLeadingColumn = computed(() => workspace.isLeadingColumn(props.column.id))
 const showTrafficLightInset = computed(
-  () => needsCaptionInset.value && isLeadingColumn.value && isShowSidebar.value,
+  () =>
+    needsCaptionInset.value &&
+    isShowSidebar.value &&
+    sidebarMeetsCaption(
+      props.column.id,
+      workspace.columns.map((column) => column.id),
+      captionSide.value,
+      uiDir.value,
+    ),
 )
 const sidebarWidth = computed(() => getTabSidebarWidth(isShowSidebar.value))
 

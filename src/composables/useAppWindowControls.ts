@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import type { IAppWindow } from '@/window/IAppWindow'
+import type { CaptionSide, IAppWindow } from '@/window/IAppWindow'
 
 const resolveAppWindow = () => {
   if (!hasHostContext()) {
@@ -22,11 +22,15 @@ const hasElementFullscreen = () =>
 export const useAppWindowControls = () => {
   const isMaximized = ref(false)
   const isFullscreen = ref(false)
+  const captionSide = ref<CaptionSide>('left')
   const appWindow = resolveAppWindow()
   const hasNativeWindow = computed(() => !!resolveAppWindow())
   const usesSystemCaptionButtons = computed(() => hasNativeWindow.value && isMacOsHost())
   const shouldShowButtons = computed(() => hasNativeWindow.value && !usesSystemCaptionButtons.value)
   const needsCaptionInset = computed(() => usesSystemCaptionButtons.value && !isFullscreen.value)
+  const captionHostDir = computed(() =>
+    needsCaptionInset.value ? (captionSide.value === 'right' ? 'rtl' : 'ltr') : undefined,
+  )
 
   const syncWindowState = async () => {
     const elementFullscreen = hasElementFullscreen()
@@ -34,18 +38,22 @@ export const useAppWindowControls = () => {
     if (!current) {
       isMaximized.value = false
       isFullscreen.value = elementFullscreen
+      captionSide.value = 'left'
       return
     }
     try {
-      const [maximized, fullscreen] = await Promise.all([
+      const [maximized, fullscreen, side] = await Promise.all([
         current.queryMaximized(),
         current.queryFullscreen(),
+        usesSystemCaptionButtons.value ? current.queryCaptionSide() : Promise.resolve('left' as const),
       ])
       isMaximized.value = maximized
       isFullscreen.value = fullscreen || elementFullscreen
+      captionSide.value = side === 'right' ? 'right' : 'left'
     } catch {
       isMaximized.value = false
       isFullscreen.value = elementFullscreen
+      captionSide.value = 'left'
     }
   }
 
@@ -122,6 +130,8 @@ export const useAppWindowControls = () => {
     usesSystemCaptionButtons,
     shouldShowButtons,
     needsCaptionInset,
+    captionSide,
+    captionHostDir,
     isMaximized,
     isFullscreen,
     toggleFullscreen,

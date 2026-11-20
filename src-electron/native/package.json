@@ -1,0 +1,17 @@
+{
+  "name": "keepcape-traffic-lights",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Places the macOS main-window traffic lights from the title bar direction.",
+  "os": ["darwin"],
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "binding.gyp",
+    "traffic_lights.mm",
+    "build/Release/*.node"
+  ],
+  "dependencies": {
+    "node-addon-api": "^8.5.0"
+  }
+}

@@ -21,6 +21,7 @@ import { setActiveMarker } from '@/image/collectedImage'
 import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
 import type { ISearcher } from '@/services/search'
 import { BOOK_LAYOUT_DIR_KEY, BOOK_TEXT_DIR_KEY, resolveUiTextDirection } from './textDirection'
+import { isWindowCaptionColumn } from '@/window/captionSide'
 import { FORMAT_CHROME_KEY, emptyProgress } from './interaction/formatChrome'
 import { FULLTEXT_TOC_TRANSLATE_CHANGE, type TranslationDisplayMode } from '@/fulltext-translate/types'
 import {
@@ -112,7 +113,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, language } = useLocale()
-const { onCaptionDoubleClick } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir, captionSide } = useAppWindowControls()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const workspace = useWorkspaceStore()
 const bookshelf = useBookshelfStore()
@@ -172,7 +173,14 @@ const supportsReadingFormat = computed(() => formatChrome.value?.supportsReading
 const isSidebarOpen = computed(() =>
   props.columnId ? workspace.isSidebarOpen(props.columnId) : false,
 )
-const isLeadingColumn = computed(() => workspace.isLeadingColumn(props.columnId))
+const isCaptionColumn = computed(() =>
+  isWindowCaptionColumn(
+    props.columnId,
+    workspace.columns.map((column) => column.id),
+    captionSide.value,
+    uiTextDir.value,
+  ),
+)
 const isActiveSurface = computed(() => {
   if (!props.columnId || !props.tabId) {
     return true
@@ -1751,15 +1759,17 @@ onBeforeUnmount(async () => {
     <div
       v-if="isEmpty"
       class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 border-b bg-background/95 pt-safe-t" v-bind="dragAttrs"
+      :dir="captionHostDir"
       :style="{
-        paddingInlineStart: 'calc(0.5rem + var(--safe-l))',
-        paddingInlineEnd: 'calc(0.5rem + var(--safe-r))',
+        paddingLeft: 'calc(0.5rem + var(--safe-l))',
+        paddingRight: 'calc(0.5rem + var(--safe-r))',
       }"
       data-id="empty-tab-header"
       @dblclick="onCaptionDoubleClick"
     >
+      <AppWindowCaptionInset :visible="isCaptionColumn" />
+      <div class="flex min-w-0 flex-1 items-center gap-1" :dir="uiTextDir">
       <div class="flex items-center gap-1" v-bind="noDragAttrs">
-        <AppWindowCaptionInset :visible="isLeadingColumn" />
         <Button
           v-if="columnId"
           size="icon-sm"
@@ -1788,6 +1798,7 @@ onBeforeUnmount(async () => {
           <X />
         </Button>
       </div>
+      </div>
     </div>
     <AdaptiveReaderMenu
       v-if="!isEmpty && !chrome.isCompact.value"
@@ -1798,7 +1809,7 @@ onBeforeUnmount(async () => {
       :translated-title="chrome.chapterTranslatedTitle.value"
       :is-bookmarked="chrome.isBookmarked.value"
       :is-sidebar-open="isSidebarOpen"
-      :is-leading-column="isLeadingColumn"
+      :is-caption-column="isCaptionColumn"
       :show-toc="chrome.showToc.value"
       :show-marks="chrome.showMarks.value"
       :show-ai="workspace.showAi"
@@ -1924,8 +1935,8 @@ onBeforeUnmount(async () => {
       >
         <TitleBar
           v-if="!isEmpty && chrome.isCompact.value"
-          :dir="uiTextDir"
           class="z-20 col-start-1 row-start-1 bg-background"
+          :reserve-caption="isCaptionColumn"
           :class="isReady ? '' : 'invisible'"
           :title="chrome.chapterTitle.value"
           :translated-title="chrome.chapterTranslatedTitle.value"
@@ -2304,7 +2315,7 @@ onBeforeUnmount(async () => {
           :translated-title="chrome.chapterTranslatedTitle.value"
           :is-bookmarked="chrome.isBookmarked.value"
           :is-sidebar-open="isSidebarOpen"
-          :is-leading-column="isLeadingColumn"
+          :is-caption-column="isCaptionColumn"
           :show-toc="chrome.showToc.value"
           :show-marks="chrome.showMarks.value"
           :show-ai="workspace.showAi"

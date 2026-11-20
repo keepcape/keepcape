@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ArrowLeft, MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { useAdaptiveChrome } from '@/composables'
+import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
 import { useLocale } from '@/i18n'
 import type { TranslationDisplayMode } from '@/fulltext-translate'
 import type { BookTextDirection } from '../textDirection'
@@ -17,7 +17,7 @@ defineProps<{
   fulltextEnabled?: boolean
   fulltextDisplayMode?: TranslationDisplayMode
   isSidebarOpen: boolean
-  isLeadingColumn?: boolean
+  isCaptionColumn?: boolean
   moreOpen: boolean
   isCloseClickGuarded?: boolean
   toolsDir: BookTextDirection
@@ -33,6 +33,7 @@ const moreTriggerEl = ref<HTMLElement | null>(null)
 defineExpose({ moreTriggerEl })
 
 const { t } = useLocale()
+const { captionSide } = useAppWindowControls()
 const { isCoarsePointer, layoutSize } = useAdaptiveChrome()
 const { noDragAttrs } = useWindowDrag()
 const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCoarsePointer.value)
@@ -42,9 +43,9 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
   <div
     class="reader-compact-header pointer-events-auto relative flex h-[var(--chrome-top-float-safe)] min-w-0 w-full shrink-0 items-center gap-1 border-b bg-background pt-safe-t pl-[max(0.25rem,var(--safe-l))] pr-[max(0.25rem,var(--safe-r))]"
     data-id="reader-compact-header"
-    dir="ltr"
+    :dir="captionSide === 'right' ? 'rtl' : 'ltr'"
   >
-    <AppWindowCaptionInset :visible="isLeadingColumn" />
+    <AppWindowCaptionInset :visible="isCaptionColumn" />
     <Button
       size="icon"
       variant="ghost"

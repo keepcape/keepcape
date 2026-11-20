@@ -8,6 +8,7 @@ import BookshelfToolbar from '@/bookshelf/BookshelfToolbar.vue'
 import { UNCATEGORIZED_FOLDER_ID } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useAppWindowControls } from '@/composables'
+import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
@@ -63,7 +64,8 @@ const searchPlaceholder = computed(() =>
 )
 const hasKeyword = computed(() => bookshelf.keyword.trim() !== '')
 const matchedCount = computed(() => bookshelf.filteredResources.length)
-const { onCaptionDoubleClick, isFullscreen, toggleFullscreen } = useAppWindowControls()
+const { onCaptionDoubleClick, isFullscreen, toggleFullscreen, captionHostDir } = useAppWindowControls()
+const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 // Phones, tablets, and native shells are already edge-to-edge. Only a desktop can toggle fullscreen.
 const canShowShelfFullscreen = computed(
@@ -121,19 +123,20 @@ onMounted(() => {
 
 <template>
   <header
-    class="h-12 shrink-0 items-center gap-2" v-bind="dragAttrs"
-    :class="[
-      isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]',
-      isNarrowViewport ? 'ps-3 pe-3' : 'ps-3 pe-3',
-      isShelfEmpty ? '' : 'border-b',
-    ]"
+    class="flex h-12 shrink-0 items-center" v-bind="dragAttrs"
+    :class="isShelfEmpty ? '' : 'border-b'"
+    :dir="captionHostDir"
     data-id="app-top-bar"
     @dblclick="onCaptionDoubleClick"
   >
+    <AppWindowCaptionInset />
+    <div
+      class="h-full min-w-0 flex-1 items-center gap-2 ps-3 pe-3"
+      :class="isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]'"
+      :dir="uiDir"
+    >
     <template v-if="isSearchFill">
-      <div class="flex min-w-0 flex-1 items-center">
-        <AppWindowCaptionInset />
-      </div>
+      <div class="flex min-w-0 flex-1 items-center" />
       <div class="flex w-full min-w-0 max-w-[768px] items-center gap-2" @dblclick.stop>
         <div class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted/50 px-2">
           <Search class="size-4 shrink-0 text-muted-foreground" />
@@ -174,9 +177,7 @@ onMounted(() => {
       <div
         class="flex min-w-0 items-center"
         :class="isNarrowShell ? 'shrink-0' : 'flex-1'"
-      >
-        <AppWindowCaptionInset />
-      </div>
+      />
       <BookshelfToolbar
         class="min-w-0"
         :class="isNarrowShell ? 'flex-1' : 'w-[400px] max-w-full'"
@@ -191,7 +192,6 @@ onMounted(() => {
     </template>
     <template v-else>
     <div class="flex min-w-0 items-center justify-start">
-      <AppWindowCaptionInset />
       <div
         v-if="bookshelf.isMobileFolderBrowse"
         class="flex min-w-0 items-center"
@@ -299,5 +299,6 @@ onMounted(() => {
       <AppWindowControls />
     </div>
     </template>
+    </div>
   </header>
 </template>

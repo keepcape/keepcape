@@ -18,6 +18,18 @@ fn is_microsoft_store() -> bool {
     cfg!(feature = "microsoft-store")
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn caption_side(window: tauri::WebviewWindow) -> &'static str {
+    traffic_lights::caption_side(&window)
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+fn caption_side() -> &'static str {
+    "left"
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -45,6 +57,7 @@ pub fn run() {
         .manage(Mutex::new(OpenQueue::default()))
         .invoke_handler(tauri::generate_handler![
             is_microsoft_store,
+            caption_side,
             bookmarks::is_app_sandboxed,
             bookmarks::bookmark_grant,
             bookmarks::bookmark_ensure,

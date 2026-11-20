@@ -2,9 +2,15 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import AdaptiveReaderMenu from '@/components/reader-chrome/AdaptiveReaderMenu.vue'
 import CompactBottomBar from '@/components/reader-chrome/compact/CompactBottomBar.vue'
 import CompactTopBar from '@/components/reader-chrome/compact/CompactTopBar.vue'
+
+const { captionSide } = vi.hoisted(() => {
+  const { ref } = require('vue') as typeof import('vue')
+  return { captionSide: ref<'left' | 'right'>('left') }
+})
 
 vi.mock('@/i18n', () => ({
   useLocale: () => ({
@@ -16,6 +22,8 @@ vi.mock('@/i18n', () => ({
 vi.mock('@/composables/useAppWindowControls', () => ({
   useAppWindowControls: () => ({
     needsCaptionInset: ref(true),
+    captionSide,
+    captionHostDir: computed(() => (captionSide.value === 'right' ? 'rtl' : 'ltr')),
     onCaptionDoubleClick: () => undefined,
   }),
 }))
@@ -25,7 +33,7 @@ const mountTopBar = (toolsDir: 'ltr' | 'rtl') =>
     props: {
       title: 'Chapter',
       isSidebarOpen: false,
-      isLeadingColumn: true,
+      isCaptionColumn: true,
       moreOpen: false,
       toolsDir,
     },
@@ -33,6 +41,8 @@ const mountTopBar = (toolsDir: 'ltr' | 'rtl') =>
 
 describe('compact chrome follows book direction', () => {
   it('keeps the caption inset on the physical left while tools follow the book', () => {
+    captionSide.value = 'left'
+    document.documentElement.setAttribute('dir', 'rtl')
     const wrapper = mountTopBar('rtl')
     const header = wrapper.get('[data-id="reader-compact-header"]')
     const tools = header.get('div[dir="rtl"]')
@@ -54,6 +64,21 @@ describe('compact chrome follows book direction', () => {
     expect(tools.get('[data-id="reader-compact-more"]').element.nextElementSibling).toBeNull()
     expect(tools.find('[title="Close"]').exists()).toBe(false)
     wrapper.unmount()
+    document.documentElement.removeAttribute('dir')
+  })
+
+  it('puts the caption slot on the physical right when the system title bar is right to left', () => {
+    captionSide.value = 'right'
+    document.documentElement.setAttribute('dir', 'ltr')
+    const wrapper = mountTopBar('ltr')
+    const header = wrapper.get('[data-id="reader-compact-header"]')
+    const inset = wrapper.get('[data-id="app-window-caption-inset"]')
+
+    expect(header.attributes('dir')).toBe('rtl')
+    expect(header.element.firstElementChild).toBe(inset.element)
+    wrapper.unmount()
+    captionSide.value = 'left'
+    document.documentElement.removeAttribute('dir')
   })
 
   it('mirrors compact top tools when the book is LTR', () => {
@@ -107,5 +132,42 @@ describe('compact chrome follows book direction', () => {
     expect(bar.get('[data-id="toggle-toc"]').exists()).toBe(true)
     expect(bar.get('[data-id="toggle-settings"]').exists()).toBe(true)
     wrapper.unmount()
+  })
+
+  it('keeps the desktop menu row and its dropdown on the book direction', async () => {
+    captionSide.value = 'left'
+    document.documentElement.setAttribute('dir', 'ltr')
+    const wrapper = mount(AdaptiveReaderMenu, {
+      props: {
+        isCompact: false,
+        visible: true,
+        isReady: true,
+        title: 'Chapter',
+        isBookmarked: false,
+        isSidebarOpen: false,
+        isCaptionColumn: true,
+        showToc: false,
+        showMarks: false,
+        showAi: true,
+        showSettings: false,
+        showProgress: false,
+        showZoom: false,
+        showBottomBar: false,
+        showSearch: false,
+        canSearch: false,
+        textDirection: 'rtl',
+      },
+    })
+    const menu = wrapper.get('[data-id="reader-float-menu"]')
+    const row = wrapper.get('[data-id="reader-float-menu-row"]')
+
+    expect(menu.attributes('dir')).toBe('ltr')
+    expect(menu.element.firstElementChild).toBe(wrapper.get('[data-id="app-window-caption-inset"]').element)
+    expect(row.attributes('dir')).toBe('rtl')
+
+    await wrapper.get('[title="More"]').trigger('click')
+    expect(wrapper.get('.absolute.end-0').attributes('dir')).toBe('rtl')
+    wrapper.unmount()
+    document.documentElement.removeAttribute('dir')
   })
 })

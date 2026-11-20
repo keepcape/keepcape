@@ -21,6 +21,7 @@ export class ApiBridgeKeys {
     static readonly MinimizeWindowKey = "appWindow:minimize"
     static readonly CloseWindowKey = "appWindow:close"
     static readonly WindowIsMaximizedKey = "appWindow:queryMaximized"
+    static readonly QueryCaptionSideKey = "appWindow:queryCaptionSide"
     static readonly ToggleWindowMaximizeKey = "appWindow:toggleMaximized"
     static readonly UnmaximizeWindowKey = "appWindow:restore"
     static readonly WindowResizedKey = "appWindow:boundsChanged"

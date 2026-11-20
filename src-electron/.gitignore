@@ -23,6 +23,7 @@ coverage
 
 # Compiled binary addons
 build/Release
+native/build/
 
 # Dependency directories
 node_modules/

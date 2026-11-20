@@ -1,3 +1,5 @@
+export type CaptionSide = 'left' | 'right'
+
 export type AppWindowBoundsListener = () => void
 
 /**
@@ -11,6 +13,7 @@ export type IAppWindow = {
   close: () => Promise<void>
   queryMaximized: () => Promise<boolean>
   queryFullscreen: () => Promise<boolean>
+  queryCaptionSide: () => Promise<CaptionSide>
   enterFullscreen: () => Promise<void>
   exitFullscreen: () => Promise<void>
   subscribeBoundsChange: (listener: AppWindowBoundsListener) => () => void

@@ -19,6 +19,7 @@ import {
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
@@ -59,7 +60,8 @@ const { t } = useLocale()
 const homeShell = useHomeShellStore()
 const { isLoggedIn } = useLoginSession()
 const { isCoarsePointer } = useAdaptiveChrome()
-const { onCaptionDoubleClick } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
+const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const userCenterRef = ref<UserCenterHandle | null>(null)
 const wideDetailHost = ref<HTMLElement | null>(null)
@@ -244,20 +246,26 @@ const backLabel = computed(() =>
       "
     >
       <header
-        class="h-11 shrink-0 border-b" v-bind="dragAttrs"
-        :class="
-          homeShell.isWide
-            ? 'flex items-center gap-1.5 px-3'
-            : 'grid grid-cols-[1fr_auto_1fr] items-center gap-2 ps-2 pe-2'
-        "
+        class="flex h-11 shrink-0 items-center border-b" v-bind="dragAttrs"
+        :class="homeShell.isWide ? 'gap-1.5 px-3' : ''"
+        :dir="homeShell.isWide ? undefined : captionHostDir"
         data-id="menu-panel-header"
         @dblclick="onCaptionDoubleClick"
       >
+        <AppWindowCaptionInset v-if="!homeShell.isWide" />
+        <div
+          class="min-w-0 flex-1 items-center"
+          :class="
+            homeShell.isWide
+              ? 'flex gap-1.5'
+              : 'grid h-full grid-cols-[1fr_auto_1fr] gap-2 ps-2 pe-2'
+          "
+          :dir="uiDir"
+        >
         <div
           v-if="!homeShell.isWide"
           class="flex h-full min-w-0 items-center justify-start" v-bind="noDragAttrs"
         >
-          <AppWindowCaptionInset />
           <Button
             type="button"
             size="icon-sm"
@@ -290,6 +298,7 @@ const backLabel = computed(() =>
           class="min-w-0"
           aria-hidden="true"
         />
+        </div>
       </header>
       <template v-if="showMenu">
         <div

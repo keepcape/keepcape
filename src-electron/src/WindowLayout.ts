@@ -5,6 +5,7 @@ import { ApiBridgeKeys } from './ApiBridgeKeys';
 import { checkForUpdates } from './CustomAppUpdater';
 import { isAppDocumentUrl } from './appNavigation';
 import { claimGoogleDrivePickerWindow } from './GoogleDrivePickerWindow';
+import { installTrafficLights } from './trafficLights';
 
 let mainWindow: BrowserWindow;
 let contentView: WebContentsView | undefined
@@ -64,6 +65,7 @@ export const createWindow = async (loadURL?: any, startFilePath?: string) => {
         icon: "./icons/icon.png",
         title: "Keepcape"
     });
+    installTrafficLights(mainWindow);
 
     mainWindow.on('enter-full-screen', () => {
         (mainWindow as any)[ApiBridgeKeys.IsFullscreenKey] = "true";

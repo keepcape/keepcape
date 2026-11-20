@@ -1,24 +1,42 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Languages } from '@lucide/vue'
 import { useLocale } from '@/i18n'
+import { useAppWindowControls } from '@/composables'
 import type { TranslationDisplayMode } from '@/fulltext-translate'
+import { useUiTextDirection } from './textDirection'
 import BusyRing from './BusyRing.vue'
 import ChapterTitleLabel from './ChapterTitleLabel.vue'
-defineProps<{
+
+const props = defineProps<{
   title: string
   translatedTitle?: string
   fulltextEnabled?: boolean
   displayMode?: TranslationDisplayMode
   isTranslating?: boolean
+  reserveCaption?: boolean
 }>()
 
 const { t } = useLocale()
+const uiDir = useUiTextDirection()
+const { needsCaptionInset, captionSide } = useAppWindowControls()
+const reserveOnLeft = computed(
+  () => props.reserveCaption === true && needsCaptionInset.value && captionSide.value !== 'right',
+)
+const reserveOnRight = computed(
+  () => props.reserveCaption === true && needsCaptionInset.value && captionSide.value === 'right',
+)
 </script>
 
 <template>
   <div
-    class="pointer-events-none flex h-[calc(var(--chrome-top-compact)+var(--safe-t))] min-w-0 w-full items-center overflow-hidden pt-safe-t ps-[max(2.5rem,var(--safe-l))] pe-[var(--safe-r)] text-xs text-muted-foreground"
+    class="pointer-events-none flex h-[calc(var(--chrome-top-compact)+var(--safe-t))] min-w-0 w-full items-center overflow-hidden pt-safe-t text-xs text-muted-foreground"
+    :class="[
+      reserveOnLeft ? 'pl-[max(2.5rem,var(--safe-l))]' : 'pl-[var(--safe-l)]',
+      reserveOnRight ? 'pr-[max(2.5rem,var(--safe-r))]' : 'pr-[var(--safe-r)]',
+    ]"
     data-id="reader-title-bar"
+    :dir="uiDir"
     :style="{ background: 'var(--content-background)' }"
   >
     <ChapterTitleLabel

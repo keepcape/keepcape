@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
 import { ArrowLeft, Astroid, Camera, ChevronRight, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
+import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { currentUser, isLoggedIn as checkIsLoggedIn } from '@/user'
@@ -53,7 +54,8 @@ const { t, language } = useLocale()
 const homeShell = useHomeShellStore()
 const checkout = useCheckoutStore()
 const { isCoarsePointer } = useAdaptiveChrome()
-const { onCaptionDoubleClick } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
+const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const confirmLogout = ref(false)
 const showNicknameDialog = ref(false)
@@ -351,11 +353,12 @@ const onAvatarCropped = async (blob: Blob) => {
   >
     <header
       v-if="!props.embedded"
-      class="flex h-11 shrink-0 items-center gap-2 border-b ps-3" v-bind="dragAttrs"
+      class="flex h-11 shrink-0 items-center gap-2 border-b" v-bind="dragAttrs"
+      :dir="captionHostDir"
       @dblclick="onCaptionDoubleClick"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-2" v-bind="noDragAttrs">
-        <AppWindowCaptionInset :visible="!homeShell.isWide || !homeShell.isRailPinned" />
+      <AppWindowCaptionInset :visible="!homeShell.isWide || !homeShell.isRailPinned" />
+      <div class="flex min-w-0 flex-1 items-center gap-2 ps-3" :dir="uiDir" v-bind="noDragAttrs">
         <Button
           type="button"
           :size="isCoarsePointer ? 'icon' : 'icon-sm'"

@@ -49,7 +49,7 @@ const props = defineProps<{
   translatedTitle?: string
   isBookmarked: boolean
   isSidebarOpen: boolean
-  isLeadingColumn?: boolean
+  isCaptionColumn?: boolean
   showToc: boolean
   showMarks: boolean
   showAi: boolean
@@ -99,7 +99,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
-const { onCaptionDoubleClick } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const chromeTextDir = computed(() => props.textDirection ?? 'ltr')
 const supportsTouch = isTouchUi()
@@ -402,16 +402,18 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     class="relative z-30 flex h-[var(--chrome-top-safe)] w-full shrink-0 items-center gap-1 overflow-visible border-b px-2 pt-safe-t" v-bind="dragAttrs"
     :class="isRevealed ? '' : 'invisible'"
     :aria-hidden="!isRevealed"
+    :dir="captionHostDir"
     :style="{
       background: 'var(--content-background)',
-      paddingInlineStart: 'calc(0.5rem + var(--safe-l))',
-      paddingInlineEnd: 'calc(0.5rem + var(--safe-r))',
+      paddingLeft: 'calc(0.5rem + var(--safe-l))',
+      paddingRight: 'calc(0.5rem + var(--safe-r))',
     }"
     data-id="reader-float-menu"
     @dblclick="onCaptionDoubleClick"
   >
+    <AppWindowCaptionInset :visible="isCaptionColumn" />
+    <div class="flex min-w-0 flex-1 items-center gap-1" data-id="reader-float-menu-row" :dir="chromeTextDir">
     <div class="flex items-center gap-1" v-bind="noDragAttrs">
-      <AppWindowCaptionInset :visible="isLeadingColumn" />
       <Button
         size="icon-sm"
         :variant="isSidebarOpen ? 'secondary' : 'ghost'"
@@ -691,6 +693,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     </Button>
     </template>
     </div>
+    </div>
   </div>
 
   <template v-else>
@@ -710,7 +713,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
         :fulltext-enabled="fulltextEnabled"
         :fulltext-display-mode="fulltextDisplayMode"
         :is-sidebar-open="isSidebarOpen"
-        :is-leading-column="isLeadingColumn"
+        :is-caption-column="isCaptionColumn"
         :more-open="moreOpen"
         :is-close-click-guarded="isCloseClickGuarded"
         @sidebar="emit('sidebar')"

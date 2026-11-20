@@ -8,6 +8,7 @@ import path from 'path'
 import { appWindowChannels } from '@/window/appWindowChannels'
 import { getMachineId } from './getMachineId'
 import { openGoogleDrivePickerWindow } from './GoogleDrivePickerWindow'
+import { captionSideOf } from './trafficLights'
 
 export class ApiBridge {
     private readonly nodeHttpClient: NodeHttpClient;
@@ -45,6 +46,7 @@ export class ApiBridge {
         ipcMain.handle(ApiBridgeKeys.CloseWindowKey, this.close);
         ipcMain.handle(ApiBridgeKeys.UnmaximizeWindowKey, this.unmaximize);
         ipcMain.handle(ApiBridgeKeys.WindowIsMaximizedKey, this.isMaximized)
+        ipcMain.handle(ApiBridgeKeys.QueryCaptionSideKey, () => captionSideOf(this.mainWindow))
         ipcMain.handle(ApiBridgeKeys.ToggleWindowMaximizeKey, this.toggleMaximize)
         ipcMain.handle(ApiBridgeKeys.HttpGetKey, this.httpGet);
         ipcMain.handle(ApiBridgeKeys.HttpGetRangeKey, this.httpGetRange);
@@ -101,6 +103,7 @@ export class ApiBridge {
         ipcMain.removeHandler(ApiBridgeKeys.CloseWindowKey);
         ipcMain.removeHandler(ApiBridgeKeys.UnmaximizeWindowKey);
         ipcMain.removeHandler(ApiBridgeKeys.WindowIsMaximizedKey)
+        ipcMain.removeHandler(ApiBridgeKeys.QueryCaptionSideKey)
         ipcMain.removeHandler(ApiBridgeKeys.ToggleWindowMaximizeKey)
         ipcMain.removeHandler(ApiBridgeKeys.HttpGetKey);
         ipcMain.removeHandler(ApiBridgeKeys.HttpGetRangeKey);

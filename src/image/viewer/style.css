@@ -86,8 +86,8 @@
 
 .pswp .pswp__top-bar {
   top: var(--safe-t, 0px);
-  padding-left: calc(var(--safe-l, 0px) + var(--keepcape-caption-inset, 0px));
-  padding-inline-end: var(--safe-r, 0px);
+  padding-left: calc(var(--safe-l, 0px) + var(--keepcape-caption-inset-left, var(--keepcape-caption-inset, 0px)));
+  padding-right: calc(var(--safe-r, 0px) + var(--keepcape-caption-inset-right, 0px));
 }
 
 .keepcape-pswp-zoom-ui {
@@ -96,8 +96,8 @@
   align-items: center;
   margin-top: 15px;
   padding-top: var(--safe-t);
-  padding-right: var(--safe-r);
-  padding-left: calc(var(--safe-l, 0px) + var(--keepcape-caption-inset, 0px));
+  padding-right: calc(var(--safe-r, 0px) + var(--keepcape-caption-inset-right, 0px));
+  padding-left: calc(var(--safe-l, 0px) + var(--keepcape-caption-inset-left, var(--keepcape-caption-inset, 0px)));
 }
 
 .pswp .keepcape-pswp-zoom-indicator {

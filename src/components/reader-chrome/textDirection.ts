@@ -1,4 +1,5 @@
-import type { InjectionKey, Ref } from 'vue'
+import { computed, type InjectionKey, type Ref } from 'vue'
+import { useLocale } from '@/i18n'
 
 export type BookTextDirection = 'ltr' | 'rtl'
 
@@ -18,4 +19,12 @@ export const resolveUiTextDirection = (): BookTextDirection => {
     return 'ltr'
   }
   return document.documentElement.getAttribute('dir')?.toLowerCase() === 'rtl' ? 'rtl' : 'ltr'
+}
+
+export const useUiTextDirection = () => {
+  const { language } = useLocale()
+  return computed(() => {
+    void language.value
+    return resolveUiTextDirection()
+  })
 }

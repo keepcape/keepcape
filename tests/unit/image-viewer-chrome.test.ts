@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MACOS_TRAFFIC_LIGHT_INSET_PX } from '@/window/macosCaption'
 import {
   resolveImageViewerCaptionInsetPx,
+  resolveImageViewerCaptionPadding,
   shouldShowImageViewerArrows,
 } from '@/image/viewer/imageViewerChrome'
 
@@ -48,6 +49,25 @@ describe('resolveImageViewerCaptionInsetPx', () => {
         isFullscreen: false,
       }),
     ).toBe(0)
+  })
+
+  it('keeps the inset on the left unless the system title bar is right to left', () => {
+    expect(
+      resolveImageViewerCaptionPadding({
+        isMacOs: true,
+        hasNativeWindow: true,
+        isFullscreen: false,
+        captionSide: 'left',
+      }),
+    ).toEqual({ left: MACOS_TRAFFIC_LIGHT_INSET_PX, right: 0 })
+    expect(
+      resolveImageViewerCaptionPadding({
+        isMacOs: true,
+        hasNativeWindow: true,
+        isFullscreen: false,
+        captionSide: 'right',
+      }),
+    ).toEqual({ left: 0, right: MACOS_TRAFFIC_LIGHT_INSET_PX })
   })
 
   it('drops the inset when there is no native window', () => {

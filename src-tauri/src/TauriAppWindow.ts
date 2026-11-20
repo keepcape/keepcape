@@ -1,5 +1,6 @@
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import type { AppWindowBoundsListener, IAppWindow } from '@/window/IAppWindow'
+import type { AppWindowBoundsListener, CaptionSide, IAppWindow } from '@/window/IAppWindow'
 
 export class TauriAppWindow implements IAppWindow {
   private readonly window = getCurrentWindow()
@@ -19,6 +20,11 @@ export class TauriAppWindow implements IAppWindow {
   queryMaximized = () => this.window.isMaximized()
 
   queryFullscreen = () => this.window.isFullscreen()
+
+  queryCaptionSide = async (): Promise<CaptionSide> => {
+    const side = await invoke<string>('caption_side')
+    return side === 'right' ? 'right' : 'left'
+  }
 
   enterFullscreen = () => this.window.setFullscreen(true)
 

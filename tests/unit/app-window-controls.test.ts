@@ -6,11 +6,16 @@ import { setHostContext, type HostContext } from '@/hostContext'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { appWindowChannels } from '@/window/appWindowChannels'
 
-const createAppWindow = (): IAppWindow & { maximized: boolean; fullscreen: boolean } => {
+const createAppWindow = (): IAppWindow & {
+  maximized: boolean
+  fullscreen: boolean
+  captionSide: 'left' | 'right'
+} => {
   const listeners = new Set<() => void>()
   const api = {
     maximized: false,
     fullscreen: false,
+    captionSide: 'left' as 'left' | 'right',
     minimize: vi.fn(async () => undefined),
     maximize: vi.fn(async () => {
       api.maximized = true
@@ -24,6 +29,7 @@ const createAppWindow = (): IAppWindow & { maximized: boolean; fullscreen: boole
     close: vi.fn(async () => undefined),
     queryMaximized: vi.fn(async () => api.maximized),
     queryFullscreen: vi.fn(async () => api.fullscreen),
+    queryCaptionSide: vi.fn(async () => api.captionSide),
     enterFullscreen: vi.fn(async () => {
       api.fullscreen = true
     }),
@@ -148,15 +154,50 @@ describe('useAppWindowControls', () => {
     wrapper.unmount()
   })
 
-  it('uses system traffic lights on macOS', () => {
+  it('uses system traffic lights on macOS', async () => {
     setHostContext({
       appWindow: createAppWindow(),
       device: { getOS: () => 'macos' },
     } as unknown as HostContext)
 
     const wrapper = mount(HostProbe)
+    await flushPromises()
     expect(wrapper.vm.shouldShowButtons).toBe(false)
     expect(wrapper.vm.needsCaptionInset).toBe(true)
+    expect(wrapper.vm.captionSide).toBe('left')
+    expect(wrapper.vm.captionHostDir).toBe('ltr')
+    wrapper.unmount()
+  })
+
+  it('follows a right-to-left system title bar on macOS', async () => {
+    const appWindow = createAppWindow()
+    appWindow.captionSide = 'right'
+    setHostContext({
+      appWindow,
+      device: { getOS: () => 'macos' },
+    } as unknown as HostContext)
+
+    const wrapper = mount(HostProbe)
+    await flushPromises()
+    expect(wrapper.vm.captionSide).toBe('right')
+    expect(wrapper.vm.captionHostDir).toBe('rtl')
+    expect(wrapper.vm.needsCaptionInset).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('drops the caption row direction while fullscreen', async () => {
+    const appWindow = createAppWindow()
+    appWindow.captionSide = 'right'
+    appWindow.fullscreen = true
+    setHostContext({
+      appWindow,
+      device: { getOS: () => 'macos' },
+    } as unknown as HostContext)
+
+    const wrapper = mount(HostProbe)
+    await flushPromises()
+    expect(wrapper.vm.needsCaptionInset).toBe(false)
+    expect(wrapper.vm.captionHostDir).toBeUndefined()
     wrapper.unmount()
   })
 })

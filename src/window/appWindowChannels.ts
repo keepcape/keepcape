@@ -5,6 +5,7 @@ export const appWindowChannels = {
   toggleMaximized: 'appWindow:toggleMaximized',
   close: 'appWindow:close',
   queryMaximized: 'appWindow:queryMaximized',
+  queryCaptionSide: 'appWindow:queryCaptionSide',
   boundsChanged: 'appWindow:boundsChanged',
 } as const
 
