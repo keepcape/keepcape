@@ -22,6 +22,10 @@ tauri-plugin-os = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
+# Vendored so the macOS static library is found on Xcode 26, where SwiftPM
+# no longer writes it under .build/<arch>-apple-macosx/.
+tauri-plugin-iap = { path = "vendor/tauri-plugin-iap" }
+apple-scoped-bookmarks = "0.1"
 tokio = { version = "1", features = ["sync", "macros"] }
 reqwest = { version = "0.13", features = ["json", "multipart", "gzip", "deflate"] }
 
@@ -34,3 +38,7 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 # Store packages must not register the self-updater. pack-msix enables this.
 microsoft-store = []
+# Mac App Store: StoreKit, no self-updater, no process relaunch.
+# The IAP crate stays a normal dependency so its capability exists while
+# every file under capabilities/ is validated. Only the mas build calls init().
+mas = []

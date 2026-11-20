@@ -26,7 +26,20 @@ const isNativeHost = () => {
   return getHostContext().device?.getHostType?.() === 'native'
 }
 
-export const mustUseApplePay = () => isNativeHost() && APPLE_HOST_OS.has(readHostOs())
+const isMacHost = () => {
+  const os = readHostOs()
+  return os === 'macos' || os === 'mac' || os === 'osx'
+}
+
+export const mustUseApplePay = () => {
+  if (!isNativeHost() || !APPLE_HOST_OS.has(readHostOs())) {
+    return false
+  }
+  if (!isMacHost()) {
+    return true
+  }
+  return hasHostContext() && getHostContext().payment?.isNative === true
+}
 
 export const mustUseGooglePay = () => {
   if (!hasHostContext()) {

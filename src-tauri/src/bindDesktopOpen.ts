@@ -6,6 +6,7 @@ import { resourceExtensions } from '@/bookshelf/bookExtensions'
 import { IMPORT_PANEL_SELECTOR } from '@/bookshelf/import/importDrop'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { isDirectory } from './commands'
+import { grantBookmark } from './scopedBookmarks'
 
 const isSupportedBook = (path: string) => {
   const name = path.split(/[/\\]/).pop() ?? path
@@ -59,13 +60,18 @@ export const bindDesktopOpen = async () => {
       return
     }
     const { paths, position } = event.payload
-    if (hitsImportPanel(position)) {
-      void importDropped(paths)
-      return
-    }
-    const book = paths.find((path) => isSupportedBook(path))
-    if (book) {
-      openBook(book)
-    }
+    void (async () => {
+      for (const dropped of paths) {
+        await grantBookmark(dropped)
+      }
+      if (hitsImportPanel(position)) {
+        await importDropped(paths)
+        return
+      }
+      const book = paths.find((path) => isSupportedBook(path))
+      if (book) {
+        openBook(book)
+      }
+    })()
   })
 }

@@ -9,4 +9,10 @@ signing.properties
 
 # Microsoft Store signing secrets — never commit
 msix.properties
+
+# Mac App Store signing identities — never commit
+mas.properties
+
+# SwiftPM output from the vendored IAP plugin
+vendor/tauri-plugin-iap/macos/.build
 *.pfx

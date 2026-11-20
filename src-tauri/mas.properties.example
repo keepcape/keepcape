@@ -1,0 +1,8 @@
+# Copy to mas.properties (gitignored). Point TAURI_MAS_PROPERTIES
+# at a secrets file that lives outside this repository.
+
+TAURI_MAS_PROPERTIES=
+
+# That file should contain:
+#   signingIdentity=Apple Distribution: Your Name (TU745539V7)
+#   installerIdentity=3rd Party Mac Developer Installer: Your Name (TU745539V7)

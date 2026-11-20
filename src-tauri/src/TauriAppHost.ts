@@ -108,6 +108,8 @@ export class TauriAppHost extends AppHost {
       purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
       cancel: () => pay.cancel(),
       restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+      listStorePrices: (products) => pay.listStorePrices(products),
+      isNative: import.meta.env.VITE_DISTRIBUTION === 'mas',
     }
   }
 
@@ -138,7 +140,7 @@ export class TauriAppHost extends AppHost {
   }
 
   protected override async onStarted(_context: HostContext) {
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV || import.meta.env.VITE_DISTRIBUTION === 'mas') {
       return
     }
     const storePackage = await invoke<boolean>('is_microsoft_store').catch((error: unknown) => {

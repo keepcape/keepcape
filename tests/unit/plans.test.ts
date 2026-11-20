@@ -362,6 +362,13 @@ describe('plan catalog and checkout helpers', () => {
       device: { getOS: () => 'macos', getHostType: () => 'native' },
       appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
     } as never)
+    expect(listCheckoutPlatforms('en-US')).toEqual(['alipay', 'paypal'])
+    setHostContext({
+      payment: { purchase: vi.fn(), isNative: true },
+      appWindow: {},
+      device: { getOS: () => 'macos', getHostType: () => 'native' },
+      appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
+    } as never)
     expect(listCheckoutPlatforms('en-US')).toEqual(['applepay'])
     setHostContext({
       payment: { purchase: vi.fn(), isNative: true },

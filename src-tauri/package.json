@@ -8,6 +8,7 @@
     "vite:build": "vue-tsc --noEmit -p tsconfig.json --composite false && vite build --config vite.config.ts",
     "dev": "tauri dev",
     "build": "node scripts/tauri-signing-env.js tauri build && node scripts/flatten-bundle.js",
+    "build:mas": "node scripts/mas-bundle.js",
     "tauri:msix": "node scripts/pack-msix.mjs",
     "gen:icons": "node scripts/generate-icons.js"
   },
@@ -17,7 +18,8 @@
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-os": "^2",
     "@tauri-apps/plugin-process": "^2",
-    "@tauri-apps/plugin-updater": "^2"
+    "@tauri-apps/plugin-updater": "^2",
+    "@choochmeque/tauri-plugin-iap-api": "^0.9.1"
   },
   "devDependencies": {
     "@rollup/plugin-replace": "^6.0.3",

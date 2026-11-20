@@ -1,3 +1,4 @@
+mod bookmarks;
 mod fs;
 mod google_drive;
 mod http;
@@ -23,21 +24,30 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             focus_main(&app);
             if let Some(path) = book_path_from_args(&args) {
+                bookmarks::remember_opened(&app, &path);
                 deliver_open(&app, path);
             }
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_os::init())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_os::init());
 
-    #[cfg(not(feature = "microsoft-store"))]
+    #[cfg(not(feature = "mas"))]
+    let builder = builder.plugin(tauri_plugin_process::init());
+
+    #[cfg(not(any(feature = "microsoft-store", feature = "mas")))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    #[cfg(feature = "mas")]
+    let builder = builder.plugin(tauri_plugin_iap::init());
 
     builder
         .manage(Mutex::new(OpenQueue::default()))
         .invoke_handler(tauri::generate_handler![
             is_microsoft_store,
+            bookmarks::is_app_sandboxed,
+            bookmarks::bookmark_grant,
+            bookmarks::bookmark_ensure,
             fs::read_file_chunk,
             fs::read_file,
             fs::write_file,
@@ -64,9 +74,11 @@ pub fn run() {
             google_drive::open_google_drive_picker,
         ])
         .setup(|app| {
+            bookmarks::install(app.handle());
             popup::open_main(app.handle())?;
             let args: Vec<String> = std::env::args().skip(1).collect();
             if let Some(path) = book_path_from_args(&args) {
+                bookmarks::remember_opened(app.handle(), &path);
                 deliver_open(app.handle(), path);
             }
             Ok(())
@@ -81,6 +93,7 @@ pub fn run() {
                         continue;
                     };
                     if let Some(book) = book_path(&path.to_string_lossy()) {
+                        bookmarks::remember_opened(app, &book);
                         deliver_open(app, book);
                     }
                 }

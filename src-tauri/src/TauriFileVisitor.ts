@@ -24,6 +24,7 @@ import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import { placeInCache } from '@/reader/remoteCachePath'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
+import { ensureBookmark, grantBookmark } from './scopedBookmarks'
 import {
   containsFiles,
   countFiles,
@@ -99,9 +100,15 @@ export class TauriFileVisitor implements IFileVisitor {
     return placeInCache(cacheDir, path)
   }
 
+  private allow = async (path: string) => {
+    const placed = await this.place(path)
+    await ensureBookmark(placed)
+    return placed
+  }
+
   moveFile = async (from: string, to: string) => {
-    const source = await this.place(from)
-    const target = await this.place(to)
+    const source = await this.allow(from)
+    const target = await this.allow(to)
     const parentIndex = Math.max(target.lastIndexOf('/'), target.lastIndexOf('\\'))
     if (parentIndex > 0) {
       await this.createDirectory(target.slice(0, parentIndex))
@@ -121,7 +128,7 @@ export class TauriFileVisitor implements IFileVisitor {
     if (typeof directory !== 'string') {
       return 0
     }
-    const root = await this.place(directory)
+    const root = await this.allow(directory)
     if (callback) {
       this.countFilesCallbackMap.set(root, callback)
     }
@@ -147,14 +154,14 @@ export class TauriFileVisitor implements IFileVisitor {
     if (typeof directory !== 'string') {
       return []
     }
-    return await listFiles(await this.place(directory), extensions.join(','))
+    return await listFiles(await this.allow(directory), extensions.join(','))
   }
 
   async getDirectories(directory: DirectoryHandle): Promise<DirectoryHandle[]> {
     if (typeof directory !== 'string') {
       return []
     }
-    return await listDirectories(await this.place(directory))
+    return await listDirectories(await this.allow(directory))
   }
 
   chooseFiles = async (supportFileExtensions: string[], multiple?: boolean): Promise<FileHandle[]> => {
@@ -163,7 +170,11 @@ export class TauriFileVisitor implements IFileVisitor {
       multiple: !!multiple,
       filters: [{ name: 'Books', extensions }],
     })) as string | string[] | null
-    return pickedPaths(selected)
+    const paths = pickedPaths(selected)
+    for (const filePath of paths) {
+      await grantBookmark(filePath)
+    }
+    return paths
   }
 
   chooseDirectories = async (multiple?: boolean): Promise<DirectoryHandle[]> => {
@@ -171,7 +182,11 @@ export class TauriFileVisitor implements IFileVisitor {
       directory: true,
       multiple: !!multiple,
     })) as string | string[] | null
-    return pickedPaths(selected)
+    const paths = pickedPaths(selected)
+    for (const directory of paths) {
+      await grantBookmark(directory)
+    }
+    return paths
   }
 
   readFile = async (file: FileHandle): Promise<Blob> => {
@@ -179,7 +194,7 @@ export class TauriFileVisitor implements IFileVisitor {
       return file
     }
     if (typeof file === 'string') {
-      const data = await readFileBytes(toOsFilePath(await this.place(file)))
+      const data = await readFileBytes(toOsFilePath(await this.allow(file)))
       return toBlob(data)
     }
     if (isFileSystemFileHandle(file)) {
@@ -192,7 +207,7 @@ export class TauriFileVisitor implements IFileVisitor {
     if (length <= 0) {
       return new Uint8Array(0)
     }
-    return await readFileChunkBytes(toOsFilePath(await this.place(file)), offset, length)
+    return await readFileChunkBytes(toOsFilePath(await this.allow(file)), offset, length)
   }
 
   getFileLength = async (file: FileHandle): Promise<number> => {
@@ -200,7 +215,7 @@ export class TauriFileVisitor implements IFileVisitor {
       return file.size
     }
     if (typeof file === 'string') {
-      return await fileLength(toOsFilePath(await this.place(file)))
+      return await fileLength(toOsFilePath(await this.allow(file)))
     }
     return 0
   }
@@ -210,7 +225,7 @@ export class TauriFileVisitor implements IFileVisitor {
       return true
     }
     if (typeof file === 'string') {
-      return await fileExists(toOsFilePath(await this.place(file)))
+      return await fileExists(toOsFilePath(await this.allow(file)))
     }
     return false
   }
@@ -236,14 +251,14 @@ export class TauriFileVisitor implements IFileVisitor {
     if (typeof directory !== 'string') {
       return false
     }
-    return await containsFiles(await this.place(directory), extensions.join(','))
+    return await containsFiles(await this.allow(directory), extensions.join(','))
   }
 
   async getDirectorySize(path: DirectoryHandle): Promise<number> {
     if (typeof path !== 'string') {
       return 0
     }
-    return await directorySize(await this.place(path))
+    return await directorySize(await this.allow(path))
   }
 
   async getCacheDirectory(): Promise<string> {
@@ -260,17 +275,18 @@ export class TauriFileVisitor implements IFileVisitor {
   }
 
   async setCacheDirectory(folder: string): Promise<void> {
+    await grantBookmark(folder).catch(() => undefined)
     await this.storage.set(SETTINGS_TABLE, CACHE_FOLDER_KEY, folder)
   }
 
   async createDirectory(folder: string): Promise<string> {
-    const filePath = await this.place(folder)
+    const filePath = await this.allow(folder)
     await makeDirectory(filePath)
     return filePath
   }
 
   async deleteDirectory(folder: string): Promise<void> {
-    await removeDirectory(await this.place(folder))
+    await removeDirectory(await this.allow(folder))
   }
 
   async deleteFiles(_fileNames: string[]): Promise<void> {}
@@ -279,7 +295,7 @@ export class TauriFileVisitor implements IFileVisitor {
     if (!filePath) {
       return
     }
-    await removeFile(await this.place(filePath))
+    await removeFile(await this.allow(filePath))
   }
 
   async downloadFile(
@@ -292,6 +308,8 @@ export class TauriFileVisitor implements IFileVisitor {
       headers[options.authorizationKey] = options.authorizationValue
     }
     const partPath = `${targetPath}.part`
+    await this.allow(targetPath)
+    await this.allow(partPath)
     if (typeof this.httpClient.getRange === 'function') {
       const tracked = bindRemoteDownload(options)
       try {
@@ -389,6 +407,7 @@ export class TauriFileVisitor implements IFileVisitor {
       if (!target) {
         return ''
       }
+      await grantBookmark(target)
       await writeFileBytes(target, new Uint8Array(await this.toArrayBuffer(data)))
       return target
     }
@@ -396,7 +415,7 @@ export class TauriFileVisitor implements IFileVisitor {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
       }
-      const path = await this.place(fileName)
+      const path = await this.allow(fileName)
       await writeFileBytes(path, new Uint8Array(await this.toArrayBuffer(data)))
       return path
     }
