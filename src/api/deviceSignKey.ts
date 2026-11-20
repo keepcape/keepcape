@@ -20,6 +20,15 @@ const bytesToBase64 = (bytes: Uint8Array): string => {
   return btoa(binary)
 }
 
+const base64ToBytes = (value: string): Uint8Array<ArrayBuffer> => {
+  const binary = atob(value)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return bytes
+}
+
 const requireSubtle = (): SubtleCrypto => {
   const subtle = globalThis.crypto?.subtle
   if (!subtle) {
@@ -33,13 +42,15 @@ const createStoredKey = async (): Promise<SignKeyRow> => {
   const pair = await subtle.generateKey(ECDSA, true, ['sign', 'verify'])
   const spki = await subtle.exportKey('spki', pair.publicKey)
   const pkcs8 = await subtle.exportKey('pkcs8', pair.privateKey)
-  const privateKey = await subtle.importKey('pkcs8', pkcs8, ECDSA, false, ['sign'])
   return {
     id: RECORD_ID,
-    privateKey,
+    privateKeyPkcs8: bytesToBase64(new Uint8Array(pkcs8)),
     publicKeySpki: bytesToBase64(new Uint8Array(spki)),
   }
 }
+
+const importSigningKey = (privateKeyPkcs8: string) =>
+  requireSubtle().importKey('pkcs8', base64ToBytes(privateKeyPkcs8), ECDSA, false, ['sign'])
 
 const signQuery = async (privateKey: CryptoKey, query: string): Promise<string> => {
   const signature = await requireSubtle().sign(
@@ -53,12 +64,12 @@ const signQuery = async (privateKey: CryptoKey, query: string): Promise<string> 
 const readOrCreateSignKey = async (): Promise<SignKeyRow> => {
   const db = new KeepcapeDatabase(AppConstants.dbName)
   try {
-    const stored = await db.signKeys.get(RECORD_ID)
+    const stored = await db.deviceSignKeys.get(RECORD_ID)
     if (stored) {
       return stored
     }
     const created = await createStoredKey()
-    await db.signKeys.put(created)
+    await db.deviceSignKeys.put(created)
     return created
   } finally {
     db.close()
@@ -76,20 +87,22 @@ export const canonicalSignQuery = (parameters: Record<string, unknown>): string 
 
 /**
  * Per-install ECDSA P-256 key stored in the business database.
- * The private key stays in IndexedDB and is not extractable.
+ * IndexedDB keeps the PKCS#8 text. The CryptoKey exists only in memory, so
+ * WebKit does not create a login-keychain master key.
  * The same promise is shared so concurrent requests do not create two keys.
  */
 export const ensureDeviceSignMaterial = (): Promise<DeviceSignMaterial> => {
   if (materialPromise === null) {
     materialPromise = (async () => {
       const stored = await readOrCreateSignKey()
-      if (!stored.privateKey || !stored.publicKeySpki) {
+      if (!stored.privateKeyPkcs8 || !stored.publicKeySpki) {
         throw new Error('Stored device signing key is incomplete.')
       }
+      const privateKey = await importSigningKey(stored.privateKeyPkcs8)
       const material: DeviceSignMaterial = {
         alg: SIGN_ALG,
         publicKeySpki: stored.publicKeySpki,
-        sign: (query: string) => signQuery(stored.privateKey, query),
+        sign: (query: string) => signQuery(privateKey, query),
       }
       return material
     })().catch((error: unknown) => {

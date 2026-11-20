@@ -20,7 +20,7 @@ describe('device signing key', () => {
     ).toBe('X_Public_B=1X_Public_b=2')
   })
 
-  it('signs with a non-extractable P-256 key stored in the business database', async () => {
+  it('signs with a P-256 key stored as PKCS#8 text', async () => {
     const material = await ensureDeviceSignMaterial()
     const query = 'X_Public_AppId=20X_Public_SignAlg=ecdsa-p256-sha256'
     const signature = await material.sign(query)
@@ -43,8 +43,11 @@ describe('device signing key', () => {
     expect(names).toContain(AppConstants.dbName)
     expect(names).not.toContain('keepcape-reader-device-sign')
     const db = new KeepcapeDatabase(AppConstants.dbName)
-    const row = await db.signKeys.get('device')
+    const row = await db.deviceSignKeys.get('device')
     db.close()
     expect(row?.publicKeySpki).toBe(material.publicKeySpki)
+    expect(typeof row?.privateKeyPkcs8).toBe('string')
+    expect(row?.privateKeyPkcs8.length).toBeGreaterThan(0)
+    expect(row).not.toHaveProperty('privateKey')
   })
 })

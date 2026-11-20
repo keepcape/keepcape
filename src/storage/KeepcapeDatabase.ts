@@ -27,7 +27,7 @@ type ChatResourceRow = {
 
 export type SignKeyRow = {
   id: string
-  privateKey: CryptoKey
+  privateKeyPkcs8: string
   publicKeySpki: string
 }
 
@@ -48,7 +48,7 @@ export class KeepcapeDatabase extends Dexie {
   readingprogress!: Table<ReadingProgressRow, [string, string]>
   folders!: Table<BookshelfFolder & { ownerId: string; id: string; parentId: string }, [string, string]>
   fulltextTranslations!: Table<FulltextTranslationRow, [string, string]>
-  signKeys!: Table<SignKeyRow, string>
+  deviceSignKeys!: Table<SignKeyRow, string>
 
   constructor(dbName: string) {
     super(dbName)
@@ -83,6 +83,12 @@ export class KeepcapeDatabase extends Dexie {
     })
     this.version(5).stores({
       signKeys: 'id',
+    })
+    // Drop the CryptoKey store without reading it. WebKit unwraps a stored
+    // non-extractable key through the login keychain and prompts the user.
+    this.version(6).stores({
+      signKeys: null,
+      deviceSignKeys: 'id',
     })
   }
 }

@@ -48,9 +48,12 @@ class IapPlugin {
                 "productType": product.type.rawValue,
             ]
 
-            // Add pricing information
+            // Add pricing information. The card reads the top-level amount for both
+            // subscriptions and one-time purchases.
+            let currencyCode = getCurrencyCode(for: product)
             productDict["formattedPrice"] = product.displayPrice
-            productDict["priceCurrencyCode"] = getCurrencyCode(for: product)
+            productDict["priceCurrencyCode"] = currencyCode
+            productDict["priceAmountMicros"] = NSNumber(value: priceAmountMicros(product.price))
 
             // Handle subscription-specific information
             if product.type == .autoRenewable || product.type == .nonRenewable {
@@ -66,8 +69,9 @@ class IapPlugin {
                             "pricingPhases": [
                                 [
                                     "formattedPrice": introOffer.displayPrice,
-                                    "priceCurrencyCode": getCurrencyCode(for: product),
-                                    "priceAmountMicros": 0,  // Not available in StoreKit 2
+                                    "priceCurrencyCode": currencyCode,
+                                    "priceAmountMicros": NSNumber(
+                                        value: priceAmountMicros(introOffer.price)),
                                     "billingPeriod": formatSubscriptionPeriod(introOffer.period),
                                     "billingCycleCount": introOffer.periodCount,
                                     "recurrenceMode": 0,
@@ -85,8 +89,9 @@ class IapPlugin {
                         "pricingPhases": [
                             [
                                 "formattedPrice": product.displayPrice,
-                                "priceCurrencyCode": getCurrencyCode(for: product),
-                                "priceAmountMicros": 0,
+                                "priceCurrencyCode": currencyCode,
+                                "priceAmountMicros": NSNumber(
+                                    value: priceAmountMicros(product.price)),
                                 "billingPeriod": formatSubscriptionPeriod(
                                     subscription.subscriptionPeriod),
                                 "billingCycleCount": 0,
@@ -98,9 +103,6 @@ class IapPlugin {
 
                     productDict["subscriptionOfferDetails"] = subscriptionOffers
                 }
-            } else {
-                // One-time purchase
-                productDict["priceAmountMicros"] = 0  // Not available in StoreKit 2
             }
 
             productsArray.append(productDict)
@@ -324,13 +326,23 @@ class IapPlugin {
         }
     }
 
+    private func priceAmountMicros(_ price: Decimal) -> Int64 {
+        let handler = NSDecimalNumberHandler(
+            roundingMode: .plain,
+            scale: 0,
+            raiseOnExactness: false,
+            raiseOnOverflow: false,
+            raiseOnUnderflow: false,
+            raiseOnDivideByZero: false
+        )
+        return (price as NSDecimalNumber)
+            .multiplying(by: NSDecimalNumber(value: 1_000_000))
+            .rounding(accordingToBehavior: handler)
+            .int64Value
+    }
+
     private func getCurrencyCode(for product: Product) -> String {
-        if #available(macOS 13.0, *) {
-            return product.priceFormatStyle.locale.currency?.identifier ?? ""
-        } else {
-            // Fallback for macOS 12: currency code not directly available
-            return ""
-        }
+        product.priceFormatStyle.currencyCode
     }
 
     private func createPurchaseObject(from verificationResult: VerificationResult<Transaction>, product: Product) async throws(FFIResult)
