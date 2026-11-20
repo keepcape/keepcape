@@ -70,18 +70,3 @@ features = ["async"]
 
 [target.'cfg(target_os = "macos")'.build-dependencies.swift-bridge-build]
 version = "0.1"
-
-[target.'cfg(target_os = "windows")'.dependencies.base64]
-version = "0.22"
-
-[target.'cfg(target_os = "windows")'.dependencies.windows]
-version = "0.61"
-features = [
-    "Foundation",
-    "Foundation_Collections",
-    "Services_Store",
-    "System",
-]
-
-[target.'cfg(target_os = "windows")'.dependencies.windows-collections]
-version = "0.2"

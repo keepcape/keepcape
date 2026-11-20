@@ -1,4 +1,4 @@
-// Linux is unsupported — every method is a stub that returns `Err`.
+// Linux and Windows are unsupported — every method is a stub that returns `Err`.
 
 use serde::de::DeserializeOwned;
 use tauri::{AppHandle, Runtime, plugin::PluginApi};

@@ -78,6 +78,7 @@ impl BookmarkSet {
         Path::new(path).starts_with(root)
     }
 
+    #[cfg(target_os = "macos")]
     fn persist(&self) -> Result<(), String> {
         let stored = self.stored.lock().map_err(|err| err.to_string())?;
         if let Some(parent) = self.file.parent() {

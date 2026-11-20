@@ -22,16 +22,6 @@ log = "0.4"
 [target.'cfg(target_os = "macos")'.dependencies]
 swift-bridge = { version = "0.1", features = ["async"] }
 
-[target.'cfg(target_os = "windows")'.dependencies]
-base64 = "0.22"
-windows = { version = "0.61", features = [
-    "Foundation",
-    "Foundation_Collections",
-    "Services_Store",
-    "System",
-] }
-windows-collections = "0.2"
-
 [build-dependencies]
 tauri-plugin = { version = "2", features = ["build"] }
 

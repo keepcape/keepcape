@@ -5,14 +5,14 @@ use tauri::{
 
 pub use models::*;
 
-#[cfg(target_os = "linux")]
+// Windows ships without Microsoft Store IAP. Keep the plugin so capability
+// files that mention `iap:default` still validate, and use the same stub as Linux.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 mod desktop;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(mobile)]
 mod mobile;
-#[cfg(target_os = "windows")]
-mod windows;
 
 pub(crate) mod commands;
 mod error;
@@ -22,14 +22,12 @@ mod models;
 
 pub use error::{Error, Result};
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 use desktop::Iap;
 #[cfg(target_os = "macos")]
 use macos::Iap;
 #[cfg(mobile)]
 use mobile::Iap;
-#[cfg(target_os = "windows")]
-use windows::Iap;
 
 /// Extensions to [`tauri::App`], [`tauri::AppHandle`] and [`tauri::Window`] to access the iap APIs.
 pub trait IapExt<R: Runtime> {
@@ -66,9 +64,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             let iap = macos::init(app, &api)?;
             #[cfg(mobile)]
             let iap = mobile::init(app, &api)?;
-            #[cfg(target_os = "windows")]
-            let iap = windows::init(app, &api)?;
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
             let iap = desktop::init(app, &api)?;
             app.manage(iap);
             Ok(())

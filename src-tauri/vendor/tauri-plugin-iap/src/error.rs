@@ -56,9 +56,6 @@ pub enum Error {
     #[cfg(desktop)]
     #[error(transparent)]
     PluginInvoke(#[from] crate::error::PluginInvokeError),
-    #[cfg(target_os = "windows")]
-    #[error(transparent)]
-    WindowsApi(#[from] windows::core::Error),
 }
 
 impl Serialize for Error {
