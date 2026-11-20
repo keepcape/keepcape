@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { CircleHelp } from '@lucide/vue'
+import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import type { StoreDisplayPrice } from '@/payment/types'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
@@ -18,7 +19,6 @@ import {
   shouldShowSkuMarketPrice,
   shouldShowSkuMonthlyAverage,
   skuBenefitLines,
-  skuConcreteBenefitLines,
   type PlanServiceKind,
   type PlanSku,
   type UserPlanTier,
@@ -48,20 +48,71 @@ const tokenCount = computed(() => {
   return Number.isFinite(tokens) && tokens > 0 ? tokens : 0
 })
 const showTokenHero = computed(() => isTokenPack.value && tokenCount.value > 0)
-const storageBenefits = computed(() => skuConcreteBenefitLines(props.sku, t, { omitTokens: true }))
 const extraBenefits = computed(() => skuBenefitLines(props.sku))
 const isMembership = computed(() => props.kind === 'basic' || props.kind === 'pro')
 const showMembershipTokens = computed(() => isMembership.value)
-const tokenBenefitLabel = computed(() =>
-  t('userCenter.plansBenefitTokens', 'AI quota: {tokens}', {
-    tokens: tokenAmountLabel.value || '0',
-  }),
+
+const HIGHLIGHT_MARKER = '\u0001'
+
+type HighlightedLabel = {
+  before: string
+  value: string
+  after: string
+}
+
+const splitHighlightedLabel = (
+  key: string,
+  fallback: string,
+  name: string,
+  value: string,
+): HighlightedLabel => {
+  const text = t(key, fallback, { [name]: HIGHLIGHT_MARKER })
+  const index = text.indexOf(HIGHLIGHT_MARKER)
+  if (index < 0) {
+    return { before: text, value: '', after: '' }
+  }
+  return {
+    before: text.slice(0, index),
+    value,
+    after: text.slice(index + HIGHLIGHT_MARKER.length),
+  }
+}
+
+const storageSizeLabel = computed(() => {
+  const storage = Number(props.sku.storageSpaceSize)
+  if (!Number.isFinite(storage) || storage <= 0) {
+    return ''
+  }
+  return formatFileSize(storage)
+})
+
+const storageBenefit = computed(() => {
+  const size = storageSizeLabel.value
+  if (!size) {
+    return null
+  }
+  return splitHighlightedLabel(
+    'userCenter.plansBenefitStorage',
+    'Cloud storage: {size}',
+    'size',
+    size,
+  )
+})
+
+const tokenBenefit = computed(() =>
+  splitHighlightedLabel(
+    'userCenter.plansBenefitTokens',
+    'AI quota: {tokens}',
+    'tokens',
+    tokenAmountLabel.value || '0',
+  ),
 )
+
 const showBenefits = computed(
   () =>
     isMembership.value ||
     showMembershipTokens.value ||
-    storageBenefits.value.length > 0 ||
+    storageBenefit.value != null ||
     extraBenefits.value.length > 0,
 )
 const isSyncDetailOpen = ref(false)
@@ -292,17 +343,14 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
           />
         </button>
       </li>
-      <li
-        v-for="line in storageBenefits"
-        :key="line"
-      >
-        {{ line }}
+      <li v-if="storageBenefit">
+        {{ storageBenefit.before }}<span class="font-semibold text-foreground">{{ storageBenefit.value }}</span>{{ storageBenefit.after }}
       </li>
       <li
         v-if="showMembershipTokens"
         data-id="user-center-plan-token-benefit"
       >
-        {{ tokenBenefitLabel }}{{ learnMoreWrap.open }}<button
+        {{ tokenBenefit.before }}<span class="font-semibold text-foreground">{{ tokenBenefit.value }}</span>{{ tokenBenefit.after }}{{ learnMoreWrap.open }}<button
           type="button"
           class="text-primary underline-offset-2 hover:underline"
           data-id="user-center-plan-token-more"
