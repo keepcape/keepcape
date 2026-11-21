@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Chargement…",
   "userCenter.changelogFailed": "Impossible de charger le journal.",
   "userCenter.changelogGotIt": "Compris",
+  "userCenter.changelogDownload": "Télécharger la dernière version",
   "userCenter.requestFeature": "Demander une fonction ou une idée",
   "userCenter.groupApp": "Application",
   "userCenter.groupAbout": "À propos",

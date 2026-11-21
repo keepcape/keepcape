@@ -7,7 +7,7 @@ import { useAdaptiveChrome } from '@/composables'
 import { useLocale } from '@/i18n'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
-import { canShowUpgradePopup } from '@/user-center/upgradeLog'
+import { canShowUpgradePopup } from '@/updater/upgradeLog'
 import {
   APP_REVIEW_POPUP_DELAY_MS,
   canShowAlreadyReviewedButton,

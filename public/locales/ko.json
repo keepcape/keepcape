@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "불러오는 중…",
   "userCenter.changelogFailed": "변경 이력을 불러오지 못했습니다.",
   "userCenter.changelogGotIt": "확인",
+  "userCenter.changelogDownload": "최신 버전 다운로드",
   "userCenter.requestFeature": "기능 요청이나 제안",
   "userCenter.groupApp": "앱",
   "userCenter.groupAbout": "정보",

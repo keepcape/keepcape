@@ -1,16 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResponseCode } from '@/network/ApiConstants'
+import { selectLinuxAppPackageHref } from '@/updater/appPackageHref'
 import {
   readConfirmedVersion,
+  readOfferedUpgradeVersion,
   UPGRADE_CONFIRMED_VERSION_KEY,
   writeConfirmedVersion,
-} from '@/user-center/upgradeConfirmedVersion'
+  writeOfferedUpgradeVersion,
+} from '@/updater/upgradeConfirmedVersion'
 import {
   canShowUpgradePopup,
   fetchUpgradeLogs,
   hasUnconfirmedUpgrade,
   isChineseUiLanguage,
   limitUnreadLogs,
+  logsNewerThan,
+  newestUpgradeVersion,
   linkifyUpgradeLine,
   parseUpgradeLogPayload,
   parseUpgradeLogs,
@@ -22,7 +27,7 @@ import {
   toVersionNumber,
   translateUpgradeLogs,
   UPGRADE_LIST_COUNT,
-} from '@/user-center/upgradeLog'
+} from '@/updater/upgradeLog'
 
 describe('toVersionNumber', () => {
   it('strips dots like the legacy server VersionNumber', () => {
@@ -31,6 +36,34 @@ describe('toVersionNumber', () => {
     expect(toVersionNumber('1.10.0')).toBe(1100)
     expect(toVersionNumber('')).toBe(0)
     expect(toVersionNumber(undefined)).toBe(0)
+  })
+})
+
+describe('logsNewerThan', () => {
+  const logs = [
+    { version: '2.3.0', contents: 'current' },
+    { version: '2.4.0', contents: 'next' },
+  ]
+
+  it('keeps only versions above the installed app', () => {
+    expect(logsNewerThan(logs, '2.3.0')).toEqual([{ version: '2.4.0', contents: 'next' }])
+    expect(newestUpgradeVersion(logsNewerThan(logs, '2.3.0'))).toBe('2.4.0')
+    expect(logsNewerThan(logs, '2.4.0')).toEqual([])
+  })
+})
+
+describe('selectLinuxAppPackageHref', () => {
+  const packages = [
+    { platform: 'linux', group: 'deb', arch: 'x64', href: 'https://example.com/deb-x64' },
+    { platform: 'linux', group: 'rpm', arch: 'arm64', href: 'https://example.com/rpm-arm64' },
+  ]
+
+  it('matches format and architecture', () => {
+    expect(selectLinuxAppPackageHref(packages, 'rpm', 'arm64')).toBe('https://example.com/rpm-arm64')
+  })
+
+  it('falls back to the download page when nothing matches', () => {
+    expect(selectLinuxAppPackageHref(packages, 'deb', 'arm64')).toBe('https://www.keepcape.com/download')
   })
 })
 
@@ -281,5 +314,11 @@ describe('confirmed version storage', () => {
     writeConfirmedVersion('1.0.0')
     expect(readConfirmedVersion()).toBe('1.0.0')
     expect(localStorage.getItem(UPGRADE_CONFIRMED_VERSION_KEY)).toBe('1.0.0')
+  })
+
+  it('remembers an offered remote version separately from the installed version', () => {
+    writeOfferedUpgradeVersion('2.4.0')
+    expect(readOfferedUpgradeVersion()).toBe('2.4.0')
+    expect(readConfirmedVersion()).toBe('')
   })
 })

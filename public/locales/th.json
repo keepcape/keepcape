@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "กำลังโหลด…",
   "userCenter.changelogFailed": "โหลดบันทึกการเปลี่ยนแปลงไม่ได้",
   "userCenter.changelogGotIt": "เข้าใจแล้ว",
+  "userCenter.changelogDownload": "ดาวน์โหลดเวอร์ชันล่าสุด",
   "userCenter.requestFeature": "ขอฟีเจอร์หรือข้อเสนอแนะ",
   "userCenter.groupApp": "แอป",
   "userCenter.groupAbout": "เกี่ยวกับ",

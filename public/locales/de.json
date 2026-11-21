@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Wird geladen…",
   "userCenter.changelogFailed": "Das Änderungsprotokoll konnte nicht geladen werden.",
   "userCenter.changelogGotIt": "Verstanden",
+  "userCenter.changelogDownload": "Neueste Version herunterladen",
   "userCenter.requestFeature": "Funktion oder Vorschlag wünschen",
   "userCenter.groupApp": "App",
   "userCenter.groupAbout": "Über",

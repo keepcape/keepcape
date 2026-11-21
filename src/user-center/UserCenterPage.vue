@@ -25,7 +25,7 @@ import BindEmailDialog from './BindEmailDialog.vue'
 import AvatarCropDialog from './AvatarCropDialog.vue'
 
 const CloudSyncSettings = defineAsyncComponent(() => import('@/cloud/CloudSyncSettings.vue'))
-const ChangelogPage = defineAsyncComponent(() => import('./ChangelogPage.vue'))
+const ChangelogPage = defineAsyncComponent(() => import('@/updater/ChangelogPage.vue'))
 const FeedbackPage = defineAsyncComponent(() => import('./FeedbackPage.vue'))
 const HelpSection = defineAsyncComponent(() => import('./help/HelpSection.vue'))
 const OrdersPage = defineAsyncComponent(() => import('./OrdersPage.vue'))

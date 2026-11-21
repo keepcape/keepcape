@@ -1,3 +1,4 @@
+import { getBundleType } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import type { IFileImporter } from '@/bookshelf/import'
 import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
@@ -9,7 +10,7 @@ import {
 import type { IFileVisitor } from '@/fileVisitor'
 import { WebOauthAuthorize, type IOauthAuthorize } from '@/account'
 import type { AppConfigFile } from '@/config/appConfig'
-import type { HostContext, HostServices } from '@/hostContext'
+import { getHostContext, type HostContext, type HostServices } from '@/hostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
@@ -17,6 +18,7 @@ import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/
 import type { IAppWindow } from '@/window/IAppWindow'
 import type { IDevice } from '@foxycape/core/kernal'
 import { bindAppUpdateInstaller, showDownloadedUpdate } from '@/app-shell/appUpdatePrompt'
+import { selectLinuxAppPackageHref } from '@/updater/appPackageHref'
 import { AppHost } from '@/AppHost'
 import { TauriAppWindow } from './TauriAppWindow'
 import { TauriDevice } from './TauriDevice'
@@ -139,8 +141,28 @@ export class TauriAppHost extends AppHost {
     }
   }
 
+  protected override async resolveAppPackageHref() {
+    const device = await this.getDevice()
+    if (device.getOS(true) !== 'linux') {
+      return undefined
+    }
+    const bundle = await getBundleType()
+    const format = bundle === 'deb' || bundle === 'rpm' ? bundle : undefined
+    if (!format) {
+      return undefined
+    }
+    const arch = device.getArch()
+    if (arch !== 'x64' && arch !== 'arm64') {
+      return undefined
+    }
+    return selectLinuxAppPackageHref(getHostContext().appConfig.appPackages, format, arch)
+  }
+
   protected override async onStarted(_context: HostContext) {
     if (import.meta.env.DEV || import.meta.env.VITE_DISTRIBUTION === 'mas') {
+      return
+    }
+    if ((await this.getDevice()).getOS(true) === 'linux') {
       return
     }
     const storePackage = await invoke<boolean>('is_microsoft_store').catch((error: unknown) => {

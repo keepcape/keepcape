@@ -23,7 +23,7 @@ const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
 const DeleteAccountDialog = defineAsyncComponent(
   () => import('@/user-center/DeleteAccountDialog.vue'),
 )
-const ChangelogDialog = defineAsyncComponent(() => import('@/user-center/ChangelogDialog.vue'))
+const ChangelogDialog = defineAsyncComponent(() => import('@/updater/ChangelogDialog.vue'))
 const AppReviewDialog = defineAsyncComponent(() => import('@/app-review/AppReviewDialog.vue'))
 const ClearCacheDialog = defineAsyncComponent(() => import('./ClearCacheDialog.vue'))
 

@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Loading…",
   "userCenter.changelogFailed": "Could not load the changelog.",
   "userCenter.changelogGotIt": "Got it",
+  "userCenter.changelogDownload": "Download the latest version",
   "userCenter.requestFeature": "Request a feature or suggestion",
   "userCenter.groupApp": "App",
   "userCenter.groupAbout": "About",

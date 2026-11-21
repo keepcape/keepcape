@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Wczytywanie…",
   "userCenter.changelogFailed": "Nie udało się wczytać listy zmian.",
   "userCenter.changelogGotIt": "Rozumiem",
+  "userCenter.changelogDownload": "Pobierz najnowszą wersję",
   "userCenter.requestFeature": "Zaproponuj funkcję lub pomysł",
   "userCenter.groupApp": "Aplikacja",
   "userCenter.groupAbout": "O aplikacji",

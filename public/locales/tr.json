@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Yükleniyor…",
   "userCenter.changelogFailed": "Değişiklik günlüğü yüklenemedi.",
   "userCenter.changelogGotIt": "Anladım",
+  "userCenter.changelogDownload": "En son sürümü indir",
   "userCenter.requestFeature": "Özellik veya öneri iste",
   "userCenter.groupApp": "Uygulama",
   "userCenter.groupAbout": "Hakkında",

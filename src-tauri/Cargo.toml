@@ -1,7 +1,7 @@
 [package]
 name = "keepcape"
 version = "2.3.2"
-description = "Keepcape desktop shell"
+description = "In a foreign-language or scholarly text, when a passage doesn't make sense, Keepcape explains it from that passage's context, without leaving the text to speak in general terms. Once you understand, read on."
 authors = ["Chengdu Tiefeiying Technology Co.,Ltd."]
 edition = "2021"
 

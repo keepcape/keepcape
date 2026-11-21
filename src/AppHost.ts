@@ -234,6 +234,10 @@ export abstract class AppHost {
         };
     }
 
+    protected resolveAppPackageHref(): Promise<string | undefined> {
+        return Promise.resolve(undefined);
+    }
+
     protected async onStarted(_context: HostContext) {
         return;
     }
@@ -420,6 +424,7 @@ export abstract class AppHost {
             pickGoogleDriveFiles: this.createGoogleDrivePicker(),
             payment: this.createPayment(services),
             urlOpener: this.createUrlOpener(),
+            resolveAppPackageHref: () => this.resolveAppPackageHref(),
         };
         await this.applyAppearance(context);
         settings.subscribe((change) => {

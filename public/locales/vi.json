@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Đang tải…",
   "userCenter.changelogFailed": "Không tải được nhật ký thay đổi.",
   "userCenter.changelogGotIt": "Đã hiểu",
+  "userCenter.changelogDownload": "Tải phiên bản mới nhất",
   "userCenter.requestFeature": "Đề xuất tính năng hoặc góp ý",
   "userCenter.groupApp": "Ứng dụng",
   "userCenter.groupAbout": "Giới thiệu",

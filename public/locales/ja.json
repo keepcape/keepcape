@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "読み込み中…",
   "userCenter.changelogFailed": "更新履歴を読み込めませんでした。",
   "userCenter.changelogGotIt": "了解",
+  "userCenter.changelogDownload": "最新バージョンをダウンロード",
   "userCenter.requestFeature": "機能の要望や提案",
   "userCenter.groupApp": "アプリ",
   "userCenter.groupAbout": "情報",

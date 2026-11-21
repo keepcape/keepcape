@@ -53,5 +53,35 @@
   },
   "store": {
     "reviewUrl": ""
-  }
+  },
+  "appPackages": [
+    {
+      "id": "deb",
+      "platform": "linux",
+      "group": "deb",
+      "arch": "x64",
+      "href": "https://gw.keepcape.com/reader/app/download?platform=linux&format=deb&arch=x64"
+    },
+    {
+      "id": "deb",
+      "platform": "linux",
+      "group": "deb",
+      "arch": "arm64",
+      "href": "https://gw.keepcape.com/reader/app/download?platform=linux&format=deb&arch=arm64"
+    },
+    {
+      "id": "rpm",
+      "platform": "linux",
+      "group": "rpm",
+      "arch": "x64",
+      "href": "https://gw.keepcape.com/reader/app/download?platform=linux&format=rpm&arch=x64"
+    },
+    {
+      "id": "rpm",
+      "platform": "linux",
+      "group": "rpm",
+      "arch": "arm64",
+      "href": "https://gw.keepcape.com/reader/app/download?platform=linux&format=rpm&arch=arm64"
+    }
+  ]
 }

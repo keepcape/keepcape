@@ -86,6 +86,14 @@ export type StoreConfigFile = {
   reviewUrl?: string
 }
 
+export type AppPackageConfigFile = {
+  id?: string
+  platform?: string
+  group?: string
+  arch?: string
+  href?: string
+}
+
 /** Serializable slice of `config/appconfig.json`. */
 export type AppConfigFile = {
   apiSettings?: ApiSettingsFile
@@ -94,6 +102,7 @@ export type AppConfigFile = {
   fonts?: FontsConfigFile
   features?: FeaturesConfigFile
   store?: StoreConfigFile
+  appPackages?: AppPackageConfigFile[]
 }
 
 export const APP_CONFIG_DEFAULTS: AppConfigFile = {}

@@ -71,6 +71,30 @@ const findClangBin = () => {
   )
 }
 
+const linuxArm64BuildEnv = () => {
+  const linker = 'aarch64-linux-gnu-gcc'
+  const webkitPc = '/usr/lib/aarch64-linux-gnu/pkgconfig/webkit2gtk-4.1.pc'
+  const linkerFound = commandOutput('sh', ['-c', 'command -v aarch64-linux-gnu-gcc']).trim()
+  if (!linkerFound || !fs.existsSync(webkitPc)) {
+    fail(
+      'Linux ARM64 builds need the aarch64 cross toolchain and WebKitGTK.\n' +
+        'Run: bash scripts/setup-linux.sh',
+    )
+  }
+  console.log(`Using ${linker} for Linux ARM64`)
+  const pkgConfigLibdir = ['/usr/lib/aarch64-linux-gnu/pkgconfig', '/usr/share/pkgconfig'].join(':')
+  return {
+    ...process.env,
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: linker,
+    CC_aarch64_unknown_linux_gnu: linker,
+    'CC_aarch64-unknown-linux-gnu': linker,
+    CXX_aarch64_unknown_linux_gnu: 'aarch64-linux-gnu-g++',
+    'CXX_aarch64-unknown-linux-gnu': 'aarch64-linux-gnu-g++',
+    PKG_CONFIG_ALLOW_CROSS: '1',
+    PKG_CONFIG_LIBDIR: pkgConfigLibdir,
+  }
+}
+
 const arm64BuildEnv = () => {
   const clangBin = findClangBin()
   if (!clangBin) {
@@ -118,7 +142,11 @@ for (const [index, triple] of targets.entries()) {
   const args = ['build']
   if (triple) args.push('--target', triple)
   if (index > 0 || requested.length > 0) args.push('--config', skipFrontendPath)
-  const env = triple === 'aarch64-pc-windows-msvc' ? arm64BuildEnv() : process.env
+  const env = (() => {
+    if (triple === 'aarch64-pc-windows-msvc') return arm64BuildEnv()
+    if (triple === 'aarch64-unknown-linux-gnu') return linuxArm64BuildEnv()
+    return process.env
+  })()
   const tauriCli = path.join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
   console.log(triple ? `tauri build --target ${triple}` : 'tauri build')
   const result = spawnSync(process.execPath, [tauriCli, ...args], {

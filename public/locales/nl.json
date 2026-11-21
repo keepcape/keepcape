@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Laden…",
   "userCenter.changelogFailed": "Het wijzigingslogboek kon niet worden geladen.",
   "userCenter.changelogGotIt": "Begrepen",
+  "userCenter.changelogDownload": "Nieuwste versie downloaden",
   "userCenter.requestFeature": "Een functie of idee vragen",
   "userCenter.groupApp": "App",
   "userCenter.groupAbout": "Over",

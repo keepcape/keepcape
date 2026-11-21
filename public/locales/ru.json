@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Загрузка…",
   "userCenter.changelogFailed": "Не удалось загрузить список изменений.",
   "userCenter.changelogGotIt": "Понятно",
+  "userCenter.changelogDownload": "Скачать последнюю версию",
   "userCenter.requestFeature": "Предложить функцию или идею",
   "userCenter.groupApp": "Приложение",
   "userCenter.groupAbout": "О приложении",

@@ -86,8 +86,6 @@ const signedMeta = (decoded) => {
 const expectedPlatforms = [
   'windows-x86_64',
   'windows-aarch64',
-  'linux-x86_64',
-  'linux-aarch64',
   'darwin-x86_64',
   'darwin-aarch64',
 ]
@@ -121,7 +119,7 @@ const artifacts = []
 for (const filePath of listBundleFiles(bundleDir)) {
   const name = path.basename(filePath)
   const kind = updaterKinds.find((item) => name.endsWith(item.suffix))
-  if (!kind) continue
+  if (!kind || kind.target === 'linux') continue
   const artifactPath = filePath.slice(0, -'.sig'.length)
   if (!fs.existsSync(artifactPath)) {
     fail(`Updater signature has no artifact beside it: ${filePath}`)
@@ -150,7 +148,8 @@ for (const filePath of listBundleFiles(bundleDir)) {
 }
 
 if (artifacts.length === 0) {
-  fail(`No updater artifact found in ${bundleDir}. tauri build did not produce a .sig file.`)
+  console.log('No updater signature. Leaving latest.json unchanged.')
+  process.exit(0)
 }
 
 const version = artifacts.find((artifact) => artifact.version)?.version || config.version
@@ -171,7 +170,9 @@ if (fs.existsSync(outputPath)) {
   }
 }
 
-const platforms = { ...previousPlatforms }
+const platforms = Object.fromEntries(
+  Object.entries(previousPlatforms).filter(([platform]) => !platform.startsWith('linux-')),
+)
 const builtPlatforms = new Set()
 for (const artifact of artifacts) {
   if (builtPlatforms.has(artifact.platform)) {

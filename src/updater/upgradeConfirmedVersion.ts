@@ -24,3 +24,25 @@ export const writeConfirmedVersion = (version: string) => {
     // ignore quota / private-mode failures
   }
 }
+
+const OFFERED_UPGRADE_VERSION_KEY = 'keepcape.upgrade.offeredVersion'
+
+export const readOfferedUpgradeVersion = () => {
+  try {
+    return localStorage.getItem(OFFERED_UPGRADE_VERSION_KEY)?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export const writeOfferedUpgradeVersion = (version: string) => {
+  const next = version.trim()
+  if (!next) {
+    return
+  }
+  try {
+    localStorage.setItem(OFFERED_UPGRADE_VERSION_KEY, next)
+  } catch {
+    // ignore quota / private-mode failures
+  }
+}

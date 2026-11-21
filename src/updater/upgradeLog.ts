@@ -50,6 +50,15 @@ export const toVersionNumber = (version: string | undefined) => {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+export const newestUpgradeVersion = (logs: UpgradeLog[]) =>
+  logs.reduce(
+    (best, log) => (toVersionNumber(log.version) > toVersionNumber(best) ? log.version : best),
+    '',
+  )
+
+export const logsNewerThan = (logs: UpgradeLog[], version: string) =>
+  logs.filter((log) => toVersionNumber(log.version) > toVersionNumber(version))
+
 export const hasUnconfirmedUpgrade = (currentVersion: string, confirmedVersion: string) => {
   if (!currentVersion.trim()) {
     return false

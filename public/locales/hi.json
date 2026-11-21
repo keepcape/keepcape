@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "लोड हो रहा है…",
   "userCenter.changelogFailed": "चेंजलॉग लोड नहीं हो सका।",
   "userCenter.changelogGotIt": "समझ गया",
+  "userCenter.changelogDownload": "नवीनतम संस्करण डाउनलोड करें",
   "userCenter.requestFeature": "सुविधा या सुझाव माँगें",
   "userCenter.groupApp": "ऐप",
   "userCenter.groupAbout": "परिचय",

@@ -89,6 +89,12 @@ export interface HostContext extends HostServices {
   cloudSynchronizer: CloudDataSynchronizer
   /** Opens http(s) pages. Each host supplies its own implementation. */
   urlOpener: IUrlOpener
+  /**
+   * Linux deb/rpm download for the running package, or the public download page
+   * when the format and architecture are known but no configured package matches.
+   * Other hosts leave this unset.
+   */
+  resolveAppPackageHref?: () => Promise<string | undefined>
   /** Host payment adapter (web wallets or native IAP). */
   payment?: {
     purchase: (

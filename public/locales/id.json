@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Memuat…",
   "userCenter.changelogFailed": "Tidak bisa memuat changelog.",
   "userCenter.changelogGotIt": "Mengerti",
+  "userCenter.changelogDownload": "Unduh versi terbaru",
   "userCenter.requestFeature": "Minta fitur atau saran",
   "userCenter.groupApp": "Aplikasi",
   "userCenter.groupAbout": "Tentang",

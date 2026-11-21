@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "Caricamento…",
   "userCenter.changelogFailed": "Impossibile caricare il registro delle modifiche.",
   "userCenter.changelogGotIt": "Capito",
+  "userCenter.changelogDownload": "Scarica la versione più recente",
   "userCenter.requestFeature": "Chiedi una funzione o un suggerimento",
   "userCenter.groupApp": "App",
   "userCenter.groupAbout": "Informazioni",

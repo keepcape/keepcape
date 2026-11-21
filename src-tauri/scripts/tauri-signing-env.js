@@ -62,12 +62,27 @@ if (args.length === 0) {
 
 console.log(`Using updater signing key: ${keyFile}`)
 
+const cargoBinary = process.platform === 'win32' ? 'cargo.exe' : 'cargo'
+const home = process.env.HOME || process.env.USERPROFILE || ''
+const cargoBin = path.join(home, '.cargo', 'bin')
+const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === 'path') ?? 'PATH'
+const currentPath = process.env[pathKey] ?? ''
+const cargoOnPath = currentPath
+  .split(path.delimiter)
+  .filter(Boolean)
+  .some((entry) => fs.existsSync(path.join(entry, cargoBinary)))
+const commandPath =
+  cargoOnPath || !fs.existsSync(path.join(cargoBin, cargoBinary))
+    ? currentPath
+    : `${cargoBin}${path.delimiter}${currentPath}`
+
 const result = spawnSync(args[0], args.slice(1), {
   stdio: 'inherit',
   cwd: root,
   shell: true,
   env: {
     ...process.env,
+    [pathKey]: commandPath,
     TAURI_SIGNING_PRIVATE_KEY: keyFile,
     TAURI_SIGNING_PRIVATE_KEY_PASSWORD: props.keyPassword,
   },

@@ -3,8 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
-import ChangelogDialog from '@/user-center/ChangelogDialog.vue'
-import { UPGRADE_POPUP_DELAY_MS } from '@/user-center/upgradeLog'
+import ChangelogDialog from '@/updater/ChangelogDialog.vue'
+import { UPGRADE_POPUP_DELAY_MS } from '@/updater/upgradeLog'
 
 const loadUnread = vi.fn()
 const confirmCurrentVersion = vi.fn()
@@ -24,10 +24,12 @@ vi.mock('@/i18n', () => ({
 
 vi.mock('@/hostContext', () => ({
   hasHostContext: () => hasHost(),
-  getHostContext: vi.fn(),
+  getHostContext: () => ({
+    resolveAppPackageHref: async () => '',
+  }),
 }))
 
-vi.mock('@/user-center/useUpgradeLog', () => ({
+vi.mock('@/updater/useUpgradeLog', () => ({
   useUpgradeLog: () => ({
     logs,
     isLoading: ref(false),

@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "جارٍ التحميل…",
   "userCenter.changelogFailed": "تعذّر تحميل سجل التغييرات.",
   "userCenter.changelogGotIt": "حسنًا",
+  "userCenter.changelogDownload": "تنزيل أحدث إصدار",
   "userCenter.requestFeature": "اطلب ميزة أو اقتراحًا",
   "userCenter.groupApp": "التطبيق",
   "userCenter.groupAbout": "حول",

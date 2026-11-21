@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "A carregar…",
   "userCenter.changelogFailed": "Não foi possível carregar as novidades.",
   "userCenter.changelogGotIt": "Percebi",
+  "userCenter.changelogDownload": "Transferir a versão mais recente",
   "userCenter.requestFeature": "Pedir uma funcionalidade ou sugestão",
   "userCenter.groupApp": "Aplicação",
   "userCenter.groupAbout": "Acerca de",

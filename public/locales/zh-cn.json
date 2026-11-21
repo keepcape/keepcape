@@ -1195,6 +1195,7 @@
   "userCenter.changelogLoading": "加载中…",
   "userCenter.changelogFailed": "更新日志加载失败。",
   "userCenter.changelogGotIt": "知道了",
+  "userCenter.changelogDownload": "下载最新版本",
   "userCenter.requestFeature": "提新功能或建议",
   "userCenter.groupApp": "应用",
   "userCenter.groupAbout": "关于",
