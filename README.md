@@ -210,7 +210,7 @@ EPUB, PDF, MOBI, AZW3, TXT, FB2, HTML.
 - <img src="docs/images/platforms/web.svg" alt="" width="20" height="20" align="absmiddle" /> [Web](https://www.keepcape.com/download) — Try it online
 - <img src="docs/images/platforms/windows.svg" alt="" width="20" height="20" align="absmiddle" /> [Windows](https://www.keepcape.com/download) — Microsoft Store, or ZIP for x64 and ARM64
 - <img src="docs/images/platforms/apple.svg" alt="" width="20" height="20" align="absmiddle" /> [macOS](https://www.keepcape.com/download) — macOS App Store
-- <img src="docs/images/platforms/linux.svg" alt="" width="20" height="20" align="absmiddle" /> [Linux](https://www.keepcape.com/download) — .deb, .rpm, and AppImage for x64 and ARM64
+- <img src="docs/images/platforms/linux.svg" alt="" width="20" height="20" align="absmiddle" /> [Linux](https://www.keepcape.com/download) — .deb and .rpm for x64 and ARM64
 - <img src="docs/images/platforms/android.svg" alt="" width="20" height="20" align="absmiddle" /> [Android](https://www.keepcape.com/download) — Google Play, or an APK installer
 - <img src="docs/images/platforms/apple.svg" alt="" width="20" height="20" align="absmiddle" /> [iOS](https://www.keepcape.com/download) — Apple App Store
 - <img src="docs/images/platforms/chrome.svg" alt="" width="20" height="20" align="absmiddle" /> [Browser extension](https://www.keepcape.com/download) — Chrome Web Store and Edge Add-ons

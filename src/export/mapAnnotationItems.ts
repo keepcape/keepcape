@@ -6,6 +6,8 @@ import type { LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { AnnotationExportItem, AnnotationExportIcon } from './annotationMarkdown'
 
+const EXPORT_IMAGE_MAX_EDGE = 1280
+
 const blobToDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -14,28 +16,81 @@ const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob)
   })
 
-const loadMarkImage = async (mark: Pick<Mark, 'filePath' | 'thumbnail' | 'imageUrl'>) => {
-  const filePath = mark.filePath?.trim()
-  if (filePath && hasHostContext()) {
-    try {
-      const blob = await getHostContext().fileVisitor.readFile(filePath)
-      const dataUrl = await blobToDataUrl(blob)
-      if (dataUrl.startsWith('data:')) {
-        return dataUrl
-      }
-    } catch {
-      // The thumbnail is still a usable preview.
-    }
-  }
+export type ExportImageChoice =
+  | { kind: 'thumbnail'; value: string }
+  | { kind: 'file'; path: string }
+  | { kind: 'dataUrl'; value: string }
+
+/** Prefer the small preview. The full file is only read when no preview exists. */
+export const chooseExportImage = (
+  mark: Pick<Mark, 'filePath' | 'thumbnail' | 'imageUrl'>,
+): ExportImageChoice | undefined => {
   const thumbnail = mark.thumbnail?.trim()
   if (thumbnail) {
-    return thumbnail
+    return { kind: 'thumbnail', value: thumbnail }
+  }
+  const filePath = mark.filePath?.trim()
+  if (filePath) {
+    return { kind: 'file', path: filePath }
   }
   const imageUrl = mark.imageUrl?.trim()
   if (imageUrl?.startsWith('data:')) {
-    return imageUrl
+    return { kind: 'dataUrl', value: imageUrl }
   }
   return undefined
+}
+
+const fitExportImage = async (blob: Blob) => {
+  if (!hasHostContext()) {
+    return blob
+  }
+  try {
+    const worker = getHostContext().globalWorker
+    const size = await worker.getImageSize(blob)
+    const longest = Math.max(size.width, size.height)
+    if (!Number.isFinite(longest) || longest <= EXPORT_IMAGE_MAX_EDGE) {
+      return blob
+    }
+    const scale = EXPORT_IMAGE_MAX_EDGE / longest
+    const resized = await worker.resizeImage(
+      blob,
+      Math.max(1, Math.round(size.width * scale)),
+      Math.max(1, Math.round(size.height * scale)),
+      { quality: 0.9, mimetype: 'image/jpeg' },
+    )
+    return resized.size > 0 ? resized : blob
+  } catch {
+    return blob
+  }
+}
+
+const dataUrlFromFile = async (filePath: string) => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  const blob = await getHostContext().fileVisitor.readFile(filePath)
+  const dataUrl = await blobToDataUrl(await fitExportImage(blob))
+  return dataUrl.startsWith('data:') ? dataUrl : undefined
+}
+
+const loadMarkImage = async (mark: Pick<Mark, 'filePath' | 'thumbnail' | 'imageUrl'>) => {
+  const choice = chooseExportImage(mark)
+  if (!choice) {
+    return undefined
+  }
+  if (choice.kind !== 'file') {
+    return choice.value
+  }
+  try {
+    const dataUrl = await dataUrlFromFile(choice.path)
+    if (dataUrl) {
+      return dataUrl
+    }
+  } catch {
+    // A stored data URL can still stand in for the missing file.
+  }
+  const imageUrl = mark.imageUrl?.trim()
+  return imageUrl?.startsWith('data:') ? imageUrl : undefined
 }
 
 export const highlightExportIcon = (

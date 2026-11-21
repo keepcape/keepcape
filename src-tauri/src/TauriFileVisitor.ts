@@ -12,7 +12,6 @@ import {
   CACHE_FOLDER_KEY,
   parseDirectoryName,
   sanitizeFileName,
-  saveBlob,
   type DirectoryHandle,
   type FileHandle,
   type IFileVisitor,
@@ -402,15 +401,6 @@ export class TauriFileVisitor implements IFileVisitor {
     options?: SaveFileOptions,
   ): Promise<string> {
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
-    if (options?.externalStorage) {
-      const target = await save({ defaultPath: saveFileName })
-      if (!target) {
-        return ''
-      }
-      await grantBookmark(target)
-      await writeFileBytes(target, new Uint8Array(await this.toArrayBuffer(data)))
-      return target
-    }
     if (options?.opfs) {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
@@ -419,16 +409,13 @@ export class TauriFileVisitor implements IFileVisitor {
       await writeFileBytes(path, new Uint8Array(await this.toArrayBuffer(data)))
       return path
     }
-    if (data instanceof Blob) {
-      saveBlob(data, saveFileName)
-      return saveFileName
+    const target = await save({ defaultPath: saveFileName })
+    if (!target) {
+      return ''
     }
-    if (typeof FileSystemFileHandle !== 'undefined' && data instanceof FileSystemFileHandle) {
-      const file = await data.getFile()
-      saveBlob(file, saveFileName)
-      return saveFileName
-    }
-    return saveFileName
+    await grantBookmark(target)
+    await writeFileBytes(target, new Uint8Array(await this.toArrayBuffer(data)))
+    return target
   }
 
   share = (data: Blob, fileName: string) => shareImageBlob(data, fileName)

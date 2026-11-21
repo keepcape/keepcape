@@ -4,6 +4,7 @@ import { useLocale } from '@/i18n'
 import { copyToClipboard } from '@/lib/clipboard'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import { useSettingsStore } from '@/stores'
+import { annotationCopyPayload, copyAnnotationText } from './annotationCopy'
 import {
   renderAnnotationMarkdown,
   renderAnnotationPlainText,
@@ -91,10 +92,12 @@ export const useAnnotationExportActions = (input: {
         options: options(),
         copy: copy(),
       }
-      const text = mode === 'markdown'
+      const plain = mode === 'plain' ? await renderAnnotationPlainText(payload) : ''
+      const markdown = mode === 'markdown' || !plain.trim()
         ? await renderAnnotationMarkdown(payload)
-        : await renderAnnotationPlainText(payload)
-      const copied = await copyToClipboard(text)
+        : ''
+      const text = annotationCopyPayload({ mode, plain, markdown })
+      const copied = await copyAnnotationText(text, copyToClipboard)
       if (!copied) {
         throw new Error(t('reader.annotationExportFailed', 'Could not export'))
       }

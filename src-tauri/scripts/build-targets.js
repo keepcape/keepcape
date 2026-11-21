@@ -138,9 +138,12 @@ const skipFrontendPath = path.join(root, 'target', 'skip-frontend.json')
 fs.mkdirSync(path.dirname(skipFrontendPath), { recursive: true })
 fs.writeFileSync(skipFrontendPath, `${JSON.stringify({ build: { beforeBuildCommand: '' } })}\n`)
 
+const devtools = process.env.KEEPAPE_DEVTOOLS === '1'
+
 for (const [index, triple] of targets.entries()) {
   const args = ['build']
   if (triple) args.push('--target', triple)
+  if (devtools) args.push('--features', 'devtools')
   if (index > 0 || requested.length > 0) args.push('--config', skipFrontendPath)
   const env = (() => {
     if (triple === 'aarch64-pc-windows-msvc') return arm64BuildEnv()
@@ -148,7 +151,10 @@ for (const [index, triple] of targets.entries()) {
     return process.env
   })()
   const tauriCli = path.join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
-  console.log(triple ? `tauri build --target ${triple}` : 'tauri build')
+  const described = ['tauri build']
+  if (triple) described.push(`--target ${triple}`)
+  if (devtools) described.push('--features devtools')
+  console.log(described.join(' '))
   const result = spawnSync(process.execPath, [tauriCli, ...args], {
     cwd: root,
     stdio: 'inherit',

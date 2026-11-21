@@ -210,7 +210,7 @@ EPUB、PDF、MOBI、AZW3、TXT、FB2、HTML。
 - <img src="docs/images/platforms/web.svg" alt="" width="20" height="20" align="absmiddle" /> [网页版](https://www.keepcape.com/download) — 在线体验
 - <img src="docs/images/platforms/windows.svg" alt="" width="20" height="20" align="absmiddle" /> [Windows](https://www.keepcape.com/download) — 微软应用商店，以及 x64 / ARM64 的下载 ZIP
 - <img src="docs/images/platforms/apple.svg" alt="" width="20" height="20" align="absmiddle" /> [macOS](https://www.keepcape.com/download) — macOS App Store
-- <img src="docs/images/platforms/linux.svg" alt="" width="20" height="20" align="absmiddle" /> [Linux](https://www.keepcape.com/download) — x64 / ARM64 的 .deb、.rpm、AppImage
+- <img src="docs/images/platforms/linux.svg" alt="" width="20" height="20" align="absmiddle" /> [Linux](https://www.keepcape.com/download) — x64 / ARM64 的 .deb、.rpm
 - <img src="docs/images/platforms/android.svg" alt="" width="20" height="20" align="absmiddle" /> [Android](https://www.keepcape.com/download) — Google Play，以及 APK安装包
 - <img src="docs/images/platforms/apple.svg" alt="" width="20" height="20" align="absmiddle" /> [iOS](https://www.keepcape.com/download) — Apple App Store
 - <img src="docs/images/platforms/chrome.svg" alt="" width="20" height="20" align="absmiddle" /> [浏览器插件](https://www.keepcape.com/download) — Chrome 网上应用店、Edge 加载项

@@ -6,6 +6,28 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const targetDir = path.join(root, 'target')
 const outputDir = path.join(targetDir, 'release', 'bundle')
 
+const finalSuffixes = [
+  '.app.tar.gz.sig',
+  '.app.tar.gz',
+  '.msi.zip.sig',
+  '.msi.zip',
+  '.nsis.zip.sig',
+  '.nsis.zip',
+  '.msi.sig',
+  '.exe.sig',
+  '.deb.sig',
+  '.rpm.sig',
+  '.deb',
+  '.rpm',
+  '.msi',
+  '.exe',
+  '.dmg',
+]
+
+const isFinalFile = (name) => name === 'latest.json' || finalSuffixes.some((suffix) => name.endsWith(suffix))
+
+const isFinalDirectory = (name) => name.endsWith('.app')
+
 if (!fs.existsSync(targetDir)) {
   console.log(`No target directory at ${targetDir}`)
   process.exit(0)
@@ -26,10 +48,18 @@ if (bundleDirs.length === 0) {
 
 fs.mkdirSync(outputDir, { recursive: true })
 
+const removeEntry = (target) => {
+  const stat = fs.lstatSync(target, { throwIfNoEntry: false })
+  if (!stat) return
+  if (stat.isSymbolicLink()) fs.unlinkSync(target)
+  else fs.rmSync(target, { recursive: true, force: true })
+  console.log(`removed ${path.relative(root, target)}`)
+}
+
 const moveToOutput = (from, name) => {
   const to = path.join(outputDir, name)
   if (path.resolve(from) === path.resolve(to)) return
-  if (fs.existsSync(to)) fs.rmSync(to, { recursive: true, force: true })
+  removeEntry(to)
   fs.renameSync(from, to)
   console.log(`moved ${path.relative(root, to)}`)
 }
@@ -37,14 +67,24 @@ const moveToOutput = (from, name) => {
 for (const bundleDir of bundleDirs) {
   for (const entry of fs.readdirSync(bundleDir, { withFileTypes: true })) {
     const from = path.join(bundleDir, entry.name)
-    if (entry.isDirectory() && !entry.name.endsWith('.app')) {
-      for (const name of fs.readdirSync(from)) {
-        moveToOutput(path.join(from, name), name)
+    if (entry.isDirectory()) {
+      if (isFinalDirectory(entry.name)) {
+        if (bundleDir !== outputDir) moveToOutput(from, entry.name)
+        continue
       }
-      fs.rmdirSync(from)
+      for (const child of fs.readdirSync(from, { withFileTypes: true })) {
+        const childPath = path.join(from, child.name)
+        const keep = child.isDirectory() ? isFinalDirectory(child.name) : isFinalFile(child.name)
+        if (keep) moveToOutput(childPath, child.name)
+      }
+      removeEntry(from)
       continue
     }
-    if (bundleDir !== outputDir) moveToOutput(from, entry.name)
+    if (isFinalFile(entry.name)) {
+      if (bundleDir !== outputDir) moveToOutput(from, entry.name)
+      continue
+    }
+    removeEntry(from)
   }
   if (bundleDir !== outputDir) fs.rmSync(bundleDir, { recursive: true, force: true })
 }

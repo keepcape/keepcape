@@ -317,6 +317,7 @@ if (installed) {
   }
 }
 
+run(process.execPath, [path.join(root, 'scripts/sync-version.mjs')])
 const config = JSON.parse(fs.readFileSync(path.join(root, 'tauri.conf.json'), 'utf8'))
 const version = storeVersion(config.version)
 const fileVersion = config.version

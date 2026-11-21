@@ -7,10 +7,8 @@ const bundleDir = path.join(root, 'target', 'release', 'bundle')
 
 const updaterKinds = [
   { suffix: '.app.tar.gz.sig', target: 'darwin' },
-  { suffix: '.AppImage.tar.gz.sig', target: 'linux' },
   { suffix: '.msi.zip.sig', target: 'windows' },
   { suffix: '.nsis.zip.sig', target: 'windows' },
-  { suffix: '.AppImage.sig', target: 'linux' },
   { suffix: '.msi.sig', target: 'windows' },
   { suffix: '.exe.sig', target: 'windows' },
 ]

@@ -1,13 +1,14 @@
 {
   "name": "keepcape-tauri",
   "private": true,
-  "version": "2.3.2",
+  "version": "2.3.3",
   "type": "module",
     "scripts": {
     "vite:dev": "vite --config vite.config.ts",
     "vite:build": "vue-tsc --noEmit -p tsconfig.json --composite false && vite build --config vite.config.ts",
     "dev": "tauri dev",
-    "build": "node scripts/tauri-signing-env.js node scripts/build-targets.js && node scripts/flatten-bundle.js && node scripts/write-updater-manifest.js",
+    "build": "node scripts/sync-version.mjs && node scripts/tauri-signing-env.js node scripts/build-targets.js && node scripts/flatten-bundle.js && node scripts/write-updater-manifest.js",
+    "build:devtools": "KEEPAPE_DEVTOOLS=1 npm run build",
     "build:mas": "node scripts/mas-bundle.js",
     "tauri:msix": "node scripts/pack-msix.mjs",
     "gen:icons": "node scripts/generate-icons.js"

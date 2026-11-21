@@ -2196,7 +2196,7 @@ dependencies = [
 
 [[package]]
 name = "keepcape"
-version = "2.3.2"
+version = "2.3.3"
 dependencies = [
  "apple-scoped-bookmarks",
  "objc2-app-kit",
