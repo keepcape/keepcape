@@ -286,7 +286,7 @@ export class HtmlMarker implements IMarker {
       const domRange = root
         ? contentRangeToDomRange(root.ownerDocument, root, range, htmlMarkRangeLookup)
         : null
-      scrollHtmlElementIntoView(this.renderer, domRange ?? anchorElement, flow.blockAxis)
+      scrollHtmlElementIntoView(this.renderer, (!domRange || domRange.collapsed) ? anchorElement : domRange, flow.blockAxis)
     }
     const animationTargets = isNonPaintableMarkType(mark.type)
       ? (anchorElement ? [anchorElement] : [])

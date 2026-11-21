@@ -150,7 +150,7 @@ const DEFAULT_PREFS: BookshelfPrefs = {
   displayMode: 'grid',
   sortField: 'lastReadDate',
   sortType: 'desc',
-  listMultiColumn: false,
+  listMultiColumn: true,
   shelfFilter: 'all',
   libraryShelfFilter: 'all',
   selectedFolderId: ALL_FOLDER_ID,
@@ -212,7 +212,7 @@ const readPrefs = (): BookshelfPrefs => {
       displayMode: parsed.displayMode === 'list' ? 'list' : 'grid',
       sortField: isSortField(parsed.sortField) ? parsed.sortField : DEFAULT_PREFS.sortField,
       sortType: parsed.sortType === 'asc' ? 'asc' : 'desc',
-      listMultiColumn: parsed.listMultiColumn === true,
+      listMultiColumn: parsed.listMultiColumn !== false,
       shelfFilter: resolveShelfFilter(parsed),
       libraryShelfFilter: resolveLibraryShelfFilter(parsed, resolveShelfFilter(parsed)),
       selectedFolderId:
