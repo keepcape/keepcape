@@ -1,0 +1,175 @@
+import { getAppNotifier } from '@/notifier/getAppNotifier'
+import type { IDevice } from '@foxycape/core/kernal'
+import type { HostContext } from '@/hostContext'
+import type { IAppWindow } from '@/window/IAppWindow'
+import { AppHost } from '@/AppHost'
+import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
+import { HarmonyAppWindow } from './HarmonyAppWindow'
+import {
+  callHarmony,
+  isHarmonyShell,
+  onHarmonyEvent,
+  type HarmonyInsets,
+} from './HarmonyBridge'
+import { HarmonyDevice } from './HarmonyDevice'
+
+const DRAG_STRIP_PX = 48
+
+const applyInsets = (insets: HarmonyInsets) => {
+  const root = document.documentElement
+  root.style.setProperty('--safe-area-inset-top', `${insets.top}px`)
+  root.style.setProperty('--safe-area-inset-right', `${insets.right}px`)
+  root.style.setProperty('--safe-area-inset-bottom', `${insets.bottom}px`)
+  root.style.setProperty('--safe-area-inset-left', `${insets.left}px`)
+}
+
+const isInteractiveTarget = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.closest('button, a, input, textarea, select, [role="button"]') != null
+
+export class HarmonyAppHost extends AppHost {
+  private harmonyDevice?: HarmonyDevice
+  private desktop = false
+  /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
+  private systemBarsContentDark: boolean | null = null
+  private applySystemBars?: () => void
+
+  protected override async getDevice(): Promise<IDevice> {
+    if (!isHarmonyShell()) {
+      return super.getDevice()
+    }
+    if (!this.harmonyDevice) {
+      this.harmonyDevice = new HarmonyDevice()
+      await this.harmonyDevice.hydrate()
+      this.desktop = this.harmonyDevice.getDeviceType() === 'desktop'
+    }
+    return this.harmonyDevice
+  }
+
+  protected override supportChooseDirectories() {
+    return false
+  }
+
+  protected override async isWXAppInstalled() {
+    return false
+  }
+
+  protected override createAppWindow(): IAppWindow | undefined {
+    if (!this.desktop) {
+      return undefined
+    }
+    return new HarmonyAppWindow()
+  }
+
+  protected override async setSystemStatusBarHidden(hidden: boolean) {
+    if (!isHarmonyShell() || this.desktop) {
+      return
+    }
+    await callHarmony('setStatusBarHidden', { hidden }).catch(() => undefined)
+  }
+
+  protected override async setSystemBarsContentStyle(style: 'dark' | 'light' | null) {
+    this.systemBarsContentDark = style === null ? null : style === 'dark'
+    this.applySystemBars?.()
+  }
+
+  protected override async onStarted(context: HostContext) {
+    if (!isHarmonyShell()) {
+      return
+    }
+    this.bindSystemBars(context)
+    this.bindShellEvents(context)
+    if (!this.desktop) {
+      const insets = await callHarmony<HarmonyInsets>('getSafeInsets').catch(() => undefined)
+      if (insets) {
+        applyInsets(insets)
+      }
+    } else {
+      this.bindWindowDrag()
+    }
+  }
+
+  private bindSystemBars = (context: HostContext) => {
+    this.applySystemBars = () => {
+      if (this.desktop) {
+        return
+      }
+      const appDark =
+        context.settings.getResolvedColorScheme(context.device.getOSThemeName()) === 'dark'
+      const isDark = this.systemBarsContentDark ?? appDark
+      void callHarmony('setStatusBarStyle', { style: isDark ? 'dark' : 'light' }).catch(() => undefined)
+    }
+    this.applySystemBars()
+    context.settings.subscribe((change) => {
+      if (change?.namespace && change.namespace !== 'appearance') {
+        return
+      }
+      this.applySystemBars?.()
+    })
+  }
+
+  private bindShellEvents = (context: HostContext) => {
+    let lastBack = 0
+    onHarmonyEvent((event, payload) => {
+      if (event === 'resume') {
+        context.cloudSynchronizer.onAppForeground()
+        return
+      }
+      if (event === 'safeInsets' && !this.desktop) {
+        applyInsets(payload as HarmonyInsets)
+        return
+      }
+      if (event !== 'back' || this.desktop) {
+        return
+      }
+      void this.handleBack(context, payload, () => lastBack, (value) => {
+        lastBack = value
+      })
+    })
+  }
+
+  private handleBack = async (
+    context: HostContext,
+    payload: unknown,
+    readLast: () => number,
+    writeLast: (value: number) => void,
+  ) => {
+    if (exitContentFullscreen()) {
+      return
+    }
+    const canGoBack =
+      typeof payload === 'object' &&
+      payload !== null &&
+      'canGoBack' in payload &&
+      (payload as { canGoBack?: boolean }).canGoBack === true
+    if (canGoBack) {
+      window.history.back()
+      return
+    }
+    const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
+    const workspace = useWorkspaceStore()
+    if (workspace.hasOpenedWorkspace) {
+      await workspace.exitWorkspace()
+      return
+    }
+    const now = Date.now()
+    if (now - readLast() < 2000) {
+      await callHarmony('exitApp').catch(() => undefined)
+      return
+    }
+    writeLast(now)
+    getAppNotifier().info(context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'))
+  }
+
+  private bindWindowDrag = () => {
+    window.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || event.clientY > DRAG_STRIP_PX) {
+        return
+      }
+      if (isInteractiveTarget(event.target)) {
+        return
+      }
+      void callHarmony('beginMove').catch(() => undefined)
+    })
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "modelVersion": "6.0.0",
+  "name": "keepcape",
+  "version": "2.3.2",
+  "description": "Keepcape HarmonyOS host",
+  "main": "",
+  "author": "",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {},
+  "devDependencies": {}
+}

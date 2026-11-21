@@ -1,0 +1,13 @@
+dist/
+out/
+harmony/oh_modules/
+harmony/**/oh_modules/
+harmony/.hvigor/
+harmony/**/build/
+harmony/**/.preview/
+harmony/local.properties
+harmony/.idea/
+harmony/.clangd
+harmony/.clang-format
+harmony/.cxx/
+harmony/entry/src/main/resources/rawfile/www/

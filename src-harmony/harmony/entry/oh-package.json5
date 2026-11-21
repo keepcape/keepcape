@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "2.3.2",
+  "description": "Keepcape entry",
+  "main": "",
+  "author": "",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {}
+}

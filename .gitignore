@@ -30,3 +30,5 @@ src-browser-extensions/node_modules/
 src-tauri/node_modules/
 src-tauri/target/
 src-tauri/dist/
+
+src-harmony/dist/

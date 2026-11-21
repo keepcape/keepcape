@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Keepcape reader"
+    },
+    {
+      "name": "ability_desc",
+      "value": "Keepcape"
+    },
+    {
+      "name": "ability_label",
+      "value": "Keepcape"
+    }
+  ]
+}
