@@ -2,7 +2,7 @@ import { webview } from '@kit.ArkWeb'
 import { NativeBridge } from '../bridge/NativeBridge'
 import { DEV_SERVER_URL, WEB_DEBUG } from '../host/DebugConfig'
 import { AppWindowHost } from '../host/AppWindowHost'
-import { installLocalScheme } from '../host/LocalScheme'
+import { errorText, installLocalScheme, logWebError } from '../host/LocalScheme'
 
 const PACKAGED_URL = 'https://localhost/index.html'
 
@@ -11,7 +11,7 @@ const PACKAGED_URL = 'https://localhost/index.html'
 struct Index {
   controller: webview.WebviewController = new webview.WebviewController()
   bridge: NativeBridge = new NativeBridge()
-  pageUrl: string = DEV_SERVER_URL.length > 0 ? DEV_SERVER_URL : 'about:blank'
+  pageUrl: string = DEV_SERVER_URL.length > 0 ? DEV_SERVER_URL : PACKAGED_URL
   packaged: boolean = DEV_SERVER_URL.length === 0
   schemeReady: boolean = false
 
@@ -39,15 +39,26 @@ struct Index {
           controller: this.controller,
         })
         .onControllerAttached(() => {
+          AppWindowHost.markAttached()
           if (!this.packaged || this.schemeReady) {
             return
           }
-          this.schemeReady = true
           try {
             installLocalScheme(this.controller)
-          } catch (_error) {
+            this.schemeReady = true
+          } catch (error) {
+            logWebError(`install local scheme failed: ${errorText(error)}`)
           }
-          this.controller.loadUrl(PACKAGED_URL)
+        })
+        .onErrorReceive((event: OnErrorReceiveEvent) => {
+          if (!this.packaged) {
+            return
+          }
+          try {
+            logWebError(`${event.request.getRequestUrl()} ${event.error.getErrorCode()} ${event.error.getErrorInfo()}`)
+          } catch (error) {
+            logWebError(`page error: ${errorText(error)}`)
+          }
         })
         .width('100%')
         .height('100%')

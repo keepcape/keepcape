@@ -4,7 +4,7 @@
     "camelcase": true,
     "serverIsSupportCamelcase": true,
     "enableWasm": true,
-    "appId": 4,
+    "appId": 16,
     "apiVersion": "1.0"
   },
   "oauth": {

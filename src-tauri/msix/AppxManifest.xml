@@ -40,10 +40,7 @@
   </Resources>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
-    <PackageDependency
-      Name="Microsoft.WebView2"
-      Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
-      MinVersion="109.0.1518.78" />
+    <!-- Do not declare Microsoft.WebView2. The Store catalog has no such framework package, and Partner Center rejects the submission. The app uses the system Evergreen Runtime. -->
   </Dependencies>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />

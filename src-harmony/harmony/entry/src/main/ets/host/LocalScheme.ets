@@ -1,8 +1,35 @@
+import { hilog } from '@kit.PerformanceAnalysisKit'
 import { webview, WebNetErrorList } from '@kit.ArkWeb'
 import { AppWindowHost } from './AppWindowHost'
 
+const DOMAIN = 0x4B43
+const TAG = 'KeepcapeWeb'
 const LOCAL_PREFIX = 'https://localhost'
 const RAW_ROOT = 'www'
+
+class ThrownError {
+  code: number = 0
+  message: string = ''
+}
+
+export const errorText = (error: Object): string => {
+  try {
+    const thrown = error as ThrownError
+    if (thrown.message.length > 0) {
+      return `${thrown.code} ${thrown.message}`
+    }
+  } catch (_error) {
+  }
+  return 'request failed'
+}
+
+export const logWebError = (message: string): void => {
+  hilog.error(DOMAIN, TAG, '%{public}s', message)
+}
+
+export const logWebInfo = (message: string): void => {
+  hilog.info(DOMAIN, TAG, '%{public}s', message)
+}
 
 const mimeType = (path: string): string => {
   const lower = path.toLowerCase()
@@ -76,47 +103,69 @@ const requestPath = (url: string): string | undefined => {
   return decoded
 }
 
-const fail = (handler: webview.WebResourceHandler): void => {
+const finish = (handler: webview.WebResourceHandler): void => {
+  try {
+    handler.didFinish()
+  } catch (error) {
+    logWebError(`finish response failed: ${errorText(error)}`)
+  }
+}
+
+const beginResponse = (
+  handler: webview.WebResourceHandler,
+  status: number,
+  statusText: string,
+  mime: string,
+  byteLength: number,
+): void => {
   const response = new webview.WebSchemeHandlerResponse()
   response.setNetErrorCode(WebNetErrorList.NET_OK)
-  response.setStatus(404)
-  response.setStatusText('Not Found')
-  response.setMimeType('text/plain')
+  response.setStatus(status)
+  response.setStatusText(statusText)
+  response.setMimeType(mime)
+  response.setEncoding('utf-8')
+  response.setHeaderByName('Content-Length', byteLength.toString(), true)
   handler.didReceiveResponse(response)
-  handler.didFinish()
 }
 
 export const installLocalScheme = (controller: webview.WebviewController): void => {
   const schemeHandler = new webview.WebSchemeHandler()
   schemeHandler.onRequestStart((request: webview.WebSchemeHandlerRequest, resourceHandler: webview.WebResourceHandler) => {
-    const path = requestPath(request.getRequestUrl())
+    const url = request.getRequestUrl()
+    const path = requestPath(url)
     if (path === undefined) {
       return false
     }
-    const context = AppWindowHost.abilityContext
-    if (!context) {
-      fail(resourceHandler)
-      return true
-    }
-    const relative = `${RAW_ROOT}${path}`
-    let bytes: Uint8Array
+    let responded = false
     try {
-      bytes = context.resourceManager.getRawFileContentSync(relative)
-    } catch (_error) {
-      fail(resourceHandler)
-      return true
+      const context = AppWindowHost.abilityContext
+      if (!context) {
+        logWebError(`missing ability context for ${url}`)
+        beginResponse(resourceHandler, 404, 'Not Found', 'text/plain', 0)
+        responded = true
+        resourceHandler.didReceiveResponseBody(new ArrayBuffer(0))
+      } else {
+        const relative = `${RAW_ROOT}${path}`
+        const bytes = context.resourceManager.getRawFileContentSync(relative)
+        const copy = new Uint8Array(bytes.byteLength)
+        copy.set(bytes)
+        beginResponse(resourceHandler, 200, 'OK', mimeType(path), copy.byteLength)
+        responded = true
+        resourceHandler.didReceiveResponseBody(copy.buffer)
+      }
+    } catch (error) {
+      logWebError(`read ${url} failed: ${errorText(error)}`)
+      if (!responded) {
+        try {
+          beginResponse(resourceHandler, 404, 'Not Found', 'text/plain', 0)
+          resourceHandler.didReceiveResponseBody(new ArrayBuffer(0))
+        } catch (sendError) {
+          logWebError(`404 for ${url} failed: ${errorText(sendError)}`)
+        }
+      }
+    } finally {
+      finish(resourceHandler)
     }
-    const response = new webview.WebSchemeHandlerResponse()
-    response.setNetErrorCode(WebNetErrorList.NET_OK)
-    response.setStatus(200)
-    response.setStatusText('OK')
-    response.setMimeType(mimeType(path))
-    response.setEncoding('utf-8')
-    const body = new Uint8Array(bytes.byteLength)
-    body.set(bytes)
-    resourceHandler.didReceiveResponse(response)
-    resourceHandler.didReceiveResponseBody(body.buffer)
-    resourceHandler.didFinish()
     return true
   })
   schemeHandler.onRequestStop((_request: webview.WebSchemeHandlerRequest) => {

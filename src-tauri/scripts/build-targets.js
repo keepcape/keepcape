@@ -140,10 +140,14 @@ fs.writeFileSync(skipFrontendPath, `${JSON.stringify({ build: { beforeBuildComma
 
 const devtools = process.env.KEEPAPE_DEVTOOLS === '1'
 
+const useMicrosoftStore = (triple) =>
+  process.platform === 'win32' && (!triple || triple.endsWith('pc-windows-msvc'))
+
 for (const [index, triple] of targets.entries()) {
   const args = ['build']
   if (triple) args.push('--target', triple)
   if (devtools) args.push('--features', 'devtools')
+  if (useMicrosoftStore(triple)) args.push('--config', 'tauri.microsoftstore.conf.json')
   if (index > 0 || requested.length > 0) args.push('--config', skipFrontendPath)
   const env = (() => {
     if (triple === 'aarch64-pc-windows-msvc') return arm64BuildEnv()
@@ -154,6 +158,7 @@ for (const [index, triple] of targets.entries()) {
   const described = ['tauri build']
   if (triple) described.push(`--target ${triple}`)
   if (devtools) described.push('--features devtools')
+  if (useMicrosoftStore(triple)) described.push('--config tauri.microsoftstore.conf.json')
   console.log(described.join(' '))
   const result = spawnSync(process.execPath, [tauriCli, ...args], {
     cwd: root,

@@ -30,7 +30,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "deb", "rpm", "dmg"],
+    "targets": ["deb", "rpm", "dmg"],
     "createUpdaterArtifacts": true,
     "homepage": "https://www.keepcape.com",
     "license": "AGPL-3.0-only",

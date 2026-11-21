@@ -4,6 +4,7 @@
  *   npm run tauri:msix
  *   node scripts/pack-msix.mjs x64
  *   node scripts/pack-msix.mjs arm64
+ *   node scripts/pack-msix.mjs --no-build
  */
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -235,8 +236,11 @@ const installedRustTargets = () => {
   )
 }
 
+const cliArgs = process.argv.slice(2)
+const noBuild = cliArgs.includes('--no-build')
+
 const requestedArchitectures = () => {
-  const args = process.argv.slice(2)
+  const args = cliArgs.filter((arg) => arg !== '--no-build')
   const archs = args.length > 0 ? args : ['x64', 'arm64']
   for (const arch of archs) {
     if (!targets.has(arch)) {
@@ -286,6 +290,10 @@ const signPackage = (signtool, certificate, password, msixPath) => {
 }
 
 if (process.platform !== 'win32') {
+  if (noBuild) {
+    console.log('Skipping MSIX packaging on this platform.')
+    process.exit(0)
+  }
   fail('MSIX packages can only be built on Windows.')
 }
 
@@ -323,17 +331,19 @@ const version = storeVersion(config.version)
 const fileVersion = config.version
 const tauriCli = path.join(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js')
 const manifestTemplate = fs.readFileSync(path.join(root, 'msix', 'AppxManifest.xml'), 'utf8')
-const outputDir = path.join(root, 'target', 'release', 'bundle', 'msix')
+const outputDir = path.join(root, 'target', 'release', 'bundle')
 fs.mkdirSync(outputDir, { recursive: true })
 
 for (const arch of archs) {
   const triple = targets.get(arch)
-  console.log(`Building ${arch} (${triple})`)
-  run(
-    process.execPath,
-    [tauriCli, 'build', '--config', 'tauri.microsoftstore.conf.json', '--target', triple],
-    arch === 'arm64' ? arm64BuildEnv() : process.env,
-  )
+  if (!noBuild) {
+    console.log(`Building ${arch} (${triple})`)
+    run(
+      process.execPath,
+      [tauriCli, 'build', '--config', 'tauri.microsoftstore.conf.json', '--target', triple],
+      arch === 'arm64' ? arm64BuildEnv() : process.env,
+    )
+  }
 
   const releaseDir = path.join(root, 'target', triple, 'release')
   const executable = path.join(releaseDir, 'keepcape.exe')
@@ -372,3 +382,8 @@ for (const arch of archs) {
   signPackage(signtool, certificate, password, msixPath)
   console.log(`Signed ${msixPath}`)
 }
+
+const stagingRoot = path.join(root, 'target', 'msix-staging')
+fs.rmSync(stagingRoot, { recursive: true, force: true })
+fs.rmSync(path.join(outputDir, 'msix'), { recursive: true, force: true })
+console.log('Removed MSIX staging files')

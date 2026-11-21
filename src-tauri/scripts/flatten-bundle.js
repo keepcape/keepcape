@@ -9,19 +9,12 @@ const outputDir = path.join(targetDir, 'release', 'bundle')
 const finalSuffixes = [
   '.app.tar.gz.sig',
   '.app.tar.gz',
-  '.msi.zip.sig',
-  '.msi.zip',
-  '.nsis.zip.sig',
-  '.nsis.zip',
-  '.msi.sig',
-  '.exe.sig',
   '.deb.sig',
   '.rpm.sig',
   '.deb',
   '.rpm',
-  '.msi',
-  '.exe',
   '.dmg',
+  '.msix',
 ]
 
 const isFinalFile = (name) => name === 'latest.json' || finalSuffixes.some((suffix) => name.endsWith(suffix))

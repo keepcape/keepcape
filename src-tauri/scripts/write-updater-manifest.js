@@ -7,10 +7,6 @@ const bundleDir = path.join(root, 'target', 'release', 'bundle')
 
 const updaterKinds = [
   { suffix: '.app.tar.gz.sig', target: 'darwin' },
-  { suffix: '.msi.zip.sig', target: 'windows' },
-  { suffix: '.nsis.zip.sig', target: 'windows' },
-  { suffix: '.msi.sig', target: 'windows' },
-  { suffix: '.exe.sig', target: 'windows' },
 ]
 
 const fail = (message) => {
@@ -82,8 +78,6 @@ const signedMeta = (decoded) => {
 }
 
 const expectedPlatforms = [
-  'windows-x86_64',
-  'windows-aarch64',
   'darwin-x86_64',
   'darwin-aarch64',
 ]
@@ -169,7 +163,9 @@ if (fs.existsSync(outputPath)) {
 }
 
 const platforms = Object.fromEntries(
-  Object.entries(previousPlatforms).filter(([platform]) => !platform.startsWith('linux-')),
+  Object.entries(previousPlatforms).filter(
+    ([platform]) => !platform.startsWith('linux-') && !platform.startsWith('windows-'),
+  ),
 )
 const builtPlatforms = new Set()
 for (const artifact of artifacts) {
