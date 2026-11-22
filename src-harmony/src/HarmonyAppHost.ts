@@ -1,6 +1,9 @@
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
-import type { HostContext } from '@/hostContext'
+import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
+import type { IFileImporter } from '@/bookshelf/import'
+import type { IFileVisitor } from '@/fileVisitor'
+import type { HostContext, HostServices } from '@/hostContext'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { AppHost } from '@/AppHost'
 import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
@@ -49,6 +52,19 @@ export class HarmonyAppHost extends AppHost {
 
   protected override supportChooseDirectories() {
     return false
+  }
+
+  protected override async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
+    const { HarmonyFileVisitor } = await import('./HarmonyFileVisitor')
+    return new HarmonyFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker())
+  }
+
+  protected override async createFileImporter(
+    fileVisitor: IFileVisitor,
+    simpleIdProvider: ISimpleIdProvider,
+  ): Promise<IFileImporter> {
+    const { HarmonyFileImporter } = await import('./HarmonyFileImporter')
+    return new HarmonyFileImporter(fileVisitor, simpleIdProvider)
   }
 
   protected override async isWXAppInstalled() {

@@ -55,21 +55,23 @@ export const renderAnnotationPlainText = async (input: {
 }) => buildAnnotationPlainText(input.items, await readNavPoints(input.reader), input.options, input.copy)
 
 export const shareAnnotationImage = async (blob: Blob) => {
-  if (isMobileNativeHost()) {
+  if (hasHostContext()) {
     const visitor = getHostContext().fileVisitor
-    try {
-      await visitor.prepareShare?.(blob, SHARE_IMAGE_NAME)
-    } catch {
-      // The share sheet can still open this image from memory.
-    }
-    try {
-      await visitor.share(blob, SHARE_IMAGE_NAME)
-      return 'shared' as const
-    } catch (error) {
-      if (shareWasCancelled(error)) {
-        return 'cancelled' as const
+    if (isMobileNativeHost() || visitor.prepareShare) {
+      try {
+        await visitor.prepareShare?.(blob, SHARE_IMAGE_NAME)
+      } catch {
+        // The share sheet can still open this image from memory.
       }
-      throw error
+      try {
+        await visitor.share(blob, SHARE_IMAGE_NAME)
+        return 'shared' as const
+      } catch (error) {
+        if (shareWasCancelled(error)) {
+          return 'cancelled' as const
+        }
+        throw error
+      }
     }
   }
   return shareOrCopyCard(blob)

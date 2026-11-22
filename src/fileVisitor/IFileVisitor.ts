@@ -193,7 +193,9 @@ export interface IFileVisitor {
 
 /** Show a save-success toast on mobile. Desktop native hosts stay silent. */
 export const notifySavedFile = (url: string) => {
-  void url
+  if (!url) {
+    return
+  }
   if (!hasHostContext()) {
     return
   }

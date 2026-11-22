@@ -59,17 +59,64 @@ type PermissibleFileHandle = FileSystemFileHandle & {
   requestPermission?: (descriptor?: { mode?: FilePermissionMode }) => Promise<PermissionState>
 }
 
-export const ensureFilePermission = async (handle: FileSystemFileHandle) => {
+const isPermissionError = (error: unknown) => {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+  const name = (error as { name?: string }).name
+  return name === 'SecurityError' || name === 'NotAllowedError'
+}
+
+/** `requestPermission` throws SecurityError unless this call is inside a user gesture. */
+const canRequestFilePermission = () => {
+  if (typeof navigator === 'undefined') {
+    return true
+  }
+  const activation = navigator.userActivation
+  if (!activation) {
+    return true
+  }
+  return activation.isActive
+}
+
+export type EnsureFilePermissionOptions = {
+  /** When false, only query. A cold start must not call `requestPermission`. */
+  request?: boolean
+}
+
+export const ensureFilePermission = async (
+  handle: FileSystemFileHandle,
+  options?: EnsureFilePermissionOptions,
+) => {
   const file = handle as PermissibleFileHandle
   const descriptor = { mode: 'read' as const }
-  if (typeof file.queryPermission === 'function') {
-    const current = await file.queryPermission(descriptor)
-    if (current === 'granted') {
-      return true
+  let denied = false
+  try {
+    if (typeof file.queryPermission === 'function') {
+      const current = await file.queryPermission(descriptor)
+      if (current === 'granted') {
+        return true
+      }
+      denied = true
     }
+  } catch (error) {
+    if (isPermissionError(error)) {
+      return false
+    }
+    throw error
   }
-  if (typeof file.requestPermission === 'function') {
+  if (options?.request === false) {
+    return !denied
+  }
+  if (typeof file.requestPermission !== 'function') {
+    return true
+  }
+  if (!canRequestFilePermission()) {
+    return false
+  }
+  try {
     return (await file.requestPermission(descriptor)) === 'granted'
+  } catch {
+    return false
   }
-  return true
 }

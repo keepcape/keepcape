@@ -1458,24 +1458,33 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const openResource = async (resource: BookshelfItem) => {
-    errorMessage.value = ''
+  const openResource = async (resource: BookshelfItem, options?: { quiet?: boolean }) => {
+    const quiet = options?.quiet === true
+    if (!quiet) {
+      errorMessage.value = ''
+    }
     const workspace = useWorkspaceStore()
     if (workspace.hasOpenedWorkspace) {
       workspace.showWorkspace()
     }
     const full = await loadFullResource(resource)
     if (!full) {
-      errorMessage.value = 'permission'
+      if (!quiet) {
+        errorMessage.value = 'permission'
+      }
       return false
     }
     closeResourceDetail()
-    const result = await openBookshelfResource(full)
+    // Query only. requestPermission does not settle on Harmony and would hide this toast.
+    const result = await openBookshelfResource(full, { requestPermission: false })
     if (result.ok) {
       await touchLastReadDate(toBookshelfItem(full))
       return true
     }
-    if (result.reason === 'permission' || result.reason === 'missing' || result.reason === 'unreadable') {
+    if (
+      !quiet &&
+      (result.reason === 'permission' || result.reason === 'missing' || result.reason === 'unreadable')
+    ) {
       errorMessage.value = 'permission'
     }
     return false

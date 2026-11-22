@@ -68,6 +68,8 @@ export class CoverExtractQueue<T> {
         this.setCurrentKey(key)
         try {
           await this.run(item)
+        } catch {
+          // One book without permission must not reject the queue or skip the rest.
         } finally {
           this.cancelled.delete(key)
           this.setCurrentKey(undefined)

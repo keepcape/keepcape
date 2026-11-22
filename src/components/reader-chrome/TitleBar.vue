@@ -32,8 +32,12 @@ const reserveOnRight = computed(
   <div
     class="pointer-events-none flex h-[calc(var(--chrome-top-compact)+var(--safe-t))] min-w-0 w-full items-center overflow-hidden pt-safe-t text-xs text-muted-foreground"
     :class="[
-      reserveOnLeft ? 'pl-[max(2.5rem,var(--safe-l))]' : 'pl-[var(--safe-l)]',
-      reserveOnRight ? 'pr-[max(2.5rem,var(--safe-r))]' : 'pr-[var(--safe-r)]',
+      reserveOnLeft
+        ? 'pl-[max(2.5rem,var(--safe-l),var(--safe-r))]'
+        : 'pl-[max(var(--safe-l),var(--safe-r))]',
+      reserveOnRight
+        ? 'pr-[max(2.5rem,var(--safe-l),var(--safe-r))]'
+        : 'pr-[max(var(--safe-l),var(--safe-r))]',
     ]"
     data-id="reader-title-bar"
     :dir="uiDir"
@@ -46,9 +50,11 @@ const reserveOnRight = computed(
       :fulltext-enabled="fulltextEnabled"
       :display-mode="displayMode"
     />
-    <div class="flex w-10 shrink-0 items-center justify-center">
+    <div
+      v-if="isTranslating"
+      class="flex w-10 shrink-0 items-center justify-center"
+    >
       <div
-        v-if="isTranslating"
         class="relative flex size-7 items-center justify-center text-foreground"
         :title="t('reader.fulltextTranslatingChapter', 'Translating this chapter…')"
       >

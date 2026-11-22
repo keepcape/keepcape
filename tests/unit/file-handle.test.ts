@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  ensureFilePermission,
   getHandleFileName,
   isLocalFilePath,
   isNativeFileUri,
@@ -52,5 +53,73 @@ describe('toOsFilePath', () => {
 
   it('uses the decoded name for handle file names', () => {
     expect(getHandleFileName('file:///H:/a/%E5%9B%9B.epub')).toBe('四.epub')
+  })
+})
+
+describe('ensureFilePermission', () => {
+  const activation = (isActive: boolean | undefined) => {
+    Object.defineProperty(navigator, 'userActivation', {
+      configurable: true,
+      value: isActive === undefined ? undefined : { isActive },
+    })
+  }
+
+  afterEach(() => {
+    activation(undefined)
+  })
+
+  const handleWith = (
+    query: () => Promise<PermissionState>,
+    request?: () => Promise<PermissionState>,
+  ) =>
+    ({
+      queryPermission: vi.fn(query),
+      ...(request ? { requestPermission: vi.fn(request) } : {}),
+    }) as unknown as FileSystemFileHandle
+
+  it('does not request permission when the handle is already readable', async () => {
+    activation(false)
+    const requestPermission = vi.fn(async () => 'granted' as PermissionState)
+    const handle = {
+      queryPermission: vi.fn(async () => 'granted' as PermissionState),
+      requestPermission,
+    } as unknown as FileSystemFileHandle
+    await expect(ensureFilePermission(handle)).resolves.toBe(true)
+    expect(requestPermission).not.toHaveBeenCalled()
+  })
+
+  it('skips requestPermission when there is no user activation', async () => {
+    activation(false)
+    const requestPermission = vi.fn(async () => 'granted' as PermissionState)
+    const handle = handleWith(async () => 'prompt', requestPermission)
+    await expect(ensureFilePermission(handle)).resolves.toBe(false)
+    expect(requestPermission).not.toHaveBeenCalled()
+  })
+
+  it('requests permission during a user gesture', async () => {
+    activation(true)
+    const requestPermission = vi.fn(async () => 'granted' as PermissionState)
+    const handle = handleWith(async () => 'prompt', requestPermission)
+    await expect(ensureFilePermission(handle)).resolves.toBe(true)
+    expect(requestPermission).toHaveBeenCalledWith({ mode: 'read' })
+  })
+
+  it('does not request permission when the caller only wants a query', async () => {
+    activation(true)
+    const requestPermission = vi.fn(async () => 'granted' as PermissionState)
+    const handle = handleWith(async () => 'prompt', requestPermission)
+    await expect(ensureFilePermission(handle, { request: false })).resolves.toBe(false)
+    expect(requestPermission).not.toHaveBeenCalled()
+  })
+
+  it('returns false when requestPermission throws SecurityError', async () => {
+    activation(true)
+    const handle = handleWith(
+      async () => 'prompt',
+      async () => {
+        throw new DOMException('User activation is required', 'SecurityError')
+      },
+    )
+    await expect(ensureFilePermission(handle)).resolves.toBe(false)
   })
 })

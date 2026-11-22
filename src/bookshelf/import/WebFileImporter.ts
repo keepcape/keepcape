@@ -1,7 +1,7 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
-import type { FileHandle } from '@/fileVisitor'
+import type { FileHandle, IFileVisitor } from '@/fileVisitor'
 import { supportFilePicker, supportOPFS } from '@/fileVisitor/browserSupport'
 import { getHandleFileName, isFileSystemFileHandle } from '../fileHandle'
 import { FileImporter } from './FileImporter'
@@ -14,7 +14,7 @@ const isBooksCachePath = (path: string) => {
 
 /**
  * Keep a File System Access handle when the picker is available.
- * Copy into OPFS only when the browser cannot persist a handle.
+ * Copy into OPFS when the browser cannot persist a handle.
  */
 export class WebFileImporter extends FileImporter {
   protected override persistIfNeeded = async (
@@ -23,9 +23,6 @@ export class WebFileImporter extends FileImporter {
   ): Promise<PersistImportResult> => {
     if (typeof source === 'string' && isBooksCachePath(source)) {
       return { handle: source, opfs: true }
-    }
-    if (supportFilePicker() && isFileSystemFileHandle(source)) {
-      return { handle: source, opfs: false }
     }
     if (supportFilePicker()) {
       return { handle: source, opfs: false }

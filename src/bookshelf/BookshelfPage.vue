@@ -199,7 +199,7 @@ const maybeResumeColdStart = async () => {
   if (!target?.simpleId) {
     return false
   }
-  return openResource(target)
+  return bookshelf.openResource(target, { quiet: true })
 }
 
 const SHELF_RETURN_IGNORE_MS = 400
@@ -580,6 +580,8 @@ onMounted(() => {
     let opened = false
     try {
       opened = await maybeResumeColdStart()
+    } catch {
+      opened = false
     } finally {
       workspace.finishColdStart()
     }

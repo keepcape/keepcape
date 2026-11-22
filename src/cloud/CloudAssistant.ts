@@ -2,6 +2,7 @@ import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getFileNameWithoutExtension } from '@foxycape/core/kernal/common/path'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IAccount } from '@/account'
+import { ensureFilePermission, isFileSystemFileHandle } from '@/bookshelf/fileHandle'
 import type { Resource } from '@/bookshelf/types'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { IObjectBackend } from '@/object-store'
@@ -38,25 +39,13 @@ const dataUrlToBlob = async (dataUrl: string) => {
   return response.blob()
 }
 
-type PermissionedFileHandle = FileSystemFileHandle & {
-  queryPermission?: (descriptor: { mode: 'read' }) => Promise<PermissionState>
-  requestPermission?: (descriptor: { mode: 'read' }) => Promise<PermissionState>
-}
-
 const ensureReadableHandle = async (handle: Resource['handle']) => {
-  if (
-    typeof FileSystemFileHandle !== 'undefined' &&
-    handle instanceof FileSystemFileHandle
-  ) {
-    const fileHandle = handle as PermissionedFileHandle
-    const current = await fileHandle.queryPermission?.({ mode: 'read' })
-    if (current === 'granted') {
-      return
-    }
-    const next = await fileHandle.requestPermission?.({ mode: 'read' })
-    if (next !== 'granted') {
-      throw new Error('No permission to read file')
-    }
+  if (!isFileSystemFileHandle(handle)) {
+    return
+  }
+  const allowed = await ensureFilePermission(handle)
+  if (!allowed) {
+    throw new Error('No permission to read file')
   }
 }
 

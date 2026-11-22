@@ -99,9 +99,19 @@ const openFileMetaFrom = (resource: Resource) => ({
     : {}),
 })
 
-export const openBookshelfResource = async (resource: Resource) => {
+export type OpenBookshelfResourceOptions = {
+  /** When false, do not ask the user to grant file access. */
+  requestPermission?: boolean
+}
+
+export const openBookshelfResource = async (
+  resource: Resource,
+  options?: OpenBookshelfResourceOptions,
+) => {
   if (isFileSystemFileHandle(resource.handle)) {
-    const allowed = await ensureFilePermission(resource.handle)
+    const allowed = await ensureFilePermission(resource.handle, {
+      request: options?.requestPermission !== false,
+    })
     if (!allowed) {
       return { ok: false as const, reason: 'permission' as const, resource }
     }
