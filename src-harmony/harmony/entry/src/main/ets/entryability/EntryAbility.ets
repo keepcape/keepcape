@@ -1,5 +1,5 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
-import { deviceInfo } from '@kit.BasicServicesKit'
+import { BusinessError, deviceInfo } from '@kit.BasicServicesKit'
 import { window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
 import { publishCurrentInsets, watchWindow } from '../bridge/NativeBridge'
@@ -14,6 +14,8 @@ const PC_WIDTH = 1280
 const PC_HEIGHT = 800
 
 export default class EntryAbility extends UIAbility {
+  private contentReady: boolean = false
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     void want
     void launchParam
@@ -30,12 +32,28 @@ export default class EntryAbility extends UIAbility {
       AppWindowHost.mainWindow = win
       this.prepareWindow(win)
       watchWindow(win)
+      if (this.contentReady) {
+        this.hideDesktopDecor(win)
+      }
     }).catch(() => {
     })
-    windowStage.loadContent('pages/Index')
+    windowStage.loadContent('pages/Index', (err: BusinessError) => {
+      if (err.code) {
+        return
+      }
+      this.contentReady = true
+      const win = AppWindowHost.mainWindow
+      if (win) {
+        this.hideDesktopDecor(win)
+      }
+    })
   }
 
   onForeground(): void {
+    const win = AppWindowHost.mainWindow
+    if (win) {
+      this.hideDesktopDecor(win)
+    }
     AppWindowHost.emit('resume', null)
     publishCurrentInsets()
   }
@@ -60,13 +78,23 @@ export default class EntryAbility extends UIAbility {
     return true
   }
 
+  private hideDesktopDecor(win: window.Window): void {
+    if (deviceInfo.deviceType !== '2in1') {
+      return
+    }
+    try {
+      win.setWindowDecorVisible(false)
+    } catch (_error) {
+    }
+    try {
+      win.setWindowTitleButtonVisible(false, false, false)
+    } catch (_error) {
+    }
+  }
+
   private prepareWindow(win: window.Window): void {
     const desktop = deviceInfo.deviceType === '2in1'
     if (desktop) {
-      try {
-        win.setWindowDecorVisible(false)
-      } catch (_error) {
-      }
       win.setWindowLayoutFullScreen(true).catch(() => {
       })
       win.setWindowLimits({

@@ -14,6 +14,7 @@ import {
 import { HarmonyDevice } from './HarmonyDevice'
 
 const DRAG_STRIP_PX = 48
+const DRAG_THRESHOLD_PX = 4
 
 const applyInsets = (insets: HarmonyInsets) => {
   const root = document.documentElement
@@ -162,6 +163,12 @@ export class HarmonyAppHost extends AppHost {
   }
 
   private bindWindowDrag = () => {
+    let pending = false
+    let startX = 0
+    let startY = 0
+    const stop = () => {
+      pending = false
+    }
     window.addEventListener('mousedown', (event) => {
       if (event.button !== 0 || event.clientY > DRAG_STRIP_PX) {
         return
@@ -169,7 +176,23 @@ export class HarmonyAppHost extends AppHost {
       if (isInteractiveTarget(event.target)) {
         return
       }
+      pending = true
+      startX = event.clientX
+      startY = event.clientY
+    })
+    window.addEventListener('mousemove', (event) => {
+      if (!pending || (event.buttons & 1) === 0) {
+        return
+      }
+      const dx = event.clientX - startX
+      const dy = event.clientY - startY
+      if (dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) {
+        return
+      }
+      pending = false
       void callHarmony('beginMove').catch(() => undefined)
     })
+    window.addEventListener('mouseup', stop)
+    window.addEventListener('blur', stop)
   }
 }

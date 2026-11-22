@@ -48,6 +48,81 @@ const pxToCss = (value: number): number => {
   return Math.round(value / density)
 }
 
+const INSET_SETTLE_MS = 200
+
+let statusBarSettling: boolean = false
+let insetSettleToken: number = 0
+const reservedTopByOrientation: number[] = [0, 0, 0, 0]
+
+const orientationIndex = (): number => {
+  try {
+    const value = display.getDefaultDisplaySync().orientation
+    if (value === display.Orientation.LANDSCAPE) {
+      return 1
+    }
+    if (value === display.Orientation.PORTRAIT_INVERTED) {
+      return 2
+    }
+    if (value === display.Orientation.LANDSCAPE_INVERTED) {
+      return 3
+    }
+  } catch (_error) {
+  }
+  return 0
+}
+
+const rememberTop = (topPx: number): void => {
+  if (topPx <= 0) {
+    return
+  }
+  reservedTopByOrientation[orientationIndex()] = topPx
+}
+
+const reservedTop = (): number => {
+  const index = orientationIndex()
+  const current = reservedTopByOrientation[index]
+  if (current > 0) {
+    return current
+  }
+  let fallback = 0
+  for (let sampleIndex = 0; sampleIndex < reservedTopByOrientation.length; sampleIndex++) {
+    const sample = reservedTopByOrientation[sampleIndex]
+    if (sample > fallback) {
+      fallback = sample
+    }
+  }
+  return fallback
+}
+
+const snapshotVisibleTop = (): void => {
+  const win = AppWindowHost.mainWindow
+  if (!win) {
+    return
+  }
+  try {
+    const system = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM)
+    const cutout = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT)
+    rememberTop(Math.max(system.topRect.height, cutout.topRect.height))
+  } catch (_error) {
+  }
+}
+
+const holdInsets = (): void => {
+  insetSettleToken += 1
+  statusBarSettling = true
+}
+
+const layoutTop = (liveTop: number): number => {
+  const reserved = reservedTop()
+  if (statusBarSettling) {
+    return reserved > 0 ? reserved : liveTop
+  }
+  if (liveTop > reserved) {
+    rememberTop(liveTop)
+  }
+  return Math.max(liveTop, reservedTop())
+}
+
 const readInsets = (): SafeInsets => {
   const insets = new SafeInsets()
   const win = AppWindowHost.mainWindow
@@ -58,7 +133,8 @@ const readInsets = (): SafeInsets => {
     const system = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM)
     const gesture = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR)
     const cutout = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT)
-    insets.top = pxToCss(Math.max(system.topRect.height, cutout.topRect.height))
+    const liveTop = Math.max(system.topRect.height, cutout.topRect.height)
+    insets.top = pxToCss(layoutTop(liveTop))
     insets.bottom = pxToCss(Math.max(system.bottomRect.height, gesture.bottomRect.height))
     insets.left = pxToCss(Math.max(system.leftRect.width, cutout.leftRect.width))
     insets.right = pxToCss(Math.max(system.rightRect.width, cutout.rightRect.width))
@@ -72,6 +148,19 @@ const publishInsets = (): void => {
     return
   }
   AppWindowHost.emit('safeInsets', readInsets())
+}
+
+const releaseInsets = (): void => {
+  insetSettleToken += 1
+  const token = insetSettleToken
+  statusBarSettling = true
+  setTimeout(() => {
+    if (token !== insetSettleToken) {
+      return
+    }
+    statusBarSettling = false
+    publishInsets()
+  }, INSET_SETTLE_MS)
 }
 
 const readDeviceId = (): string => {
@@ -225,7 +314,13 @@ export class NativeBridge {
   }
 
   private async setStatusBarHidden(args: CallArgs): Promise<void> {
+    if (args.hidden) {
+      snapshotVisibleTop()
+    }
+    holdInsets()
     await AppWindowHost.mainWindow?.setSpecificSystemBarEnabled('status', !args.hidden)
+    releaseInsets()
+    publishInsets()
   }
 
   private async setStatusBarStyle(args: CallArgs): Promise<void> {
