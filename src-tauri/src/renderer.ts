@@ -6,10 +6,13 @@ import '../../desktop/window-chrome.css'
 import { bindDesktopOpen } from './bindDesktopOpen'
 import { TauriAppHost } from './TauriAppHost'
 
-// WebKitGTK ignores -webkit-app-region. A bare data-tauri-drag-region only
-// drags when the click lands on that element itself, so covered title bars
-// never move. "deep" drags the subtree; clickable and no-drag children still block it.
-const dragRegion = platform() === 'linux' ? 'deep' : ''
+// A bare data-tauri-drag-region only drags when the click lands on that
+// element itself. Title bars are covered by children, so those clicks never
+// move the window. WebKitGTK ignores -webkit-app-region, and WKWebView does
+// not extend a parent's drag region over descendant boxes. "deep" drags the
+// subtree; clickable and no-drag children still block it. Windows WebView2
+// does honor -webkit-app-region on the parent.
+const dragRegion = platform() === 'windows' ? '' : 'deep'
 
 configureWindowDrag({
   dragAttrs: {

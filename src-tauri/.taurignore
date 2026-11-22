@@ -1,0 +1,10 @@
+# tauri-plugin-iap's build.rs rewrites these on every macOS compile:
+# `swift build` lock files under macos/.build, and the swift-bridge header
+# under macos/Sources/generated. `tauri dev` treats those writes as source
+# changes and restarts cargo, which writes them again.
+vendor/tauri-plugin-iap/macos/.build/
+vendor/tauri-plugin-iap/macos/.build/**
+vendor/tauri-plugin-iap/macos/.swiftpm/
+vendor/tauri-plugin-iap/macos/.swiftpm/**
+vendor/tauri-plugin-iap/macos/Sources/generated/
+vendor/tauri-plugin-iap/macos/Sources/generated/**
