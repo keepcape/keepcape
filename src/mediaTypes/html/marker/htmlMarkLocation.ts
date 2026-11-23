@@ -205,10 +205,11 @@ export const scrollHtmlElementIntoView = (
   if (blockAxis === 'x') {
     const distance = targetRect.x + (iframeRect?.x ?? 0)
     scrollElement.scrollBy(distance - scrollRect.left, 0)
-    return
+  } else {
+    const distance = targetRect.y + (iframeRect?.y ?? 0)
+    scrollElement.scrollBy(0, distance - headerOffset - scrollRect.top)
   }
-  const distance = targetRect.y + (iframeRect?.y ?? 0)
-  scrollElement.scrollBy(0, distance - headerOffset - scrollRect.top)
+  renderer.progressTracker.notifyProgressChange(true)
 }
 
 /** Jump to a mark's content location without painting a highlight. */
