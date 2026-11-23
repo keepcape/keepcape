@@ -45,6 +45,7 @@ const includeLocation = computed({
   <AppModal
     :open="open"
     panel-class="w-[min(420px,calc(100%-2rem))]"
+    data-reader-overlay
     @close="open = false"
   >
     <div class="flex flex-col gap-1">
