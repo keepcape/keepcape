@@ -133,6 +133,8 @@ export default defineConfig(({ mode }) => {
           '**/src-electron/**',
           '**/src-capacitor/**',
           '**/src-browser-extensions/**',
+          '**/src-tauri/**',
+          '**/src-harmony/**',
           '**/dist/**',
           '**/core/pdfjs/**',
         ],
