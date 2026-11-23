@@ -421,4 +421,23 @@ describe('Capacitor FileUrlParser', () => {
     await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
     expect(downloadFile).toHaveBeenCalledTimes(2)
   })
+
+  it('reports a missing local file without an HTTP request', async () => {
+    const httpGet = vi.fn()
+    setHostContext({
+      fileVisitor: {
+        readFile: vi.fn(),
+        getFileLength: async () => 0,
+      },
+    } as never)
+
+    const parser = createParser(httpGet)
+    await expect(
+      parser.parse('content://com.android.providers.downloads.documents/document/msf:12', {
+        requireMaterializedFile: false,
+        extension: '.epub',
+      }),
+    ).rejects.toThrow('This file no longer exists.')
+    expect(httpGet).not.toHaveBeenCalled()
+  })
 })

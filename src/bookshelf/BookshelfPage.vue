@@ -668,14 +668,11 @@ watch(menuResource, (resource) => {
 watch(
   () => bookshelf.errorMessage,
   (message) => {
-    if (message !== 'permission') {
+    if (message !== 'record') {
       return
     }
     notifier.error(
-      t(
-        'bookshelf.permissionDenied',
-        'This file is unavailable. Re-import it or delete it and try again.',
-      ),
+      t('bookshelf.recordMissing', 'This shelf entry cannot be opened.'),
       { duration: 5000 },
     )
     bookshelf.errorMessage = ''

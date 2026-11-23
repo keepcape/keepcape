@@ -4,8 +4,7 @@ import { useWorkspaceStore } from '@/stores'
 import { hasRemoteOpenIdentity, openRemoteFrom } from '@/reader/openSource'
 import type { Resource } from './types'
 import { metadataFromResource } from './resourceListMeta'
-import { ensureFilePermission, isFileSystemFileHandle, isLocalFilePath } from './fileHandle'
-import { hasOfficialCloudFile } from './syncStatus'
+import { isLocalFilePath } from './fileHandle'
 
 const nativeSourceExists = async (handle: string) => {
   if (!hasHostContext()) {
@@ -99,39 +98,12 @@ const openFileMetaFrom = (resource: Resource) => ({
     : {}),
 })
 
-export type OpenBookshelfResourceOptions = {
-  /** When false, do not ask the user to grant file access. */
-  requestPermission?: boolean
-}
-
-export const openBookshelfResource = async (
-  resource: Resource,
-  options?: OpenBookshelfResourceOptions,
-) => {
-  if (isFileSystemFileHandle(resource.handle)) {
-    const allowed = await ensureFilePermission(resource.handle, {
-      request: options?.requestPermission !== false,
-    })
-    if (!allowed) {
-      return { ok: false as const, reason: 'permission' as const, resource }
-    }
-  }
-  const source = await resolveBookshelfSource(resource)
-  const canRemote = hasOfficialCloudFile(resource)
-  if (source == null && !canRemote) {
-    if (resource.handle == null) {
-      return { ok: false as const, reason: 'missing' as const }
-    }
-    return {
-      ok: false as const,
-      reason: isLocalFilePath(resource.handle) ? ('unreadable' as const) : ('missing' as const),
-    }
-  }
+export const openBookshelfResource = async (resource: Resource) => {
   const metadata = metadataFromResource(resource)
   applyTab({
     type: 'resource',
     title: metadata?.title || resource.fileName,
-    url: source,
+    url: resource.handle ?? undefined,
     payload: {
       bookshelfId: resource.id,
       ...openFileMetaFrom(resource),

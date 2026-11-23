@@ -3,13 +3,12 @@ import { convertStringToUint8Array } from '@foxycape/core/kernal/common/encoding
 import { getMimetype } from '@foxycape/core/kernal/common/mimetypes'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { startsWithAny } from '@foxycape/core/kernal/common/text'
-import { checkIsAbsoluteUrl, checkIsBlobUrl, checkIsHttpUrl, getParameterValue } from '@foxycape/core/kernal/common/url'
+import { checkIsAbsoluteUrl, checkIsBlobUrl, getParameterValue } from '@foxycape/core/kernal/common/url'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { FilePackage, fillMetadata, Metadata, Nav, NavPoint, SpineFile } from '@foxycape/core/kernal'
 import type { FileUrlParserOptions, UrlParseResult } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { HtmlFileParser } from '@foxycape/core/mediaTypes/html/fileParser/HtmlFileParser'
 import { HtmlOptions } from '@foxycape/core/mediaTypes/html/HtmlOptions'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import type { MobiBook, MobiTocItem } from '../mobi.js'
 
 const htmlBlockTags = new HtmlOptions().htmlBlockTags
@@ -30,28 +29,10 @@ export class MobiFileParser extends HtmlFileParser {
     return result
   }
 
-  /**
-   * A saved handle or OPFS file is already on disk. Remote and native paths
-   * have no browser File, so those still read once.
-   */
-  private async resolveOpenedFile(source: unknown): Promise<Blob | undefined> {
-    if (typeof Blob !== 'undefined' && source instanceof Blob) {
-      return source
-    }
-    if (typeof FileSystemFileHandle !== 'undefined' && source instanceof FileSystemFileHandle) {
-      return source.getFile()
-    }
-    if (typeof source !== 'string' || checkIsHttpUrl(source) || !hasHostContext()) {
-      return undefined
-    }
-    const blob = await getHostContext().fileVisitor.readFile(source)
-    return blob?.size ? blob : undefined
-  }
-
   override async load(): Promise<void> {
     const packaged = this.url instanceof FilePackage ? this.url : undefined
     const source = packaged?.fileUrl ?? this.url
-    let opened = await this.resolveOpenedFile(source)
+    let opened = typeof Blob !== 'undefined' && source instanceof Blob ? source : undefined
     const result = await this.parseUrl(opened ?? this.url, {
       requireMaterializedFile: !opened,
     })

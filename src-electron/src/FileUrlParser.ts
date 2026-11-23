@@ -1,5 +1,6 @@
 import { checkIsAbsoluteUrl } from '@foxycape/core/kernal/common/url'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
+import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -10,24 +11,14 @@ import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
  * and must go through FileVisitor — never `new URL(path, viteBase)`.
  */
 export class FileUrlParser extends WebFileUrlParser {
-  protected override async getDataFromStringUrl(
+  protected override async fetchFromUrl(
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<ArrayBuffer> {
     if (checkIsAbsoluteUrl(url, true)) {
-      return super.getDataFromNetworkUrl(url, options)
+      return super.fetchFromUrl(url, options)
     }
-    return this.readThroughVisitor(url, options)
-  }
-
-  protected override async getDataFromNetworkUrl(
-    url: string,
-    options?: FileUrlParserOptions,
-  ): Promise<ArrayBuffer> {
-    if (checkIsAbsoluteUrl(url, true)) {
-      return super.getDataFromNetworkUrl(url, options)
-    }
-    return this.readThroughVisitor(url, options)
+    return this.fetchFromVisitor(url, options)
   }
 
   protected override async createByteSourceFromString(
@@ -41,6 +32,10 @@ export class FileUrlParser extends WebFileUrlParser {
     if (source) {
       return source
     }
-    return super.createByteSourceFromString(url, options)
+    const remote = await this.tryFetchRemotePackage(options, url)
+    if (remote) {
+      return new MemoryByteSource(remote)
+    }
+    throw new Error('This file no longer exists.')
   }
 }

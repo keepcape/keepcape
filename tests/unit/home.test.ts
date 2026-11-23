@@ -394,4 +394,107 @@ describe('HomePage', () => {
     expect(workspace.tabs[emptyTabId!]?.payload?.bookshelfId).toBe(10)
     expect(workspace.activeColumn?.activeTabId).toBe(emptyTabId)
   })
+
+  it('opens a file handle without querying permission', async () => {
+    const handle = {
+      name: 'book.epub',
+      queryPermission: vi.fn(async () => 'prompt' as PermissionState),
+      requestPermission: vi.fn(async () => 'granted' as PermissionState),
+    }
+    readerOpen.mockClear()
+    const { workspace } = await openWorkspace()
+    await flushPromises()
+
+    await openBookshelfResource({
+      id: 14,
+      simpleId: 'simple-handle',
+      handle: handle as never,
+      remoteResourceId: 'oss-14',
+      fileName: 'book.epub',
+      title: 'Handle book',
+    })
+    await settleAsyncViews()
+
+    expect(handle.queryPermission).not.toHaveBeenCalled()
+    expect(handle.requestPermission).not.toHaveBeenCalled()
+    expect(readerOpen).toHaveBeenCalledWith(
+      handle,
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ id: 'simple-handle' }),
+    )
+    expect(workspace.view).toBe('workspace')
+  })
+
+  it('opens the remote copy after a stored file path fails', async () => {
+    readerOpen.mockReset()
+    readerOpen.mockRejectedValueOnce(new Error('Unable to access the file'))
+    readerOpen.mockResolvedValueOnce(undefined)
+    await openWorkspace()
+    await flushPromises()
+
+    await openBookshelfResource({
+      id: 11,
+      simpleId: 'simple-opfs',
+      handle: 'books/demo.epub',
+      remoteResourceId: 'oss-11',
+      fileName: 'demo.epub',
+      extension: '.epub',
+      title: 'Stored',
+    })
+    await settleAsyncViews()
+
+    expect(readerOpen).toHaveBeenNthCalledWith(
+      1,
+      'books/demo.epub',
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ id: 'simple-opfs' }),
+    )
+    expect(readerOpen).toHaveBeenNthCalledWith(
+      2,
+      undefined,
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ id: 'simple-opfs' }),
+    )
+  })
+
+  it('leaves a disk-path failure on the reader without a second remote request', async () => {
+    readerOpen.mockReset()
+    readerOpen.mockRejectedValueOnce(new Error('Unable to access the file'))
+    const { wrapper } = await openWorkspace()
+    await flushPromises()
+
+    await openBookshelfResource({
+      id: 12,
+      simpleId: 'simple-disk',
+      handle: 'H:\\books\\demo.epub',
+      remoteResourceId: 'oss-12',
+      fileName: 'demo.epub',
+      title: 'Disk',
+    })
+    await settleAsyncViews()
+
+    expect(readerOpen).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('Unable to access the file')
+  })
+
+  it('enters the reader when a shelf book has no file', async () => {
+    const { wrapper, workspace } = await openWorkspace()
+    await flushPromises()
+
+    await openBookshelfResource({
+      id: 13,
+      simpleId: 'simple-none',
+      fileName: 'gone.epub',
+      title: 'Gone',
+    })
+    await settleAsyncViews()
+
+    const tabId = workspace.activeColumn?.activeTabId
+    expect(workspace.tabs[tabId!]?.payload?.bookshelfId).toBe(13)
+    expect(workspace.view).toBe('workspace')
+    expect(wrapper.text()).toContain('This book has no file to open.')
+  })
 })

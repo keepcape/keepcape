@@ -1,5 +1,6 @@
 import { checkIsAbsoluteUrl } from '@foxycape/core/kernal/common/url'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
+import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -17,34 +18,24 @@ export const toArrayBuffer = (buffer: Uint8Array): ArrayBuffer => {
  * paths and must go through FileVisitor — never `new URL(path, viteBase)`.
  */
 export class FileUrlParser extends WebFileUrlParser {
-  protected override async getDataFromStringUrl(
+  protected override async fetchFromUrl(
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<ArrayBuffer> {
     if (checkIsAbsoluteUrl(url, true)) {
-      return super.getDataFromNetworkUrl(url, options)
+      return super.fetchFromUrl(url, options)
     }
-    return this.readThroughVisitor(url, options)
+    return this.fetchFromVisitor(url, options)
   }
 
-  protected override async getDataFromNetworkUrl(
-    url: string,
-    options?: FileUrlParserOptions,
-  ): Promise<ArrayBuffer> {
-    if (checkIsAbsoluteUrl(url, true)) {
-      return super.getDataFromNetworkUrl(url, options)
-    }
-    return this.readThroughVisitor(url, options)
-  }
-
-  protected override async readThroughVisitor(url: string, options?: FileUrlParserOptions) {
+  protected override async fetchFromVisitor(url: string, options?: FileUrlParserOptions) {
     if (!hasHostContext()) {
       throw new Error('file not exists')
     }
     const visitor = getHostContext().fileVisitor
     const fileLength = await visitor.getFileLength(url)
     if (fileLength <= 0) {
-      const remote = await this.tryReadRemotePackage(options, url)
+      const remote = await this.tryFetchRemotePackage(options, url)
       if (remote) {
         return remote
       }
@@ -58,7 +49,7 @@ export class FileUrlParser extends WebFileUrlParser {
       options?.fileDownloadingCallback?.(buffer.byteLength, buffer.byteLength, true)
       return toArrayBuffer(buffer)
     }
-    return super.readThroughVisitor(url, options)
+    return super.fetchFromVisitor(url, options)
   }
 
   protected override async createByteSourceFromString(
@@ -72,6 +63,10 @@ export class FileUrlParser extends WebFileUrlParser {
     if (source) {
       return source
     }
-    return super.createByteSourceFromString(url, options)
+    const remote = await this.tryFetchRemotePackage(options, url)
+    if (remote) {
+      return new MemoryByteSource(remote)
+    }
+    throw new Error('This file no longer exists.')
   }
 }

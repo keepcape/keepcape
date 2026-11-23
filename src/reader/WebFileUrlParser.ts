@@ -54,40 +54,30 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     return super.parseBasicUrl(url, options)
   }
 
-  protected override async getDataFromStringUrl(
+  protected override async fetchFromUrl(
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<ArrayBuffer> {
-    if (isFetchableHttpUrl(url)) {
-      return this.getDataFromNetworkUrl(url, options)
+    if (!isFetchableHttpUrl(url)) {
+      if (isLocalFilePath(url) || (await this.canReadThroughVisitor(url))) {
+        return this.fetchFromVisitor(url, options)
+      }
+      return super.fetchFromUrl(url, options)
     }
-    if (isLocalFilePath(url) || (await this.canReadThroughVisitor(url))) {
-      return this.readThroughVisitor(url, options)
-    }
-    return super.getDataFromStringUrl(url, options)
-  }
-
-  protected override async getDataFromNetworkUrl(
-    url: string,
-    options?: FileUrlParserOptions,
-  ): Promise<ArrayBuffer> {
     const resolved = await this.withOpdsCorsProxy(await this.withKnownFileSize(options))
-    if (isLocalFilePath(url)) {
-      return this.readThroughVisitor(url, resolved)
-    }
     if (await this.shouldPersistRemoteDownload(url, resolved)) {
       return this.downloadRemotePackage(url, resolved)
     }
     if (await isDropboxShelfFile(resolved)) {
       const link = await resolveDropboxDownloadUrl(resolved)
-      return super.getDataFromNetworkUrl(link, dropboxResolvedOptions(resolved))
+      return super.fetchFromUrl(link, dropboxResolvedOptions(resolved))
     }
     if (await isBaiduShelfFile(resolved)) {
       const link = await resolveBaiduDownloadUrl(resolved)
-      return super.getDataFromNetworkUrl(link, baiduResolvedOptions(resolved))
+      return super.fetchFromUrl(link, baiduResolvedOptions(resolved))
     }
     return withGoogleDriveAuth(resolved, (prepared) =>
-      withOneDriveAuth(prepared, (next) => super.getDataFromNetworkUrl(url, next)),
+      withOneDriveAuth(prepared, (next) => super.fetchFromUrl(url, next)),
     )
   }
 
@@ -115,7 +105,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
         return new MemoryByteSource(await this.readCachedBytes(cached, sized))
       }
     }
-    const data = await this.getDataFromNetworkUrl(url, sized)
+    const data = await this.fetchFromUrl(url, sized)
     return new MemoryByteSource(data)
   }
 
@@ -207,7 +197,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
 
   private async parseStoredVisitorFile(url: string, options?: FileUrlParserOptions) {
     if (options?.requireMaterializedFile) {
-      const data = await this.readThroughVisitor(url, options)
+      const data = await this.fetchFromVisitor(url, options)
       return {
         mainUrl: url,
         data,
@@ -235,7 +225,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     return (await getHostContext().fileVisitor.getFileLength(url)) > 0
   }
 
-  protected async readLocalThroughVisitor(url: string, options?: FileUrlParserOptions) {
+  protected async readLocalFile(url: string, options?: FileUrlParserOptions) {
     if (!hasHostContext()) {
       throw new Error('Unable to access the file')
     }
@@ -247,11 +237,11 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     return blob.arrayBuffer()
   }
 
-  protected async readThroughVisitor(url: string, options?: FileUrlParserOptions) {
+  protected async fetchFromVisitor(url: string, options?: FileUrlParserOptions) {
     try {
-      return await this.readLocalThroughVisitor(url, options)
+      return await this.readLocalFile(url, options)
     } catch (error) {
-      const remote = await this.tryReadRemotePackage(options, url)
+      const remote = await this.tryFetchRemotePackage(options, url)
       if (remote) {
         return remote
       }
@@ -259,7 +249,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     }
   }
 
-  protected async tryReadRemotePackage(
+  protected async tryFetchRemotePackage(
     options?: FileUrlParserOptions,
     failedUrl?: string,
   ): Promise<ArrayBuffer | undefined> {
@@ -286,7 +276,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
   protected async downloadRemotePackage(downloadUrl: string, options?: FileUrlParserOptions) {
     const cached = await this.ensureRemoteCached(downloadUrl, options)
     if (!cached.cachePath) {
-      return super.getDataFromNetworkUrl(downloadUrl, options)
+      return super.fetchFromUrl(downloadUrl, options)
     }
     return this.readCachedBytes(cached, options)
   }
@@ -385,6 +375,6 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (cached.data?.size) {
       return cached.data.arrayBuffer()
     }
-    return this.readLocalThroughVisitor(cached.cachePath, options)
+    return this.readLocalFile(cached.cachePath, options)
   }
 }

@@ -1470,22 +1470,15 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const full = await loadFullResource(resource)
     if (!full) {
       if (!quiet) {
-        errorMessage.value = 'permission'
+        errorMessage.value = 'record'
       }
       return false
     }
     closeResourceDetail()
-    // Query only. requestPermission does not settle on Harmony and would hide this toast.
-    const result = await openBookshelfResource(full, { requestPermission: false })
+    const result = await openBookshelfResource(full)
     if (result.ok) {
       await touchLastReadDate(toBookshelfItem(full))
       return true
-    }
-    if (
-      !quiet &&
-      (result.reason === 'permission' || result.reason === 'missing' || result.reason === 'unreadable')
-    ) {
-      errorMessage.value = 'permission'
     }
     return false
   }

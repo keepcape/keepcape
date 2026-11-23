@@ -15,6 +15,7 @@ import { AppClient } from '@/sdk/Sdk'
 import { useSettingsStore, useWorkspaceStore } from '@/stores'
 import { applyStoredReaderTheme, isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { EventNames, type OpenOptions, type Reader, type Theme } from '@foxycape/core/kernal'
+import { isFileSystemFileHandle, isLocalFilePath } from '@/bookshelf/fileHandle'
 import { persistOpenedResourceCover } from '@/bookshelf/cover/extractResourceCover'
 import { keepCoverCache } from '@/bookshelf/cover/coverOnlyCache'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
@@ -75,7 +76,8 @@ const isEmpty = computed(
     props.source == null &&
     !canOpenRemote.value &&
     !isOpening.value &&
-    !openedLabel.value,
+    !openedLabel.value &&
+    !errorMessage.value,
 )
 const isReaderReady = computed(
   () => !isOpening.value && !!openedLabel.value,
@@ -172,6 +174,16 @@ const resolveOpenKey = (source: unknown, extra?: Partial<OpenOptions>) => {
 
 let openedKey = ''
 
+const shouldOpenRemoteAfterLocalFailure = (source: unknown) => {
+  if (source == null || !hasRemoteOpenIdentity(props.tab?.payload)) {
+    return false
+  }
+  if (isFileSystemFileHandle(source)) {
+    return true
+  }
+  return typeof source === 'string' && !isLocalFilePath(source)
+}
+
 const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
   const host = getHost()
   const root = getRoot()
@@ -189,6 +201,7 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
   isOpening.value = true
   errorMessage.value = ''
   await nextTick()
+  let openRemoteNext = false
   try {
     if (!reader.value) {
       reader.value = await client.createReader()
@@ -233,12 +246,19 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
     }
     openedSource = undefined
     openedKey = ''
-    errorMessage.value = toErrorMessage(error)
-    throw error
+    if (shouldOpenRemoteAfterLocalFailure(source)) {
+      openRemoteNext = true
+    } else {
+      errorMessage.value = toErrorMessage(error)
+      throw error
+    }
   } finally {
     if (generation === openGeneration) {
       isOpening.value = false
     }
+  }
+  if (openRemoteNext && generation === openGeneration) {
+    await openSource(undefined, extra)
   }
 }
 
@@ -259,6 +279,10 @@ const ensureReader = async () => {
   try {
     if (props.source != null || canOpenRemote.value) {
       await openSource(props.source, extraOpenOptions())
+      return
+    }
+    if (typeof props.tab?.payload?.bookshelfId === 'number') {
+      errorMessage.value = t('reader.noFileToOpen', 'This book has no file to open.')
       return
     }
     if (props.autoOpenSample) {
@@ -301,12 +325,21 @@ onMounted(() => {
 })
 
 watch(
-  () => [props.source, props.tab?.payload?.remoteResourceId] as const,
-  async ([source, remoteId], [previousSource, previousRemoteId]) => {
-    if (Object.is(source, previousSource) && remoteId === previousRemoteId) {
+  () =>
+    [props.source, props.tab?.payload?.remoteResourceId, props.tab?.payload?.bookshelfId] as const,
+  async ([source, remoteId, bookshelfId], previous) => {
+    const [previousSource, previousRemoteId, previousBookshelfId] = previous ?? []
+    if (
+      Object.is(source, previousSource) &&
+      remoteId === previousRemoteId &&
+      bookshelfId === previousBookshelfId
+    ) {
       return
     }
     if (source == null && !hasRemoteOpenIdentity(props.tab?.payload)) {
+      if (typeof bookshelfId === 'number') {
+        errorMessage.value = t('reader.noFileToOpen', 'This book has no file to open.')
+      }
       return
     }
     try {
@@ -347,20 +380,27 @@ onBeforeUnmount(() => {
   >
     <div
       v-if="errorMessage"
-      class="absolute inset-x-0 top-[calc(2.5rem+var(--safe-t))] z-40 flex flex-col items-center gap-2 px-4"
+      class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center px-4"
     >
-      <p class="text-center text-xs text-destructive">
-        {{ t('reader.openFailed', 'Failed to open') }}: {{ errorMessage }}
-      </p>
-      <Button
-        size="sm"
-        variant="outline"
-        type="button"
-        data-id="close-open-error"
-        @click.stop="cancelOpen"
-      >
-        {{ t('reader.close', 'Close') }}
-      </Button>
+      <div class="pointer-events-auto flex max-w-md flex-col items-center gap-3">
+        <div class="flex flex-col items-center gap-1.5 rounded-sm bg-destructive/5 px-3 py-2">
+          <p class="text-center text-sm text-destructive">
+            {{ t('reader.openFailed', 'Failed to open') }}
+          </p>
+          <p class="text-center text-xs text-muted-foreground">
+            {{ errorMessage }}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          type="button"
+          data-id="close-open-error"
+          @click.stop="cancelOpen"
+        >
+          {{ t('reader.close', 'Close') }}
+        </Button>
+      </div>
     </div>
     <Button
       v-if="showOpenEscape"
