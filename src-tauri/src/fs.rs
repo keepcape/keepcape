@@ -235,12 +235,16 @@ pub fn file_len(path: String) -> u64 {
 
 #[tauri::command]
 pub fn exists_file(path: String) -> bool {
-    fs::metadata(&path).map(|meta| meta.is_file()).unwrap_or(false)
+    fs::metadata(&path)
+        .map(|meta| meta.is_file())
+        .unwrap_or(false)
 }
 
 #[tauri::command]
 pub fn is_directory(path: String) -> bool {
-    fs::metadata(&path).map(|meta| meta.is_dir()).unwrap_or(false)
+    fs::metadata(&path)
+        .map(|meta| meta.is_dir())
+        .unwrap_or(false)
 }
 
 #[tauri::command]

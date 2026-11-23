@@ -1,10 +1,10 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use tauri::webview::NewWindowResponse;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
-use tauri::webview::NewWindowResponse;
 use tauri_plugin_opener::OpenerExt;
 
 static POPUP_IDS: AtomicU64 = AtomicU64::new(1);
@@ -18,9 +18,7 @@ fn popup_bounds(parent: &WebviewWindow) -> (f64, f64, f64, f64) {
     if !scale.is_finite() || scale <= 0.0 {
         scale = 1.0;
     }
-    let size = parent
-        .outer_size()
-        .unwrap_or(PhysicalSize::new(1280, 800));
+    let size = parent.outer_size().unwrap_or(PhysicalSize::new(1280, 800));
     let position = parent
         .outer_position()
         .unwrap_or(PhysicalPosition::new(0, 0));

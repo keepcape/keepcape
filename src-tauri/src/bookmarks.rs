@@ -93,7 +93,12 @@ impl BookmarkSet {
 
     #[cfg(target_os = "macos")]
     fn restore_id(&self, id: &str) -> Result<(), String> {
-        if self.open.lock().map_err(|err| err.to_string())?.contains_key(id) {
+        if self
+            .open
+            .lock()
+            .map_err(|err| err.to_string())?
+            .contains_key(id)
+        {
             return Ok(());
         }
         let bytes = self
@@ -155,7 +160,12 @@ impl BookmarkSet {
                 .max_by_key(|grant| grant.len())
                 .cloned()
         };
-        if ancestor.is_some() || self.stored.lock().map_err(|err| err.to_string())?.contains_key(&path)
+        if ancestor.is_some()
+            || self
+                .stored
+                .lock()
+                .map_err(|err| err.to_string())?
+                .contains_key(&path)
         {
             return self.ensure_path(&path);
         }

@@ -32,14 +32,14 @@ pub struct RangeMeta {
 }
 
 fn inflight() -> &'static Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>> {
-    static INFLIGHT: std::sync::OnceLock<
-        Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>,
-    > = std::sync::OnceLock::new();
+    static INFLIGHT: std::sync::OnceLock<Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>> =
+        std::sync::OnceLock::new();
     INFLIGHT.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 fn range_meta() -> &'static Mutex<HashMap<String, RangeMeta>> {
-    static META: std::sync::OnceLock<Mutex<HashMap<String, RangeMeta>>> = std::sync::OnceLock::new();
+    static META: std::sync::OnceLock<Mutex<HashMap<String, RangeMeta>>> =
+        std::sync::OnceLock::new();
     META.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -69,9 +69,9 @@ fn map_err(err: impl std::fmt::Display) -> String {
 }
 
 fn header_value<'a>(headers: &'a HashMap<String, String>, name: &str) -> Option<&'a str> {
-    headers.iter().find_map(|(key, value)| {
-        key.eq_ignore_ascii_case(name).then_some(value.as_str())
-    })
+    headers
+        .iter()
+        .find_map(|(key, value)| key.eq_ignore_ascii_case(name).then_some(value.as_str()))
 }
 
 fn host_of(url: &str) -> Option<String> {
@@ -126,7 +126,10 @@ fn apply_headers(
     builder
 }
 
-fn with_timeout(mut builder: reqwest::RequestBuilder, options: &HttpOptions) -> reqwest::RequestBuilder {
+fn with_timeout(
+    mut builder: reqwest::RequestBuilder,
+    options: &HttpOptions,
+) -> reqwest::RequestBuilder {
     if let Some(timeout) = options.timeout {
         if timeout > 0 {
             builder = builder.timeout(Duration::from_millis(timeout));
@@ -226,7 +229,11 @@ fn parse_content_range_total(value: Option<&str>) -> Option<u64> {
     total.parse().ok()
 }
 
-fn redirect_target(current: &str, status: u16, headers: &reqwest::header::HeaderMap) -> Option<String> {
+fn redirect_target(
+    current: &str,
+    status: u16,
+    headers: &reqwest::header::HeaderMap,
+) -> Option<String> {
     if !REDIRECT_STATUSES.contains(&status) {
         return None;
     }
@@ -259,7 +266,10 @@ async fn send(
 ) -> Result<reqwest::Response, String> {
     let builder = apply_headers(client.request(method, url), headers);
     let builder = with_timeout(builder, options);
-    apply_payload(builder, payload).send().await.map_err(map_err)
+    apply_payload(builder, payload)
+        .send()
+        .await
+        .map_err(map_err)
 }
 
 fn sends_json(_data: &Value, options: &HttpOptions) -> bool {
@@ -301,7 +311,11 @@ fn post_payload(data: &Value, options: &HttpOptions) -> Payload {
     Payload::Empty
 }
 
-fn ensure_json_content_type(headers: &mut HashMap<String, String>, data: &Value, options: &HttpOptions) {
+fn ensure_json_content_type(
+    headers: &mut HashMap<String, String>,
+    data: &Value,
+    options: &HttpOptions,
+) {
     if sends_json(data, options) && header_value(headers, "content-type").is_none() {
         headers.insert("Content-Type".into(), "application/json".into());
     }

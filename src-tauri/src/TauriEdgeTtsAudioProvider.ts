@@ -116,7 +116,7 @@ export class TauriEdgeTtsAudioProvider implements ITtsAudioProvider {
       }
       const audio = new TtsAudioResult()
       audio.success = true
-      audio.audio = new Blob([bytes], { type: result.mimeType || 'audio/mpeg' })
+      audio.audio = `data:audio/webm;base64,${result.audioBase64}`
       audio.chunks = result.chunks.map(toChunk)
       return audio
     } catch (error) {

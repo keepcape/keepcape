@@ -11,12 +11,9 @@ use tokio::net::TcpStream;
 use tokio::sync::Mutex;
 use tokio::time::timeout;
 use tokio_tungstenite::{
-    connect_async, MaybeTlsStream, WebSocketStream,
-    tungstenite::{
-        client::IntoClientRequest,
-        http::header::USER_AGENT,
-        Message,
-    },
+    connect_async,
+    tungstenite::{client::IntoClientRequest, http::header::USER_AGENT, Message},
+    MaybeTlsStream, WebSocketStream,
 };
 
 use super::sec_ms_gec;
@@ -24,8 +21,9 @@ use super::sec_ms_gec;
 const CHROMIUM_FULL_VERSION: &str = "155.0.4283.45";
 const TRUSTED_CLIENT_TOKEN: &str = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const USER_AGENT_VALUE: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0";
-const OUTPUT_FORMAT: &str = "audio-24khz-48kbitrate-mono-mp3";
-const MIME_TYPE: &str = "audio/mpeg";
+const OUTPUT_FORMAT: &str = "webm-24khz-16bit-mono-opus";
+const MIME_TYPE: &str = "audio/webm; codecs=\"opus\"";
+const EDGE_ORIGIN: &str = "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold";
 const DEFAULT_VOICE: &str = "en-US-AvaMultilingualNeural";
 const DEFAULT_LANG: &str = "en-US";
 const VOICES_URL: &str = "https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=6A5AA1D4EAFF4E9FB37E23D68491D6F4";
@@ -113,18 +111,32 @@ fn sessions() -> &'static Mutex<Option<Session>> {
 }
 
 pub async fn synthesize(text: &str, voice: &str, lang: &str) -> Result<AudioDto, String> {
-    let voice = if voice.is_empty() { DEFAULT_VOICE } else { voice };
+    let voice = if voice.is_empty() {
+        DEFAULT_VOICE
+    } else {
+        voice
+    };
     let lang = if lang.is_empty() { DEFAULT_LANG } else { lang };
+    let sentence_boundary = text.len() > 50;
     let ssml = ssml_template(text, voice, lang);
     let mut session = sessions().lock().await;
-    synthesize_with(&mut session, &ssml).await
+    synthesize_with(&mut session, &ssml, sentence_boundary).await
 }
 
-async fn synthesize_with(session: &mut Option<Session>, ssml: &str) -> Result<AudioDto, String> {
+async fn synthesize_with(
+    session: &mut Option<Session>,
+    ssml: &str,
+    sentence_boundary: bool,
+) -> Result<AudioDto, String> {
     if let Err(error) = ensure_connected(session).await {
         return Err(error);
     }
-    let turn = speak(session.as_mut().expect("edge tts session"), ssml).await;
+    let turn = speak_turn(
+        session.as_mut().expect("edge tts session"),
+        ssml,
+        sentence_boundary,
+    )
+    .await;
     if turn.alive {
         return turn.result;
     }
@@ -140,11 +152,30 @@ async fn synthesize_with(session: &mut Option<Session>, ssml: &str) -> Result<Au
     if let Err(error) = ensure_connected(session).await {
         return Err(format!("{lost}; {error}"));
     }
-    let retry = speak(session.as_mut().expect("edge tts session"), ssml).await;
+    let retry = speak_turn(
+        session.as_mut().expect("edge tts session"),
+        ssml,
+        sentence_boundary,
+    )
+    .await;
     if !retry.alive {
         *session = None;
     }
     retry.result
+}
+
+/// One synthesis, then one more on the same socket when the turn completes with no audio bytes.
+/// The page shows an error as soon as this command returns, so the retry stays inside it.
+async fn speak_turn(session: &mut Session, ssml: &str, sentence_boundary: bool) -> Turn {
+    let turn = speak(session, ssml, sentence_boundary).await;
+    if turn.alive && is_empty_audio(&turn.result) {
+        return speak(session, ssml, sentence_boundary).await;
+    }
+    turn
+}
+
+fn is_empty_audio(result: &Result<AudioDto, String>) -> bool {
+    matches!(result, Err(error) if error.starts_with("No audio data"))
 }
 
 async fn ensure_connected(session: &mut Option<Session>) -> Result<(), String> {
@@ -174,30 +205,40 @@ async fn open_session(endpoint: &Endpoint) -> Result<Session, String> {
         .into_client_request()
         .map_err(|error| error.to_string())?;
     insert_header(request.headers_mut(), USER_AGENT, USER_AGENT_VALUE)?;
+    insert_header(request.headers_mut(), "Origin", EDGE_ORIGIN)?;
+    insert_header(request.headers_mut(), "Pragma", "no-cache")?;
+    insert_header(request.headers_mut(), "Cache-Control", "no-cache")?;
     let connect = timeout(CONNECT_TIMEOUT, connect_async(request))
         .await
         .map_err(|_| "Connection timeout".to_string())?
         .map_err(|error| error.to_string())?;
-    let (mut socket, _response) = connect;
-    socket
-        .send(Message::Text(speech_config().into()))
-        .await
-        .map_err(|error| error.to_string())?;
-    socket.flush().await.map_err(|error| error.to_string())?;
+    let (socket, _response) = connect;
     Ok(Session { socket })
 }
 
-async fn speak(session: &mut Session, ssml: &str) -> Turn {
+async fn speak(session: &mut Session, ssml: &str, sentence_boundary: bool) -> Turn {
     let request_id = random_id();
-    let ssml_message = format!(
-        "X-RequestId:{request_id}\r\nContent-Type:application/ssml+xml\r\nPath:ssml\r\n\r\n{}",
-        ssml.trim()
-    );
     if let Err(error) = session
         .socket
-        .send(Message::Text(ssml_message.into()))
+        .send(Message::Text(speech_config(sentence_boundary).into()))
         .await
     {
+        return Turn {
+            result: Err(error.to_string()),
+            alive: false,
+        };
+    }
+    if let Err(error) = session
+        .socket
+        .send(Message::Text(ssml_request(&request_id, ssml).into()))
+        .await
+    {
+        return Turn {
+            result: Err(error.to_string()),
+            alive: false,
+        };
+    }
+    if let Err(error) = session.socket.flush().await {
         return Turn {
             result: Err(error.to_string()),
             alive: false,
@@ -354,10 +395,22 @@ fn synth_url(endpoint: &Endpoint, connection_id: &str) -> String {
     url
 }
 
-fn speech_config() -> String {
+fn speech_config(sentence_boundary: bool) -> String {
+    let sentence_boundary = if sentence_boundary { "true" } else { "false" };
+    let body = format!(
+        r#"{{"context":{{"synthesis":{{"audio":{{"metadataoptions":{{"sentenceBoundaryEnabled":"{sentence_boundary}","wordBoundaryEnabled":"true"}},"outputFormat":"{OUTPUT_FORMAT}"}}}}}}}}"#
+    );
     format!(
-        "X-Timestamp:{}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{{\n    \"context\": {{\n        \"synthesis\": {{\n            \"audio\": {{\n                \"metadataoptions\": {{\n                    \"sentenceBoundaryEnabled\": \"true\",\n                    \"wordBoundaryEnabled\": \"true\"\n                }},\n                \"outputFormat\": \"{OUTPUT_FORMAT}\"\n            }}\n        }}\n    }}\n}}\n",
+        "X-Timestamp:{}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{body}\r\n",
         browser_date()
+    )
+}
+
+fn ssml_request(request_id: &str, ssml: &str) -> String {
+    format!(
+        "X-RequestId:{request_id}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:{}Z\r\nPath:ssml\r\n\r\n{}",
+        browser_date(),
+        ssml.trim()
     )
 }
 
@@ -377,11 +430,9 @@ fn insert_header(
     name: impl tokio_tungstenite::tungstenite::http::header::IntoHeaderName,
     value: &str,
 ) -> Result<(), String> {
-    let value = value
-        .parse()
-        .map_err(|error: tokio_tungstenite::tungstenite::http::header::InvalidHeaderValue| {
-            error.to_string()
-        })?;
+    let value = value.parse().map_err(
+        |error: tokio_tungstenite::tungstenite::http::header::InvalidHeaderValue| error.to_string(),
+    )?;
     headers.insert(name, value);
     Ok(())
 }
@@ -595,7 +646,7 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::format_browser_date;
+    use super::{append_audio, format_browser_date, speech_config, ssml_request};
 
     #[test]
     fn formats_edge_timestamp() {
@@ -603,5 +654,62 @@ mod tests {
             format_browser_date(1_773_576_000),
             "Sun, 15 Mar 2026 12:00:00 GMT+0000 (Coordinated Universal Time)"
         );
+    }
+
+    #[test]
+    fn speech_config_matches_browser_shape() {
+        let message = speech_config(false);
+        assert!(message.starts_with("X-Timestamp:"));
+        assert!(message.contains("Path:speech.config\r\n\r\n"));
+        assert!(message.ends_with("\r\n"));
+        let body = message.split("\r\n\r\n").nth(1).unwrap().trim();
+        let json: serde_json::Value = serde_json::from_str(body).unwrap();
+        let audio = &json["context"]["synthesis"]["audio"];
+        assert_eq!(audio["metadataoptions"]["sentenceBoundaryEnabled"], "false");
+        assert_eq!(audio["metadataoptions"]["wordBoundaryEnabled"], "true");
+        assert_eq!(audio["outputFormat"], "webm-24khz-16bit-mono-opus");
+        let long = speech_config(true);
+        let long_body = long.split("\r\n\r\n").nth(1).unwrap().trim();
+        let long_json: serde_json::Value = serde_json::from_str(long_body).unwrap();
+        assert_eq!(
+            long_json["context"]["synthesis"]["audio"]["metadataoptions"]
+                ["sentenceBoundaryEnabled"],
+            "true"
+        );
+    }
+
+    #[test]
+    fn ssml_request_includes_edge_timestamp() {
+        let message = ssml_request("abc", "<speak></speak>");
+        assert!(message.contains("X-RequestId:abc\r\n"));
+        assert!(message.contains("Content-Type:application/ssml+xml\r\n"));
+        assert!(message.contains("Z\r\nPath:ssml\r\n\r\n<speak></speak>"));
+    }
+
+    #[test]
+    fn append_audio_ignores_header_only_frame() {
+        let header = b"X-RequestId:abc\r\nPath:audio\r\n";
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&(header.len() as u16).to_be_bytes());
+        frame.extend_from_slice(header);
+        let mut audio = Vec::new();
+        let slice = append_audio(&frame, &mut audio, "abc");
+        assert_eq!(slice.payload_len, 0);
+        assert!(audio.is_empty());
+        assert_eq!(slice.path.as_deref(), Some("audio"));
+    }
+
+    #[test]
+    fn append_audio_keeps_payload() {
+        let header = b"X-RequestId:abc\r\nPath:audio\r\n";
+        let payload = b"opus-bytes";
+        let mut frame = Vec::new();
+        frame.extend_from_slice(&(header.len() as u16).to_be_bytes());
+        frame.extend_from_slice(header);
+        frame.extend_from_slice(payload);
+        let mut audio = Vec::new();
+        let slice = append_audio(&frame, &mut audio, "abc");
+        assert_eq!(slice.payload_len, payload.len());
+        assert_eq!(audio, payload);
     }
 }

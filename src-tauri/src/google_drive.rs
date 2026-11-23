@@ -1,11 +1,11 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use tauri::webview::NewWindowResponse;
 use tauri::{
     AppHandle, Manager, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
-use tauri::webview::NewWindowResponse;
 
 use crate::open_file::focus_main;
 
@@ -71,12 +71,8 @@ fn picker_bounds(main: &WebviewWindow) -> (f64, f64, f64, f64) {
     if !scale.is_finite() || scale <= 0.0 {
         scale = 1.0;
     }
-    let size = main
-        .outer_size()
-        .unwrap_or(PhysicalSize::new(1280, 800));
-    let position = main
-        .outer_position()
-        .unwrap_or(PhysicalPosition::new(0, 0));
+    let size = main.outer_size().unwrap_or(PhysicalSize::new(1280, 800));
+    let position = main.outer_position().unwrap_or(PhysicalPosition::new(0, 0));
     let parent_width = size.width as f64 / scale;
     let parent_height = size.height as f64 / scale;
     let width = (parent_width * 0.7).clamp(720.0, 960.0);
@@ -171,7 +167,13 @@ pub async fn open_google_drive_picker(
         .focused(true)
         .parent(&main)
         .map_err(|error| error.to_string())?;
-    let builder = install_hooks(builder, app.clone(), slot.clone(), state, PICKER_LABEL.to_string());
+    let builder = install_hooks(
+        builder,
+        app.clone(),
+        slot.clone(),
+        state,
+        PICKER_LABEL.to_string(),
+    );
     let window = builder.build().map_err(|error| error.to_string())?;
     let app_closed = app.clone();
     let slot_closed = slot;

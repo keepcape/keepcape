@@ -232,7 +232,10 @@ fn words_le4_even(data: &[u8]) -> Vec<u32> {
 fn cs64_digest(data: &[u8], digest: &[u8]) -> [u32; 2] {
     let key_a = read_u32_le(digest, 0) | 1;
     let key_b = read_u32_le(digest, 4) | 1;
-    let factors = [key_a.wrapping_mul(CS64_FACTOR), key_b.wrapping_mul(CS64_FACTOR)];
+    let factors = [
+        key_a.wrapping_mul(CS64_FACTOR),
+        key_b.wrapping_mul(CS64_FACTOR),
+    ];
     let mut terms = Vec::new();
     let mut offsets = Vec::new();
     for (index, pair) in CS64_COEFFICIENTS.iter().enumerate() {
@@ -245,7 +248,11 @@ fn cs64_digest(data: &[u8], digest: &[u8]) -> [u32; 2] {
     for (index, word) in payload.iter().copied().enumerate() {
         let key = if index % 2 == 0 { key_a } else { key_b };
         let mut term = word.wrapping_mul(key);
-        let rotate_factor = if index % 2 == 0 { 0xEF0569FB } else { 0xC31713DB };
+        let rotate_factor = if index % 2 == 0 {
+            0xEF0569FB
+        } else {
+            0xC31713DB
+        };
         let mut offset = rol16(word).wrapping_mul(rotate_factor);
         if index == 0 {
             term = add(&[term, CS64_ADJUSTMENT0.wrapping_mul(factors[0])]);

@@ -1,5 +1,4 @@
 mod bookmarks;
-mod tts;
 mod fs;
 mod google_drive;
 mod http;
@@ -7,6 +6,7 @@ mod open_file;
 mod popup;
 #[cfg(target_os = "macos")]
 mod traffic_lights;
+mod tts;
 
 use std::sync::Mutex;
 
