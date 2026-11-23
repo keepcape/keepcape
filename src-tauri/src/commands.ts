@@ -45,3 +45,5 @@ export const containsFiles = (directory: string, extensions: string) =>
   invoke<boolean>('check_contain_files', { directory, extensions })
 
 export const directorySize = (path: string) => invoke<number>('dir_size', { path })
+
+export const userPictureDirectory = () => invoke<string>('user_picture_directory')

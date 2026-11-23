@@ -5,6 +5,7 @@ import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUr
 import { placeInCache } from '@/reader/remoteCachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
+import { isImageFileName } from '@/fileVisitor/visibleSave'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import type { DirectoryHandle, FileHandle, FileVisitorOptions, IOPFSWorker, SaveFileOptions } from '@/fileVisitor'
 import { WebFileVisitor } from '@/fileVisitor'
@@ -23,21 +24,9 @@ import {
   writeHarmonyBytes,
 } from './harmonyFs'
 
-const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']
-
 type SavedUri = {
   uri?: string
 }
-
-const extensionOf = (fileName: string) => {
-  const dot = fileName.lastIndexOf('.')
-  if (dot <= 0) {
-    return ''
-  }
-  return fileName.slice(dot).toLowerCase()
-}
-
-const isImageName = (fileName: string) => IMAGE_EXTENSIONS.includes(extensionOf(fileName))
 
 const savedUri = (result: unknown) => {
   if (!result || typeof result !== 'object' || !('uri' in result)) {
@@ -86,8 +75,8 @@ const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
 
 /**
  * Private books and caches live under the app files directory.
- * Pictures go to the system gallery, exported documents go through the system save
- * dialog, and image shares open the system share panel.
+ * Pictures go to the system gallery. Other exported files stay in the app files
+ * directory, and image shares open the system share panel.
  */
 export class HarmonyFileVisitor extends WebFileVisitor {
   private nativeCacheDirectory: string | undefined
@@ -271,21 +260,18 @@ export class HarmonyFileVisitor extends WebFileVisitor {
     }
     const blob = data instanceof Blob ? data : await data.getFile()
     const saveName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
-    if (isImageName(saveName)) {
+    if (isImageFileName(saveName)) {
       const payload = await filePayload(blob, saveName, blob.type || 'image/png')
       if (!payload) {
-        return ''
+        throw new Error('Could not save')
       }
       return savedUri(await callHarmony<SavedUri>('saveImage', payload))
     }
-    if (options?.externalStorage) {
-      const payload = await filePayload(blob, saveName, blob.type || 'application/octet-stream')
-      if (!payload) {
-        return ''
-      }
-      return savedUri(await callHarmony<SavedUri>('saveDocument', payload))
+    const payload = await filePayload(blob, saveName, blob.type || 'application/octet-stream')
+    if (!payload) {
+      throw new Error('Could not save')
     }
-    return super.saveFile(data, fileName, options)
+    return savedUri(await callHarmony<SavedUri>('saveAppDocument', payload))
   }
 
   override async downloadFile(

@@ -39,6 +39,23 @@ describe('DomNotifier', () => {
     await notifier.dispose()
   })
 
+  it('stacks a saved file as title, path, and view', async () => {
+    const notifier = new DomNotifier()
+    await notifier.initialize(document)
+    const onClick = vi.fn()
+    notifier.success('已保存', {
+      detail: '/home/keepcape/exports/notes.md',
+      placement: 'bottom',
+      action: { label: '查看', onClick },
+    })
+    const notice = document.querySelector<HTMLElement>('.keepcape-notice')
+    expect(notice?.style.flexDirection).toBe('column')
+    expect(notice?.textContent).toContain('已保存')
+    expect(notice?.textContent).toContain('/home/keepcape/exports/notes.md')
+    expect(document.querySelector('[data-id="keepcape-notice-action"]')?.textContent).toBe('查看')
+    await notifier.dispose()
+  })
+
   it('sizes a short notice by content instead of leftover viewport width', async () => {
     const notifier = new DomNotifier()
     await notifier.initialize(document)

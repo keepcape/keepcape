@@ -23,6 +23,7 @@ import {
   type SaveFileOptions,
 } from '@/fileVisitor/IFileVisitor'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
+import { isImageFileName, numberedFileName } from '@/fileVisitor/visibleSave'
 import { nextCacheSegment, toStableCacheRelativePath } from '@/fileVisitor/stableCachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -624,9 +625,6 @@ export class NativeFileVisitor implements IFileVisitor {
 
   saveFile = async (data: Blob | FileSystemFileHandle, fileName: string, options?: SaveFileOptions) => {
     const blob = data instanceof Blob ? data : await data.getFile()
-    if (options?.externalStorage) {
-      return this.saveToExternalStorage(blob, fileName)
-    }
     if (options?.opfs) {
       const relative = toStableCacheRelativePath(fileName)
       if (!relative) {
@@ -635,36 +633,39 @@ export class NativeFileVisitor implements IFileVisitor {
       const path = await this.getNativePath('cache', relative)
       return this.executeSaveFile(await blob.arrayBuffer(), path)
     }
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
-    const path = await this.getNativePath('download', saveFileName)
-    const extension = getExtension(path, true)
-    if (extension && imageExtensions.includes(extension)) {
-      const saveFileNameWithoutExtension = getFileNameWithoutExtension(path)
+    if (isImageFileName(saveFileName)) {
+      const saveFileNameWithoutExtension = getFileNameWithoutExtension(saveFileName)
       const mimeType = blob.type || undefined
       const bytes = await blob.arrayBuffer()
       if (Capacitor.getPlatform() === 'android') {
         const base64 = await convertArrayBufferToBase64(bytes, false, { type: mimeType })
         if (!base64) {
-          return ''
+          throw new Error('Could not save')
         }
         const saved = await KeepcapeCapacitor.saveImageToGallery({
           data: base64,
           fileName: saveFileNameWithoutExtension,
           mimeType,
         })
+        if (!saved.uri) {
+          throw new Error('Could not save')
+        }
         return saved.uri
       }
       const dataUrl = await convertArrayBufferToBase64(bytes, true, { type: mimeType })
+      if (!dataUrl) {
+        throw new Error('Could not save')
+      }
       const opts: MediaSaveOptions = {
         path: dataUrl,
         albumIdentifier: await this.ensureAlbum(),
         fileName: saveFileNameWithoutExtension,
       }
       const res = await Media.savePhoto(opts)
-      return res.filePath ?? res.identifier ?? path
+      return res.filePath ?? res.identifier ?? saveFileName
     }
-    return this.executeSaveFile(await blob.arrayBuffer(), path)
+    return this.saveAppDocument(blob, saveFileName)
   }
 
   saveTtsFile = async (data: ArrayBuffer | Uint8Array | Blob, path: string) =>
@@ -807,23 +808,27 @@ export class NativeFileVisitor implements IFileVisitor {
     this.stagedShare = { data, uri }
   }
 
-  private saveToExternalStorage = async (data: Blob, fileName: string) => {
-    const saveFileName = sanitizeFileName(formatSaveFileName(fileName, false))
-    if (this.isAndroid()) {
+  private saveAppDocument = async (data: Blob, fileName: string) => {
+    const directory = Capacitor.getPlatform() === 'ios' ? Directory.Documents : Directory.External
+    const folder = 'exports'
+    await Filesystem.mkdir({ directory, path: folder, recursive: true }).catch(() => undefined)
+    let relative = `${folder}/${fileName}`
+    for (let index = 2; ; index += 1) {
       try {
-        const uri = await Filesystem.getUri({
-          path: `Download/${saveFileName}`,
-          directory: Directory.ExternalStorage,
-        })
-        if (uri.uri) {
-          return await this.executeSaveFile(data, uri.uri)
-        }
+        await Filesystem.stat({ directory, path: relative })
       } catch {
-        // Scoped storage can reject the public Download directory.
+        break
       }
+      if (index >= 1000) {
+        throw new Error('Could not save')
+      }
+      relative = `${folder}/${numberedFileName(fileName, index)}`
     }
-    const path = await this.getNativePath('download', saveFileName)
-    return this.executeSaveFile(data, path)
+    const uri = (await Filesystem.getUri({ directory, path: relative })).uri
+    if (!uri) {
+      throw new Error('Could not save')
+    }
+    return this.executeSaveFile(data, uri)
   }
 
   showFile = async (url: string) => {

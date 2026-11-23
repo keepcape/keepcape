@@ -10,8 +10,11 @@ import { toOsFilePath } from '@/bookshelf/fileHandle'
 import { resourceExtensions } from '@/bookshelf/bookExtensions'
 import {
   CACHE_FOLDER_KEY,
+  isImageFileName,
+  joinPath,
   parseDirectoryName,
   sanitizeFileName,
+  uniqueSavePath,
   type DirectoryHandle,
   type FileHandle,
   type IFileVisitor,
@@ -23,13 +26,14 @@ import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import { placeInCache } from '@/reader/remoteCachePath'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
-import { ensureBookmark, grantBookmark } from './scopedBookmarks'
+import { ensureBookmark, grantBookmark, isAppSandboxed } from './scopedBookmarks'
 import {
   containsFiles,
   countFiles,
   directorySize,
   fileExists,
   fileLength,
+  userPictureDirectory,
   listDirectories,
   listFiles,
   makeDirectory,
@@ -409,12 +413,45 @@ export class TauriFileVisitor implements IFileVisitor {
       await writeFileBytes(path, new Uint8Array(await this.toArrayBuffer(data)))
       return path
     }
-    const target = await save({ defaultPath: saveFileName })
-    if (!target) {
-      return ''
+    const bytes = new Uint8Array(await this.toArrayBuffer(data))
+    if (isImageFileName(saveFileName)) {
+      return this.saveVisibleImage(saveFileName, bytes)
     }
-    await grantBookmark(target)
-    await writeFileBytes(target, new Uint8Array(await this.toArrayBuffer(data)))
+    return this.saveAppDocument(saveFileName, bytes)
+  }
+
+  private saveVisibleImage = async (fileName: string, bytes: Uint8Array) => {
+    if (await isAppSandboxed()) {
+      const target = await save({ defaultPath: fileName })
+      if (!target) {
+        return ''
+      }
+      await grantBookmark(target)
+      await writeFileBytes(target, bytes)
+      return target
+    }
+    const pictures = (await userPictureDirectory()).trim()
+    if (!pictures) {
+      throw new Error('Could not save')
+    }
+    const separator = await this.pathSep()
+    const folder = joinPath(pictures, 'Keepcape', separator)
+    await makeDirectory(folder)
+    const target = await uniqueSavePath(folder, fileName, separator, fileExists)
+    await writeFileBytes(target, bytes)
+    return target
+  }
+
+  private saveAppDocument = async (fileName: string, bytes: Uint8Array) => {
+    const separator = await this.pathSep()
+    const root = (await appDataDir()).trim()
+    if (!root) {
+      throw new Error('Could not save')
+    }
+    const folder = joinPath(root, 'exports', separator)
+    await makeDirectory(folder)
+    const target = await uniqueSavePath(folder, fileName, separator, fileExists)
+    await writeFileBytes(target, bytes)
     return target
   }
 

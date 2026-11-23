@@ -6,7 +6,6 @@ import {
   CACHE_FOLDER_KEY,
   parseDirectoryName,
   sanitizeFileName,
-  saveBlob,
   type DirectoryHandle,
   type FileHandle,
   type IFileVisitor,
@@ -484,13 +483,6 @@ export class ElectronFileVisitor implements IFileVisitor {
     options?: SaveFileOptions,
   ): Promise<string> {
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
-    if (options?.externalStorage) {
-      const savedPath = await this.localApi.invoke(ApiBridgeKeys.SaveExternalFileKey, {
-        fileName: saveFileName,
-        data: await this.toArrayBuffer(data),
-      })
-      return typeof savedPath === 'string' ? savedPath : ''
-    }
     if (options?.opfs) {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
@@ -504,16 +496,11 @@ export class ElectronFileVisitor implements IFileVisitor {
       })
       return path
     }
-    if (data instanceof Blob) {
-      saveBlob(data, saveFileName)
-      return saveFileName
-    }
-    if (typeof FileSystemFileHandle !== 'undefined' && data instanceof FileSystemFileHandle) {
-      const file = await data.getFile()
-      saveBlob(file, saveFileName)
-      return saveFileName
-    }
-    return saveFileName
+    const savedPath = await this.localApi.invoke(ApiBridgeKeys.SaveExternalFileKey, {
+      fileName: saveFileName,
+      data: await this.toArrayBuffer(data),
+    })
+    return typeof savedPath === 'string' ? savedPath : ''
   }
 
   share = (data: Blob, fileName: string) => shareImageBlob(data, fileName)

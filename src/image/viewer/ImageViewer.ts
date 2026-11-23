@@ -1026,10 +1026,15 @@ export class ImageViewer {
       const { source, matrix } = await this.resolveExportSource(item, rotationDegree)
       const blobObject = await getBlob(source, matrix)
       const fileName = getFileName((item.fileName ?? item.src ?? 'image') + blobObject.extension)
-      await this.callbacks.downloadFile(fileName, blobObject.data)
+      const saved = await this.callbacks.downloadFile(fileName, blobObject.data)
+      if (saved === false) {
+        return
+      }
       this.callbacks.onDownloadSuccess?.()
     } catch {
-      this.notifyError('download')
+      const message = this.callbacks.texts.saveFailed || 'Could not save.'
+      this.callbacks.notifier?.error(message)
+      this.callbacks.onError?.(message)
     }
   }
 

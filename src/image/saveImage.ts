@@ -1,18 +1,26 @@
 import type { SimpleMatrix } from '@foxycape/core/kernal'
 import { copyImage, getBlob } from '@foxycape/core/kernal/html/image'
-import { notifySavedFile } from '@/fileVisitor'
+import { notifyImageSaved } from '@/fileVisitor'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { downloadBlob } from './dom'
 
 export const saveExportedImage = async (fileName: string, blob: Blob) => {
-  if (!hasHostContext()) {
-    await downloadBlob(fileName, blob)
-    return
+  try {
+    if (!hasHostContext()) {
+      await downloadBlob(fileName, blob)
+      notifyImageSaved(true)
+      return true
+    }
+    const url = await getHostContext().fileVisitor.saveFile(blob, fileName)
+    if (!url) {
+      return false
+    }
+    notifyImageSaved(true)
+    return true
+  } catch {
+    notifyImageSaved(false)
+    return false
   }
-  const url = await getHostContext().fileVisitor.saveFile(blob, fileName, {
-    allowAppendRandomSuffix: true,
-  })
-  notifySavedFile(url)
 }
 
 export const copyExportedImage = async (

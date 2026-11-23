@@ -77,6 +77,7 @@ pub fn run() {
             fs::file_count,
             fs::check_contain_files,
             fs::dir_size,
+            fs::user_picture_directory,
             open_file::take_pending_open,
             http::http_get_value,
             http::http_get_bytes,

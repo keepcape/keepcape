@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 const MAX_CHUNK: u64 = 8 * 1024 * 1024;
 
@@ -319,6 +319,21 @@ pub async fn file_count(
 #[tauri::command]
 pub fn check_contain_files(directory: String, extensions: String) -> bool {
     !list_matching_files(Path::new(&directory), &parse_extensions(&extensions)).is_empty()
+}
+
+#[tauri::command]
+pub fn user_picture_directory(app: AppHandle) -> String {
+    let resolver = app.path();
+    if let Ok(dir) = resolver.picture_dir() {
+        let text = dir.to_string_lossy().to_string();
+        if !text.is_empty() {
+            return text;
+        }
+    }
+    if let Ok(home) = resolver.home_dir() {
+        return home.join("Pictures").to_string_lossy().to_string();
+    }
+    String::new()
 }
 
 #[tauri::command]

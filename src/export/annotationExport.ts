@@ -1,7 +1,7 @@
 import type { Reader } from '@foxycape/core/kernal'
+import { notifyDownloadStarted, notifySavedDocument } from '@/fileVisitor'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { getAppNotifier } from '@/notifier/getAppNotifier'
-import type { NoticeOptions } from '@/notifier/DomNotifier'
+import { downloadBlob } from '@/image/dom'
 import { saveExportedImage } from '@/image/saveImage'
 import { shareOrCopyCard } from '@/services/share/card/exportShareCard'
 import {
@@ -18,6 +18,19 @@ const SHARE_IMAGE_NAME = 'keepcape.png'
 
 const markdownBlob = (markdown: string) =>
   new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+
+const savedDisplayPath = (saved: string) => {
+  const prefix = /^file:\/\//i.exec(saved)
+  if (!prefix) {
+    return saved
+  }
+  const path = saved.slice(prefix[0].length)
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
 
 export const isMobileNativeHost = () => {
   if (!hasHostContext()) {
@@ -77,9 +90,7 @@ export const shareAnnotationImage = async (blob: Blob) => {
   return shareOrCopyCard(blob)
 }
 
-export const saveAnnotationImage = async (blob: Blob) => {
-  await saveExportedImage(SHARE_IMAGE_NAME, blob)
-}
+export const saveAnnotationImage = async (blob: Blob) => saveExportedImage(SHARE_IMAGE_NAME, blob)
 
 export const saveAnnotationMarkdown = async (input: {
   reader: Reader | null | undefined
@@ -88,30 +99,19 @@ export const saveAnnotationMarkdown = async (input: {
   items: AnnotationExportItem[]
   options: AnnotationMarkdownOptions
   copy: AnnotationMarkdownCopy
-  exportedMessage: string
-  viewLabel: string
 }) => {
   const markdown = await renderAnnotationMarkdown(input)
   const fileName = buildAnnotationFileName(input.title, input.kind)
   const blob = markdownBlob(markdown)
   if (!hasHostContext()) {
+    await downloadBlob(fileName, blob)
+    notifyDownloadStarted()
     return
   }
   const visitor = getHostContext().fileVisitor
   const saved = await visitor.saveFile(blob, fileName, { externalStorage: true })
-  if (!saved || !visitor.showFile) {
+  if (!saved) {
     return
   }
-  const showFile = visitor.showFile
-  const notice: NoticeOptions = {
-    placement: 'bottom',
-    duration: 8000,
-    action: {
-      label: input.viewLabel,
-      onClick: () => {
-        void showFile(saved)
-      },
-    },
-  }
-  getAppNotifier().success(input.exportedMessage, notice)
+  notifySavedDocument(saved, savedDisplayPath(saved))
 }

@@ -1391,6 +1391,7 @@ useDismissOnOutside({
           '[data-id="toggle-toc"], [data-id="toggle-marks"], [data-reader-overlay]',
         ) ?? [],
       ),
+      ...Array.from(document.querySelectorAll<HTMLElement>('[data-reader-overlay]')),
     ]
   },
   onDismiss: closeUnfixedDesktopPanels,

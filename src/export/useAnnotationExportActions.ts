@@ -71,10 +71,12 @@ export const useAnnotationExportActions = (input: {
     }
     busy.value = true
     try {
-      await saveAnnotationImage(await capture())
-      finish()
+      const saved = await saveAnnotationImage(await capture())
+      if (saved) {
+        finish()
+      }
     } catch {
-      getAppNotifier().error(t('reader.shareFailed', 'Could not share this card'))
+      getAppNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
     } finally {
       busy.value = false
     }
@@ -127,17 +129,11 @@ export const useAnnotationExportActions = (input: {
         items: await loaded(ids),
         options: options(),
         copy: copy(),
-        exportedMessage: t('reader.annotationExported', 'Exported'),
-        viewLabel: t('reader.annotationExportView', 'View'),
       })
       exportOpen.value = false
       finish()
-    } catch (error) {
-      getAppNotifier().error(
-        error instanceof Error && error.message
-          ? error.message
-          : t('reader.annotationExportFailed', 'Could not export'),
-      )
+    } catch {
+      getAppNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
     } finally {
       busy.value = false
     }

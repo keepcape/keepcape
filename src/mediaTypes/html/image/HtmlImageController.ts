@@ -892,11 +892,15 @@ export class HtmlImageController implements IDisposable {
         URL.revokeObjectURL(src)
       }
     } catch {
-      const template = this.reader.locale.getText(
-        'html_image_error',
-        'Image action failed: {message}',
-      )
-      this.reader.notifier.error(template.replace('{message}', action))
+      if (action === 'download') {
+        this.reader.notifier.error(this.reader.locale.getText('reader.fileSaveFailed', 'Could not save.'))
+      } else {
+        const template = this.reader.locale.getText(
+          'html_image_error',
+          'Image action failed: {message}',
+        )
+        this.reader.notifier.error(template.replace('{message}', action))
+      }
     } finally {
       this.busyAction = null
       buttons.downloadButton.disabled = false
@@ -1076,6 +1080,7 @@ export class HtmlImageController implements IDisposable {
           more: locale.getText('html_image_more', 'More'),
           hideToolbar: locale.getText('html_image_hide_toolbar', 'Hide toolbar'),
           error: locale.getText('html_image_error', 'Image action failed: {message}'),
+          saveFailed: locale.getText('reader.fileSaveFailed', 'Could not save.'),
         },
         downloadFile: saveExportedImage,
         notifier: this.reader.notifier,

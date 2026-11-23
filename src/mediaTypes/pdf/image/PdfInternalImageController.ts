@@ -872,11 +872,15 @@ export class PdfInternalImageController implements IDisposable {
         this.reader.notifier.success(this.reader.locale.getText('pdf_image_copied', 'Image copied'))
       }
     } catch {
-      const template = this.reader.locale.getText(
-        'pdf_image_error',
-        'Image action failed: {message}',
-      )
-      this.reader.notifier.error(template.replace('{message}', action))
+      if (action === 'download') {
+        this.reader.notifier.error(this.reader.locale.getText('reader.fileSaveFailed', 'Could not save.'))
+      } else {
+        const template = this.reader.locale.getText(
+          'pdf_image_error',
+          'Image action failed: {message}',
+        )
+        this.reader.notifier.error(template.replace('{message}', action))
+      }
     } finally {
       this.busyAction = null
       buttons.downloadButton.disabled = false
@@ -1059,6 +1063,7 @@ export class PdfInternalImageController implements IDisposable {
           more: locale.getText('pdf_image_more', 'More'),
           hideToolbar: locale.getText('pdf_image_hide_toolbar', 'Hide toolbar'),
           error: locale.getText('pdf_image_error', 'Image action failed: {message}'),
+          saveFailed: locale.getText('reader.fileSaveFailed', 'Could not save.'),
         },
         downloadFile: saveExportedImage,
         notifier: this.reader.notifier,

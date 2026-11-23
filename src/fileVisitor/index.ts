@@ -5,7 +5,9 @@ export type { IOPFSWorker } from './IOPFSWorker'
 export {
   CACHE_FOLDER_KEY,
   FILE_HANDLE_TABLE,
-  notifySavedFile,
+  notifyDownloadStarted,
+  notifyImageSaved,
+  notifySavedDocument,
   type DirectoryHandle,
   type FileHandle,
   type FileVisitorOptions,
@@ -14,5 +16,6 @@ export {
 } from './IFileVisitor'
 export { OPFSWorker } from './OPFSWorker'
 export { sanitizeFileName } from './sanitizeFileName'
+export { isImageFileName, joinPath, numberedFileName, uniqueSavePath } from './visibleSave'
 export { saveBlob } from './saveBlob'
 export { WebFileVisitor } from './WebFileVisitor'

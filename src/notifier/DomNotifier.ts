@@ -13,6 +13,8 @@ export type NoticeOptions = {
   duration?: number
   action?: NoticeAction
   placement?: NoticePlacement
+  /** Second line, shown above the action when a saved file should name its path. */
+  detail?: string
 }
 
 const NOTICE_BACKGROUNDS: Record<NoticeTone, string> = {
@@ -63,7 +65,9 @@ export class DomNotifier implements INotifier {
     el.setAttribute('role', 'status')
     el.setAttribute('aria-live', 'polite')
     const action = options?.action
+    const detail = options?.detail?.trim() ?? ''
     const placement = options?.placement === 'bottom' ? 'bottom' : 'top'
+    const interactive = Boolean(action) || detail.length > 0
     Object.assign(el.style, {
       position: 'fixed',
       top: placement === 'bottom' ? 'auto' : 'calc(var(--safe-t) + var(--safe-gutter))',
@@ -71,47 +75,45 @@ export class DomNotifier implements INotifier {
       left: '50%',
       transform: 'translateX(-50%)',
       zIndex: '10050',
-      width: 'max-content',
-      maxWidth: 'min(calc(100vw - var(--safe-l) - var(--safe-r) - 2 * var(--safe-gutter)), 360px)',
-      padding: action ? '10px 12px 10px 16px' : '10px 16px',
+      width: detail ? 'min(calc(100vw - var(--safe-l) - var(--safe-r) - 2 * var(--safe-gutter)), 420px)' : 'max-content',
+      maxWidth: `min(calc(100vw - var(--safe-l) - var(--safe-r) - 2 * var(--safe-gutter)), ${detail ? 420 : 360}px)`,
+      padding: interactive ? '10px 12px 10px 16px' : '10px 16px',
       borderRadius: '6px',
       background: NOTICE_BACKGROUNDS[tone],
       color: '#fff',
       fontSize: '14px',
       lineHeight: '1.4',
-      textAlign: action ? 'start' : 'center',
-      pointerEvents: action ? 'auto' : 'none',
+      textAlign: interactive ? 'start' : 'center',
+      pointerEvents: interactive ? 'auto' : 'none',
       boxSizing: 'border-box',
     })
-    if (action) {
+    if (detail) {
+      el.style.display = 'flex'
+      el.style.flexDirection = 'column'
+      el.style.alignItems = 'stretch'
+      el.style.gap = '6px'
+      const title = document.createElement('div')
+      title.textContent = message
+      const path = document.createElement('div')
+      path.textContent = detail
+      Object.assign(path.style, {
+        fontSize: '12px',
+        lineHeight: '1.4',
+        opacity: '0.92',
+        wordBreak: 'break-all',
+      })
+      el.append(title, path)
+      if (action) {
+        el.append(this.createActionButton(action))
+      }
+    } else if (action) {
       el.style.display = 'flex'
       el.style.alignItems = 'center'
       el.style.gap = '10px'
       const text = document.createElement('span')
       text.textContent = message
       text.style.flex = '1'
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.textContent = action.label
-      button.setAttribute('data-id', 'keepcape-notice-action')
-      Object.assign(button.style, {
-        flexShrink: '0',
-        margin: '0',
-        border: '1px solid rgba(255,255,255,0.45)',
-        background: 'transparent',
-        color: '#fff',
-        borderRadius: '999px',
-        padding: '2px 8px',
-        fontSize: '12px',
-        lineHeight: '1.3',
-        cursor: 'pointer',
-      })
-      button.addEventListener('click', (event) => {
-        event.stopPropagation()
-        this.closeAll()
-        action.onClick()
-      })
-      el.append(text, button)
+      el.append(text, this.createActionButton(action))
     } else {
       el.textContent = message
     }
@@ -120,6 +122,32 @@ export class DomNotifier implements INotifier {
       el.remove()
       this.timer = null
     }, options?.duration ?? (action ? 6000 : 2000))
+  }
+
+  private createActionButton = (action: NoticeAction) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = action.label
+    button.setAttribute('data-id', 'keepcape-notice-action')
+    Object.assign(button.style, {
+      alignSelf: 'flex-start',
+      flexShrink: '0',
+      margin: '0',
+      border: '1px solid rgba(255,255,255,0.45)',
+      background: 'transparent',
+      color: '#fff',
+      borderRadius: '999px',
+      padding: '2px 8px',
+      fontSize: '12px',
+      lineHeight: '1.3',
+      cursor: 'pointer',
+    })
+    button.addEventListener('click', (event) => {
+      event.stopPropagation()
+      this.closeAll()
+      action.onClick()
+    })
+    return button
   }
 
   private getMountTarget = (): HTMLElement => {

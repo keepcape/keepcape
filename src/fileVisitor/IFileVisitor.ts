@@ -17,9 +17,8 @@ export type SaveFileOptions = {
    */
   allowAppendRandomSuffix?: boolean
   /**
-   * Save outside the app, in a user-visible directory.
-   * Native and Electron hosts return a path that {@link IFileVisitor.showFile} can open.
-   * The web host still downloads the file and does not implement showFile.
+   * A user-initiated save that must not go into OPFS.
+   * Images and other files pick their own directory inside each host.
    */
   externalStorage?: boolean
 }
@@ -191,17 +190,44 @@ export interface IFileVisitor {
   showFile?: (url: string) => Promise<void>
 }
 
-/** Show a save-success toast on mobile. Desktop native hosts stay silent. */
-export const notifySavedFile = (url: string) => {
-  if (!url) {
+const hostText = (key: string, fallback: string) =>
+  hasHostContext() ? getHostContext().locale.getText(key, fallback) : fallback
+
+/** One line: the image was saved, or it was not. */
+export const notifyImageSaved = (saved: boolean) => {
+  if (saved) {
+    getAppNotifier().success(hostText('reader.fileSaved', 'Saved.'))
     return
   }
-  if (!hasHostContext()) {
+  getAppNotifier().error(hostText('reader.fileSaveFailed', 'Could not save.'))
+}
+
+/** One line when the browser starts a download and no path is available. */
+export const notifyDownloadStarted = () => {
+  getAppNotifier().success(hostText('reader.fileDownloadStarted', 'Download started.'))
+}
+
+/** Three lines: saved, path, and a button that opens the file. */
+export const notifySavedDocument = (openUrl: string, displayPath = openUrl) => {
+  if (!openUrl) {
     return
   }
-  if (getHostContext().appWindow) {
+  const showFile = hasHostContext() ? getHostContext().fileVisitor.showFile : undefined
+  if (!showFile) {
+    notifyDownloadStarted()
     return
   }
-  const locale = getHostContext().locale
-  getAppNotifier().success(locale.getText('reader.fileSaved', 'Saved file.'), { duration: 3000 })
+  getAppNotifier().success(hostText('reader.fileSaved', 'Saved.'), {
+    detail: displayPath,
+    placement: 'bottom',
+    duration: 8000,
+    action: {
+      label: hostText('reader.annotationExportView', 'View'),
+      onClick: () => {
+        void showFile(openUrl).catch(() => {
+          getAppNotifier().error(hostText('reader.fileOpenFailed', 'Could not open the file.'))
+        })
+      },
+    },
+  })
 }

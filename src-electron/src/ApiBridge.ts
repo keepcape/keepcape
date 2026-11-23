@@ -138,13 +138,58 @@ export class ApiBridge {
         return shell.openExternal(url)
     }
 
+    private isImageName = (fileName: string) => {
+        const extension = path.extname(fileName).toLowerCase()
+        return ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'].includes(extension)
+    }
+
+    private numberedFileName = (fileName: string, index: number) => {
+        const extension = path.extname(fileName)
+        const stem = extension ? fileName.slice(0, -extension.length) : fileName
+        return `${stem} (${index})${extension}`
+    }
+
+    private uniqueFilePath = async (directory: string, fileName: string) => {
+        await fs.mkdir(directory, { recursive: true })
+        const first = path.join(directory, fileName)
+        try {
+            await fs.access(first)
+        } catch {
+            return first
+        }
+        for (let index = 2; index < 1000; index += 1) {
+            const candidate = path.join(directory, this.numberedFileName(fileName, index))
+            try {
+                await fs.access(candidate)
+            } catch {
+                return candidate
+            }
+        }
+        throw new Error('Could not save')
+    }
+
     private saveExternalFile = async (_event: unknown, options: { fileName: string; data: ArrayBuffer }) => {
-        const downloads = app.getPath('downloads')
         const fileName = path.basename(options.fileName || 'export')
-        const filePath = path.join(downloads, fileName)
-        await fs.mkdir(downloads, { recursive: true })
-        await fs.writeFile(filePath, Buffer.from(options.data))
-        return filePath
+        const bytes = Buffer.from(options.data)
+        if (this.isImageName(fileName)) {
+            if (process.mas) {
+                const result = await dialog.showSaveDialog(this.mainWindow, {
+                    defaultPath: path.join(app.getPath('pictures'), 'Keepcape', fileName),
+                })
+                if (result.canceled || !result.filePath) {
+                    return ''
+                }
+                await fs.mkdir(path.dirname(result.filePath), { recursive: true })
+                await fs.writeFile(result.filePath, bytes)
+                return result.filePath
+            }
+            const target = await this.uniqueFilePath(path.join(app.getPath('pictures'), 'Keepcape'), fileName)
+            await fs.writeFile(target, bytes)
+            return target
+        }
+        const target = await this.uniqueFilePath(path.join(app.getPath('userData'), 'exports'), fileName)
+        await fs.writeFile(target, bytes)
+        return target
     }
 
     private openPath = async (_event: unknown, filePath: string) => {

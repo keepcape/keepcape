@@ -78,7 +78,8 @@ const choose = (action: 'copy' | 'share' | 'saveImage' | 'export') => {
             side="top"
             align="end"
             :side-offset="8"
-            class="z-[80] flex w-max flex-col gap-2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md"
+            data-reader-overlay
+            class="pointer-events-auto z-[80] flex w-max flex-col gap-2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md"
           >
             <button
               type="button"

@@ -64,7 +64,7 @@ const installBridge = () => {
     if (method === 'saveImage') {
       return { uri: 'gallery://photo' }
     }
-    if (method === 'saveDocument') {
+    if (method === 'saveDocument' || method === 'saveAppDocument') {
       return { uri: 'file://docs/notes.md' }
     }
     if (method === 'fsStat') {
@@ -201,7 +201,7 @@ describe('HarmonyFileVisitor', () => {
     expect(files.has(`${CACHE}books/broken.epub`)).toBe(false)
   })
 
-  it('sends an image to the gallery and a markdown export to the document picker', async () => {
+  it('sends an image to the gallery and a markdown export into the app directory', async () => {
     const visitor = new HarmonyFileVisitor(httpClient, storage, {} as IOPFSWorker)
     const image = new Blob(['png'], { type: 'image/png' })
     const markdown = new Blob(['# notes'], { type: 'text/markdown' })
@@ -213,7 +213,7 @@ describe('HarmonyFileVisitor', () => {
 
     expect(callHarmony).toHaveBeenCalledWith('saveImage', expect.objectContaining({ fileName: 'photo.png' }))
     expect(callHarmony).toHaveBeenCalledWith(
-      'saveDocument',
+      'saveAppDocument',
       expect.objectContaining({ fileName: 'notes.md' }),
     )
     expect(callHarmony).toHaveBeenCalledTimes(2)

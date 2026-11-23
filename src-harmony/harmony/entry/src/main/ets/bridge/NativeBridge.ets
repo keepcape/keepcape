@@ -2,6 +2,7 @@ import { common, wantConstant } from '@kit.AbilityKit'
 import { deviceInfo } from '@kit.BasicServicesKit'
 import { preferences, uniformTypeDescriptor } from '@kit.ArkData'
 import { fileIo, fileUri, picker } from '@kit.CoreFileKit'
+import { filePreview } from '@kit.PreviewKit'
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
 import { systemShare } from '@kit.ShareKit'
 import { util } from '@kit.ArkTS'
@@ -667,6 +668,37 @@ const saveImage = async (args: CallArgs): Promise<SavedFile> => {
   }
 }
 
+const numberedName = (fileName: string, index: number): string => {
+  const dot = fileName.lastIndexOf('.')
+  if (dot <= 0) {
+    return `${fileName} (${index})`
+  }
+  return `${fileName.substring(0, dot)} (${index})${fileName.substring(dot)}`
+}
+
+const uniqueChild = (directory: string, fileName: string): string => {
+  const first = `${directory}/${fileName}`
+  if (readStat(first) == null) {
+    return first
+  }
+  for (let index = 2; index < 1000; index++) {
+    const candidate = `${directory}/${numberedName(fileName, index)}`
+    if (readStat(candidate) == null) {
+      return candidate
+    }
+  }
+  throw new Error('Unable to access the file')
+}
+
+const saveAppDocument = (args: CallArgs): SavedFile => {
+  const directory = `${filesRoot(requireContext())}/exports`
+  ensureDirectory(directory)
+  const fileName = safeName(args.fileName, 'export.md')
+  const path = uniqueChild(directory, fileName)
+  writeBytes(path, decodeBase64(args.data))
+  return savedFile(path)
+}
+
 const saveDocument = async (args: CallArgs): Promise<SavedFile> => {
   const context = requireContext()
   const bytes = decodeBase64(args.data)
@@ -705,10 +737,33 @@ const saveDocument = async (args: CallArgs): Promise<SavedFile> => {
   }
 }
 
+const previewSavedFile = async (args: CallArgs): Promise<void> => {
+  const context = requireContext()
+  const path = confineFilesPath(context, args.url)
+  const slash = path.lastIndexOf('/')
+  const title = slash >= 0 ? path.substring(slash + 1) : path
+  const extension = extensionOf(path)
+  const mimeType = extension === '.png' || extension === '.jpg' || extension === '.jpeg' || extension === '.gif' ||
+    extension === '.webp' || extension === '.bmp'
+    ? `image/${extension === '.jpg' ? 'jpeg' : extension.substring(1)}`
+    : 'text/plain'
+  await filePreview.openPreview(context, {
+    title,
+    uri: fileUri.getUriFromPath(path),
+    mimeType: args.mimeType.length > 0 ? args.mimeType : mimeType,
+  })
+}
+
 const showSavedFile = async (args: CallArgs): Promise<void> => {
   const context = requireContext()
   if (args.url.length === 0) {
     throw new Error('Unable to access the file')
+  }
+  const normalized = args.url.trim().replace(/\\/g, '/')
+  const root = filesRoot(context)
+  if (normalized === root || normalized.startsWith(`${root}/`)) {
+    await previewSavedFile(args)
+    return
   }
   await context.startAbility({
     action: 'ohos.want.action.viewData',
@@ -856,6 +911,9 @@ export class NativeBridge {
     }
     if (method === 'saveDocument') {
       return saveDocument(args)
+    }
+    if (method === 'saveAppDocument') {
+      return saveAppDocument(args)
     }
     if (method === 'showFile') {
       await showSavedFile(args)

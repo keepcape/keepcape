@@ -38,6 +38,7 @@ export type ImageViewerTexts = {
   locate?: string
   /** Supports `{message}` placeholder for action name. */
   error: string
+  saveFailed?: string
 }
 
 export type ImageViewerAction = {
@@ -57,7 +58,7 @@ export type ImageViewerCallbacks = {
     item: ImageViewerItem,
     rotationDegree: number,
   ) => Promise<ImageViewerExportSource>
-  downloadFile: (fileName: string, blob: Blob) => Promise<void>
+  downloadFile: (fileName: string, blob: Blob) => Promise<void | boolean>
   onLocate?: (item: ImageViewerItem, index: number) => void | Promise<void>
   canLocate?: (item: ImageViewerItem, index: number) => boolean
   onIndexChange?: (index: number, item: ImageViewerItem) => void
