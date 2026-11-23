@@ -34,10 +34,10 @@ const reserveOnRight = computed(
     :class="[
       reserveOnLeft
         ? 'pl-[max(2.5rem,var(--safe-l),var(--safe-r))]'
-        : 'pl-[max(var(--safe-l),var(--safe-r))]',
+        : 'pl-[max(1rem,var(--safe-l),var(--safe-r))]',
       reserveOnRight
         ? 'pr-[max(2.5rem,var(--safe-l),var(--safe-r))]'
-        : 'pr-[max(var(--safe-l),var(--safe-r))]',
+        : 'pr-[max(1rem,var(--safe-l),var(--safe-r))]',
     ]"
     data-id="reader-title-bar"
     :dir="uiDir"

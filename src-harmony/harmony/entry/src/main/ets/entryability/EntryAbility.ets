@@ -3,6 +3,7 @@ import { BusinessError, deviceInfo } from '@kit.BasicServicesKit'
 import { window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
 import { publishCurrentInsets, watchWindow } from '../bridge/NativeBridge'
+import { setTtsAppForeground } from '../tts/HarmonyTextToSpeech'
 
 class BackPayload {
   canGoBack: boolean = false
@@ -54,8 +55,13 @@ export default class EntryAbility extends UIAbility {
     if (win) {
       this.hideDesktopDecor(win)
     }
+    setTtsAppForeground(true)
     AppWindowHost.emit('resume', null)
     publishCurrentInsets()
+  }
+
+  onBackground(): void {
+    setTtsAppForeground(false)
   }
 
   onBackPressed(): boolean {

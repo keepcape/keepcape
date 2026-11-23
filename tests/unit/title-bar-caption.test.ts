@@ -50,7 +50,7 @@ describe('TitleBar caption inset', () => {
 
     expect(bar.attributes('dir')).toBe('rtl')
     expect(bar.classes()).toContain('pl-[max(2.5rem,var(--safe-l),var(--safe-r))]')
-    expect(bar.classes()).toContain('pr-[max(var(--safe-l),var(--safe-r))]')
+    expect(bar.classes()).toContain('pr-[max(1rem,var(--safe-l),var(--safe-r))]')
     expect(bar.classes().join(' ')).not.toContain('ps-[')
     wrapper.unmount()
     document.documentElement.removeAttribute('dir')
@@ -67,7 +67,7 @@ describe('TitleBar caption inset', () => {
 
     expect(bar.attributes('dir')).toBe('rtl')
     expect(bar.classes()).toContain('pr-[max(2.5rem,var(--safe-l),var(--safe-r))]')
-    expect(bar.classes()).toContain('pl-[max(var(--safe-l),var(--safe-r))]')
+    expect(bar.classes()).toContain('pl-[max(1rem,var(--safe-l),var(--safe-r))]')
     wrapper.unmount()
     document.documentElement.removeAttribute('dir')
   })

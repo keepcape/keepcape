@@ -7,6 +7,7 @@ import { systemShare } from '@kit.ShareKit'
 import { util } from '@kit.ArkTS'
 import { display, window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
+import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
 
 const DEVICE_STORE = 'keepcape'
 const DEVICE_ID_KEY = 'deviceId'
@@ -35,6 +36,21 @@ class CallArgs {
   fileName: string = ''
   mimeType: string = ''
   url: string = ''
+  path: string = ''
+  dest: string = ''
+  offset: number = 0
+  length: number = 0
+  truncate: boolean = false
+}
+
+class FsStat {
+  exists: boolean = false
+  size: number = 0
+  directory: boolean = false
+}
+
+class FsData {
+  data: string = ''
 }
 
 class SavedFile {
@@ -373,6 +389,241 @@ const cachePath = (context: common.UIAbilityContext, fileName: string): string =
   return `${context.cacheDir}/${fileName}`
 }
 
+const FS_CHUNK_BYTES = 2 * 1024 * 1024
+
+const numberArg = (value: number): number => {
+  if (!(value >= 0)) {
+    return 0
+  }
+  return Math.floor(value)
+}
+
+const filesRoot = (context: common.UIAbilityContext): string => {
+  return context.filesDir.replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
+const confineFilesPath = (context: common.UIAbilityContext, raw: string): string => {
+  const normalized = raw.trim().replace(/\\/g, '/')
+  if (normalized.length === 0 || normalized.includes('..')) {
+    throw new Error('Unable to access the file')
+  }
+  const root = filesRoot(context)
+  if (normalized !== root && !normalized.startsWith(`${root}/`)) {
+    throw new Error('Unable to access the file')
+  }
+  return normalized
+}
+
+const encodeBase64 = (bytes: Uint8Array): string => {
+  if (bytes.byteLength === 0) {
+    return ''
+  }
+  const helper = new util.Base64Helper()
+  return helper.encodeToStringSync(bytes)
+}
+
+const parentPath = (path: string): string => {
+  const slash = path.lastIndexOf('/')
+  if (slash <= 0) {
+    return ''
+  }
+  return path.substring(0, slash)
+}
+
+const ensureDirectory = (path: string): void => {
+  if (path.length === 0) {
+    return
+  }
+  try {
+    const stat = fileIo.statSync(path)
+    if (stat.isDirectory()) {
+      return
+    }
+  } catch (_error) {
+  }
+  fileIo.mkdirSync(path, true)
+}
+
+const readStat = (path: string): fileIo.Stat | null => {
+  try {
+    return fileIo.statSync(path)
+  } catch (_error) {
+    return null
+  }
+}
+
+const acceptedName = (name: string): boolean => {
+  return name.length > 0 && name !== '.' && name !== '..' && !name.includes('..') && !name.includes('/')
+}
+
+const removeTree = (path: string): void => {
+  const stat = readStat(path)
+  if (stat == null) {
+    return
+  }
+  if (!stat.isDirectory()) {
+    fileIo.unlinkSync(path)
+    return
+  }
+  const names = fileIo.listFileSync(path)
+  for (let index = 0; index < names.length; index++) {
+    const name = names[index]
+    if (!acceptedName(name)) {
+      continue
+    }
+    removeTree(`${path}/${name}`)
+  }
+  fileIo.rmdirSync(path)
+}
+
+const directoryBytes = (path: string): number => {
+  const stat = readStat(path)
+  if (stat == null) {
+    return 0
+  }
+  if (!stat.isDirectory()) {
+    return stat.size
+  }
+  let total = 0
+  const names = fileIo.listFileSync(path)
+  for (let index = 0; index < names.length; index++) {
+    const name = names[index]
+    if (!acceptedName(name)) {
+      continue
+    }
+    total += directoryBytes(`${path}/${name}`)
+  }
+  return total
+}
+
+const copyRead = (buffer: ArrayBuffer, count: number): Uint8Array => {
+  const source = new Uint8Array(buffer)
+  const copy = new Uint8Array(count)
+  copy.set(source.subarray(0, count))
+  return copy
+}
+
+const cacheDirectory = (): string => {
+  const directory = `${filesRoot(requireContext())}/cache/resource`
+  ensureDirectory(directory)
+  return `${directory}/`
+}
+
+const fsStat = (args: CallArgs): FsStat => {
+  const result = new FsStat()
+  const stat = readStat(confineFilesPath(requireContext(), args.path))
+  if (stat == null) {
+    return result
+  }
+  result.exists = true
+  result.size = stat.size
+  result.directory = stat.isDirectory()
+  return result
+}
+
+const fsRead = (args: CallArgs): FsData => {
+  const result = new FsData()
+  const path = confineFilesPath(requireContext(), args.path)
+  const offset = numberArg(args.offset)
+  let length = numberArg(args.length)
+  if (length <= 0) {
+    return result
+  }
+  if (length > FS_CHUNK_BYTES) {
+    length = FS_CHUNK_BYTES
+  }
+  const stat = readStat(path)
+  if (stat == null || stat.isDirectory() || offset >= stat.size) {
+    return result
+  }
+  const remaining = stat.size - offset
+  const toRead = length < remaining ? length : remaining
+  const buffer = new ArrayBuffer(toRead)
+  const opened = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY)
+  try {
+    if (offset > 0) {
+      fileIo.lseek(opened.fd, offset, fileIo.WhenceType.SEEK_SET)
+    }
+    const read = fileIo.readSync(opened.fd, buffer, { length: toRead })
+    if (read <= 0) {
+      return result
+    }
+    const count = read < toRead ? read : toRead
+    result.data = encodeBase64(copyRead(buffer, count))
+    return result
+  } finally {
+    fileIo.closeSync(opened)
+  }
+}
+
+const fsWrite = (args: CallArgs): void => {
+  const path = confineFilesPath(requireContext(), args.path)
+  const offset = numberArg(args.offset)
+  const truncate = args.truncate === true && offset === 0
+  ensureDirectory(parentPath(path))
+  const mode = truncate
+    ? fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC
+    : fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE
+  const opened = fileIo.openSync(path, mode)
+  try {
+    const payload = typeof args.data === 'string' ? args.data : ''
+    if (payload.length === 0) {
+      return
+    }
+    const bytes = decodeBase64(payload)
+    if (bytes.byteLength === 0 || bytes.byteLength > FS_CHUNK_BYTES) {
+      throw new Error('Unable to access the file')
+    }
+    if (offset > 0) {
+      fileIo.lseek(opened.fd, offset, fileIo.WhenceType.SEEK_SET)
+    }
+    fileIo.writeSync(opened.fd, exactBuffer(bytes), { length: bytes.byteLength })
+  } finally {
+    fileIo.closeSync(opened)
+  }
+}
+
+const fsRemove = (args: CallArgs): void => {
+  const path = confineFilesPath(requireContext(), args.path)
+  const stat = readStat(path)
+  if (stat == null || stat.isDirectory()) {
+    return
+  }
+  fileIo.unlinkSync(path)
+}
+
+const fsRemoveDir = (args: CallArgs): void => {
+  removeTree(confineFilesPath(requireContext(), args.path))
+}
+
+const fsMkdir = (args: CallArgs): string => {
+  const path = confineFilesPath(requireContext(), args.path)
+  ensureDirectory(path)
+  return path
+}
+
+const fsRename = (args: CallArgs): boolean => {
+  const context = requireContext()
+  const source = confineFilesPath(context, args.path)
+  const dest = confineFilesPath(context, args.dest)
+  if (source === dest) {
+    return readStat(source) != null
+  }
+  if (readStat(source) == null) {
+    return false
+  }
+  ensureDirectory(parentPath(dest))
+  if (readStat(dest) != null) {
+    removeTree(dest)
+  }
+  fileIo.renameSync(source, dest)
+  return true
+}
+
+const fsDirectorySize = (args: CallArgs): number => {
+  return directoryBytes(confineFilesPath(requireContext(), args.path))
+}
+
 let stagedSharePath: string = ''
 let stagedShareUri: string = ''
 
@@ -616,6 +867,83 @@ export class NativeBridge {
     }
     if (method === 'showShare') {
       await showShare()
+      return null
+    }
+    if (method === 'getCacheDirectory') {
+      return cacheDirectory()
+    }
+    if (method === 'fsStat') {
+      return fsStat(args)
+    }
+    if (method === 'fsRead') {
+      return fsRead(args)
+    }
+    if (method === 'fsWrite') {
+      fsWrite(args)
+      return null
+    }
+    if (method === 'fsMkdir') {
+      return fsMkdir(args)
+    }
+    if (method === 'fsRemove') {
+      fsRemove(args)
+      return null
+    }
+    if (method === 'fsRemoveDir') {
+      fsRemoveDir(args)
+      return null
+    }
+    if (method === 'fsRename') {
+      return fsRename(args)
+    }
+    if (method === 'fsDirectorySize') {
+      return fsDirectorySize(args)
+    }
+    if (method.startsWith('tts')) {
+      return this.runTts(method, args)
+    }
+    throw new Error(`Unknown Harmony method: ${method}`)
+  }
+
+  private async runTts(method: string, args: CallArgs): Promise<Object | null> {
+    const tts = HarmonyTextToSpeech.shared()
+    const input = readTtsArgs(args as Object)
+    if (method === 'ttsProviderInitialize') {
+      return tts.initialize(input)
+    }
+    if (method === 'ttsGetVoices') {
+      return tts.getVoices()
+    }
+    if (method === 'ttsChangeProviderOptions') {
+      tts.changeOptions(input)
+      return null
+    }
+    if (method === 'ttsSetSettings') {
+      await tts.setSettings(input)
+      return null
+    }
+    if (method === 'ttsPlayerSetMetaData') {
+      await tts.setMetadata(input)
+      return null
+    }
+    if (method === 'ttsPlayerStartPlay') {
+      await tts.startPlay(input)
+      return null
+    }
+    if (method === 'ttsPlayerAction') {
+      await tts.action(input.action)
+      return null
+    }
+    if (method === 'ttsPlayerGetState') {
+      return tts.getState()
+    }
+    if (method === 'ttsSynthesizeClip') {
+      return tts.synthesizeClip(input)
+    }
+    if (method === 'ttsDispose' || method === 'ttsProviderDispose' || method === 'ttsPlayerDispose') {
+      if (method === 'ttsDispose') {
+        await tts.dispose()
+      }
       return null
     }
     throw new Error(`Unknown Harmony method: ${method}`)

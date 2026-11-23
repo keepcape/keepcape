@@ -33,6 +33,7 @@ const isInteractiveTarget = (target: EventTarget | null) =>
 
 export class HarmonyAppHost extends AppHost {
   private harmonyDevice?: HarmonyDevice
+  private harmonyFiles?: IFileVisitor
   private desktop = false
   /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
   private systemBarsContentDark: boolean | null = null
@@ -56,7 +57,20 @@ export class HarmonyAppHost extends AppHost {
 
   protected override async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
     const { HarmonyFileVisitor } = await import('./HarmonyFileVisitor')
-    return new HarmonyFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker())
+    const visitor = new HarmonyFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker())
+    this.harmonyFiles = visitor
+    return visitor
+  }
+
+  protected override createTtsFactory(): HostContext['createTts'] {
+    return async () => {
+      const visitor = this.harmonyFiles
+      if (!visitor) {
+        throw new Error('Harmony file visitor is unavailable')
+      }
+      const { createHarmonyTts } = await import('./createHarmonyTts')
+      return createHarmonyTts(visitor)
+    }
   }
 
   protected override async createFileImporter(
