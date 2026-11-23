@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.3.3",
   "type": "module",
-    "scripts": {
+  "scripts": {
     "vite:dev": "vite --config vite.config.ts",
     "vite:build": "vue-tsc --noEmit -p tsconfig.json --composite false && vite build --config vite.config.ts",
     "dev": "tauri dev",
@@ -14,13 +14,13 @@
     "gen:icons": "node scripts/generate-icons.js"
   },
   "dependencies": {
+    "@choochmeque/tauri-plugin-iap-api": "^0.9.1",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-os": "^2",
     "@tauri-apps/plugin-process": "^2",
-    "@tauri-apps/plugin-updater": "^2",
-    "@choochmeque/tauri-plugin-iap-api": "^0.9.1"
+    "@tauri-apps/plugin-updater": "^2"
   },
   "devDependencies": {
     "@rollup/plugin-replace": "^6.0.3",

@@ -1,4 +1,5 @@
 mod bookmarks;
+mod tts;
 mod fs;
 mod google_drive;
 mod http;
@@ -84,6 +85,8 @@ pub fn run() {
             http::http_get_range,
             http::take_http_range_meta,
             http::http_abort,
+            tts::tts_get_voices,
+            tts::tts_synthesize,
             google_drive::open_google_drive_picker,
         ])
         .setup(|app| {

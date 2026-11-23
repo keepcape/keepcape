@@ -45,13 +45,19 @@ fn range_meta() -> &'static Mutex<HashMap<String, RangeMeta>> {
 
 fn shared_client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    CLIENT.get_or_init(|| reqwest::Client::builder().build().expect("http client"))
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .tls_backend_rustls()
+            .build()
+            .expect("http client")
+    })
 }
 
 fn range_client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
+            .tls_backend_rustls()
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("range http client")

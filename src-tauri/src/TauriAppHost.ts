@@ -1,5 +1,6 @@
 import { getBundleType } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
+import { platform } from '@tauri-apps/plugin-os'
 import type { IFileImporter } from '@/bookshelf/import'
 import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
@@ -11,7 +12,9 @@ import type { IFileVisitor } from '@/fileVisitor'
 import { WebOauthAuthorize, type IOauthAuthorize } from '@/account'
 import type { AppConfigFile } from '@/config/appConfig'
 import { getHostContext, type HostContext, type HostServices } from '@/hostContext'
-import type { DomNotifier } from '@/notifier/DomNotifier'
+import { DomNotifier } from '@/notifier/DomNotifier'
+import { OnlineTtsPlayer } from '@/services/tts/players/OnlineTtsPlayer'
+import { TextToSpeech } from '@/services/tts/TextToSpeech'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
@@ -25,6 +28,7 @@ import { TauriDevice } from './TauriDevice'
 import { TauriFileImporter } from './TauriFileImporter'
 import { TauriFileVisitor } from './TauriFileVisitor'
 import { closeOwnedPopup } from './closeAppPopups'
+import { TauriEdgeTtsAudioProvider } from './TauriEdgeTtsAudioProvider'
 import { TauriPay } from './TauriPay'
 import { TauriUrlOpener } from './TauriUrlOpener'
 
@@ -81,6 +85,27 @@ export class TauriAppHost extends AppHost {
 
   protected override createUrlOpener() {
     return new TauriUrlOpener()
+  }
+
+  protected override createTtsFactory(): HostContext['createTts'] {
+    if (platform() !== 'linux') {
+      return undefined
+    }
+    return async () => {
+      const ctx = getHostContext()
+      const edge = new TauriEdgeTtsAudioProvider(ctx.storage.kv)
+      if (!(await edge.initialize())) {
+        throw new Error('Edge TTS is not available')
+      }
+      return new TextToSpeech({
+        storage: ctx.storage.kv,
+        events: ctx.events,
+        notifier: new DomNotifier(),
+        getText: (key, defaultText) => ctx.locale.getText(key, defaultText),
+        audioProviders: [edge],
+        players: [new OnlineTtsPlayer()],
+      })
+    }
   }
 
   protected override createOauthAuthorize(deps: {
