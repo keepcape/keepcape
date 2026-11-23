@@ -13,6 +13,9 @@ msix.properties
 # Mac App Store signing identities — never commit
 mas.properties
 
+# Machine-local folder for the post-build bundle copy
+bundle-dest.properties
+
 # SwiftPM output from the vendored IAP plugin
 vendor/tauri-plugin-iap/macos/.build
 *.pfx

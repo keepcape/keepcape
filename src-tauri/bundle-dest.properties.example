@@ -1,0 +1,8 @@
+# Copy to bundle-dest.properties (gitignored).
+# DEST is the folder that receives the final files from target/release/bundle
+# after npm run build. Leave DEST empty to skip the copy.
+#
+# A Windows path is converted to a WSL mount when /mnt exists:
+#   E:\releases\keepcape  ->  /mnt/e/releases/keepcape
+
+DEST=
