@@ -19,7 +19,28 @@
       "infoPlist": "./macos/Info.plist",
       "files": {
         "embedded.provisionprofile": "../../keys/macos/keepcape_macos_distribution.provisionprofile",
-        "Resources/PrivacyInfo.xcprivacy": "./macos/PrivacyInfo.xcprivacy"
+        "Resources/PrivacyInfo.xcprivacy": "./macos/PrivacyInfo.xcprivacy",
+        "Resources/en.lproj/InfoPlist.strings": "./macos/en.lproj/InfoPlist.strings",
+        "Resources/zh-Hans.lproj/InfoPlist.strings": "./macos/zh-Hans.lproj/InfoPlist.strings",
+        "Resources/zh-Hant.lproj/InfoPlist.strings": "./macos/zh-Hant.lproj/InfoPlist.strings",
+        "Resources/ar.lproj/InfoPlist.strings": "./macos/ar.lproj/InfoPlist.strings",
+        "Resources/de.lproj/InfoPlist.strings": "./macos/de.lproj/InfoPlist.strings",
+        "Resources/es.lproj/InfoPlist.strings": "./macos/es.lproj/InfoPlist.strings",
+        "Resources/fr.lproj/InfoPlist.strings": "./macos/fr.lproj/InfoPlist.strings",
+        "Resources/hi.lproj/InfoPlist.strings": "./macos/hi.lproj/InfoPlist.strings",
+        "Resources/id.lproj/InfoPlist.strings": "./macos/id.lproj/InfoPlist.strings",
+        "Resources/it.lproj/InfoPlist.strings": "./macos/it.lproj/InfoPlist.strings",
+        "Resources/ja.lproj/InfoPlist.strings": "./macos/ja.lproj/InfoPlist.strings",
+        "Resources/ko.lproj/InfoPlist.strings": "./macos/ko.lproj/InfoPlist.strings",
+        "Resources/nl.lproj/InfoPlist.strings": "./macos/nl.lproj/InfoPlist.strings",
+        "Resources/pl.lproj/InfoPlist.strings": "./macos/pl.lproj/InfoPlist.strings",
+        "Resources/pt-PT.lproj/InfoPlist.strings": "./macos/pt-PT.lproj/InfoPlist.strings",
+        "Resources/pt-BR.lproj/InfoPlist.strings": "./macos/pt-BR.lproj/InfoPlist.strings",
+        "Resources/ru.lproj/InfoPlist.strings": "./macos/ru.lproj/InfoPlist.strings",
+        "Resources/th.lproj/InfoPlist.strings": "./macos/th.lproj/InfoPlist.strings",
+        "Resources/tr.lproj/InfoPlist.strings": "./macos/tr.lproj/InfoPlist.strings",
+        "Resources/uk.lproj/InfoPlist.strings": "./macos/uk.lproj/InfoPlist.strings",
+        "Resources/vi.lproj/InfoPlist.strings": "./macos/vi.lproj/InfoPlist.strings"
       }
     }
   }
