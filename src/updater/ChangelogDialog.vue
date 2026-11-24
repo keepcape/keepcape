@@ -160,7 +160,7 @@ watch(
   <AppModal
     :open="homeShell.isChangelogOpen"
     overlay-id="app-changelog-dialog"
-    panel-class="flex max-h-full w-[min(560px,100%)] flex-col"
+    panel-class="flex max-h-full w-[min(560px,100%)] flex-col overflow-hidden"
     @close="close"
   >
       <Button
@@ -191,9 +191,10 @@ watch(
         <ChangelogList
           v-else
           :logs="visibleLogs"
+          :download-href="downloadHref"
         />
       </div>
-      <div class="mt-4 flex shrink-0 flex-col gap-3">
+      <div class="relative z-10 mt-4 flex shrink-0 flex-col gap-3">
         <Button
           v-if="downloadHref"
           type="button"

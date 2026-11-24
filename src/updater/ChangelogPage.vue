@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { LoaderCircle } from '@lucide/vue'
 import { AppConstants } from '@/AppConstants'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useLocale } from '@/i18n'
 import ChangelogList from './ChangelogList.vue'
@@ -11,9 +12,16 @@ import { useUpgradeLog } from './useUpgradeLog'
 const { t } = useLocale()
 const { logs, isLoading, hasError, isEmpty, loadLatest } = useUpgradeLog()
 const currentVersion = AppConstants.version
+const downloadHref = ref('')
 
 onMounted(() => {
   void loadLatest()
+  if (!hasHostContext()) {
+    return
+  }
+  void getHostContext().resolveAppPackageHref?.().then((href) => {
+    downloadHref.value = href?.trim() ?? ''
+  })
 })
 </script>
 
@@ -64,6 +72,7 @@ onMounted(() => {
         <ChangelogList
           v-else
           :logs="logs"
+          :download-href="downloadHref"
         />
       </div>
     </div>

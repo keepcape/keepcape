@@ -2,17 +2,22 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppConstants } from '@/AppConstants'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
 import ChangelogDialog from '@/updater/ChangelogDialog.vue'
 import { UPGRADE_POPUP_DELAY_MS } from '@/updater/upgradeLog'
 
 const loadUnread = vi.fn()
+const loadLatest = vi.fn()
 const confirmCurrentVersion = vi.fn()
 const needsUnreadPopup = vi.fn(() => true)
 const hasHost = vi.fn(() => true)
-const logs = ref([
+const packageHref = vi.fn(async () => '')
+const openUrl = vi.fn()
+const initialLogs = [
   { version: '1.0.0', contents: 'Added search\nhttps://github.com/foxycape/core/issues/1' },
-])
+]
+const logs = ref(initialLogs.map((item) => ({ ...item })))
 
 vi.mock('@/i18n', () => ({
   useLocale: () => ({
@@ -25,7 +30,8 @@ vi.mock('@/i18n', () => ({
 vi.mock('@/hostContext', () => ({
   hasHostContext: () => hasHost(),
   getHostContext: () => ({
-    resolveAppPackageHref: async () => '',
+    resolveAppPackageHref: () => packageHref(),
+    urlOpener: { openUrl },
   }),
 }))
 
@@ -33,6 +39,7 @@ vi.mock('@/updater/useUpgradeLog', () => ({
   useUpgradeLog: () => ({
     logs,
     isLoading: ref(false),
+    loadLatest,
     loadUnread,
     confirmCurrentVersion,
     needsUnreadPopup,
@@ -53,7 +60,10 @@ const mountDialog = () => {
 describe('ChangelogDialog', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    logs.value = initialLogs.map((item) => ({ ...item }))
     loadUnread.mockResolvedValue(logs.value)
+    loadLatest.mockResolvedValue(logs.value)
+    packageHref.mockResolvedValue('')
     needsUnreadPopup.mockReturnValue(true)
     hasHost.mockReturnValue(true)
   })
@@ -61,9 +71,12 @@ describe('ChangelogDialog', () => {
   afterEach(() => {
     vi.useRealTimers()
     loadUnread.mockReset()
+    loadLatest.mockReset()
     confirmCurrentVersion.mockReset()
     needsUnreadPopup.mockReset()
     hasHost.mockReset()
+    packageHref.mockReset()
+    openUrl.mockReset()
   })
 
   it('pops unread logs on the home view after the startup delay', async () => {
@@ -101,5 +114,49 @@ describe('ChangelogDialog', () => {
     await nextTick()
     expect(confirmCurrentVersion).toHaveBeenCalled()
     expect(document.querySelector('[data-id="app-changelog-dialog"]')).toBeNull()
+  })
+
+  it('opens the package href when the download button is clicked', async () => {
+    const href = 'https://example.com/keepcape.deb'
+    const newer = [
+      { version: '8.0.0', contents: 'Older linux package' },
+      { version: '9.9.9', contents: 'Linux package' },
+    ]
+    packageHref.mockResolvedValue(href)
+    loadLatest.mockResolvedValue(newer)
+    logs.value = newer
+    mountDialog()
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(UPGRADE_POPUP_DELAY_MS)
+    await flushPromises()
+    const footer = document.querySelector<HTMLButtonElement>('[data-id="app-changelog-download"]')
+    const newest = document.querySelector('[data-id="changelog-item-9.9.9"]')
+    const itemButton = newest?.querySelector<HTMLButtonElement>('[data-id="changelog-item-download"]')
+    expect(footer).toBeTruthy()
+    expect(itemButton).toBeTruthy()
+    expect(
+      document.querySelector('[data-id="changelog-item-8.0.0"] [data-id="changelog-item-download"]'),
+    ).toBeNull()
+    itemButton?.click()
+    footer?.click()
+    expect(openUrl).toHaveBeenCalledTimes(2)
+    expect(openUrl).toHaveBeenCalledWith(href)
+  })
+
+  it('hides the list download button when the local version is not older', async () => {
+    const current = [{ version: AppConstants.version, contents: 'Already installed' }]
+    packageHref.mockResolvedValue('https://example.com/keepcape.deb')
+    loadLatest.mockResolvedValue(current)
+    loadUnread.mockResolvedValue(current)
+    logs.value = current
+    mountDialog()
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(UPGRADE_POPUP_DELAY_MS)
+    await flushPromises()
+    expect(document.querySelector('[data-id="app-changelog-dialog"]')?.textContent).toContain(
+      'Already installed',
+    )
+    expect(document.querySelector('[data-id="changelog-item-download"]')).toBeNull()
+    expect(document.querySelector('[data-id="app-changelog-download"]')).toBeNull()
   })
 })

@@ -1,15 +1,41 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { AppConstants } from '@/AppConstants'
+import { Button } from '@/components/ui/button'
+import { useAdaptiveChrome } from '@/composables'
 import { formatDisplayDate } from '@/lib/formatDisplayDate'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { linkifyUpgradeLine, splitUpgradeLines, type UpgradeLog } from './upgradeLog'
+import {
+  linkifyUpgradeLine,
+  newestUpgradeVersion,
+  splitUpgradeLines,
+  toVersionNumber,
+  type UpgradeLog,
+} from './upgradeLog'
 
-const props = defineProps<{
-  logs: UpgradeLog[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    logs: UpgradeLog[]
+    downloadHref?: string
+  }>(),
+  { downloadHref: '' },
+)
 
 const { t, language } = useLocale()
+const { isCoarsePointer } = useAdaptiveChrome()
+
+const downloadIndex = computed(() => {
+  const href = props.downloadHref.trim()
+  if (!href) {
+    return -1
+  }
+  const newest = newestUpgradeVersion(props.logs)
+  if (toVersionNumber(AppConstants.version) >= toVersionNumber(newest)) {
+    return -1
+  }
+  return props.logs.findIndex((log) => log.version === newest)
+})
 
 const onOpenLink = (href: string) => {
   if (!hasHostContext()) {
@@ -43,7 +69,7 @@ const items = computed(() =>
     data-id="changelog-list"
   >
     <article
-      v-for="item in items"
+      v-for="(item, index) in items"
       :key="item.version"
       class="flex flex-col gap-1.5"
       :data-id="`changelog-item-${item.version}`"
@@ -51,6 +77,17 @@ const items = computed(() =>
       <h3 class="text-sm font-semibold">
         {{ t('userCenter.changelogVersion', 'Version {version}', { version: item.version }) }}
       </h3>
+      <Button
+        v-if="index === downloadIndex"
+        type="button"
+        variant="outline"
+        class="relative z-20 w-fit"
+        :class="isCoarsePointer ? 'min-h-11' : ''"
+        data-id="changelog-item-download"
+        @click="onOpenLink(props.downloadHref)"
+      >
+        {{ t('userCenter.changelogDownload', 'Download the latest version') }}
+      </Button>
       <p
         v-if="item.date?.label"
         class="text-xs text-muted-foreground"
