@@ -1,5 +1,8 @@
 dist/
 out/
+
+# Release signing pointer — never commit
+signing.properties
 harmony/oh_modules/
 harmony/**/oh_modules/
 harmony/.hvigor/

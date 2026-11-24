@@ -1,0 +1,13 @@
+# Copy to signing.properties (gitignored). Point HARMONY_SIGNING_PROPERTIES
+# at a secrets file that lives outside this repository.
+
+HARMONY_SIGNING_PROPERTIES=
+
+# The file above should contain:
+#   storeFile=keepcape.p12
+#   storePassword=...
+#   keyAlias=...
+#   keyPassword=...
+#   certPath=keepcape.cer
+#   profile=keepcapeRelease.p7b
+#   signAlg=SHA256withECDSA
