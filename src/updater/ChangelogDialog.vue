@@ -103,13 +103,6 @@ const attemptShow = async () => {
   homeShell.openChangelog()
 }
 
-const onDownload = () => {
-  if (!downloadHref.value || !hasHostContext()) {
-    return
-  }
-  void getHostContext().urlOpener.openUrl(downloadHref.value)
-}
-
 const close = () => {
   homeShell.closeChangelog()
 }
@@ -195,16 +188,6 @@ watch(
         />
       </div>
       <div class="relative z-10 mt-4 flex shrink-0 flex-col gap-3">
-        <Button
-          v-if="downloadHref"
-          type="button"
-          variant="outline"
-          :class="isCoarsePointer ? 'min-h-11' : ''"
-          data-id="app-changelog-download"
-          @click="onDownload"
-        >
-          {{ t('userCenter.changelogDownload', 'Download the latest version') }}
-        </Button>
         <ChangelogRequestFeature />
         <div class="flex justify-end">
           <Button

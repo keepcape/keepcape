@@ -129,17 +129,15 @@ describe('ChangelogDialog', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(UPGRADE_POPUP_DELAY_MS)
     await flushPromises()
-    const footer = document.querySelector<HTMLButtonElement>('[data-id="app-changelog-download"]')
     const newest = document.querySelector('[data-id="changelog-item-9.9.9"]')
     const itemButton = newest?.querySelector<HTMLButtonElement>('[data-id="changelog-item-download"]')
-    expect(footer).toBeTruthy()
+    expect(document.querySelector('[data-id="app-changelog-download"]')).toBeNull()
     expect(itemButton).toBeTruthy()
     expect(
       document.querySelector('[data-id="changelog-item-8.0.0"] [data-id="changelog-item-download"]'),
     ).toBeNull()
     itemButton?.click()
-    footer?.click()
-    expect(openUrl).toHaveBeenCalledTimes(2)
+    expect(openUrl).toHaveBeenCalledTimes(1)
     expect(openUrl).toHaveBeenCalledWith(href)
   })
 
@@ -157,6 +155,5 @@ describe('ChangelogDialog', () => {
       'Already installed',
     )
     expect(document.querySelector('[data-id="changelog-item-download"]')).toBeNull()
-    expect(document.querySelector('[data-id="app-changelog-download"]')).toBeNull()
   })
 })
