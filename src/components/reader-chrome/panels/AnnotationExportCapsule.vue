@@ -3,7 +3,7 @@ import { ArrowDownToLine, Copy, Ellipsis, ImageDown, Share2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
-import { isMobileNativeHost } from '@/export/annotationExport'
+import { canExportMarkdownFile, isMobileNativeHost } from '@/export/annotationExport'
 import { useLocale } from '@/i18n'
 
 defineProps<{
@@ -90,6 +90,7 @@ const choose = (action: 'copy' | 'share' | 'saveImage' | 'export') => {
               {{ t('reader.annotationCopyMarkdown', 'Copy Markdown') }}
             </button>
             <button
+              v-if="canExportMarkdownFile()"
               type="button"
               class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
               @click="choose('export')"

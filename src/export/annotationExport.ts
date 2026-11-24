@@ -40,6 +40,18 @@ export const isMobileNativeHost = () => {
   return host.device.getHostType() === 'native' && !host.appWindow
 }
 
+/** File export stays on desktop and the web app. Native phone and pad hide it. */
+export const canExportMarkdownFile = () => {
+  if (!hasHostContext()) {
+    return true
+  }
+  const device = getHostContext().device
+  if (device.getHostType() === 'web') {
+    return true
+  }
+  return device.getDeviceType() === 'desktop'
+}
+
 const shareWasCancelled = (error: unknown) => {
   if (error instanceof DOMException && error.name === 'AbortError') {
     return true
