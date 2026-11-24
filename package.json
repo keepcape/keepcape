@@ -27,9 +27,9 @@
     "test:e2e": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write src tests scripts",
-    "build:windows": "npm run build && npm run build:apk --prefix src-capacitor && npm run build:aab --prefix src-capacitor && npm run build:windows --prefix src-electron && npm run build --prefix src-browser-extensions",
-    "build:linux": "npm run build:linux --prefix src-electron",
-    "build:apple": "npm run build:ios --prefix src-capacitor && npm run build:macos --prefix src-electron"
+    "build:windows": "npm run build && npm run build:apk --prefix src-capacitor && npm run build:aab --prefix src-capacitor && npm run tauri:msix --prefix src-tauri && npm run build --prefix src-browser-extensions",
+    "build:linux": "npm run build --prefix src-tauri",
+    "build:apple": "npm run build:ios --prefix src-capacitor && npm run build:mas --prefix src-tauri"
   },
   "dependencies": {
     "@crazydos/vue-markdown": "^1.1.4",
