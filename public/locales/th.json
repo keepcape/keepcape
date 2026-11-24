@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "คัดลอก",
   "reader.annotationCopyMarkdown": "คัดลอก Markdown",
   "reader.annotationExportMarkdown": "ส่งออก Markdown",
+  "reader.annotationSaveMarkdown": "บันทึก Markdown",
   "reader.annotationShareImage": "แชร์รูปภาพ",
   "reader.annotationSaveImage": "บันทึกรูปภาพ",
   "reader.annotationSelectCancel": "ยกเลิก",

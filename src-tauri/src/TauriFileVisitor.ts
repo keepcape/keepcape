@@ -414,10 +414,25 @@ export class TauriFileVisitor implements IFileVisitor {
       return path
     }
     const bytes = new Uint8Array(await this.toArrayBuffer(data))
+    if (options?.chooseLocation) {
+      return this.saveChosenDocument(saveFileName, bytes)
+    }
     if (isImageFileName(saveFileName)) {
       return this.saveVisibleImage(saveFileName, bytes)
     }
     return this.saveAppDocument(saveFileName, bytes)
+  }
+
+  private saveChosenDocument = async (fileName: string, bytes: Uint8Array) => {
+    const target = await save({ defaultPath: fileName })
+    if (!target) {
+      return ''
+    }
+    if (await isAppSandboxed()) {
+      await grantBookmark(target)
+    }
+    await writeFileBytes(target, bytes)
+    return target
   }
 
   private saveVisibleImage = async (fileName: string, bytes: Uint8Array) => {

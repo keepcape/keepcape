@@ -3,7 +3,7 @@ import { ArrowDownToLine, Copy, Ellipsis, ImageDown, Share2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
-import { canExportMarkdownFile, isMobileNativeHost } from '@/export/annotationExport'
+import { isMobileNativeHost } from '@/export/annotationExport'
 import { useLocale } from '@/i18n'
 
 defineProps<{
@@ -14,7 +14,6 @@ defineProps<{
 const emit = defineEmits<{
   share: []
   saveImage: []
-  copy: []
   copyText: []
   export: []
 }>()
@@ -22,12 +21,9 @@ const emit = defineEmits<{
 const { t } = useLocale()
 const menuOpen = ref(false)
 
-const choose = (action: 'copy' | 'share' | 'saveImage' | 'export') => {
+const choose = (action: 'share' | 'saveImage' | 'export') => {
   menuOpen.value = false
   switch (action) {
-    case 'copy':
-      emit('copy')
-      return
     case 'share':
       emit('share')
       return
@@ -82,15 +78,6 @@ const choose = (action: 'copy' | 'share' | 'saveImage' | 'export') => {
             class="pointer-events-auto z-[80] flex w-max flex-col gap-2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md"
           >
             <button
-              type="button"
-              class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
-              @click="choose('copy')"
-            >
-              <Copy class="size-4 shrink-0" />
-              {{ t('reader.annotationCopyMarkdown', 'Copy Markdown') }}
-            </button>
-            <button
-              v-if="canExportMarkdownFile()"
               type="button"
               class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
               @click="choose('export')"

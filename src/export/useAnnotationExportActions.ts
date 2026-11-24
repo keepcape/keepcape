@@ -104,6 +104,9 @@ export const useAnnotationExportActions = (input: {
         throw new Error(t('reader.annotationExportFailed', 'Could not export'))
       }
       getAppNotifier().success(t('reader.annotationExportCopied', 'Copied'))
+      if (mode === 'markdown') {
+        exportOpen.value = false
+      }
       finish()
     } catch (error) {
       getAppNotifier().error(

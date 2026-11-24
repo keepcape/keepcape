@@ -168,9 +168,20 @@ export class ApiBridge {
         throw new Error('Could not save')
     }
 
-    private saveExternalFile = async (_event: unknown, options: { fileName: string; data: ArrayBuffer }) => {
+    private saveExternalFile = async (_event: unknown, options: { fileName: string; data: ArrayBuffer; chooseLocation?: boolean }) => {
         const fileName = path.basename(options.fileName || 'export')
         const bytes = Buffer.from(options.data)
+        if (options.chooseLocation) {
+            const result = await dialog.showSaveDialog(this.mainWindow, {
+                defaultPath: fileName,
+            })
+            if (result.canceled || !result.filePath) {
+                return ''
+            }
+            await fs.mkdir(path.dirname(result.filePath), { recursive: true })
+            await fs.writeFile(result.filePath, bytes)
+            return result.filePath
+        }
         if (this.isImageName(fileName)) {
             if (process.mas) {
                 const result = await dialog.showSaveDialog(this.mainWindow, {

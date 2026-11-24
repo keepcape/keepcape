@@ -271,7 +271,8 @@ export class HarmonyFileVisitor extends WebFileVisitor {
     if (!payload) {
       throw new Error('Could not save')
     }
-    return savedUri(await callHarmony<SavedUri>('saveAppDocument', payload))
+    const method = options?.chooseLocation ? 'saveDocument' : 'saveAppDocument'
+    return savedUri(await callHarmony<SavedUri>(method, payload))
   }
 
   override async downloadFile(

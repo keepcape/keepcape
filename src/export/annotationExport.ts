@@ -115,15 +115,17 @@ export const saveAnnotationMarkdown = async (input: {
   const markdown = await renderAnnotationMarkdown(input)
   const fileName = buildAnnotationFileName(input.title, input.kind)
   const blob = markdownBlob(markdown)
-  if (!hasHostContext()) {
+  if (!hasHostContext() || getHostContext().device.getHostType() === 'web') {
     await downloadBlob(fileName, blob)
     notifyDownloadStarted()
     return
   }
-  const visitor = getHostContext().fileVisitor
-  const saved = await visitor.saveFile(blob, fileName, { externalStorage: true })
+  const saved = await getHostContext().fileVisitor.saveFile(blob, fileName, {
+    externalStorage: true,
+    chooseLocation: true,
+  })
   if (!saved) {
     return
   }
-  notifySavedDocument(saved, savedDisplayPath(saved))
+  notifySavedDocument(saved, savedDisplayPath(saved), { view: false })
 }

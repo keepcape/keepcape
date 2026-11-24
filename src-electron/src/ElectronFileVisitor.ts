@@ -499,6 +499,7 @@ export class ElectronFileVisitor implements IFileVisitor {
     const savedPath = await this.localApi.invoke(ApiBridgeKeys.SaveExternalFileKey, {
       fileName: saveFileName,
       data: await this.toArrayBuffer(data),
+      chooseLocation: options?.chooseLocation === true,
     })
     return typeof savedPath === 'string' ? savedPath : ''
   }

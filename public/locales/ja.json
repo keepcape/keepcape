@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "コピー",
   "reader.annotationCopyMarkdown": "Markdown をコピー",
   "reader.annotationExportMarkdown": "Markdown を書き出す",
+  "reader.annotationSaveMarkdown": "Markdown を保存",
   "reader.annotationShareImage": "画像を共有",
   "reader.annotationSaveImage": "画像を保存",
   "reader.annotationSelectCancel": "キャンセル",

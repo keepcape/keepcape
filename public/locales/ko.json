@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "복사",
   "reader.annotationCopyMarkdown": "Markdown 복사",
   "reader.annotationExportMarkdown": "Markdown 내보내기",
+  "reader.annotationSaveMarkdown": "Markdown 저장",
   "reader.annotationShareImage": "이미지 공유",
   "reader.annotationSaveImage": "이미지 저장",
   "reader.annotationSelectCancel": "취소",

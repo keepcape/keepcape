@@ -21,6 +21,11 @@ export type SaveFileOptions = {
    * Images and other files pick their own directory inside each host.
    */
   externalStorage?: boolean
+  /**
+   * Ask the user where to store the file. Desktop hosts open a save dialog.
+   * The web host ignores this and downloads.
+   */
+  chooseLocation?: boolean
 }
 
 export type FileVisitorOptions = {
@@ -207,20 +212,33 @@ export const notifyDownloadStarted = () => {
   getAppNotifier().success(hostText('reader.fileDownloadStarted', 'Download started.'))
 }
 
-/** Three lines: saved, path, and a button that opens the file. */
-export const notifySavedDocument = (openUrl: string, displayPath = openUrl) => {
+export type SavedDocumentNotice = {
+  /** When false, the toast keeps the path and omits the View button. */
+  view?: boolean
+}
+
+/** Saved path, and a View button unless `notice.view` is false. */
+export const notifySavedDocument = (openUrl: string, displayPath = openUrl, notice?: SavedDocumentNotice) => {
   if (!openUrl) {
     return
   }
   const showFile = hasHostContext() ? getHostContext().fileVisitor.showFile : undefined
-  if (!showFile) {
+  const includeView = notice?.view !== false
+  if (!showFile && includeView) {
     notifyDownloadStarted()
     return
   }
-  getAppNotifier().success(hostText('reader.fileSaved', 'Saved.'), {
+  const saved = {
     detail: displayPath,
-    placement: 'bottom',
+    placement: 'bottom' as const,
     duration: 8000,
+  }
+  if (!includeView || !showFile) {
+    getAppNotifier().success(hostText('reader.fileSaved', 'Saved.'), saved)
+    return
+  }
+  getAppNotifier().success(hostText('reader.fileSaved', 'Saved.'), {
+    ...saved,
     action: {
       label: hostText('reader.annotationExportView', 'View'),
       onClick: () => {

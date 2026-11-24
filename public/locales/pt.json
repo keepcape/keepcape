@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "Copiar",
   "reader.annotationCopyMarkdown": "Copiar Markdown",
   "reader.annotationExportMarkdown": "Exportar Markdown",
+  "reader.annotationSaveMarkdown": "Guardar Markdown",
   "reader.annotationShareImage": "Partilhar imagem",
   "reader.annotationSaveImage": "Guardar imagem",
   "reader.annotationSelectCancel": "Cancelar",

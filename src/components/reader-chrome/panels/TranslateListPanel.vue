@@ -585,13 +585,13 @@ onBeforeUnmount(() => {
       :busy="exportBusy"
       @share="shareSelected"
       @save-image="saveImageSelected"
-      @copy="copySelected"
       @copy-text="copyTextSelected"
       @export="openExport"
     />
     <AnnotationExportDialog
       v-model:open="exportOpen"
       :busy="exportBusy"
+      @copy="copySelected"
       @confirm="confirmExport"
     />
   </div>

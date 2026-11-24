@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import AppModal from '@/components/ui/overlay/AppModal.vue'
+import { canExportMarkdownFile } from '@/export/annotationExport'
 import { useLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores'
 
@@ -14,6 +15,7 @@ const open = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{
   confirm: []
+  copy: []
 }>()
 
 const { t } = useLocale()
@@ -67,14 +69,25 @@ const includeLocation = computed({
         :label="t('reader.annotationExportLocation', 'Include page or progress')"
         :description="t('reader.annotationExportLocationHint', 'Show the page number or reading progress')"
       />
-      <div class="flex justify-end px-3 pt-2">
+      <div class="flex justify-end gap-2 px-3 pt-2">
         <Button
+          v-if="canExportMarkdownFile()"
           type="button"
           size="sm"
+          variant="outline"
           :disabled="busy"
           @click="emit('confirm')"
         >
-          {{ t('reader.annotationExportMarkdown', 'Export Markdown') }}
+          {{ t('reader.annotationSaveMarkdown', 'Save Markdown') }}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="default"
+          :disabled="busy"
+          @click="emit('copy')"
+        >
+          {{ t('reader.annotationCopyMarkdown', 'Copy Markdown') }}
         </Button>
       </div>
     </div>

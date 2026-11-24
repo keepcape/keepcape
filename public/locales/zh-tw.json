@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "複製",
   "reader.annotationCopyMarkdown": "複製 Markdown",
   "reader.annotationExportMarkdown": "匯出 Markdown",
+  "reader.annotationSaveMarkdown": "儲存 Markdown",
   "reader.annotationShareImage": "分享圖片",
   "reader.annotationSaveImage": "儲存圖片",
   "reader.annotationSelectCancel": "取消",

@@ -219,6 +219,19 @@ describe('HarmonyFileVisitor', () => {
     expect(callHarmony).toHaveBeenCalledTimes(2)
   })
 
+  it('asks the system document picker when the caller chooses a location', async () => {
+    const visitor = new HarmonyFileVisitor(httpClient, storage, {} as IOPFSWorker)
+    const markdown = new Blob(['# notes'], { type: 'text/markdown' })
+
+    await expect(visitor.saveFile(markdown, 'notes.md', { chooseLocation: true })).resolves.toBe(
+      'file://docs/notes.md',
+    )
+    expect(callHarmony).toHaveBeenCalledWith(
+      'saveDocument',
+      expect.objectContaining({ fileName: 'notes.md' }),
+    )
+  })
+
   it('stores a ranged download under the cache directory without reading it back', async () => {
     const bytes = new Uint8Array([1, 2, 3, 4])
     const client = {

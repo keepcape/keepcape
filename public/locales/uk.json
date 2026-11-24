@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "Копіювати",
   "reader.annotationCopyMarkdown": "Копіювати Markdown",
   "reader.annotationExportMarkdown": "Експортувати Markdown",
+  "reader.annotationSaveMarkdown": "Зберегти Markdown",
   "reader.annotationShareImage": "Поділитися зображенням",
   "reader.annotationSaveImage": "Зберегти зображення",
   "reader.annotationSelectCancel": "Скасувати",

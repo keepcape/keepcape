@@ -1306,6 +1306,7 @@
   "reader.annotationCopy": "Копировать",
   "reader.annotationCopyMarkdown": "Копировать Markdown",
   "reader.annotationExportMarkdown": "Экспортировать Markdown",
+  "reader.annotationSaveMarkdown": "Сохранить Markdown",
   "reader.annotationShareImage": "Поделиться изображением",
   "reader.annotationSaveImage": "Сохранить изображение",
   "reader.annotationSelectCancel": "Отмена",
