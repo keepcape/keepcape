@@ -2,12 +2,9 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit'
 import { window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
+import { dispatchSystemBack } from '../host/SystemBack'
 import { publishCurrentInsets, watchWindow } from '../bridge/NativeBridge'
 import { setTtsAppForeground } from '../tts/HarmonyTextToSpeech'
-
-class BackPayload {
-  canGoBack: boolean = false
-}
 
 const PC_MIN_WIDTH = 960
 const PC_MIN_HEIGHT = 640
@@ -65,26 +62,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onBackPressed(): boolean {
-    if (AppWindowHost.oauthPage.consumeBack()) {
-      return true
-    }
-    if (deviceInfo.deviceType === '2in1') {
-      return false
-    }
-    const controller = AppWindowHost.controller
-    if (!controller) {
-      return false
-    }
-    let canGoBack = false
-    try {
-      canGoBack = controller.accessBackward()
-    } catch (_error) {
-      canGoBack = false
-    }
-    const back = new BackPayload()
-    back.canGoBack = canGoBack
-    AppWindowHost.emit('back', back)
-    return true
+    return dispatchSystemBack()
   }
 
   private hideDesktopDecor(win: window.Window): void {

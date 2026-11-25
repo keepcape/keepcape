@@ -1,8 +1,12 @@
 import { webview } from '@kit.ArkWeb'
 import { display, window } from '@kit.ArkUI'
+import { KeyCode } from '@kit.InputKit'
 import { NativeBridge } from '../bridge/NativeBridge'
 import { DEV_SERVER_URL, WEB_DEBUG } from '../host/DebugConfig'
 import { AppWindowHost, OauthUrlPayload } from '../host/AppWindowHost'
+import { isExternalWebUrl } from '../host/BrowserUrl'
+import { dispatchSystemBack } from '../host/SystemBack'
+import { isMailtoUrl, openSystemMail } from '../host/SystemMail'
 import { errorText, installLocalScheme, logWebError } from '../host/LocalScheme'
 
 const PACKAGED_URL = 'https://localhost/index.html'
@@ -61,13 +65,16 @@ struct Index {
   @State oauthVisible: boolean = false
   @State oauthUrl: string = ''
   @State oauthTop: number = 0
+  @State browserCanBack: boolean = false
+  @State browserCanForward: boolean = false
+  oauthSession: boolean = false
 
   aboutToAppear(): void {
     AppWindowHost.bind(this.controller)
     const page = AppWindowHost.oauthPage
     page.bound = true
-    page.open = (url: string): void => {
-      this.showOauth(url)
+    page.open = (url: string, oauth: boolean): void => {
+      this.showOauth(url, oauth)
     }
     page.close = (): void => {
       this.hideOauth()
@@ -83,14 +90,15 @@ struct Index {
   aboutToDisappear(): void {
     const page = AppWindowHost.oauthPage
     page.bound = false
-    page.open = (_url: string): void => {
+    page.open = (_url: string, _oauth: boolean): void => {
     }
     page.close = (): void => {
     }
     page.consumeBack = (): boolean => false
   }
 
-  showOauth(url: string): void {
+  showOauth(url: string, oauth: boolean): void {
+    this.oauthSession = oauth
     this.oauthTop = this.readTopInsetVp()
     if (this.oauthVisible) {
       this.oauthUrl = url
@@ -101,6 +109,8 @@ struct Index {
       return
     }
     this.oauthController = new webview.WebviewController()
+    this.browserCanBack = false
+    this.browserCanForward = false
     this.oauthUrl = url
     this.oauthVisible = true
   }
@@ -108,6 +118,9 @@ struct Index {
   hideOauth(): void {
     this.oauthVisible = false
     this.oauthUrl = ''
+    this.oauthSession = false
+    this.browserCanBack = false
+    this.browserCanForward = false
   }
 
   consumeOauthBack(): boolean {
@@ -118,12 +131,47 @@ struct Index {
     return true
   }
 
+  refreshBrowserHistory(): void {
+    let back = false
+    let forward = false
+    try {
+      back = this.oauthController.accessBackward()
+      forward = this.oauthController.accessForward()
+    } catch (_error) {
+      back = false
+      forward = false
+    }
+    this.browserCanBack = back
+    this.browserCanForward = forward
+  }
+
+  browseBackward(): void {
+    try {
+      if (this.oauthController.accessBackward()) {
+        this.oauthController.backward()
+      }
+    } catch (_error) {
+    }
+  }
+
+  browseForward(): void {
+    try {
+      if (this.oauthController.accessForward()) {
+        this.oauthController.forward()
+      }
+    } catch (_error) {
+    }
+  }
+
   dismissOauth(): void {
     if (!this.oauthVisible) {
       return
     }
+    const notifyOauth = this.oauthSession
     this.hideOauth()
-    AppWindowHost.emit('oauthClosed', null)
+    if (notifyOauth) {
+      AppWindowHost.emit('oauthClosed', null)
+    }
   }
 
   publishOauthUrl(url: string): void {
@@ -177,6 +225,12 @@ struct Index {
           methodList: ['post'],
           controller: this.controller,
         })
+        .onKeyPreIme((event: KeyEvent): boolean => {
+          if (event.type !== KeyType.Down || event.keyCode !== KeyCode.KEYCODE_BACK) {
+            return false
+          }
+          return dispatchSystemBack()
+        })
         .onControllerAttached(() => {
           AppWindowHost.markAttached()
           if (!this.packaged || this.schemeReady) {
@@ -207,6 +261,30 @@ struct Index {
           event.result.closeContextMenu()
           return true
         })
+        .onOverrideUrlLoading((request: WebResourceRequest): boolean => {
+          let target = ''
+          let mainFrame = false
+          try {
+            target = request.getRequestUrl()
+            mainFrame = request.isMainFrame()
+          } catch (_error) {
+            return false
+          }
+          if (!mainFrame) {
+            return false
+          }
+          if (isMailtoUrl(target)) {
+            openSystemMail(target).catch((_error: Error) => {
+              return undefined
+            })
+            return true
+          }
+          if (!isExternalWebUrl(target)) {
+            return false
+          }
+          this.showOauth(target, false)
+          return true
+        })
         .width('100%')
         .height('100%')
       }
@@ -223,6 +301,33 @@ struct Index {
               .onClick(() => {
                 this.dismissOauth()
               })
+            Blank()
+            Button() {
+              SymbolGlyph($r('sys.symbol.arrow_left'))
+                .fontSize(22)
+                .fontColor([this.browserCanBack ? '#FF1F1F1F' : '#FFC4C4C4'])
+            }
+            .width(40)
+            .height(40)
+            .backgroundColor(Color.Transparent)
+            .enabled(this.browserCanBack)
+            .accessibilityText($r('app.string.oauth_history_back'))
+            .onClick(() => {
+              this.browseBackward()
+            })
+            Button() {
+              SymbolGlyph($r('sys.symbol.arrow_right'))
+                .fontSize(22)
+                .fontColor([this.browserCanForward ? '#FF1F1F1F' : '#FFC4C4C4'])
+            }
+            .width(40)
+            .height(40)
+            .backgroundColor(Color.Transparent)
+            .enabled(this.browserCanForward)
+            .accessibilityText($r('app.string.oauth_history_forward'))
+            .onClick(() => {
+              this.browseForward()
+            })
           }
           .width('100%')
           .height(48)
@@ -248,6 +353,7 @@ struct Index {
             })
             .onPageEnd((event: OnPageEndEvent) => {
               this.publishOauthUrl(event.url)
+              this.refreshBrowserHistory()
             })
             .onErrorReceive((event: OnErrorReceiveEvent) => {
               try {

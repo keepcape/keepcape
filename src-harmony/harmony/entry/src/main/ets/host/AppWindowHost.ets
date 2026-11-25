@@ -9,7 +9,7 @@ export class OauthUrlPayload {
 /** The reader page registers these so authorization never loads inside the main Web. */
 export class OauthPageBridge {
   bound: boolean = false
-  open: (url: string) => void = (_url: string): void => {
+  open: (url: string, oauth: boolean) => void = (_url: string, _oauth: boolean): void => {
   }
   close: () => void = (): void => {
   }

@@ -262,4 +262,49 @@ describe('createMobileHistoryStack', () => {
     expect(close).toHaveBeenCalledTimes(1)
     expect(back).toHaveBeenCalledTimes(1)
   })
+
+  it('closes only the top layer when the browser state has no lhxid', () => {
+    const onBackToHome = vi.fn()
+    const harness = createHarness(onBackToHome)
+    const lower: HistoryTarget = {}
+    const closeLower = vi.fn()
+    const top: HistoryTarget = {}
+    const closeTop = vi.fn()
+    const back = vi.spyOn(harness.historyApi, 'back')
+
+    harness.history.pushHistoryState(lower, closeLower)
+    harness.history.pushHistoryState(top, closeTop)
+    harness.stack[harness.stack.length - 1] = null
+
+    expect(harness.history.hasHistoryLayer()).toBe(true)
+    expect(harness.history.popHistoryLayer()).toBe(true)
+
+    expect(closeTop).toHaveBeenCalledTimes(1)
+    expect(closeLower).not.toHaveBeenCalled()
+    expect(back).not.toHaveBeenCalled()
+    expect(onBackToHome).not.toHaveBeenCalled()
+    expect(harness.history.hasHistoryLayer()).toBe(true)
+  })
+
+  it('backs one layer when the top state still has lhxid', () => {
+    const onBackToHome = vi.fn()
+    const harness = createHarness(onBackToHome)
+    const lower: HistoryTarget = {}
+    const closeLower = vi.fn()
+    const top: HistoryTarget = {}
+    const closeTop = vi.fn()
+    const back = vi.spyOn(harness.historyApi, 'back')
+
+    harness.history.pushHistoryState(lower, closeLower)
+    harness.history.pushHistoryState(top, closeTop)
+
+    expect(harness.history.popHistoryLayer()).toBe(true)
+    harness.stack[harness.stack.length - 1] = null
+    harness.dispatchPopstate()
+
+    expect(closeTop).toHaveBeenCalledTimes(1)
+    expect(closeLower).not.toHaveBeenCalled()
+    expect(back).toHaveBeenCalledTimes(1)
+    expect(onBackToHome).not.toHaveBeenCalled()
+  })
 })

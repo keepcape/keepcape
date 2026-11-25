@@ -12,8 +12,16 @@ export class NativeUrlOpener implements IUrlOpener {
   }
 
   openUrl = async (url: string) => {
+    const target = url.trim()
+    if (!target) {
+      return
+    }
+    if (!/^https?:/i.test(target)) {
+      window.open(target, '_blank', 'noopener,noreferrer')
+      return
+    }
     await InAppBrowser.openInWebView({
-      url,
+      url: target,
       options: {
         showURL: true,
         showToolbar: true,

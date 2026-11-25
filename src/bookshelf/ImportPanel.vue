@@ -42,6 +42,21 @@ const isDesktopDevice = computed(
 const isWebHost = computed(
   () => hasHostContext() && getHostContext().device.getHostType() === 'web',
 )
+const isHarmonyOs = computed(() => {
+  if (!hasHostContext()) {
+    return false
+  }
+  const device = getHostContext().device
+  if (typeof device.getOS !== 'function') {
+    return false
+  }
+  return device.getOS(true).replace(/\s/g, '').toLowerCase() === 'harmonyos'
+})
+const visibleCloudImportEntries = computed(() =>
+  isHarmonyOs.value
+    ? cloudImportEntries.filter((entry) => entry.id !== googleDriveImportId)
+    : cloudImportEntries,
+)
 const showDropZone = computed(() => isDesktopDevice.value && !isCompact.value)
 const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
 const cloudBrowserId = ref<string | null>(null)
@@ -496,7 +511,7 @@ const onDrop = async (event: DragEvent) => {
                   {{ t('bookshelf.importSourceCloud', 'From a cloud drive') }}
                 </h3>
                 <ImportSourceRow
-                  v-for="entry in cloudImportEntries"
+                  v-for="entry in visibleCloudImportEntries"
                   :key="entry.id"
                   :data-id="`bookshelf-import-entry-${entry.id}`"
                   :source-id="entry.id"

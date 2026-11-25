@@ -8,9 +8,11 @@ import type { AppConfigFile } from '@/config/appConfig'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { HostContext, HostServices } from '@/hostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
+import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { AppHost } from '@/AppHost'
 import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
+import { useMobileHistoryStack } from '@/composables/useMobileHistoryStack'
 import { HarmonyAppWindow } from './HarmonyAppWindow'
 import {
   callHarmony,
@@ -20,6 +22,8 @@ import {
 } from './HarmonyBridge'
 import { HarmonyDevice } from './HarmonyDevice'
 import { HarmonyOauthAuthorize } from './HarmonyOauthAuthorize'
+import { HarmonyUrlOpener } from './HarmonyUrlOpener'
+import { runHarmonyBack } from './harmonyBack'
 
 const DRAG_STRIP_PX = 48
 const DRAG_THRESHOLD_PX = 4
@@ -106,6 +110,10 @@ export class HarmonyAppHost extends AppHost {
     return isHarmonyShell()
   }
 
+  protected override createUrlOpener(): IUrlOpener {
+    return new HarmonyUrlOpener()
+  }
+
   protected override createOauthAuthorize(deps: {
     apiClient: HostServices['apiClient']
     account: HostServices['account']
@@ -186,7 +194,7 @@ export class HarmonyAppHost extends AppHost {
         applyInsets(payload as HarmonyInsets)
         return
       }
-      if (event !== 'back' || this.desktop) {
+      if (event !== 'back') {
         return
       }
       void this.handleBack(context, payload, () => lastBack, (value) => {
@@ -201,31 +209,28 @@ export class HarmonyAppHost extends AppHost {
     readLast: () => number,
     writeLast: (value: number) => void,
   ) => {
-    if (exitContentFullscreen()) {
-      return
-    }
-    const canGoBack =
-      typeof payload === 'object' &&
-      payload !== null &&
-      'canGoBack' in payload &&
-      (payload as { canGoBack?: boolean }).canGoBack === true
-    if (canGoBack) {
-      window.history.back()
-      return
-    }
-    const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
-    const workspace = useWorkspaceStore()
-    if (workspace.hasOpenedWorkspace) {
-      await workspace.exitWorkspace()
-      return
-    }
-    const now = Date.now()
-    if (now - readLast() < 2000) {
-      await callHarmony('exitApp').catch(() => undefined)
-      return
-    }
-    writeLast(now)
-    getAppNotifier().info(context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'))
+    await runHarmonyBack(payload, {
+      exitFullscreen: exitContentFullscreen,
+      popHistoryLayer: () => useMobileHistoryStack().popHistoryLayer(),
+      historyBack: () => {
+        window.history.back()
+      },
+      hasWorkspace: async () => {
+        const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
+        return useWorkspaceStore().hasOpenedWorkspace
+      },
+      exitWorkspace: async () => {
+        const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
+        await useWorkspaceStore().exitWorkspace()
+      },
+      exitApp: () => callHarmony('exitApp').catch(() => undefined),
+      notifyExit: () => {
+        getAppNotifier().info(context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'))
+      },
+      now: () => Date.now(),
+      readLast,
+      writeLast,
+    })
   }
 
   private bindWindowDrag = () => {

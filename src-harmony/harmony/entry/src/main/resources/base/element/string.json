@@ -19,6 +19,14 @@
     {
       "name": "oauth_back",
       "value": "返回"
+    },
+    {
+      "name": "oauth_history_back",
+      "value": "后退"
+    },
+    {
+      "name": "oauth_history_forward",
+      "value": "前进"
     }
   ]
 }

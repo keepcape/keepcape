@@ -52,7 +52,7 @@ export class HarmonyOauthAuthorize implements IOauthAuthorize {
         picker: netdisk && oauthName.toLowerCase() === 'google',
         ...(netdisk ? { localNetdisk: true } : {}),
       })
-      await callHarmony('openOauth', { url })
+      await callHarmony('openOauth', { url, oauth: true })
       this.scheduleCheck()
     } catch {
       this.customToken = undefined

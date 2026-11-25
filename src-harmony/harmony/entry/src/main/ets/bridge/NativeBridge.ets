@@ -9,6 +9,7 @@ import { util } from '@kit.ArkTS'
 import { display, window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
 import { abortHarmonyHttp, HttpCallArgs, requestHarmonyHttp } from '../host/HarmonyHttp'
+import { openSystemMail } from '../host/SystemMail'
 import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
 
 const DEVICE_STORE = 'keepcape'
@@ -49,6 +50,7 @@ class CallArgs {
   rangeStart: number = 0
   timeout: number = 0
   requestId: string = ''
+  oauth: boolean = false
 }
 
 class FsStat {
@@ -265,7 +267,11 @@ const openOauth = (args: CallArgs): void => {
   if (url.length === 0 || !AppWindowHost.oauthPage.bound) {
     throw new Error('Unable to open authorization')
   }
-  AppWindowHost.oauthPage.open(url)
+  AppWindowHost.oauthPage.open(url, args.oauth === true)
+}
+
+const openMail = async (args: CallArgs): Promise<void> => {
+  await openSystemMail(args.url ?? '')
 }
 
 const readArgs = (args: CallArgs | null): CallArgs => {
@@ -987,6 +993,10 @@ export class NativeBridge {
     }
     if (method === 'openOauth') {
       openOauth(args)
+      return null
+    }
+    if (method === 'openMail') {
+      await openMail(args)
       return null
     }
     if (method === 'closeOauth') {
