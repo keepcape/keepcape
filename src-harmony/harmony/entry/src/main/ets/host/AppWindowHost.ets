@@ -2,11 +2,26 @@ import { common } from '@kit.AbilityKit'
 import { webview } from '@kit.ArkWeb'
 import { window } from '@kit.ArkUI'
 
+export class OauthUrlPayload {
+  url: string = ''
+}
+
+/** The reader page registers these so authorization never loads inside the main Web. */
+export class OauthPageBridge {
+  bound: boolean = false
+  open: (url: string) => void = (_url: string): void => {
+  }
+  close: () => void = (): void => {
+  }
+  consumeBack: () => boolean = (): boolean => false
+}
+
 export class AppWindowHost {
   static controller?: webview.WebviewController
   static mainWindow?: window.Window
   static abilityContext?: common.UIAbilityContext
   static attached: boolean = false
+  static oauthPage: OauthPageBridge = new OauthPageBridge()
 
   static bind(controller: webview.WebviewController): void {
     AppWindowHost.controller = controller

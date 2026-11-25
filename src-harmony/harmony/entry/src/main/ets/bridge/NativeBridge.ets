@@ -8,6 +8,7 @@ import { systemShare } from '@kit.ShareKit'
 import { util } from '@kit.ArkTS'
 import { display, window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
+import { abortHarmonyHttp, HttpCallArgs, requestHarmonyHttp } from '../host/HarmonyHttp'
 import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
 
 const DEVICE_STORE = 'keepcape'
@@ -42,6 +43,12 @@ class CallArgs {
   offset: number = 0
   length: number = 0
   truncate: boolean = false
+  httpMethod: string = ''
+  headers: string = ''
+  responseType: string = ''
+  rangeStart: number = 0
+  timeout: number = 0
+  requestId: string = ''
 }
 
 class FsStat {
@@ -238,6 +245,27 @@ const windowStatus = (): window.WindowStatusType | undefined => {
   } catch (_error) {
     return undefined
   }
+}
+
+const httpCallFrom = (args: CallArgs): HttpCallArgs => {
+  const input = new HttpCallArgs()
+  input.url = args.url ?? ''
+  input.data = args.data ?? ''
+  input.httpMethod = args.httpMethod ?? ''
+  input.headers = args.headers ?? ''
+  input.responseType = args.responseType ?? ''
+  input.rangeStart = args.rangeStart ?? 0
+  input.timeout = args.timeout ?? 0
+  input.requestId = args.requestId ?? ''
+  return input
+}
+
+const openOauth = (args: CallArgs): void => {
+  const url = args.url ?? ''
+  if (url.length === 0 || !AppWindowHost.oauthPage.bound) {
+    throw new Error('Unable to open authorization')
+  }
+  AppWindowHost.oauthPage.open(url)
 }
 
 const readArgs = (args: CallArgs | null): CallArgs => {
@@ -956,6 +984,23 @@ export class NativeBridge {
     }
     if (method === 'fsDirectorySize') {
       return fsDirectorySize(args)
+    }
+    if (method === 'openOauth') {
+      openOauth(args)
+      return null
+    }
+    if (method === 'closeOauth') {
+      AppWindowHost.oauthPage.close()
+      return null
+    }
+    if (method === 'httpAbort') {
+      abortHarmonyHttp(args.requestId ?? '')
+      return null
+    }
+    if (method === 'httpRequest') {
+      const rawPath = args.path ?? ''
+      const stored = rawPath.trim().length > 0 ? confineFilesPath(requireContext(), rawPath) : ''
+      return requestHarmonyHttp(httpCallFrom(args), stored)
     }
     if (method.startsWith('tts')) {
       return this.runTts(method, args)

@@ -302,6 +302,7 @@ export class HarmonyFileVisitor extends WebFileVisitor {
             url,
             headers: Object.keys(headers).length ? headers : undefined,
             options: tracked.options,
+            appendPath: partPath,
             existingLength: Number(existingLength) || 0,
             writeAt: async (offset, bytes) => {
               await writePart(offset, bytes, offset === 0)

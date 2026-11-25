@@ -15,6 +15,10 @@
     {
       "name": "tts_background_reason",
       "value": "用于在锁屏和后台继续朗读"
+    },
+    {
+      "name": "oauth_back",
+      "value": "返回"
     }
   ]
 }

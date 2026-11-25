@@ -1,9 +1,13 @@
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
+import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { IFileImporter } from '@/bookshelf/import'
+import type { AppConfigFile } from '@/config/appConfig'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { HostContext, HostServices } from '@/hostContext'
+import type { DomNotifier } from '@/notifier/DomNotifier'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { AppHost } from '@/AppHost'
 import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
@@ -15,6 +19,7 @@ import {
   type HarmonyInsets,
 } from './HarmonyBridge'
 import { HarmonyDevice } from './HarmonyDevice'
+import { HarmonyOauthAuthorize } from './HarmonyOauthAuthorize'
 
 const DRAG_STRIP_PX = 48
 const DRAG_THRESHOLD_PX = 4
@@ -33,11 +38,23 @@ const isInteractiveTarget = (target: EventTarget | null) =>
 
 export class HarmonyAppHost extends AppHost {
   private harmonyDevice?: HarmonyDevice
+  private harmonyHttp?: IHttpClient
   private harmonyFiles?: IFileVisitor
   private desktop = false
   /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
   private systemBarsContentDark: boolean | null = null
   private applySystemBars?: () => void
+
+  protected override async getHttpClient() {
+    if (!isHarmonyShell()) {
+      return super.getHttpClient()
+    }
+    if (!this.harmonyHttp) {
+      const { HarmonyHttpClient } = await import('./HarmonyHttpClient')
+      this.harmonyHttp = new HarmonyHttpClient()
+    }
+    return this.harmonyHttp
+  }
 
   protected override async getDevice(): Promise<IDevice> {
     if (!isHarmonyShell()) {
@@ -83,6 +100,25 @@ export class HarmonyAppHost extends AppHost {
 
   protected override async isWXAppInstalled() {
     return false
+  }
+
+  protected override usesEmbeddedOauth() {
+    return isHarmonyShell()
+  }
+
+  protected override createOauthAuthorize(deps: {
+    apiClient: HostServices['apiClient']
+    account: HostServices['account']
+    events: HostServices['events']
+    notifier: DomNotifier
+    registerDevice?: () => Promise<void>
+    fileConfig: AppConfigFile
+  }): IOauthAuthorize {
+    return new HarmonyOauthAuthorize({
+      apiClient: deps.apiClient,
+      account: deps.account,
+      events: deps.events,
+    })
   }
 
   protected override createAppWindow(): IAppWindow | undefined {

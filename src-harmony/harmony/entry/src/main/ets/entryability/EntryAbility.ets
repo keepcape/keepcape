@@ -65,6 +65,9 @@ export default class EntryAbility extends UIAbility {
   }
 
   onBackPressed(): boolean {
+    if (AppWindowHost.oauthPage.consumeBack()) {
+      return true
+    }
     if (deviceInfo.deviceType === '2in1') {
       return false
     }
