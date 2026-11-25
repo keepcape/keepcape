@@ -2,7 +2,6 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit'
 import { window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
-import { dispatchSystemBack } from '../host/SystemBack'
 import { publishCurrentInsets, watchWindow } from '../bridge/NativeBridge'
 import { setTtsAppForeground } from '../tts/HarmonyTextToSpeech'
 
@@ -59,10 +58,6 @@ export default class EntryAbility extends UIAbility {
 
   onBackground(): void {
     setTtsAppForeground(false)
-  }
-
-  onBackPressed(): boolean {
-    return dispatchSystemBack()
   }
 
   private hideDesktopDecor(win: window.Window): void {

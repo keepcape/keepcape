@@ -197,7 +197,7 @@ export class HarmonyAppHost extends AppHost {
       if (event !== 'back') {
         return
       }
-      void this.handleBack(context, payload, () => lastBack, (value) => {
+      void this.handleBack(context, () => lastBack, (value) => {
         lastBack = value
       })
     })
@@ -205,16 +205,12 @@ export class HarmonyAppHost extends AppHost {
 
   private handleBack = async (
     context: HostContext,
-    payload: unknown,
     readLast: () => number,
     writeLast: (value: number) => void,
   ) => {
-    await runHarmonyBack(payload, {
+    await runHarmonyBack({
       exitFullscreen: exitContentFullscreen,
       popHistoryLayer: () => useMobileHistoryStack().popHistoryLayer(),
-      historyBack: () => {
-        window.history.back()
-      },
       hasWorkspace: async () => {
         const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
         return useWorkspaceStore().hasOpenedWorkspace

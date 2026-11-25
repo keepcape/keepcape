@@ -1,9 +1,6 @@
 import { AppWindowHost } from './AppWindowHost'
 import { isExternalWebUrl } from './BrowserUrl'
 
-const REPEAT_MS = 80
-let lastDispatchMs = 0
-
 class BackPayload {
   canGoBack: boolean = false
 }
@@ -31,13 +28,8 @@ const restoreExternalPage = (): boolean => {
   return true
 }
 
-/** One system back press. The Web key and Ability callback can both arrive. */
+/** One system back press from the navigation page. */
 export const dispatchSystemBack = (): boolean => {
-  const now = Date.now()
-  if (now - lastDispatchMs < REPEAT_MS) {
-    return true
-  }
-  lastDispatchMs = now
   if (AppWindowHost.oauthPage.consumeBack()) {
     return true
   }

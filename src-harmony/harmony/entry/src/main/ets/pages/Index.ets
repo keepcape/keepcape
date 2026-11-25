@@ -1,6 +1,5 @@
 import { webview } from '@kit.ArkWeb'
 import { display, window } from '@kit.ArkUI'
-import { KeyCode } from '@kit.InputKit'
 import { NativeBridge } from '../bridge/NativeBridge'
 import { DEV_SERVER_URL, WEB_DEBUG } from '../host/DebugConfig'
 import { AppWindowHost, OauthUrlPayload } from '../host/AppWindowHost'
@@ -68,8 +67,12 @@ struct Index {
   @State browserCanBack: boolean = false
   @State browserCanForward: boolean = false
   oauthSession: boolean = false
+  pageStack: NavPathStack = new NavPathStack()
 
   aboutToAppear(): void {
+    if (this.pageStack.size() === 0) {
+      this.pageStack.pushPathByName('reader', null, false)
+    }
     AppWindowHost.bind(this.controller)
     const page = AppWindowHost.oauthPage
     page.bound = true
@@ -208,7 +211,35 @@ struct Index {
     return Math.round(top / density)
   }
 
+  @Builder
+  readerDestination(name: string, param: Object) {
+    NavDestination() {
+      this.readerBody()
+    }
+    .hideTitleBar(true)
+    .hideBackButton(true)
+    .onBackPressed((): boolean => {
+      void name
+      void param
+      dispatchSystemBack()
+      return true
+    })
+  }
+
   build() {
+    Navigation(this.pageStack) {
+    }
+    .navDestination(this.readerDestination)
+    .hideTitleBar(true)
+    .hideToolBar(true)
+    .hideBackButton(true)
+    .mode(NavigationMode.Stack)
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  readerBody() {
     Stack() {
       Column() {
         Web({ src: this.pageUrl, controller: this.controller })
@@ -224,12 +255,6 @@ struct Index {
           name: 'keepcapeNative',
           methodList: ['post'],
           controller: this.controller,
-        })
-        .onKeyPreIme((event: KeyEvent): boolean => {
-          if (event.type !== KeyType.Down || event.keyCode !== KeyCode.KEYCODE_BACK) {
-            return false
-          }
-          return dispatchSystemBack()
         })
         .onControllerAttached(() => {
           AppWindowHost.markAttached()
