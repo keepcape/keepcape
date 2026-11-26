@@ -1,10 +1,14 @@
 import { common, Want } from '@kit.AbilityKit'
-import { fileIo } from '@kit.CoreFileKit'
+import { fileIo, picker } from '@kit.CoreFileKit'
 import { AppWindowHost } from './AppWindowHost'
 
 export class OpenedFile {
   uri: string = ''
   name: string = ''
+}
+
+export class PickedFiles {
+  files: OpenedFile[] = []
 }
 
 const BOOK_EXTENSIONS: string[] = [
@@ -148,11 +152,49 @@ const removeFile = (path: string): void => {
   }
 }
 
-const copyIntoBooks = (context: common.UIAbilityContext, uri: string, displayName: string): string => {
-  const extension = extensionOf(displayName)
+const readStat = (path: string): fileIo.Stat | null => {
+  try {
+    return fileIo.statSync(path)
+  } catch (_error) {
+    return null
+  }
+}
+
+const booksDirectory = (context: common.UIAbilityContext): string => {
   const directory = `${filesRoot(context)}/cache/resource/books`
   ensureDirectory(directory)
-  const stored = `${directory}/incoming-${Date.now()}-${Math.floor(Math.random() * 100000)}${extension}`
+  return directory
+}
+
+const numberedName = (fileName: string, index: number): string => {
+  const dot = fileName.lastIndexOf('.')
+  if (dot <= 0) {
+    return `${fileName} (${index})`
+  }
+  return `${fileName.substring(0, dot)} (${index})${fileName.substring(dot)}`
+}
+
+const uniqueStoredPath = (directory: string, fileName: string): string => {
+  const first = `${directory}/${fileName}`
+  if (readStat(first) == null) {
+    return first
+  }
+  for (let index = 2; index < 1000; index++) {
+    const candidate = `${directory}/${numberedName(fileName, index)}`
+    if (readStat(candidate) == null) {
+      return candidate
+    }
+  }
+  throw new Error('Unable to access the file')
+}
+
+const fileNameOf = (path: string): string => {
+  const slash = path.lastIndexOf('/')
+  return slash >= 0 ? path.substring(slash + 1) : path
+}
+
+/** Copies a granted URI into a sandbox path. Bytes stay on the native side. */
+const copyUriToPath = (uri: string, stored: string): void => {
   const source = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY)
   try {
     const target = fileIo.openSync(
@@ -186,7 +228,94 @@ const copyIntoBooks = (context: common.UIAbilityContext, uri: string, displayNam
   } finally {
     fileIo.closeSync(source)
   }
+}
+
+const copyIntoBooks = (context: common.UIAbilityContext, uri: string, displayName: string): string => {
+  const extension = extensionOf(displayName)
+  const stored = `${booksDirectory(context)}/incoming-${Date.now()}-${Math.floor(Math.random() * 100000)}${extension}`
+  copyUriToPath(uri, stored)
   return stored
+}
+
+const copyNamedIntoBooks = (context: common.UIAbilityContext, uri: string, displayName: string): OpenedFile => {
+  const stored = uniqueStoredPath(booksDirectory(context), safeFileName(displayName, 'book'))
+  copyUriToPath(uri, stored)
+  const opened = new OpenedFile()
+  opened.uri = stored
+  opened.name = fileNameOf(stored)
+  return opened
+}
+
+const pickerSuffixes = (raw: string): string[] => {
+  const filters: string[] = []
+  const parts = raw.split(',')
+  for (let index = 0; index < parts.length; index++) {
+    const value = parts[index].trim().toLowerCase()
+    if (value.length === 0 || filters.indexOf(value.startsWith('.') ? value : `.${value}`) >= 0) {
+      continue
+    }
+    filters.push(value.startsWith('.') ? value : `.${value}`)
+  }
+  return filters
+}
+
+class ErrorWithCode extends Error {
+  code: number = 0
+}
+
+const isPickerCancel = (error: Object): boolean => {
+  const coded = error as ErrorWithCode
+  if (coded.code === 1008702001 || coded.code === 1008700003 || coded.code === 13900042) {
+    return true
+  }
+  const message = error instanceof Error ? error.message : ''
+  return /abort|cancel|refus/i.test(message)
+}
+
+/** System picker, then a native copy into the books directory. Cancel yields an empty list. */
+export const pickAndCopyFiles = async (suffixes: string, multiple: boolean): Promise<PickedFiles> => {
+  const result = new PickedFiles()
+  const context = AppWindowHost.abilityContext
+  if (context == undefined) {
+    throw new Error('Unable to access the file')
+  }
+  const documentPicker = new picker.DocumentViewPicker(context)
+  const options = new picker.DocumentSelectOptions()
+  options.maxSelectNumber = multiple ? 100 : 1
+  const filters = pickerSuffixes(suffixes)
+  if (filters.length > 0) {
+    options.fileSuffixFilters = filters
+  }
+  let uris: Array<string> = []
+  try {
+    uris = await documentPicker.select(options)
+  } catch (error) {
+    const caught = error as Object
+    if (isPickerCancel(caught)) {
+      return result
+    }
+    throw error instanceof Error ? error : new Error('Unable to access the file')
+  }
+  const copied: OpenedFile[] = []
+  try {
+    for (let index = 0; index < uris.length; index++) {
+      const uri = uris[index]
+      if (uri.length === 0) {
+        continue
+      }
+      const fromUri = nameFromUri(uri)
+      const extension = extensionOf(fromUri)
+      const displayName = fromUri.length > 0 ? fromUri : `book${extension}`
+      copied.push(copyNamedIntoBooks(context, uri, displayName))
+    }
+  } catch (error) {
+    for (let index = 0; index < copied.length; index++) {
+      removeFile(copied[index].uri)
+    }
+    throw error instanceof Error ? error : new Error('Unable to access the file')
+  }
+  result.files = copied
+  return result
 }
 
 const enqueue = (file: OpenedFile): void => {

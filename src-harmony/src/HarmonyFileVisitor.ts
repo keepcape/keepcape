@@ -10,7 +10,7 @@ import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import type { DirectoryHandle, FileHandle, FileVisitorOptions, IOPFSWorker, SaveFileOptions } from '@/fileVisitor'
 import { WebFileVisitor } from '@/fileVisitor'
 import type { IKVStorage } from '@/storage/IKVStorage'
-import { callHarmony } from './HarmonyBridge'
+import { callHarmony, isHarmonyShell } from './HarmonyBridge'
 import {
   harmonyCacheDirectory,
   harmonyDirectorySize,
@@ -26,6 +26,14 @@ import {
 
 type SavedUri = {
   uri?: string
+}
+
+type PickedFile = {
+  uri?: string
+}
+
+type PickedFiles = {
+  files?: PickedFile[]
 }
 
 const savedUri = (result: unknown) => {
@@ -92,6 +100,25 @@ export class HarmonyFileVisitor extends WebFileVisitor {
   }
 
   override supportFileSystem = () => true
+
+  override chooseFiles = async (supportFileExtensions: string[], multiple?: boolean): Promise<FileHandle[]> => {
+    if (!isHarmonyShell()) {
+      return super.chooseFiles(supportFileExtensions, multiple)
+    }
+    const picked = await callHarmony<PickedFiles>('pickFiles', {
+      suffixes: supportFileExtensions.join(','),
+      multiple: Boolean(multiple),
+    })
+    const files = Array.isArray(picked?.files) ? picked.files : []
+    const handles: FileHandle[] = []
+    for (const item of files) {
+      const uri = typeof item?.uri === 'string' ? item.uri.trim() : ''
+      if (uri) {
+        handles.push(uri)
+      }
+    }
+    return handles
+  }
 
   private cachePath = async (path: string) => {
     const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''

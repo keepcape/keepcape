@@ -9,7 +9,7 @@ import { systemShare } from '@kit.ShareKit'
 import { util } from '@kit.ArkTS'
 import { display, window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
-import { markOpenFileReady } from '../host/IncomingFile'
+import { markOpenFileReady, pickAndCopyFiles } from '../host/IncomingFile'
 import { abortHarmonyHttp, HttpCallArgs, requestHarmonyHttp } from '../host/HarmonyHttp'
 import { openSystemMail } from '../host/SystemMail'
 import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
@@ -53,6 +53,8 @@ class CallArgs {
   timeout: number = 0
   requestId: string = ''
   oauth: boolean = false
+  suffixes: string = ''
+  multiple: boolean = false
 }
 
 class FsStat {
@@ -971,6 +973,9 @@ export class NativeBridge {
     if (method === 'watchOpenFile') {
       markOpenFileReady()
       return null
+    }
+    if (method === 'pickFiles') {
+      return pickAndCopyFiles(args.suffixes, args.multiple)
     }
     if (method === 'saveDocument') {
       return saveDocument(args)
