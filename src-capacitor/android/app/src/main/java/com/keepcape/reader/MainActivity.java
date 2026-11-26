@@ -40,15 +40,20 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     private String injectedSafeAreaCss = "";
     private int safeAreaInjectGeneration = 0;
 
+    @SuppressLint("NewApi")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 //        WebView.setWebContentsDebuggingEnabled(true);
-        enableTransparentSystemBars();
         super.onCreate(savedInstanceState);
-        // BridgeActivity replaces the theme while loading plugins, and Safe Area paints the decor.
-        enableTransparentSystemBars();
-        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
-        SystemBarBackdrop.clear(this, webView);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Edge-to-edge while the system splash is up enlarges the logo and pins it to the top.
+            getSplashScreen().setOnExitAnimationListener(splashScreenView -> {
+                splashScreenView.remove();
+                applyTransparentSystemBars();
+            });
+        } else {
+            applyTransparentSystemBars();
+        }
         installStableStatusBarInsets();
         handleIntent(getIntent());
 //        try {
@@ -175,6 +180,16 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 .build();
         });
         ViewCompat.requestApplyInsets(decor);
+    }
+
+    private void applyTransparentSystemBars() {
+        // BridgeActivity replaces the theme while loading plugins, and Safe Area paints the decor.
+        enableTransparentSystemBars();
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        SystemBarBackdrop.clear(this, webView);
+        if (webView != null) {
+            webView.setBackgroundColor(getColor(R.color.splash_background));
+        }
     }
 
     @SuppressWarnings("deprecation")
