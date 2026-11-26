@@ -214,8 +214,15 @@ const showPlatformDownloads = computed(() => {
   if (!hasHostContext()) {
     return false
   }
-  const os = getHostContext().device.getOS(true)?.toLowerCase() ?? ''
-  return os !== 'macos' && os !== 'ios' && os !== 'ipados'
+  const device = getHostContext().device
+  if (device.getHostType() === 'web') {
+    return true
+  }
+  if (device.getDeviceType() !== 'desktop') {
+    return false
+  }
+  const os = device.getOS(true)?.toLowerCase() ?? ''
+  return os !== 'macos' && os !== 'mac' && os !== 'osx'
 })
 
 const onOpenDialog = (dialog: AppMoreDialog) => {
