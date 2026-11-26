@@ -1,0 +1,18 @@
+{
+  "UniformDataTypeDeclarations": [
+    {
+      "TypeId": "com.keepcape.reader.fb2",
+      "BelongingToTypes": [
+        "general.ebook"
+      ],
+      "FilenameExtensions": [
+        ".fb2"
+      ],
+      "MIMETypes": [
+        "application/x-fictionbook+xml"
+      ],
+      "Description": "FictionBook document.",
+      "ReferenceURL": ""
+    }
+  ]
+}

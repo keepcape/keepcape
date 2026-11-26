@@ -44,7 +44,25 @@
               "entity.system.default"
             ],
             "actions": [
-              "ohos.want.action.viewData",
+              "ohos.want.action.viewData"
+            ],
+            "uris": [
+              { "scheme": "file", "type": "general.epub", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "com.adobe.pdf", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "general.plain-text", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "general.html", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "general.xhtml", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "general.xml", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "com.amazon.mobi", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "com.amazon.azw3", "linkFeature": "FileOpen" },
+              { "scheme": "file", "type": "com.keepcape.reader.fb2", "linkFeature": "FileOpen" }
+            ]
+          },
+          {
+            "entities": [
+              "entity.system.default"
+            ],
+            "actions": [
               "ohos.want.action.sendData"
             ],
             "uris": [

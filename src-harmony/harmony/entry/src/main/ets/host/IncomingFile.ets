@@ -67,19 +67,19 @@ const mimeExtension = (mime: string): string => {
   if (value.length === 0) {
     return ''
   }
-  if (value.includes('epub')) {
+  if (value === 'general.epub' || value.includes('epub')) {
     return '.epub'
   }
-  if (value.includes('pdf')) {
+  if (value === 'com.adobe.pdf' || value.includes('pdf')) {
     return '.pdf'
   }
-  if (value.includes('mobipocket')) {
+  if (value === 'com.amazon.mobi' || value.includes('mobi') || value.includes('mobipocket')) {
     return '.mobi'
   }
-  if (value.includes('amazon')) {
+  if (value === 'com.amazon.azw3' || value.includes('azw3') || value.includes('amazon')) {
     return '.azw3'
   }
-  if (value.includes('fictionbook') || value.includes('fb2')) {
+  if (value === 'com.keepcape.reader.fb2' || value.includes('fictionbook') || value.includes('fb2')) {
     return '.fb2'
   }
   if (value.includes('xhtml')) {
@@ -91,7 +91,7 @@ const mimeExtension = (mime: string): string => {
   if (value.includes('xml')) {
     return '.xml'
   }
-  if (value.includes('text/plain') || value === 'text/plain') {
+  if (value === 'general.plain-text' || value.includes('plain-text') || value.includes('text/plain')) {
     return '.txt'
   }
   return ''
