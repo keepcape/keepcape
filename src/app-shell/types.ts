@@ -14,7 +14,8 @@ export type UserCenterSection =
   | 'legal'
   | 'changelog'
   | 'help'
+  | 'about'
 
 export type PlansAnchor = 'tokens'
 
-export type AppMoreDialog = 'about' | 'clearCache' | 'appReview'
+export type AppMoreDialog = 'clearCache' | 'appReview'

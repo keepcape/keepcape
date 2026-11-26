@@ -425,7 +425,8 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-rail-feedback"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-rail-legal"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-rail-changelog"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="app-about"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-rail-about"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="app-about-dialog"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="app-review"]').exists()).toBe(false)
   })
 
@@ -480,14 +481,15 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-center-feedback"]').exists()).toBe(true)
   })
 
-  it('opens the about dialog', async () => {
-    const { homeShell } = mountHome()
-    homeShell.openMoreDialog('about')
+  it('opens the about page from the rail', async () => {
+    const { wrapper, homeShell } = mountHome()
+    await openUserRail(wrapper)
+    await wrapper.get('[data-id="user-rail-about"]').trigger('click')
     await nextTick()
-    expect(document.querySelector('[data-id="app-about-dialog"]')).toBeTruthy()
-    expect(document.querySelector('[data-id="app-about-website"]')?.textContent).toContain(
-      'See the full introduction',
-    )
+    expect(homeShell.userSection).toBe('about')
+    expect(wrapper.find('[data-id="app-about-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="app-about-website"]').text()).toContain('See the full introduction')
+    expect(wrapper.find('[data-id="app-about-dialog"]').exists()).toBe(false)
   })
 
   it('opens the app review dialog from the rail', async () => {
@@ -506,19 +508,6 @@ describe('HomePage shell', () => {
     }
   })
 
-  it('closes the about dialog when the overlay mask is clicked', async () => {
-    const { homeShell } = mountHome()
-    homeShell.openMoreDialog('about')
-    await nextTick()
-    const overlay = document.querySelector('[data-id="app-about-dialog"]')
-    expect(overlay).toBeTruthy()
-    const mask = overlay?.querySelector('.relative.z-10') as HTMLElement | null
-    expect(mask).toBeTruthy()
-    mask?.click()
-    await nextTick()
-    expect(document.querySelector('[data-id="app-about-dialog"]')).toBeFalsy()
-  })
-
   it('opens a centered panel on a wide screen without a resizer', async () => {
     const { wrapper, homeShell } = mountHome()
     homeShell.isWide = true
@@ -528,7 +517,10 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="panel-resizer"]').exists()).toBe(false)
     expect(wrapper.get('[data-id="user-rail-panel"]').classes()).toContain('rounded-2xl')
     expect(wrapper.find('[data-id="menu-panel-detail"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="menu-panel-brand"]').exists()).toBe(true)
+    expect(homeShell.userSection).toBe('about')
+    expect(wrapper.find('[data-id="app-about-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="menu-panel-brand"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="app-about-dialog"]').exists()).toBe(false)
   })
 
   it('opens the account hub from the rail while signed out', async () => {
@@ -773,10 +765,10 @@ describe('HomePage shell', () => {
 
     await wrapper.get('[data-id="user-rail-help"]').trigger('click')
     await settleAsyncViews()
-    expect(homeShell.userSection).toBeNull()
+    expect(homeShell.userSection).toBe('help')
     expect(homeShell.isRailOverlayOpen).toBe(true)
-    expect(wrapper.find('[data-id="user-center-page"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="menu-panel-brand"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-help"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="app-about-panel"]').exists()).toBe(false)
   })
 
   it('opens token packs on the account hub without leaving the page', async () => {

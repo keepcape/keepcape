@@ -74,7 +74,7 @@ export const useHomeShellStore = defineStore('home-shell', () => {
   const isRailOverlay = computed(() => isRailOverlayOpen.value)
 
   const openRailOverlay = () => {
-    userSection.value = null
+    userSection.value = isWide.value ? 'about' : null
     isRailOverlayOpen.value = true
   }
 
@@ -126,7 +126,7 @@ export const useHomeShellStore = defineStore('home-shell', () => {
   }
 
   const closeUserSection = () => {
-    userSection.value = null
+    userSection.value = isWide.value && isRailOverlayOpen.value ? 'about' : null
   }
 
   const openLogin = (then?: UserCenterSection) => {

@@ -20,7 +20,7 @@ import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
-import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
+import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -37,6 +37,7 @@ import {
   userSectionTitles,
 } from '@/user-center/userSectionNav'
 import type { AppMoreDialog, UserCenterSection } from './types'
+import AboutPanel from './AboutPanel.vue'
 import AppSettingSelect from './AppSettingSelect.vue'
 import SettingGroup from './SettingGroup.vue'
 import WebDownloadList from './WebDownloadList.vue'
@@ -181,12 +182,15 @@ const isSectionSelected = (section: UserCenterSection) => {
 }
 
 const onToggleSection = (section: UserCenterSection) => {
-  if (homeShell.isWide && homeShell.userSection === section) {
-    homeShell.closeUserSection()
-    return
-  }
   homeShell.openUserSection(section)
 }
+
+useHistoryLayer(
+  () => !homeShell.isWide && homeShell.userSection === 'about',
+  () => {
+    homeShell.closeUserSection()
+  },
+)
 
 const onNav = (item: RailNavItem) => {
   if (item.requiresLogin && !checkIsLoggedIn()) {
@@ -387,13 +391,14 @@ const backLabel = computed(() =>
               </button>
               
               <button
-                :class="menuItemClass(false)"
+                :class="menuItemClass(isSectionSelected('about'))"
                 type="button"
-                data-id="app-about"
-                @click="onOpenDialog('about')"
+                data-id="user-rail-about"
+                @click="onNav({ id: 'about', icon: Info, label: t('app.about', 'About') })"
               >
                 <Info class="size-4 shrink-0 text-muted-foreground" />
                 <span class="min-w-0 flex-1 truncate">{{ t('app.about', 'About') }}</span>
+                <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
               </button>
              
               <button
@@ -485,14 +490,15 @@ const backLabel = computed(() =>
       </template>
       <div
         v-show="!homeShell.isWide && homeShell.userSection"
-        class="min-h-0 flex-auto"
+        class="flex min-h-0 flex-auto flex-col"
       >
+        <AboutPanel v-if="!homeShell.isWide && homeShell.userSection === 'about'" />
         <Teleport
           :to="wideDetailHost ?? 'body'"
           :disabled="!homeShell.isWide || !wideDetailHost"
         >
           <UserCenterPage
-            v-if="homeShell.userSection"
+            v-if="homeShell.userSection && homeShell.userSection !== 'about'"
             ref="userCenterRef"
             embedded
             class="h-full"
@@ -546,27 +552,7 @@ const backLabel = computed(() =>
           <span class="sr-only">{{ t('tabs.hideSidebar', 'Hide sidebar') }}</span>
         </Button>
       </header>
-      <div
-        v-if="!homeShell.userSection"
-        class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-8 text-center"
-        data-id="menu-panel-brand"
-      >
-        <div class="flex items-center gap-1">
-          <img
-            :src="logoSrc"
-            alt=""
-            class="size-5 shrink-0"
-            aria-hidden="true"
-          >
-          <span class="text-lg font-medium">{{ t('app.title', 'Keepcape') }}</span>
-        </div>
-        <p class="max-w-xs text-sm leading-relaxed text-muted-foreground">
-          {{ t('app.slogan', 'Make clear what you don\'t understand.') }}
-        </p>
-        <WebDownloadList
-          v-if="showPlatformDownloads"
-        />
-      </div>
+      <AboutPanel v-if="!homeShell.userSection || homeShell.userSection === 'about'" />
       <div
         v-else
         ref="wideDetailHost"

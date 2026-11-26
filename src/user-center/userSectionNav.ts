@@ -16,6 +16,7 @@ export const userSectionTitles: Record<UserCenterSection, { key: string; fallbac
   legal: { key: 'userCenter.legal', fallback: 'Service agreement' },
   changelog: { key: 'userCenter.changelog', fallback: 'What’s new' },
   help: { key: 'app.help', fallback: 'Help' },
+  about: { key: 'app.about', fallback: 'About' },
 }
 
 export const isAccountChildSection = (current: UserCenterSection | null) =>
