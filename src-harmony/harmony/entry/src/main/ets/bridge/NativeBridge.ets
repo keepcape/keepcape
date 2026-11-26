@@ -1,5 +1,6 @@
 import { common, wantConstant } from '@kit.AbilityKit'
-import { deviceInfo } from '@kit.BasicServicesKit'
+import { deviceInfo, pasteboard } from '@kit.BasicServicesKit'
+import { image } from '@kit.ImageKit'
 import { preferences, uniformTypeDescriptor } from '@kit.ArkData'
 import { fileIo, fileUri, picker } from '@kit.CoreFileKit'
 import { filePreview } from '@kit.PreviewKit'
@@ -8,6 +9,7 @@ import { systemShare } from '@kit.ShareKit'
 import { util } from '@kit.ArkTS'
 import { display, window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
+import { markOpenFileReady } from '../host/IncomingFile'
 import { abortHarmonyHttp, HttpCallArgs, requestHarmonyHttp } from '../host/HarmonyHttp'
 import { openSystemMail } from '../host/SystemMail'
 import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
@@ -702,6 +704,25 @@ const saveImage = async (args: CallArgs): Promise<SavedFile> => {
   }
 }
 
+const copyImage = async (args: CallArgs): Promise<void> => {
+  const bytes = decodeBase64(args.data)
+  if (bytes.byteLength === 0) {
+    throw new Error('Unable to encode image for clipboard')
+  }
+  const source = image.createImageSource(exactBuffer(bytes))
+  let pixelMap: image.PixelMap | null = null
+  try {
+    pixelMap = await source.createPixelMap()
+    const data = pasteboard.createData(pasteboard.MIMETYPE_PIXELMAP, pixelMap)
+    await pasteboard.getSystemPasteboard().setData(data)
+  } finally {
+    if (pixelMap) {
+      await pixelMap.release()
+    }
+    await source.release()
+  }
+}
+
 const numberedName = (fileName: string, index: number): string => {
   const dot = fileName.lastIndexOf('.')
   if (dot <= 0) {
@@ -942,6 +963,14 @@ export class NativeBridge {
     }
     if (method === 'saveImage') {
       return saveImage(args)
+    }
+    if (method === 'copyImage') {
+      await copyImage(args)
+      return null
+    }
+    if (method === 'watchOpenFile') {
+      markOpenFileReady()
+      return null
     }
     if (method === 'saveDocument') {
       return saveDocument(args)

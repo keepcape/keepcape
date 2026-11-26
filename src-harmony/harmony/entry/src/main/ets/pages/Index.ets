@@ -3,6 +3,7 @@ import { display, window } from '@kit.ArkUI'
 import { NativeBridge } from '../bridge/NativeBridge'
 import { DEV_SERVER_URL, WEB_DEBUG } from '../host/DebugConfig'
 import { AppWindowHost, OauthUrlPayload } from '../host/AppWindowHost'
+import { flushOpenFiles } from '../host/IncomingFile'
 import { isExternalWebUrl } from '../host/BrowserUrl'
 import { dispatchSystemBack } from '../host/SystemBack'
 import { isMailtoUrl, openSystemMail } from '../host/SystemMail'
@@ -258,6 +259,7 @@ struct Index {
         })
         .onControllerAttached(() => {
           AppWindowHost.markAttached()
+          flushOpenFiles()
           if (!this.packaged || this.schemeReady) {
             return
           }

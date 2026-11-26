@@ -2,6 +2,7 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit'
 import { window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
+import { acceptIncomingWant } from '../host/IncomingFile'
 import { publishCurrentInsets, watchWindow } from '../bridge/NativeBridge'
 import { setTtsAppForeground } from '../tts/HarmonyTextToSpeech'
 
@@ -14,14 +15,14 @@ export default class EntryAbility extends UIAbility {
   private contentReady: boolean = false
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    void want
     void launchParam
     AppWindowHost.abilityContext = this.context
+    acceptIncomingWant(want)
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    void want
     void launchParam
+    acceptIncomingWant(want)
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {

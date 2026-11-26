@@ -1,0 +1,72 @@
+import { checkIsAbsoluteUrl } from '@foxycape/core/kernal/common/url'
+import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
+import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
+import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
+
+const toArrayBuffer = (buffer: Uint8Array): ArrayBuffer => {
+  if (buffer.byteOffset === 0 && buffer.byteLength === buffer.buffer.byteLength) {
+    return buffer.buffer as ArrayBuffer
+  }
+  return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer
+}
+
+/**
+ * App-private paths and `file:` URIs stay on device.
+ * They must go through FileVisitor, never `new URL(path, viteBase)`.
+ */
+export class FileUrlParser extends WebFileUrlParser {
+  protected override async fetchFromUrl(
+    url: string,
+    options?: FileUrlParserOptions,
+  ): Promise<ArrayBuffer> {
+    if (checkIsAbsoluteUrl(url, true)) {
+      return super.fetchFromUrl(url, options)
+    }
+    return this.fetchFromVisitor(url, options)
+  }
+
+  protected override async fetchFromVisitor(url: string, options?: FileUrlParserOptions) {
+    if (!hasHostContext()) {
+      throw new Error('file not exists')
+    }
+    const visitor = getHostContext().fileVisitor
+    const fileLength = await visitor.getFileLength(url)
+    if (fileLength <= 0) {
+      const remote = await this.tryFetchRemotePackage(options, url)
+      if (remote) {
+        return remote
+      }
+      throw new Error('file not exists')
+    }
+    if (visitor.readFileChunk) {
+      const buffer = await visitor.readFileChunk(url, 0, fileLength)
+      if (!buffer.byteLength) {
+        throw new Error('file not exists')
+      }
+      options?.fileDownloadingCallback?.(buffer.byteLength, buffer.byteLength, true)
+      return toArrayBuffer(buffer)
+    }
+    return super.fetchFromVisitor(url, options)
+  }
+
+  protected override async createByteSourceFromString(
+    url: string,
+    options?: FileUrlParserOptions,
+  ): Promise<IByteSource> {
+    if (checkIsAbsoluteUrl(url, true) || !hasHostContext()) {
+      return super.createByteSourceFromString(url, options)
+    }
+    const source = await openVisitorByteSource(url, getHostContext().fileVisitor)
+    if (source) {
+      return source
+    }
+    const remote = await this.tryFetchRemotePackage(options, url)
+    if (remote) {
+      return new MemoryByteSource(remote)
+    }
+    throw new Error('This file no longer exists.')
+  }
+}

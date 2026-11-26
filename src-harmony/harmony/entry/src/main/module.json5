@@ -38,6 +38,47 @@
             "actions": [
               "ohos.want.action.home"
             ]
+          },
+          {
+            "entities": [
+              "entity.system.default"
+            ],
+            "actions": [
+              "ohos.want.action.viewData",
+              "ohos.want.action.sendData"
+            ],
+            "uris": [
+              { "scheme": "file", "utd": "general.epub", "maxFileSupported": 9 },
+              { "scheme": "datashare", "utd": "general.epub", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/epub+zip", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/epub+zip", "maxFileSupported": 9 },
+              { "scheme": "file", "utd": "com.adobe.pdf", "maxFileSupported": 9 },
+              { "scheme": "datashare", "utd": "com.adobe.pdf", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/pdf", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/pdf", "maxFileSupported": 9 },
+              { "scheme": "file", "utd": "general.plain-text", "maxFileSupported": 9 },
+              { "scheme": "datashare", "utd": "general.plain-text", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "text/plain", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "text/plain", "maxFileSupported": 9 },
+              { "scheme": "file", "utd": "general.html", "maxFileSupported": 9 },
+              { "scheme": "datashare", "utd": "general.html", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "text/html", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "text/html", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/xhtml+xml", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/xhtml+xml", "maxFileSupported": 9 },
+              { "scheme": "file", "utd": "general.xml", "maxFileSupported": 9 },
+              { "scheme": "datashare", "utd": "general.xml", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/xml", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/xml", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "text/xml", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "text/xml", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/x-mobipocket-ebook", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/x-mobipocket-ebook", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/vnd.amazon.ebook", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/vnd.amazon.ebook", "maxFileSupported": 9 },
+              { "scheme": "file", "type": "application/x-fictionbook+xml", "maxFileSupported": 9 },
+              { "scheme": "datashare", "type": "application/x-fictionbook+xml", "maxFileSupported": 9 }
+            ]
           }
         ],
         "backgroundModes": [

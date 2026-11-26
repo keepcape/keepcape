@@ -1,6 +1,8 @@
+import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { IFileImporter } from '@/bookshelf/import'
@@ -27,6 +29,7 @@ import { runHarmonyBack } from './harmonyBack'
 
 const DRAG_STRIP_PX = 48
 const DRAG_THRESHOLD_PX = 4
+const incomingFileOpenWindowMs = 3000
 
 const applyInsets = (insets: HarmonyInsets) => {
   const root = document.documentElement
@@ -48,6 +51,7 @@ export class HarmonyAppHost extends AppHost {
   /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
   private systemBarsContentDark: boolean | null = null
   private applySystemBars?: () => void
+  private incomingFileOpens = new Map<string, number>()
 
   protected override async getHttpClient() {
     if (!isHarmonyShell()) {
@@ -102,6 +106,11 @@ export class HarmonyAppHost extends AppHost {
     return new HarmonyFileImporter(fileVisitor, simpleIdProvider)
   }
 
+  protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+    const { FileUrlParser } = await import('./FileUrlParser')
+    return new FileUrlParser(services.httpClient, services.internalUrlBuilder, services.locale)
+  }
+
   protected override async isWXAppInstalled() {
     return false
   }
@@ -112,6 +121,22 @@ export class HarmonyAppHost extends AppHost {
 
   protected override createUrlOpener(): IUrlOpener {
     return new HarmonyUrlOpener()
+  }
+
+  protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {
+    if (!isHarmonyShell()) {
+      return undefined
+    }
+    return async (data: Blob) => {
+      const mimeType = data.type || 'image/png'
+      const base64 = await convertArrayBufferToBase64(await data.arrayBuffer(), false, {
+        type: mimeType,
+      })
+      if (!base64) {
+        throw new Error('Unable to encode image for clipboard')
+      }
+      await callHarmony('copyImage', { data: base64, mimeType })
+    }
   }
 
   protected override createOauthAuthorize(deps: {
@@ -154,6 +179,7 @@ export class HarmonyAppHost extends AppHost {
     }
     this.bindSystemBars(context)
     this.bindShellEvents(context)
+    await callHarmony('watchOpenFile').catch(() => undefined)
     if (!this.desktop) {
       const insets = await callHarmony<HarmonyInsets>('getSafeInsets').catch(() => undefined)
       if (insets) {
@@ -194,12 +220,36 @@ export class HarmonyAppHost extends AppHost {
         applyInsets(payload as HarmonyInsets)
         return
       }
+      if (event === 'openFile') {
+        void this.openIncomingFile(payload)
+        return
+      }
       if (event !== 'back') {
         return
       }
       void this.handleBack(context, () => lastBack, (value) => {
         lastBack = value
       })
+    })
+  }
+
+  private openIncomingFile = async (payload: unknown) => {
+    const record = payload && typeof payload === 'object' ? (payload as { uri?: unknown; name?: unknown }) : undefined
+    const uri = typeof record?.uri === 'string' ? record.uri.trim() : ''
+    if (!uri) {
+      return
+    }
+    const now = Date.now()
+    const openedAt = this.incomingFileOpens.get(uri) ?? 0
+    if (now - openedAt < incomingFileOpenWindowMs) {
+      return
+    }
+    this.incomingFileOpens.set(uri, now)
+    const name = typeof record?.name === 'string' ? record.name.trim() : ''
+    const { useBookshelfStore } = await import('@/bookshelf/useBookshelfStore')
+    await useBookshelfStore().openExternalFile(uri, {
+      fileName: name && name !== 'unknown' ? name : undefined,
+      offerShelf: true,
     })
   }
 
