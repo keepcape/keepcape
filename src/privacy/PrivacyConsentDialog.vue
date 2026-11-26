@@ -49,7 +49,7 @@ const onDecline = async () => {
       欢迎你信任并使用 Keepcape!我们依据相关法律制定了 Keepcape 的
       <button
         type="button"
-        class="text-primary"
+        class="text-brand-primary underline underline-offset-2"
         data-id="privacy-consent-terms"
         @click="openLegalDoc(legal.termsOfService)"
       >
@@ -58,7 +58,7 @@ const onDecline = async () => {
       和
       <button
         type="button"
-        class="text-primary"
+        class="text-brand-primary underline underline-offset-2"
         data-id="privacy-consent-privacy"
         @click="openLegalDoc(legal.privacyPolicy)"
       >
