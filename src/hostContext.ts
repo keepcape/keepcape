@@ -23,7 +23,15 @@ import type {
   StoreDisplayPrice,
   StoreOfferQuote,
 } from './payment/types'
+import type { Ref } from 'vue'
 import type { IUrlOpener } from './urlHandlers/IUrlOpener'
+
+/** Android simplified-Chinese privacy gate. Absent on hosts that do not ask. */
+export type PrivacyConsentGate = {
+  isPending: Ref<boolean>
+  agree: () => Promise<void>
+  decline: () => Promise<void>
+}
 
 export interface HostServices {
   httpClient: IHttpClient
@@ -95,6 +103,11 @@ export interface HostContext extends HostServices {
    * Other hosts leave this unset.
    */
   resolveAppPackageHref?: () => Promise<string | undefined>
+  /**
+   * Set only while Android must show the privacy consent dialog.
+   * Bookshelf, cold start, device id, account, and cloud sync wait on `agree`.
+   */
+  privacyConsent?: PrivacyConsentGate
   /** Host payment adapter (web wallets or native IAP). */
   payment?: {
     purchase: (

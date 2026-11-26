@@ -1,6 +1,8 @@
 import { App as CapacitorApp } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core'
+import { Device } from '@capacitor/device'
 import { StatusBar } from '@capacitor/status-bar'
+import { ref } from 'vue'
 import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
 import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
@@ -25,6 +27,11 @@ import { NativePay } from './NativePay'
 import { createNativeTts } from './createNativeTts'
 import { NativeUrlOpener } from './NativeUrlOpener'
 import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
+import {
+  readPrivacyConsentAgreed,
+  shouldShowPrivacyConsent,
+  writePrivacyConsentAgreed,
+} from '@/privacy/shouldShowPrivacyConsent'
 
 const incomingFileOpenWindowMs = 3000
 
@@ -40,6 +47,10 @@ export class NativeAppHost extends AppHost {
   /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
   private systemBarsContentDark: boolean | null = null
   private applySystemBars?: () => void
+  private privacyDeferred = false
+  private privacyResume?: Promise<void>
+  private consentBackHandle?: PluginListenerHandle
+  private nativeListenersBound = false
 
   protected override async getHttpClient() {
     if (!this.httpProxy) {
@@ -52,8 +63,78 @@ export class NativeAppHost extends AppHost {
     if (!this.nativeDevice) {
       this.nativeDevice = new NativeDevice()
       await this.nativeDevice.hydrate()
+      this.privacyDeferred = await this.needsPrivacyConsent()
+      if (!this.privacyDeferred) {
+        await this.nativeDevice.readNativeId()
+      }
     }
     return this.nativeDevice
+  }
+
+  protected override shouldDeferPrivacyStartup() {
+    return this.privacyDeferred
+  }
+
+  protected override createPrivacyConsent(context: HostContext): HostContext['privacyConsent'] {
+    const isPending = ref(true)
+    return {
+      isPending,
+      agree: () => {
+        if (!this.privacyResume) {
+          this.privacyResume = this.finishPrivacyConsent(context, isPending).catch((error) => {
+            this.privacyResume = undefined
+            throw error
+          })
+        }
+        return this.privacyResume
+      },
+      decline: async () => {
+        await CapacitorApp.exitApp()
+      },
+    }
+  }
+
+  protected override async onPrivacyConsentPending() {
+    this.consentBackHandle = await CapacitorApp.addListener('backButton', () => undefined)
+  }
+
+  private needsPrivacyConsent = async () => {
+    if (Capacitor.getPlatform() !== 'android') {
+      return false
+    }
+    if (readPrivacyConsentAgreed(this.privacyStorage())) {
+      return false
+    }
+    try {
+      const { value } = await Device.getLanguageCode()
+      return shouldShowPrivacyConsent({
+        platform: 'android',
+        languageCode: value,
+        agreed: false,
+      })
+    } catch {
+      return true
+    }
+  }
+
+  private finishPrivacyConsent = async (
+    context: HostContext,
+    isPending: { value: boolean },
+  ) => {
+    writePrivacyConsentAgreed(this.privacyStorage())
+    await this.nativeDevice?.readNativeId()
+    await this.consentBackHandle?.remove()
+    this.consentBackHandle = undefined
+    await this.resumeDeferredStartup(context)
+    isPending.value = false
+  }
+
+  private privacyStorage = (): Storage | undefined => {
+    try {
+      return globalThis.localStorage
+    } catch {
+      return undefined
+    }
   }
 
   protected override async getBrowserName(): Promise<string> {
@@ -191,7 +272,10 @@ export class NativeAppHost extends AppHost {
   }
 
   protected override async onStarted(_context: HostContext) {
-    await this.bindNativeListeners(_context)
+    if (!this.nativeListenersBound) {
+      await this.bindNativeListeners(_context)
+      this.nativeListenersBound = true
+    }
     await this.openLaunchFile()
   }
 

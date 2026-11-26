@@ -18,11 +18,19 @@ export class NativeDevice implements IDevice {
     } catch {
       // keep UA fallback
     }
+  }
+
+  /** Reads the platform device id. Call only after the privacy consent gate. */
+  readNativeId = async () => {
+    if (this.nativeId) {
+      return this.nativeId
+    }
     try {
       this.nativeId = (await Device.getId()).identifier
     } catch {
       // keep generated id
     }
+    return this.nativeId
   }
 
   getModel() {

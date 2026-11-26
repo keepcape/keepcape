@@ -19,6 +19,7 @@ import {
 import { isLoggedIn } from '@/user'
 import { canOfferShareReward } from '@/services/share/reward/shareTopup'
 import { useShareReward } from '@/services/share/reward/useShareReward'
+import PrivacyConsentDialog from '@/privacy/PrivacyConsentDialog.vue'
 
 const WorkspaceView = defineAsyncComponent(() => import('@/components/workspace/WorkspaceView.vue'))
 const ModelSettingsDialog = defineAsyncComponent(
@@ -49,6 +50,12 @@ const isModelSettingsOpen = computed(() => workspace.showAiModelSettings)
 const isLanguageSettingsOpen = computed(() => workspace.showAiLanguageSettings)
 const isAiAccessChoiceOpen = computed(() => workspace.showAiAccessChoice)
 const isStorageFullOpen = ref(false)
+const privacyConsentPending = computed(() => {
+  if (!hasHostContext()) {
+    return false
+  }
+  return getHostContext().privacyConsent?.isPending.value === true
+})
 
 const sessionLayer = useHistoryLayer(isWorkspaceSessionOpen, () => {
   if (workspace.isShelfFromWorkspace) {
@@ -250,9 +257,11 @@ onBeforeUnmount(() => {
 <template>
   <main class="relative h-full w-full overflow-hidden bg-background">
     <AppShell
+      v-if="!privacyConsentPending"
       class="absolute inset-0"
       v-show="workspace.view === 'home' && !workspace.isColdStartPending"
     />
+    <PrivacyConsentDialog v-if="privacyConsentPending" />
     <WorkspaceView
       v-if="workspace.hasOpenedWorkspace"
       class="absolute inset-0"

@@ -431,11 +431,35 @@ export abstract class AppHost {
             void this.applyAppearance(context, change);
         });
         bindUserSession(services.events);
-        const accountReady = services.account.initialize();
-        setHostContext(context);
-        void accountReady.then(() => cloudSynchronizer.initialize()).catch(() => undefined);
-        await this.onStarted(context);
+        if (this.shouldDeferPrivacyStartup()) {
+            context.privacyConsent = this.createPrivacyConsent(context);
+            setHostContext(context);
+            await this.onPrivacyConsentPending(context);
+            return context;
+        }
+        await this.resumeDeferredStartup(context);
         return context;
+    }
+
+    /** Android overrides this when the privacy dialog must block the real startup. */
+    protected shouldDeferPrivacyStartup() {
+        return false;
+    }
+
+    protected createPrivacyConsent(_context: HostContext): HostContext["privacyConsent"] {
+        return undefined;
+    }
+
+    protected async onPrivacyConsentPending(_context: HostContext) {
+        return;
+    }
+
+    /** Account session, cloud sync, then host listeners. Safe to call once consent is recorded. */
+    protected async resumeDeferredStartup(context: HostContext) {
+        const accountReady = context.account.initialize();
+        setHostContext(context);
+        void accountReady.then(() => context.cloudSynchronizer.initialize()).catch(() => undefined);
+        await this.onStarted(context);
     }
 
     protected async applyAppearance(context: HostContext, change?: SettingsChange) {
