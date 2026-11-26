@@ -17,10 +17,12 @@ const props = withDefaults(
     isNarrowToolbar: boolean
     shellWidth?: number
     showSystemSettings?: boolean
+    actionSize?: 'icon-sm' | 'icon-lg'
   }>(),
   {
     shellWidth: 0,
     showSystemSettings: true,
+    actionSize: 'icon-sm',
   },
 )
 
@@ -150,14 +152,14 @@ const onSort = (field: BookshelfSortField) => {
       <Button
         ref="moreTriggerEl"
         type="button"
-        size="icon-sm"
+        :size="props.actionSize"
         variant="ghost"
         data-id="bookshelf-more"
         :class="props.isNarrowToolbar ? '' : 'ms-0'"
         :title="t('bookshelf.more', 'More')"
         :aria-expanded="isMoreOpen"
       >
-        <Settings2 class="size-4" />
+        <Settings2 :class="props.actionSize === 'icon-lg' ? 'size-5' : 'size-4'" />
       </Button>
     </PopoverTrigger>
     <PopoverPortal>

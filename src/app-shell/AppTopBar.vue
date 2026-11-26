@@ -71,6 +71,21 @@ const { dragAttrs, noDragAttrs } = useWindowDrag()
 const canShowShelfFullscreen = computed(
   () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
 )
+const NATIVE_SHELF_OS = new Set(['ios', 'ipados', 'android', 'harmony', 'harmonyos'])
+const isNativeShelfOs = computed(() => {
+  if (!hasHostContext()) {
+    return false
+  }
+  const device = getHostContext().device
+  if (device.getHostType() !== 'native') {
+    return false
+  }
+  const os = device.getOS(true)?.toLowerCase().replace(/\s/g, '') ?? ''
+  return NATIVE_SHELF_OS.has(os)
+})
+const shelfActionSize = computed(() => (isNativeShelfOs.value ? 'icon-lg' : 'icon-sm'))
+const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-5' : 'size-4'))
+const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4.5' : 'size-3.5'))
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -123,8 +138,8 @@ onMounted(() => {
 
 <template>
   <header
-    class="flex h-12 shrink-0 items-center" v-bind="dragAttrs"
-    :class="isShelfEmpty ? '' : 'border-b'"
+    class="flex shrink-0 items-center" v-bind="dragAttrs"
+    :class="[isNativeShelfOs ? 'h-13' : 'h-12', isShelfEmpty ? '' : 'border-b']"
     :dir="captionHostDir"
     data-id="app-top-bar"
     @dblclick="onCaptionDoubleClick"
@@ -233,7 +248,7 @@ onMounted(() => {
       <Button
         v-if="showShelfActions && showSearch"
         type="button"
-        size="icon-sm"
+        :size="shelfActionSize"
         variant="ghost"
         v-bind="noDragAttrs"
         data-id="bookshelf-search-toggle"
@@ -241,12 +256,12 @@ onMounted(() => {
         :aria-expanded="false"
         @click="openSearch"
       >
-        <Search class="size-3.5" />
+        <Search :class="shelfIconSmClass" />
       </Button>
       <Button
         v-if="showShelfActions && showShelfTools"
         type="button"
-        size="icon-sm"
+        :size="shelfActionSize"
         variant="ghost"
         v-bind="noDragAttrs"
         data-id="bookshelf-import"
@@ -256,13 +271,14 @@ onMounted(() => {
         :aria-expanded="bookshelf.isImportPanelOpen"
         @click="bookshelf.openImportPanel()"
       >
-        <Plus class="size-4" />
+        <Plus :class="shelfIconClass" />
       </Button>
       <BookshelfMoreMenu
         v-if="showShelfActions && (isNarrowViewport || showShelfTools)"
         :is-narrow-toolbar="isNarrowShell"
         :shell-width="props.shellWidth"
         :show-system-settings="isNarrowViewport"
+        :action-size="shelfActionSize"
       />
       <div
         v-if="showShelfActions && !isNarrowViewport && showShelfTools"
@@ -272,7 +288,7 @@ onMounted(() => {
       <Button
         v-if="showShelfActions && !isNarrowViewport"
         type="button"
-        size="icon-sm"
+        :size="shelfActionSize"
         variant="ghost"
         v-bind="noDragAttrs"
         data-id="toggle-user-rail"
@@ -280,12 +296,12 @@ onMounted(() => {
         :aria-expanded="homeShell.isRailVisible"
         @click="homeShell.toggleRail()"
       >
-        <Settings class="size-3.5" />
+        <Settings :class="shelfIconSmClass" />
       </Button>
       <Button
         v-if="showShelfActions && !isNarrowViewport && canShowShelfFullscreen"
         type="button"
-        size="icon-sm"
+        :size="shelfActionSize"
         variant="ghost"
         v-bind="noDragAttrs"
         data-id="app-fullscreen"
@@ -293,8 +309,8 @@ onMounted(() => {
         :title="isFullscreen ? t('reader.exitFullscreen', 'Exit fullscreen') : t('reader.fullscreen', 'Fullscreen')"
         @click="toggleFullscreen"
       >
-        <Minimize v-if="isFullscreen" class="size-3.5" />
-        <Maximize v-else class="size-3.5" />
+        <Minimize v-if="isFullscreen" :class="shelfIconSmClass" />
+        <Maximize v-else :class="shelfIconSmClass" />
       </Button>
       <AppWindowControls />
     </div>
