@@ -2239,7 +2239,7 @@ dependencies = [
 
 [[package]]
 name = "keepcape"
-version = "2.3.4"
+version = "2.3.5"
 dependencies = [
  "apple-scoped-bookmarks",
  "base64 0.22.1",

@@ -1,6 +1,6 @@
 {
   "name": "@keepcape/reader-browser-extension",
-  "version": "2.3.4",
+  "version": "2.3.5",
   "private": true,
   "type": "module",
   "description": "Keepcape browser extension for Chrome and Edge",
