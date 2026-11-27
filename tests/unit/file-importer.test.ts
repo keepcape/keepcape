@@ -8,7 +8,7 @@ import type { IFileVisitor } from '@/fileVisitor'
 const { iosRuntime, copyFileNatively } = vi.hoisted(() => ({
   iosRuntime: { platform: 'web' },
   copyFileNatively: vi.fn(async (_url: string, fileName?: string) =>
-    `file:///var/mobile/Containers/Data/Application/app/Library/Caches/uuid/${fileName || 'book'}`,
+    `file:///var/mobile/Containers/Data/Application/app/Documents/books/uuid/${fileName || 'book'}`,
   ),
 }))
 
@@ -132,7 +132,7 @@ describe('NativeFileImporter', () => {
     iosRuntime.platform = 'web'
     copyFileNatively.mockReset()
     copyFileNatively.mockImplementation(async (_url: string, fileName?: string) =>
-      `file:///var/mobile/Containers/Data/Application/app/Library/Caches/uuid/${fileName || 'book'}`,
+      `file:///var/mobile/Containers/Data/Application/app/Documents/books/uuid/${fileName || 'book'}`,
     )
   })
 
@@ -180,7 +180,7 @@ describe('NativeFileImporter', () => {
     expect(result.handle).toBe(path)
   })
 
-  it('copies an iOS tmp file once into Library/Caches', async () => {
+  it('copies an iOS tmp file once into Documents/books', async () => {
     const source = 'file:///private/var/mobile/tmp/share.epub'
     const saveFile = vi.fn()
     const deleteFile = vi.fn(async () => undefined)
@@ -193,12 +193,12 @@ describe('NativeFileImporter', () => {
     expect(copyFileNatively).toHaveBeenCalled()
     expect(deleteFile).toHaveBeenCalledWith(source)
     expect(result.handle).toBe(
-      'file:///var/mobile/Containers/Data/Application/app/Library/Caches/uuid/share.epub',
+      'file:///var/mobile/Containers/Data/Application/app/Documents/books/uuid/share.epub',
     )
     expect(result.opfs).toBe(true)
   })
 
-  it('copies an iOS Inbox file once into Library/Caches', async () => {
+  it('copies an iOS Inbox file once into Documents/books', async () => {
     const source = 'file:///var/mobile/Containers/Data/Application/app/Documents/Inbox/book.epub'
     const saveFile = vi.fn()
     const deleteFile = vi.fn(async () => undefined)
@@ -209,14 +209,44 @@ describe('NativeFileImporter', () => {
     const result = await importer.importFile(source)
     expect(saveFile).not.toHaveBeenCalled()
     expect(deleteFile).toHaveBeenCalledWith(source)
-    expect(String(result.handle)).toContain('/Library/Caches/')
+    expect(String(result.handle)).toContain('/Documents/books/')
     expect(String(result.handle)).not.toContain('/files/')
     expect(result.opfs).toBe(true)
   })
 
-  it('keeps an iOS Library/Caches file without copying it again', async () => {
+  it('copies an iOS Library/Caches file into Documents/books and removes the cache copy', async () => {
     const source = 'file:///var/mobile/Containers/Data/Application/app/Library/Caches/uuid/book.epub'
-    const saveFile = vi.fn(async () => 'cache/book.epub')
+    const saveFile = vi.fn()
+    const deleteFile = vi.fn(async () => undefined)
+    const importer = new NativeFileImporter(
+      createVisitor({ saveFile, deleteFile }),
+      createSimpleIdProvider(),
+    )
+    const result = await importer.importFile(source)
+    expect(saveFile).not.toHaveBeenCalled()
+    expect(copyFileNatively).toHaveBeenCalled()
+    expect(deleteFile).toHaveBeenCalledWith(source)
+    expect(String(result.handle)).toContain('/Documents/books/')
+    expect(result.opfs).toBe(true)
+  })
+
+  it('copies an iOS Library/Caches file when adding to the shelf and keeps the open copy', async () => {
+    const source = 'file:///var/mobile/Containers/Data/Application/app/Library/Caches/uuid/book.epub'
+    const deleteFile = vi.fn(async () => undefined)
+    const importer = new NativeFileImporter(
+      createVisitor({ deleteFile }),
+      createSimpleIdProvider(),
+    )
+    const result = await importer.importFile(source, { copyIntoApp: true, fileName: 'book.epub' })
+    expect(copyFileNatively).toHaveBeenCalledWith(source, 'book.epub')
+    expect(deleteFile).not.toHaveBeenCalled()
+    expect(String(result.handle)).toContain('/Documents/books/')
+    expect(result.opfs).toBe(true)
+  })
+
+  it('keeps an iOS Documents/books file without copying it again', async () => {
+    const source = 'file:///var/mobile/Containers/Data/Application/app/Documents/books/uuid/book.epub'
+    const saveFile = vi.fn()
     const deleteFile = vi.fn(async () => undefined)
     const importer = new NativeFileImporter(
       createVisitor({ saveFile, deleteFile }),
@@ -230,7 +260,42 @@ describe('NativeFileImporter', () => {
     expect(result.opfs).toBe(true)
   })
 
-  it('keeps the iOS temp file when the Library/Caches copy is not saved', async () => {
+  it('keeps a file already in the iOS app cache directory', async () => {
+    iosRuntime.platform = 'ios'
+    const cache = 'file:///var/mobile/Containers/Data/Application/app/Documents/Keepcape/cache/'
+    const source = `${cache}books/downloaded.epub`
+    const saveFile = vi.fn()
+    const importer = new NativeFileImporter(
+      createVisitor({
+        saveFile,
+        getCacheDirectory: async () => cache,
+      }),
+      createSimpleIdProvider(),
+    )
+    const result = await importer.importFile(source)
+    expect(saveFile).not.toHaveBeenCalled()
+    expect(copyFileNatively).not.toHaveBeenCalled()
+    expect(result.handle).toBe(source)
+    expect(result.opfs).toBe(true)
+  })
+
+  it('copies an iOS file the user placed in Documents', async () => {
+    iosRuntime.platform = 'ios'
+    const source = 'file:///var/mobile/Containers/Data/Application/app/Documents/book.epub'
+    const deleteFile = vi.fn(async () => undefined)
+    const importer = new NativeFileImporter(
+      createVisitor({ deleteFile }),
+      createSimpleIdProvider(),
+    )
+    const result = await importer.importFile(source)
+    expect(copyFileNatively).toHaveBeenCalledWith(source, 'book.epub')
+    expect(deleteFile).not.toHaveBeenCalled()
+    expect(String(result.handle)).toContain('/Documents/books/')
+    expect(result.opfs).toBe(true)
+    expect(result.handle).not.toBe(source)
+  })
+
+  it('keeps the iOS temp file when the Documents copy is not saved', async () => {
     const source = 'file:///private/var/mobile/tmp/share.epub'
     copyFileNatively.mockResolvedValue('')
     const deleteFile = vi.fn(async () => undefined)
@@ -244,7 +309,7 @@ describe('NativeFileImporter', () => {
     expect(result.opfs).toBe(false)
   })
 
-  it('copies an iOS file outside the app container once into Library/Caches', async () => {
+  it('copies an iOS file outside the app container once into Documents/books', async () => {
     iosRuntime.platform = 'ios'
     const source = 'file:///private/var/mobile/Library/Mobile Documents/iCloud/book.epub'
     const saveFile = vi.fn()
@@ -257,7 +322,7 @@ describe('NativeFileImporter', () => {
     expect(saveFile).not.toHaveBeenCalled()
     expect(copyFileNatively).toHaveBeenCalled()
     expect(deleteFile).not.toHaveBeenCalled()
-    expect(String(result.handle)).toContain('/Library/Caches/')
+    expect(String(result.handle)).toContain('/Documents/books/')
     expect(result.opfs).toBe(true)
   })
 })

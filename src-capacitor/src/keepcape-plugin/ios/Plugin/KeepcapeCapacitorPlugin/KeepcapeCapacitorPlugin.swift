@@ -211,7 +211,7 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Unable to copy the file")
             return
         }
-        guard let copied = self.copyToLibraryCaches(fileUrl) else {
+        guard let copied = self.copyToDocumentsBooks(fileUrl, fileName: call.getString("fileName")) else {
             call.reject("Unable to copy the file")
             return
         }
@@ -310,6 +310,62 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
             return url
         }
         return self.copyToLibraryCaches(url)
+    }
+
+    /// Copies into Documents/books with FileManager. Bytes stay on disk.
+    private func copyToDocumentsBooks(_ url: URL, fileName: String?) -> URL? {
+        let started = url.startAccessingSecurityScopedResource()
+        defer {
+            if started {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        guard let books = self.importedBooksDirectory() else {
+            return nil
+        }
+        let folder = books.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let target = folder.appendingPathComponent(self.safeBookFileName(fileName, fallback: url.lastPathComponent))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.removeItem(at: target)
+            }
+            try FileManager.default.copyItem(at: url, to: target)
+            return target
+        } catch {
+            return nil
+        }
+    }
+
+    /// Documents is not purged, but it is backed up. Imported books stay out of iCloud backup.
+    private func importedBooksDirectory() -> URL? {
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let books = documents.appendingPathComponent("books", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
+        } catch {
+            return nil
+        }
+        var excluded = books
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? excluded.setResourceValues(values)
+        return books
+    }
+
+    private func safeBookFileName(_ preferred: String?, fallback: String) -> String {
+        let trimmed = preferred?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let chosen = trimmed.isEmpty ? fallback : trimmed
+        let stripped = chosen
+            .replacingOccurrences(of: "/", with: "")
+            .replacingOccurrences(of: "\\", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if stripped.isEmpty || stripped == "." || stripped == ".." {
+            return "book"
+        }
+        return stripped
     }
 
     private func copyToLibraryCaches(_ url: URL) -> URL? {
