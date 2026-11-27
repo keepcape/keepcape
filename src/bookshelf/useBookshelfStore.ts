@@ -1462,6 +1462,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
+  /**
+   * Open a shelf book. A missing link cache is downloaded again, then the tab opens and last-read time updates.
+   * quiet only skips the shelf error UI: it does not clear errorMessage, and a missing entry does not set it to 'record'.
+   * Download, open, and last-read still run. Callers that already report failure (cold start, AI citation) pass quiet.
+   */
   const openResource = async (resource: BookshelfItem, options?: { quiet?: boolean }) => {
     const quiet = options?.quiet === true
     if (!quiet) {

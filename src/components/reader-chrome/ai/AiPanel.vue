@@ -23,8 +23,7 @@ import {
 } from '@/ai/summary'
 import { getChatService } from '@/ai/chat/getChatService'
 import { activateWorkspaceTabForResource, findOpenedReader, gotoDocumentCitation } from '@/ai/chat/gotoCitation'
-import { openBookshelfResource } from '@/bookshelf/openBookshelfResource'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -55,6 +54,7 @@ const props = withDefaults(
 
 const { t } = useLocale()
 const workspace = useWorkspaceStore()
+const bookshelf = useBookshelfStore()
 const { aiDraft, aiDraftRevision } = storeToRefs(workspace)
 const inputText = ref('')
 const pendingQuote = ref<DocumentCitation | undefined>()
@@ -396,17 +396,7 @@ const openBookById = async (simpleId: string) => {
   if (activateWorkspaceTabForResource(workspace, simpleId)) {
     return true
   }
-  if (!hasHostContext()) {
-    return false
-  }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
-  const stored = await storage.resource.getBySimpleId(ownerId, simpleId)
-  if (!stored) {
-    return false
-  }
-  const opened = await openBookshelfResource(stored)
-  return opened.ok === true
+  return bookshelf.openResource({ simpleId }, { quiet: true })
 }
 
 const waitForReader = async (simpleId: string) => {
