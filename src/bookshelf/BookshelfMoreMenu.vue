@@ -159,7 +159,7 @@ const onSort = (field: BookshelfSortField) => {
         :title="t('bookshelf.more', 'More')"
         :aria-expanded="isMoreOpen"
       >
-        <Settings2 :class="props.actionSize === 'icon-lg' ? 'size-5' : 'size-4'" />
+        <Settings2 :class="props.actionSize === 'icon-lg' ? 'size-4.5' : 'size-4'" />
       </Button>
     </PopoverTrigger>
     <PopoverPortal>

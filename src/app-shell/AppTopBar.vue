@@ -84,8 +84,8 @@ const isNativeShelfOs = computed(() => {
   return NATIVE_SHELF_OS.has(os)
 })
 const shelfActionSize = computed(() => (isNativeShelfOs.value ? 'icon-lg' : 'icon-sm'))
-const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-5' : 'size-4'))
-const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4.5' : 'size-3.5'))
+const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-4.5' : 'size-4'))
+const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4' : 'size-3.5'))
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -244,7 +244,10 @@ onMounted(() => {
     >
       {{ isNarrowViewport ? '' : t('bookshelf.title', 'Bookshelf') }}
     </div>
-    <div class="flex h-full items-center justify-end [&_button]:text-foreground/80">
+    <div
+      class="flex h-full items-center justify-end"
+      :class="isNativeShelfOs ? '[&_button]:text-foreground/60' : '[&_button]:text-foreground/80'"
+    >
       <Button
         v-if="showShelfActions && showSearch"
         type="button"
