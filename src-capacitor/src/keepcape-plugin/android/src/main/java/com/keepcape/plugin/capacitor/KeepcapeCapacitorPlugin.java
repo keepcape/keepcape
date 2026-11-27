@@ -234,7 +234,10 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
         String name = safeCopyFileName(
                 preferredName != null && !preferredName.isEmpty() ? preferredName : getFileName(source)
         );
-        File folder = new File(new File(getContext().getFilesDir(), "cache"), UUID.randomUUID().toString());
+        File folder = new File(
+                new File(new File(getContext().getFilesDir(), "keepcape"), "books"),
+                UUID.randomUUID().toString()
+        );
         if (!folder.mkdirs() && !folder.isDirectory()) {
             throw new IOException("Unable to create cache directory");
         }

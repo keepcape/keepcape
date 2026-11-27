@@ -2,8 +2,8 @@ import type { FileHandle } from '@/fileVisitor'
 import { FileImporter } from '@/bookshelf/import'
 import type { FileImportOptions, PersistImportResult } from '@/bookshelf/import'
 import { getHandleFileName } from '@/bookshelf/fileHandle'
+import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'
 import { isCapacitorIos } from './iosLibraryCache'
-import { copyFileNatively } from './nativeFileCopy'
 
 const isContentUri = (path: string) => path.startsWith('content://')
 
@@ -26,18 +26,16 @@ const nativePath = (path: string) => path.replace(/^file:\/\//i, '')
 
 const isLibraryCachesPath = (path: string) => /\/Library\/Caches\//i.test(nativePath(path))
 
-const isDocumentsBooksPath = (path: string) => /\/Documents\/books\//i.test(nativePath(path))
-
 const isTmpOrInboxPath = (path: string) => {
   const normalized = nativePath(path)
   return /\/tmp\//i.test(normalized) || /\/Inbox\//i.test(normalized)
 }
 
 /**
- * iOS imports land in Documents/books. tmp, Inbox, Library/Caches, and other
- * files that are not already an app-owned copy are copied there once.
- * Android pickFiles already takePersistableUriPermission, so content:// stays
- * as-is unless the caller asks to copy that file into the app.
+ * Imported copies land in keepcape/books through saveFile. tmp, Inbox,
+ * Library/Caches, and other files that are not already an app-owned copy are
+ * copied there once. Android pickFiles already takePersistableUriPermission,
+ * so content:// stays as-is unless the caller asks to copy that file into the app.
  */
 export class NativeFileImporter extends FileImporter {
   protected override persistIfNeeded = async (
@@ -53,23 +51,20 @@ export class NativeFileImporter extends FileImporter {
     if (isContentUri(source) && !isOwnPackageContentUri(source)) {
       return { handle: source, opfs: false }
     }
-    if (await this.isAppPrivatePath(source)) {
+    if (isLibraryBookPath(source) || isCacheBookPath(source) || (await this.isAppPrivatePath(source))) {
       return { handle: source, opfs: true }
     }
-    if (isDocumentsBooksPath(source)) {
-      return { handle: source, opfs: true }
-    }
-    if (this.shouldCopyToDocuments(source)) {
-      return this.copyToDocuments(source, options)
+    if (this.shouldCopyIntoLibrary(source)) {
+      return this.copyIntoLibrary(source, options)
     }
     return { handle: source, opfs: false }
   }
 
-  private shouldCopyToDocuments = (source: string) => {
+  private shouldCopyIntoLibrary = (source: string) => {
     if (isTmpOrInboxPath(source) || isLibraryCachesPath(source)) {
       return true
     }
-    return isCapacitorIos() && isFileUrl(source) && !isDocumentsBooksPath(source)
+    return isCapacitorIos() && isFileUrl(source) && !isLibraryBookPath(source)
   }
 
   private isAppPrivatePath = async (path: string) => {
@@ -98,18 +93,29 @@ export class NativeFileImporter extends FileImporter {
     source: string,
     preferredName?: string,
   ): Promise<PersistImportResult> => {
-    const path = await copyFileNatively(source, await this.resolveCopyName(source, preferredName))
+    const path = await this.fileVisitor.saveFile(source, await this.resolveCopyName(source, preferredName), {
+      opfs: true,
+      root: 'library',
+    })
     if (!path) {
       throw new Error('Unable to copy the file into the app')
     }
     return { handle: path, opfs: true }
   }
 
-  private copyToDocuments = async (
+  private copyIntoLibrary = async (
     source: string,
     options?: FileImportOptions,
   ): Promise<PersistImportResult> => {
-    const path = await copyFileNatively(source, await this.resolveCopyName(source, options?.fileName))
+    let path = ''
+    try {
+      path = await this.fileVisitor.saveFile(source, await this.resolveCopyName(source, options?.fileName), {
+        opfs: true,
+        root: 'library',
+      })
+    } catch {
+      path = ''
+    }
     if (!path) {
       return { handle: source, opfs: false }
     }

@@ -23,6 +23,7 @@ type SavedUrlBook = {
   handle: FileHandle
   fileName: string
   cachePath: string
+  sourceUrl: string
 }
 
 type UrlImportRow = {
@@ -197,6 +198,7 @@ const onSubmit = async () => {
         handle: downloaded.handle,
         fileName: downloaded.fileName || bookFileName(url, extension),
         cachePath: downloaded.cachePath,
+        sourceUrl: url,
       }
       row.saved = saved
       ready.push(saved)
@@ -216,6 +218,7 @@ const onSubmit = async () => {
   const handles = ready.map((item) => item.handle)
   const names = ready.map((item) => ({
     fileName: item.fileName,
+    sourceUrl: item.sourceUrl,
     ...(item.cachePath ? { opfs: true } : {}),
   }))
   for (const row of rows.value) {

@@ -312,7 +312,7 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
         return self.copyToLibraryCaches(url)
     }
 
-    /// Copies into Documents/books with FileManager. Bytes stay on disk.
+    /// Copies into Documents/keepcape/books with FileManager. Bytes stay on disk.
     private func copyToDocumentsBooks(_ url: URL, fileName: String?) -> URL? {
         let started = url.startAccessingSecurityScopedResource()
         defer {
@@ -342,7 +342,8 @@ public class KeepcapeCapacitorPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
             return nil
         }
-        let books = documents.appendingPathComponent("books", isDirectory: true)
+        let books = documents.appendingPathComponent("keepcape", isDirectory: true)
+            .appendingPathComponent("books", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: books, withIntermediateDirectories: true)
         } catch {

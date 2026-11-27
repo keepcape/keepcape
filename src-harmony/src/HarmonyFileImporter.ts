@@ -4,16 +4,7 @@ import type { FileHandle } from '@/fileVisitor'
 import { getHandleFileName, isFileSystemFileHandle } from '@/bookshelf/fileHandle'
 import { WebFileImporter } from '@/bookshelf/import'
 import type { FileImportOptions, PersistImportResult } from '@/bookshelf/import'
-import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
-
-const isBooksCachePath = (path: string) => {
-  const normalized = path.replace(/\\/g, '/')
-  return (
-    normalized === BOOKS_CACHE_DIR ||
-    normalized.startsWith(`${BOOKS_CACHE_DIR}/`) ||
-    normalized.includes(`/${BOOKS_CACHE_DIR}/`)
-  )
-}
+import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'
 
 /**
  * Harmony keeps the web picker, then stores a private copy under the app files directory.
@@ -25,7 +16,7 @@ export class HarmonyFileImporter extends WebFileImporter {
     source: FileHandle,
     _options?: FileImportOptions,
   ): Promise<PersistImportResult> => {
-    if (typeof source === 'string' && isBooksCachePath(source)) {
+    if (typeof source === 'string' && (isLibraryBookPath(source) || isCacheBookPath(source))) {
       return { handle: source, opfs: true }
     }
     const file = await this.readImportedFile(source)
@@ -35,10 +26,10 @@ export class HarmonyFileImporter extends WebFileImporter {
       (await this.fileVisitor.getFileName(source).catch(() => '')) ||
       getHandleFileName(source)
     const extension = getExtension(fileName) || ''
-    const relative = `${BOOKS_CACHE_DIR}/${getUuid(true)}${extension}`
+    const relative = `${getUuid(true)}${extension}`
     let saved = ''
     try {
-      saved = await this.fileVisitor.saveFile(file, relative, { opfs: true })
+      saved = await this.fileVisitor.saveFile(file, relative, { opfs: true, root: 'library' })
     } catch (error) {
       if (saved) {
         await this.fileVisitor.deleteFile(saved).catch(() => undefined)

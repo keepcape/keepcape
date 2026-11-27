@@ -2,7 +2,7 @@ import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
 import { formatSaveFileName } from '@foxycape/core/kernal/common/path'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { placeInCache } from '@/reader/remoteCachePath'
+import { isLibraryBookPath, placeInCache } from '@/reader/remoteCachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { isImageFileName } from '@/fileVisitor/visibleSave'
@@ -13,6 +13,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import { callHarmony, isHarmonyShell } from './HarmonyBridge'
 import {
   harmonyCacheDirectory,
+  harmonyLibraryDirectory,
   harmonyDirectorySize,
   HARMONY_FS_CHUNK_BYTES,
   mkdirHarmony,
@@ -88,6 +89,7 @@ const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
  */
 export class HarmonyFileVisitor extends WebFileVisitor {
   private nativeCacheDirectory: string | undefined
+  private nativeLibraryDirectory: string | undefined
   private stagedShare: Blob | undefined
 
   constructor(
@@ -121,8 +123,25 @@ export class HarmonyFileVisitor extends WebFileVisitor {
   }
 
   private cachePath = async (path: string) => {
+    if (isLibraryBookPath(path)) {
+      return path.trim()
+    }
     const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
     return placeInCache(cacheDir, path)
+  }
+
+  private libraryPath = async (path: string) => placeInCache((await this.getLibraryDirectory()).trim(), path)
+
+  private getLibraryDirectory = async () => {
+    if (this.nativeLibraryDirectory !== undefined) {
+      return this.nativeLibraryDirectory
+    }
+    const directory = (await harmonyLibraryDirectory()).trim()
+    if (!directory) {
+      throw new Error('Unable to access the file')
+    }
+    this.nativeLibraryDirectory = directory.endsWith('/') ? directory : `${directory}/`
+    return this.nativeLibraryDirectory
   }
 
   override async getCacheDirectory(): Promise<string> {
@@ -250,12 +269,19 @@ export class HarmonyFileVisitor extends WebFileVisitor {
     }
   }
 
-  private savePrivateFile = async (data: Blob | FileSystemFileHandle, fileName: string) => {
+  private savePrivateFile = async (
+    data: Blob | FileSystemFileHandle | string,
+    fileName: string,
+    root: 'cache' | 'library' = 'cache',
+  ) => {
     if (!fileName.trim()) {
       return ''
     }
+    if (typeof data === 'string') {
+      throw new Error('Unable to copy the file into the app')
+    }
     const blob = data instanceof Blob ? data : await data.getFile()
-    const path = await this.cachePath(fileName)
+    const path = root === 'library' ? await this.libraryPath(fileName) : await this.cachePath(fileName)
     try {
       let offset = 0
       let truncate = true
@@ -278,12 +304,15 @@ export class HarmonyFileVisitor extends WebFileVisitor {
   }
 
   override async saveFile(
-    data: Blob | FileSystemFileHandle,
+    data: Blob | FileSystemFileHandle | string,
     fileName: string,
     options?: SaveFileOptions,
   ): Promise<string> {
     if (options?.opfs) {
-      return this.savePrivateFile(data, fileName)
+      return this.savePrivateFile(data, fileName, options.root === 'library' ? 'library' : 'cache')
+    }
+    if (typeof data === 'string') {
+      throw new Error('Unable to copy the file into the app')
     }
     const blob = data instanceof Blob ? data : await data.getFile()
     const saveName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))

@@ -161,7 +161,7 @@ const readStat = (path: string): fileIo.Stat | null => {
 }
 
 const booksDirectory = (context: common.UIAbilityContext): string => {
-  const directory = `${filesRoot(context)}/cache/resource/books`
+  const directory = `${filesRoot(context)}/keepcape/books`
   ensureDirectory(directory)
   return directory
 }

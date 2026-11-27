@@ -46,6 +46,7 @@ import { invalidateAppCacheItems } from '@/app-shell/appCache'
 import { composeRemoteCachePath } from '@/reader/remoteCachePath'
 import { isShelfAddableSource } from './fileHandle'
 import { openBookshelfResource, openWorkspaceSource } from './openBookshelfResource'
+import { restoreDownloadedUrlBook } from './import/importBookFromUrl'
 import { isProvisionalSimpleId } from './provisionalSimpleId'
 import {
   adoptProvisionalBookData,
@@ -707,7 +708,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const importOne = async (
     handle: FileHandle,
     folderId?: string,
-    options?: { fileName?: string; copyIntoApp?: boolean; opfs?: boolean },
+    options?: { fileName?: string; copyIntoApp?: boolean; opfs?: boolean; sourceUrl?: string },
   ): Promise<Resource | undefined> => {
     const store = getResourceStore()
     if (!store || !hasHostContext()) {
@@ -741,6 +742,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
         coverErrorCount: 0,
         aiExtractErrorCount: 0,
         ...(resourceId ? { resourceId } : {}),
+        ...(options?.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
         ...(existing.coverStatus === 'failed' ? { coverStatus: 'pending' as const } : {}),
         ...(folderId !== undefined ? { folderId: nextFolderId } : {}),
       }
@@ -769,6 +771,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       size,
       handle: persistedHandle,
       opfs,
+      ...(options?.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
       title: fileName,
       importDate: now,
       updateDate: now,
@@ -806,7 +809,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const importHandles = async (
     handles: FileHandle[],
     folderId?: string,
-    displayName?: string | readonly (string | { fileName: string; opfs?: boolean })[],
+    displayName?: string | readonly (string | { fileName: string; opfs?: boolean; sourceUrl?: string })[],
   ) => {
     if (handles.length === 0) {
       return { savedCount: 0, cancelled: false }
@@ -833,6 +836,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
         const saved = await importOne(handle, folderId, {
           fileName,
           ...(typeof named === 'object' && named?.opfs ? { opfs: true } : {}),
+          ...(typeof named === 'object' && named?.sourceUrl ? { sourceUrl: named.sourceUrl } : {}),
         })
         if (saved) {
           savedCount += 1
@@ -1475,9 +1479,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return false
     }
     closeResourceDetail()
-    const result = await openBookshelfResource(full)
+    const restored = await restoreDownloadedUrlBook(full)
+    if (restored.handle !== full.handle && restored.id != null) {
+      await persistResource(restored)
+    }
+    const result = await openBookshelfResource(restored)
     if (result.ok) {
-      await touchLastReadDate(toBookshelfItem(full))
+      await touchLastReadDate(toBookshelfItem(restored))
       return true
     }
     return false

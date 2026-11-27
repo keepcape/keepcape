@@ -134,7 +134,7 @@ describe('appCache', () => {
     expect(items.map((item) => item.id)).toEqual(['fulltext', 'fonts', 'books', 'collectedImages'])
     expect(items.find((item) => item.id === 'fulltext')?.isSafe).toBe(true)
     expect(items.find((item) => item.id === 'fonts')?.isSafe).toBe(false)
-    expect(items.find((item) => item.id === 'books')?.isSafe).toBe(false)
+    expect(items.find((item) => item.id === 'books')?.isSafe).toBe(true)
     expect(items.find((item) => item.id === 'collectedImages')?.isSafe).toBe(false)
     expect(await getAppCacheTotalSize()).toBe(66)
     expect(getAppCacheSnapshot()).toEqual(items)

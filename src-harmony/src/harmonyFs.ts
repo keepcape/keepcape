@@ -36,6 +36,11 @@ export const harmonyCacheDirectory = async () => {
   return typeof result === 'string' ? result : ''
 }
 
+export const harmonyLibraryDirectory = async () => {
+  const result = await callHarmony<unknown>('getLibraryDirectory')
+  return typeof result === 'string' ? result : ''
+}
+
 export const statHarmonyPath = async (path: string) => asStat(await callHarmony('fsStat', { path }))
 
 export const readHarmonyChunk = async (path: string, offset: number, length: number) => {

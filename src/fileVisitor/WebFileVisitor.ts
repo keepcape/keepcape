@@ -22,7 +22,7 @@ import { saveBlob } from './saveBlob'
 import { shareImageBlob } from './shareImageBlob'
 import { pullRemoteFile } from './rangedDownload'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import { placeInCache } from '@/reader/remoteCachePath'
+import { CACHE_ROOT_DIR, isLibraryBookPath, LIBRARY_ROOT_DIR, placeInCache } from '@/reader/remoteCachePath'
 
 const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
   typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
@@ -52,9 +52,14 @@ export class WebFileVisitor implements IFileVisitor {
   supportFileSystem = () => supportOPFS()
 
   private place = async (path: string) => {
+    if (isLibraryBookPath(path)) {
+      return path.trim()
+    }
     const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
     return placeInCache(cacheDir, path)
   }
+
+  private placeLibrary = async (path: string) => placeInCache(LIBRARY_ROOT_DIR, path)
 
   moveFile = async (from: string, to: string) => {
     if (!supportOPFS()) {
@@ -92,7 +97,7 @@ export class WebFileVisitor implements IFileVisitor {
       return this.cacheFolder
     }
     const stored = await this.storage.get<string>(SETTINGS_TABLE, CACHE_FOLDER_KEY)
-    this.cacheFolder = typeof stored === 'string' ? stored : ''
+    this.cacheFolder = typeof stored === 'string' && stored.trim() ? stored : CACHE_ROOT_DIR
     return this.cacheFolder
   }
 
@@ -343,7 +348,7 @@ export class WebFileVisitor implements IFileVisitor {
   }
 
   async saveFile(
-    data: Blob | FileSystemFileHandle,
+    data: Blob | FileSystemFileHandle | string,
     fileName: string,
     options?: SaveFileOptions,
   ): Promise<string> {
@@ -352,10 +357,11 @@ export class WebFileVisitor implements IFileVisitor {
       if (!supportOPFS()) {
         return ''
       }
-      const raw = data instanceof Blob ? data : await data.getFile()
+      const raw =
+        typeof data === 'string' ? await this.readFile(data) : data instanceof Blob ? data : await data.getFile()
       const buffer = await raw.arrayBuffer()
       const mimetype = raw.type
-      const path = await this.place(fileName)
+      const path = options.root === 'library' ? await this.placeLibrary(fileName) : await this.place(fileName)
       const result = await this.opfsWorker.saveFile(path, buffer, mimetype)
       return result.filePath
     }
@@ -396,7 +402,8 @@ export class WebFileVisitor implements IFileVisitor {
       headers[options.authorizationKey] = options.authorizationValue
     }
     const progress = options?.fileDownloadingCallback
-    const partPath = `${targetPath}.part`
+    const target = await this.place(targetPath)
+    const partPath = `${target}.part`
     if (typeof this.httpClient.getRange === 'function') {
       const tracked = bindRemoteDownload(options)
       try {
@@ -423,7 +430,7 @@ export class WebFileVisitor implements IFileVisitor {
         if (tracked.options.abortController?.signal.aborted) {
           throw new DOMException('The operation was aborted.', 'AbortError')
         }
-        const result = await this.opfsWorker.moveFile(partPath, targetPath)
+        const result = await this.opfsWorker.moveFile(partPath, target)
         const data = await this.opfsWorker.readFile(result.filePath)
         return { filePath: result.filePath, data }
       } finally {
@@ -455,7 +462,7 @@ export class WebFileVisitor implements IFileVisitor {
         throw new Error('Incomplete download')
       }
       await this.opfsWorker.saveFile(partPath, buffer, data.type)
-      const result = await this.opfsWorker.moveFile(partPath, targetPath)
+      const result = await this.opfsWorker.moveFile(partPath, target)
       return { filePath: result.filePath, data }
     } catch (error) {
       await this.opfsWorker.deleteFile(partPath).catch(() => undefined)

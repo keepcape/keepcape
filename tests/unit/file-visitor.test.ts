@@ -283,7 +283,7 @@ describe('WebFileVisitor', () => {
     const payload = new TextEncoder().encode('opfs-bytes')
     await opfs.saveFile('cache/book.epub', payload.buffer, 'application/epub+zip')
 
-    const visitor = new WebFileVisitor(createMockHttpClient(), storage, opfs)
+    const visitor = new WebFileVisitor(createMockHttpClient(), storage, opfs, { cacheFolder: '' })
     expect(await visitor.exists('cache/book.epub')).toBe(true)
     expect(await visitor.getFileLength('cache/book.epub')).toBe(payload.byteLength)
     const opened = await visitor.readFile('cache/book.epub')
@@ -301,9 +301,9 @@ describe('WebFileVisitor', () => {
     const visitor = new WebFileVisitor(createMockHttpClient(), storage, opfs)
     const blob = new Blob(['hello'], { type: 'text/plain' })
     const path = await visitor.saveFile(blob, 'notes.txt', { opfs: true })
-    expect(path).toBe('notes.txt')
+    expect(path).toBe('keepcape/cache/notes.txt')
     expect(opfs.saved).toHaveLength(1)
-    expect(opfs.saved[0].filePath).toBe('notes.txt')
+    expect(opfs.saved[0].filePath).toBe('keepcape/cache/notes.txt')
     expect(opfs.saved[0].byteLength).toBe(5)
   })
 
@@ -352,12 +352,12 @@ describe('WebFileVisitor', () => {
     const httpClient = createMockHttpClient(blob)
     const opfs = createMockOpfsWorker()
     const visitor = new WebFileVisitor(httpClient, new MemoryStorage(), opfs)
-    const result = await visitor.downloadFile('https://example.com/a.epub', 'cache/a.epub')
-    expect(result.filePath).toBe('cache/a.epub')
+    const result = await visitor.downloadFile('https://example.com/a.epub', 'books/a.epub')
+    expect(result.filePath).toBe('keepcape/cache/books/a.epub')
     expect(result.data).toBe(blob)
-    expect(opfs.saved[0].filePath).toBe('cache/a.epub.part')
-    expect(await opfs.fileExists('cache/a.epub')).toBe(true)
-    expect(await opfs.fileExists('cache/a.epub.part')).toBe(false)
+    expect(opfs.saved[0].filePath).toBe('keepcape/cache/books/a.epub.part')
+    expect(await opfs.fileExists('keepcape/cache/books/a.epub')).toBe(true)
+    expect(await opfs.fileExists('keepcape/cache/books/a.epub.part')).toBe(false)
   })
 
   it('returns the url when downloading without OPFS', async () => {
@@ -384,9 +384,9 @@ describe('WebFileVisitor', () => {
     const opfs = createMockOpfsWorker()
     const visitor = new WebFileVisitor(createMockHttpClient(), new MemoryStorage(), opfs)
     await visitor.saveFile(new Blob(['font']), 'fonts/imported/a.ttf', { opfs: true })
-    expect(await opfs.fileExists('fonts/imported/a.ttf')).toBe(true)
+    expect(await opfs.fileExists('keepcape/cache/fonts/imported/a.ttf')).toBe(true)
     await visitor.deleteFile('fonts/imported/a.ttf')
-    expect(await opfs.fileExists('fonts/imported/a.ttf')).toBe(false)
+    expect(await opfs.fileExists('keepcape/cache/fonts/imported/a.ttf')).toBe(false)
   })
 
   it('falls back to an input picker when showOpenFilePicker is unavailable', async () => {

@@ -8,9 +8,16 @@ export const CACHE_FOLDER_KEY = 'fileVisitor.cacheFolder'
 export type FileHandle = string | File | FileSystemFileHandle
 export type DirectoryHandle = string | FileSystemDirectoryHandle
 
+export type PrivateFileRoot = 'cache' | 'library'
+
 export type SaveFileOptions = {
   /** Whether to save with OPFS when supported. Defaults to false. */
   opfs?: boolean
+  /**
+   * Private directory used when `opfs` is set.
+   * `cache` is keepcape/cache. `library` is keepcape/books. Defaults to cache.
+   */
+  root?: PrivateFileRoot
   /**
    * Whether a random suffix may be appended. Avoids permission errors after
    * reinstalling and saving a file with the same name.
@@ -145,7 +152,7 @@ export interface IFileVisitor {
    * Save a file (download, IndexedDB handle, or OPFS).
    */
   saveFile: (
-    data: Blob | FileSystemFileHandle,
+    data: Blob | FileSystemFileHandle | string,
     fileName: string,
     options?: SaveFileOptions,
   ) => Promise<string>

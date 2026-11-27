@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { setHostContext } from '@/hostContext'
 import {
   composeRemoteCachePath,
+  isCacheBookPath,
+  isLibraryBookPath,
   joinRemoteCachePath,
   placeInCache,
   remoteCacheFileName,
@@ -72,5 +74,12 @@ describe('remoteCachePath', () => {
       { from: 'cache/simple-1.epub', to: 'cache/books/simple-1.epub' },
       { from: 'cache/simple-1.epub.part', to: 'cache/books/simple-1.epub.part' },
     ])
+  })
+
+  it('keeps imported books outside the download cache', () => {
+    expect(isLibraryBookPath('file:///docs/keepcape/books/a.epub')).toBe(true)
+    expect(isLibraryBookPath('file:///docs/keepcape/cache/books/a.epub')).toBe(false)
+    expect(isCacheBookPath('file:///docs/keepcape/cache/books/a.epub')).toBe(true)
+    expect(isCacheBookPath('keepcape/books/a.epub')).toBe(false)
   })
 })

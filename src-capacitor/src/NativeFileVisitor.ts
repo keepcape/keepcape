@@ -28,6 +28,8 @@ import { nextCacheSegment, toStableCacheRelativePath } from '@/fileVisitor/stabl
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
+import { CACHE_ROOT_DIR, LIBRARY_ROOT_DIR } from '@/reader/remoteCachePath'
+import { copyFileNatively } from './nativeFileCopy'
 import { FileChunkManagerHelper } from './file-chunk-manager/file-chunk.manager.helper'
 import { decodePercentEncodedFileName, decodePercentEncodedFileUrlIfNeeded, toFileChunkPath } from './fileNames'
 import { iosApplicationContainerPrefix, rebaseIosContainerPath } from './iosContainerPath'
@@ -128,6 +130,19 @@ export class NativeFileVisitor implements IFileVisitor {
     }
     const prefix = await this.currentContainerPrefix()
     return rebaseIosContainerPath(normalized, prefix)
+  }
+
+  /** Relative download names are stored under keepcape/cache. Absolute paths stay put. */
+  private resolveCacheDownloadPath = async (path: string) => {
+    const normalized = this.normalizeNativePath(path).trim()
+    if (!normalized || normalized.includes('://') || normalized.startsWith('/')) {
+      return this.resolveNativePath(path)
+    }
+    const relative = toStableCacheRelativePath(normalized)
+    if (!relative) {
+      throw new Error('Unable to access the file')
+    }
+    return this.getNativePath('cache', relative)
   }
 
   private toChunkPath = (path: string) => toFileChunkPath(path, Capacitor.getPlatform())
@@ -623,14 +638,28 @@ export class NativeFileVisitor implements IFileVisitor {
     return false
   }
 
-  saveFile = async (data: Blob | FileSystemFileHandle, fileName: string, options?: SaveFileOptions) => {
-    const blob = data instanceof Blob ? data : await data.getFile()
+  saveFile = async (
+    data: Blob | FileSystemFileHandle | string,
+    fileName: string,
+    options?: SaveFileOptions,
+  ) => {
+    if (options?.opfs && typeof data === 'string') {
+      if ((options.root ?? 'cache') !== 'library') {
+        throw new Error('Unable to copy the file into the app')
+      }
+      const copied = await copyFileNatively(data, fileName)
+      if (!copied) {
+        throw new Error('Unable to copy the file into the app')
+      }
+      return copied
+    }
+    const blob = data instanceof Blob ? data : await (data as FileSystemFileHandle).getFile()
     if (options?.opfs) {
       const relative = toStableCacheRelativePath(fileName)
       if (!relative) {
         return ''
       }
-      const path = await this.getNativePath('cache', relative)
+      const path = await this.getNativePath(options.root === 'library' ? 'library' : 'cache', relative)
       return this.executeSaveFile(await blob.arrayBuffer(), path)
     }
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
@@ -713,8 +742,8 @@ export class NativeFileVisitor implements IFileVisitor {
         throw new DOMException('The operation was aborted.', 'AbortError')
       }
       const existingLength = await this.getFileLength(partPath)
-      const nativePart = await this.resolveNativePath(partPath)
-      const nativeTarget = await this.resolveNativePath(targetPath)
+      const nativePart = await this.resolveCacheDownloadPath(partPath)
+      const nativeTarget = await this.resolveCacheDownloadPath(targetPath)
       const writeSlice = async (bytes: Uint8Array, append: boolean) => {
         const data = await convertArrayBufferToBase64(
           bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
@@ -770,8 +799,8 @@ export class NativeFileVisitor implements IFileVisitor {
           }
         })
       }
-      const nativePart = await this.resolveNativePath(partPath)
-      const nativeTarget = await this.resolveNativePath(targetPath)
+      const nativePart = await this.resolveCacheDownloadPath(partPath)
+      const nativeTarget = await this.resolveCacheDownloadPath(targetPath)
       await FileTransfer.downloadFile({
         url,
         path: nativePart,
@@ -851,17 +880,15 @@ export class NativeFileVisitor implements IFileVisitor {
     )
   }
 
-  private getNativePath = async (dirName: 'cache' | 'download', fileName?: string) => {
-    const appName =
-      Capacitor.getPlatform() === 'android' && dirName === 'cache'
-        ? ''
-        : ((await App.getInfo())?.name ?? 'keepcape')
-    const path = `${appName}/${dirName}/${fileName ?? ''}`
-    const cacheUri = await Filesystem.getUri({
-      path,
-      directory: dirName === 'cache' ? Directory.Data : Directory.Documents,
-    })
-    return cacheUri.uri
+  private getNativePath = async (dirName: 'cache' | 'download' | 'library', fileName?: string) => {
+    if (dirName === 'download') {
+      const appName = (await App.getInfo())?.name ?? 'keepcape'
+      const path = `${appName}/download/${fileName ?? ''}`
+      return (await Filesystem.getUri({ path, directory: Directory.Documents })).uri
+    }
+    const folder = dirName === 'library' ? LIBRARY_ROOT_DIR : CACHE_ROOT_DIR
+    const path = `${folder}/${fileName ?? ''}`
+    return (await Filesystem.getUri({ path, directory: Directory.Data })).uri
   }
 
   private ensureAlbum = async () => {

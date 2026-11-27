@@ -33,7 +33,7 @@ const cacheFeatures: CacheFeature[] = [
   { id: 'spineTexts', relative: SPINE_TEXTS_DIR, isSafe: true },
   { id: 'tts', relative: TTS_CACHE_DIR, isSafe: true },
   { id: 'fonts', relative: IMPORTED_FONT_DIR, isSafe: false },
-  { id: 'books', relative: BOOKS_CACHE_DIR, isSafe: false },
+  { id: 'books', relative: BOOKS_CACHE_DIR, isSafe: true },
   { id: 'collectedImages', relative: COLLECTED_IMAGES_DIR, isSafe: false },
 ]
 

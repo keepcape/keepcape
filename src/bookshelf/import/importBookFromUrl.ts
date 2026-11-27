@@ -3,6 +3,7 @@ import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 import type { FileHandle } from '@/fileVisitor'
+import type { Resource } from '../types'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { nativeNetdiskOptions } from './nativeNetdisk'
 
@@ -141,6 +142,24 @@ export const downloadUrlBook = async (
     }
     return { ok: false, reason: 'download' }
   }
+}
+
+/** Download the original link again when its cached file is gone. */
+export const restoreDownloadedUrlBook = async (resource: Resource) => {
+  const sourceUrl = resource.sourceUrl?.trim()
+  if (!sourceUrl || typeof resource.handle !== 'string' || !hasHostContext()) {
+    return resource
+  }
+  const visitor = getHostContext().fileVisitor
+  if (await visitor.exists(resource.handle).catch(() => false)) {
+    return resource
+  }
+  const extension = resource.extension || getExtension(resource.fileName || sourceUrl, true)
+  const downloaded = await downloadUrlBook(sourceUrl, extension)
+  if (!downloaded.ok || !downloaded.cachePath) {
+    return resource
+  }
+  return { ...resource, handle: downloaded.cachePath, opfs: true }
 }
 
 export const discardDownloadedUrlBook = async (cachePath: string) => {

@@ -543,7 +543,13 @@ const copyRead = (buffer: ArrayBuffer, count: number): Uint8Array => {
 }
 
 const cacheDirectory = (): string => {
-  const directory = `${filesRoot(requireContext())}/cache/resource`
+  const directory = `${filesRoot(requireContext())}/keepcape/cache`
+  ensureDirectory(directory)
+  return `${directory}/`
+}
+
+const libraryDirectory = (): string => {
+  const directory = `${filesRoot(requireContext())}/keepcape/books`
   ensureDirectory(directory)
   return `${directory}/`
 }
@@ -997,6 +1003,9 @@ export class NativeBridge {
     }
     if (method === 'getCacheDirectory') {
       return cacheDirectory()
+    }
+    if (method === 'getLibraryDirectory') {
+      return libraryDirectory()
     }
     if (method === 'fsStat') {
       return fsStat(args)

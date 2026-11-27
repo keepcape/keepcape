@@ -23,7 +23,7 @@ import {
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import { placeInCache } from '@/reader/remoteCachePath'
+import { isLibraryBookPath, placeInCache } from '@/reader/remoteCachePath'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
 import { ensureBookmark, grantBookmark, isAppSandboxed } from './scopedBookmarks'
@@ -99,8 +99,26 @@ export class TauriFileVisitor implements IFileVisitor {
   }
 
   private place = async (path: string) => {
+    if (isLibraryBookPath(path)) {
+      return path.trim()
+    }
     const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
     return placeInCache(cacheDir, path)
+  }
+
+  private libraryRoot = async () => {
+    const separator = await this.pathSep()
+    const base = await appDataDir()
+    const root = base.endsWith('/') || base.endsWith('\\') ? base.slice(0, -1) : base
+    const library = `${root}${separator}keepcape${separator}books${separator}`
+    await makeDirectory(library)
+    return library
+  }
+
+  private placeLibrary = async (path: string) => {
+    const placed = placeInCache((await this.libraryRoot()).trim(), path)
+    await ensureBookmark(placed)
+    return placed
   }
 
   private allow = async (path: string) => {
@@ -272,7 +290,7 @@ export class TauriFileVisitor implements IFileVisitor {
     }
     const base = await appDataDir()
     const root = base.endsWith('/') || base.endsWith('\\') ? base.slice(0, -1) : base
-    const cache = `${root}${separator}cache${separator}resource${separator}`
+    const cache = `${root}${separator}keepcape${separator}cache${separator}`
     await makeDirectory(cache)
     return cache
   }
@@ -310,8 +328,8 @@ export class TauriFileVisitor implements IFileVisitor {
     if (options?.authorizationKey && options?.authorizationValue) {
       headers[options.authorizationKey] = options.authorizationValue
     }
-    const partPath = `${targetPath}.part`
-    await this.allow(targetPath)
+    const target = await this.allow(targetPath)
+    const partPath = `${target}.part`
     await this.allow(partPath)
     if (typeof this.httpClient.getRange === 'function') {
       const tracked = bindRemoteDownload(options)
@@ -337,12 +355,12 @@ export class TauriFileVisitor implements IFileVisitor {
         if (tracked.options.abortController?.signal.aborted) {
           throw createAbortError()
         }
-        await removeFile(targetPath).catch(() => undefined)
-        const renamed = await renamePath(partPath, targetPath)
+        await removeFile(target).catch(() => undefined)
+        const renamed = await renamePath(partPath, target)
         if (!renamed) {
           throw new Error('Unable to store the downloaded file')
         }
-        return { filePath: targetPath, data: await this.readFile(targetPath) }
+        return { filePath: target, data: await this.readFile(target) }
       } finally {
         tracked.stop()
       }
@@ -374,12 +392,12 @@ export class TauriFileVisitor implements IFileVisitor {
         throw new Error('Incomplete download')
       }
       await writeFileBytes(partPath, new Uint8Array(data))
-      await removeFile(targetPath).catch(() => undefined)
-      const renamed = await renamePath(partPath, targetPath)
+      await removeFile(target).catch(() => undefined)
+      const renamed = await renamePath(partPath, target)
       if (!renamed) {
         throw new Error('Unable to store the downloaded file')
       }
-      return { filePath: targetPath, data: new Blob([data]) }
+      return { filePath: target, data: new Blob([data]) }
     } catch (error) {
       await removeFile(partPath).catch(() => undefined)
       throw error
@@ -400,16 +418,19 @@ export class TauriFileVisitor implements IFileVisitor {
   }
 
   async saveFile(
-    data: Blob | FileSystemFileHandle,
+    data: Blob | FileSystemFileHandle | string,
     fileName: string,
     options?: SaveFileOptions,
   ): Promise<string> {
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
+    if (typeof data === 'string') {
+      throw new Error('Unable to copy the file into the app')
+    }
     if (options?.opfs) {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
       }
-      const path = await this.allow(fileName)
+      const path = options.root === 'library' ? await this.placeLibrary(fileName) : await this.allow(fileName)
       await writeFileBytes(path, new Uint8Array(await this.toArrayBuffer(data)))
       return path
     }

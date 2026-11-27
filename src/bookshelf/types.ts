@@ -51,6 +51,11 @@ export type Resource = DocumentMetadata & {
   size?: number
   handle?: FileHandle
   /**
+   * Original http(s) link for a downloaded book. Kept on this device only.
+   * Opening the book downloads it again when the cached file is gone.
+   */
+  sourceUrl?: string
+  /**
    * Whether {@link handle} points at a private copy written by {@link IFileImporter}
    * (OPFS or app cache). Deleting the shelf item removes that copy only.
    */

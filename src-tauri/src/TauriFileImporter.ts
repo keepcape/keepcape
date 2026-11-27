@@ -3,7 +3,6 @@ import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import { getHandleFileName } from '@/bookshelf/fileHandle'
 import { FileImporter, type FileImportOptions, type PersistImportResult } from '@/bookshelf/import'
 import type { FileHandle } from '@/fileVisitor'
-import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 
 /** Desktop paths stay put unless the user asks for a private copy. */
 export class TauriFileImporter extends FileImporter {
@@ -20,8 +19,9 @@ export class TauriFileImporter extends FileImporter {
       (await this.fileVisitor.getFileName(source).catch(() => '')) ||
       getHandleFileName(source)
     const extension = getExtension(fileName) || ''
-    const path = await this.fileVisitor.saveFile(blob, `${BOOKS_CACHE_DIR}/${getUuid(true)}${extension}`, {
+    const path = await this.fileVisitor.saveFile(blob, `${getUuid(true)}${extension}`, {
       opfs: true,
+      root: 'library',
     })
     if (!path) {
       throw new Error('Unable to copy the file into the app')

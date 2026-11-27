@@ -10,6 +10,7 @@ export class ApiBridgeKeys {
     static readonly CheckContainFilesKey = "fs:checkContainFiles"
     static readonly GetDirectoriesKey = "fs:getDirectories"
     static readonly GetCacheDirectoryKey = "fs:getCacheDirectory"
+    static readonly GetLibraryDirectoryKey = "fs:getLibraryDirectory"
     static readonly GetMkDirKey = "fs:getMkDir"
     static readonly GetRmDirKey = "fs:getRmDir"
     static readonly DeleteFileKey = "fs:deleteFile"

@@ -20,7 +20,7 @@ import { enqueueOpenExternalFile } from './openExternalFile'
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import { placeInCache } from '@/reader/remoteCachePath'
+import { isLibraryBookPath, placeInCache } from '@/reader/remoteCachePath'
 
 const BOOKMARK_TABLE = 'mas-bookmarks'
 const FOLDER_BOOKMARK_TABLE = 'mas-bookmarks-folders'
@@ -95,9 +95,24 @@ export class ElectronFileVisitor implements IFileVisitor {
   supportFileSystem = () => true
 
   private place = async (path: string) => {
+    if (isLibraryBookPath(path)) {
+      return path.trim()
+    }
     const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
     return placeInCache(cacheDir, path)
   }
+
+  private libraryDirectory: Promise<string> | undefined
+
+  private libraryRoot = async () => {
+    if (!this.libraryDirectory) {
+      this.libraryDirectory = this.localApi.invoke(ApiBridgeKeys.GetLibraryDirectoryKey)
+    }
+    const folder = await this.libraryDirectory
+    return typeof folder === 'string' ? folder : ''
+  }
+
+  private placeLibrary = async (path: string) => placeInCache((await this.libraryRoot()).trim(), path)
 
   moveFile = async (from: string, to: string) => {
     const source = await this.place(from)
@@ -368,7 +383,8 @@ export class ElectronFileVisitor implements IFileVisitor {
     if (options?.authorizationKey && options?.authorizationValue) {
       headers[options.authorizationKey] = options.authorizationValue
     }
-    const partPath = `${targetPath}.part`
+    const target = await this.place(targetPath)
+    const partPath = `${target}.part`
     if (typeof this.httpClient.getRange === 'function') {
       const tracked = bindRemoteDownload(options)
       try {
@@ -376,7 +392,7 @@ export class ElectronFileVisitor implements IFileVisitor {
           throw createAbortError()
         }
         const existingLength = await this.getFileLength(partPath).catch(() => 0)
-        const bookmark = await this.getBookmark(targetPath)
+        const bookmark = await this.getBookmark(target)
         const copy = (bytes: Uint8Array) =>
           bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
         await pullRemoteFile({
@@ -405,16 +421,16 @@ export class ElectronFileVisitor implements IFileVisitor {
         if (tracked.options.abortController?.signal.aborted) {
           throw createAbortError()
         }
-        await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: targetPath, bookmark }).catch(() => undefined)
+        await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: target, bookmark }).catch(() => undefined)
         const renamed = await this.localApi.invoke(ApiBridgeKeys.RenameKey, {
           from: partPath,
-          to: targetPath,
+          to: target,
           bookmark,
         })
         if (!renamed) {
           throw new Error('Unable to store the downloaded file')
         }
-        return { filePath: targetPath, data: await this.readFile(targetPath) }
+        return { filePath: target, data: await this.readFile(target) }
       } finally {
         tracked.stop()
       }
@@ -445,18 +461,18 @@ export class ElectronFileVisitor implements IFileVisitor {
       if (options?.fileSize && options.fileSize > 0 && data.byteLength !== options.fileSize) {
         throw new Error('Incomplete download')
       }
-      const bookmark = await this.getBookmark(targetPath)
+      const bookmark = await this.getBookmark(target)
       await this.localApi.invoke(ApiBridgeKeys.SaveFileKey, { filePath: partPath, bookmark, data })
-      await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: targetPath, bookmark }).catch(() => undefined)
+      await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: target, bookmark }).catch(() => undefined)
       const renamed = await this.localApi.invoke(ApiBridgeKeys.RenameKey, {
         from: partPath,
-        to: targetPath,
+        to: target,
         bookmark,
       })
       if (!renamed) {
         throw new Error('Unable to store the downloaded file')
       }
-      return { filePath: targetPath, data: new Blob([data]) }
+      return { filePath: target, data: new Blob([data]) }
     } catch (error) {
       const bookmark = await this.getBookmark(partPath).catch(() => undefined)
       await this.localApi.invoke(ApiBridgeKeys.DeleteFileKey, { filePath: partPath, bookmark }).catch(() => undefined)
@@ -478,16 +494,19 @@ export class ElectronFileVisitor implements IFileVisitor {
   }
 
   async saveFile(
-    data: Blob | FileSystemFileHandle,
+    data: Blob | FileSystemFileHandle | string,
     fileName: string,
     options?: SaveFileOptions,
   ): Promise<string> {
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
+    if (typeof data === 'string') {
+      throw new Error('Unable to copy the file into the app')
+    }
     if (options?.opfs) {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
       }
-      const path = await this.place(fileName)
+      const path = options.root === 'library' ? await this.placeLibrary(fileName) : await this.place(fileName)
       const bookmark = await this.getBookmark(path)
       await this.localApi.invoke(ApiBridgeKeys.SaveFileKey, {
         filePath: path,

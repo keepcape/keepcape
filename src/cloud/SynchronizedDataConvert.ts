@@ -144,9 +144,10 @@ export class SynchronizedDataConvert implements ISynchronizedDataConvert {
     } else if (!resourceSyncKey(resource)) {
       return null
     }
-    const serverData = cloneRecord(resource) as Resource & { handle?: unknown; opfs?: boolean }
+    const serverData = cloneRecord(resource) as Resource & { handle?: unknown; opfs?: boolean; sourceUrl?: string }
     delete serverData.id
     delete serverData.revokedRemoteResourceId
+    delete serverData.sourceUrl
     if (!included) {
       delete serverData.remoteResourceId
       serverData.handle = null
@@ -186,6 +187,11 @@ export class SynchronizedDataConvert implements ISynchronizedDataConvert {
       resource.simpleId = existing.simpleId
       resource.id = existing.id
       resource.opfs = existing.opfs
+      if (existing.sourceUrl) {
+        resource.sourceUrl = existing.sourceUrl
+      } else {
+        delete resource.sourceUrl
+      }
       if (!resource.remoteResourceId?.trim() && existing.remoteResourceId?.trim()) {
         resource.remoteResourceId = existing.remoteResourceId
       }

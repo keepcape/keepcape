@@ -41,7 +41,10 @@ describe('HarmonyFileImporter', () => {
 
     const result = await importer.importFile(file, { fileName: 'a.epub' })
 
-    expect(saveFile).toHaveBeenCalledWith(file, expect.stringMatching(/^books\/.+\.epub$/), { opfs: true })
+    expect(saveFile).toHaveBeenCalledWith(file, expect.stringMatching(/^[0-9a-f-]+\.epub$/), {
+      opfs: true,
+      root: 'library',
+    })
     expect(result.opfs).toBe(true)
     expect(result.handle).toBe(`/data/files/cache/resource/${saveFile.mock.calls[0][1]}`)
     expect(result.size).toBe(file.size)
@@ -50,11 +53,11 @@ describe('HarmonyFileImporter', () => {
   it('keeps a file that is already in the book cache', async () => {
     const saveFile = vi.fn()
     const importer = new HarmonyFileImporter(createVisitor({ saveFile }), { getSimpleId })
-    const result = await importer.importFile('/data/files/cache/resource/books/already.epub', {
+    const result = await importer.importFile('/data/files/keepcape/cache/books/already.epub', {
       fileName: 'already.epub',
     })
     expect(saveFile).not.toHaveBeenCalled()
-    expect(result.handle).toBe('/data/files/cache/resource/books/already.epub')
+    expect(result.handle).toBe('/data/files/keepcape/cache/books/already.epub')
     expect(result.opfs).toBe(true)
   })
 
@@ -84,6 +87,6 @@ describe('HarmonyFileImporter', () => {
     const file = new File(['web-book'], 'a.epub')
     await expect(importer.importFile(file)).rejects.toThrow('Unable to access the file')
     expect(getSimpleId).not.toHaveBeenCalled()
-    expect(deleteFile).toHaveBeenCalledWith(expect.stringMatching(/\/books\/.+\.epub$/))
+    expect(deleteFile).toHaveBeenCalledWith(expect.stringMatching(/\.epub$/))
   })
 })

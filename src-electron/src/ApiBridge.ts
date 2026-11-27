@@ -37,6 +37,7 @@ export class ApiBridge {
         ipcMain.handle(ApiBridgeKeys.GetFilesKey, this.getFiles);
         ipcMain.handle(ApiBridgeKeys.GetDirectoriesKey, this.getDirectories);
         ipcMain.handle(ApiBridgeKeys.GetCacheDirectoryKey, this.getCacheDirectory);
+        ipcMain.handle(ApiBridgeKeys.GetLibraryDirectoryKey, this.getLibraryDirectory);
         ipcMain.handle(ApiBridgeKeys.GetMkDirKey, this.mkDir);
         ipcMain.handle(ApiBridgeKeys.GetRmDirKey, this.rmDir);
         ipcMain.handle(ApiBridgeKeys.DeleteFileKey, this.deleteFile);
@@ -91,6 +92,7 @@ export class ApiBridge {
         ipcMain.removeHandler(ApiBridgeKeys.GetFilesKey);
         ipcMain.removeHandler(ApiBridgeKeys.GetDirectoriesKey);
         ipcMain.removeHandler(ApiBridgeKeys.GetCacheDirectoryKey);
+        ipcMain.removeHandler(ApiBridgeKeys.GetLibraryDirectoryKey);
         ipcMain.removeHandler(ApiBridgeKeys.GetMkDirKey);
         ipcMain.removeHandler(ApiBridgeKeys.GetRmDirKey);
         ipcMain.removeHandler(ApiBridgeKeys.DeleteFileKey);
@@ -620,12 +622,7 @@ export class ApiBridge {
         return 0;
     }
 
-    private getCacheDirectory = async (event: any) => {
-        const appName = app.getName()
-        const cacheDirName = 'cache';
-        const resourceDirName = 'resource';
-        const downloadsPath = app.getPath('appData');
-        const fullPath = path.join(downloadsPath, appName, cacheDirName, resourceDirName);
+    private ensurePrivateDirectory = async (event: any, fullPath: string) => {
         try {
             const statInfo = await stat(fullPath).catch(() => { return null });
             if (!statInfo || !statInfo.isDirectory()) {
@@ -634,6 +631,14 @@ export class ApiBridge {
         } catch (e) {
         }
         return fullPath + path.sep;
+    }
+
+    private getCacheDirectory = async (event: any) => {
+        return this.ensurePrivateDirectory(event, path.join(app.getPath('userData'), 'keepcape', 'cache'));
+    }
+
+    private getLibraryDirectory = async (event: any) => {
+        return this.ensurePrivateDirectory(event, path.join(app.getPath('userData'), 'keepcape', 'books'));
     }
 
     private mkDir = async (event: any, options: { filePath: string, bookmark: any }) => {

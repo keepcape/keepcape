@@ -38,7 +38,7 @@ const itemLabel = (id: AppCacheItemId) => {
     case 'fonts':
       return t('app.cacheFonts', 'Imported fonts')
     case 'books':
-      return t('app.cacheBooks', 'Local book files')
+      return t('app.cacheBooks', 'Downloaded book files')
     case 'collectedImages':
       return t('app.cacheCollectedImages', 'Collected images')
   }
@@ -54,7 +54,7 @@ const itemSideEffect = (id: AppCacheItemId) => {
   if (id === 'books') {
     return t(
       'app.cacheBooksSideEffect',
-      'These books will no longer open and must be imported again. Shelf entries, notes, and highlights are kept.',
+      'Downloaded copies are removed. Cloud and link books download again the next time you open them. Books imported into the app stay.',
     )
   }
   if (id === 'collectedImages') {

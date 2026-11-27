@@ -2,6 +2,18 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 
 export const BOOKS_CACHE_DIR = 'books'
 export const TTS_CACHE_DIR = 'tts'
+export const CACHE_ROOT_DIR = 'keepcape/cache'
+export const LIBRARY_ROOT_DIR = 'keepcape/books'
+
+const storagePath = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '')
+
+/** App-owned imported books. Not the download cache under keepcape/cache/books. */
+export const isLibraryBookPath = (path: string) =>
+  /(^|\/)keepcape\/books(\/|$)/i.test(storagePath(path))
+
+/** A downloaded book file that can be fetched again. */
+export const isCacheBookPath = (path: string) =>
+  /(^|\/)keepcape\/cache\/books(\/|$)/i.test(storagePath(path))
 
 export const joinRemoteCachePath = (cacheDir: string, fileName: string) => {
   if (!cacheDir) {
