@@ -21,7 +21,12 @@ export class AppWindowHost {
   static mainWindow?: window.Window
   static abilityContext?: common.UIAbilityContext
   static attached: boolean = false
+  /** True until the ability reports it has left the foreground. */
+  static foreground: boolean = true
   static oauthPage: OauthPageBridge = new OauthPageBridge()
+  /** The reader page pauses and resumes its Web components with the ability. */
+  static setWebActive: (active: boolean) => void = (_active: boolean): void => {
+  }
 
   static bind(controller: webview.WebviewController): void {
     AppWindowHost.controller = controller

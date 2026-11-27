@@ -52,12 +52,16 @@ export default class EntryAbility extends UIAbility {
     if (win) {
       this.hideDesktopDecor(win)
     }
+    AppWindowHost.foreground = true
+    AppWindowHost.setWebActive(true)
     setTtsAppForeground(true)
     AppWindowHost.emit('resume', null)
     publishCurrentInsets()
   }
 
   onBackground(): void {
+    AppWindowHost.foreground = false
+    AppWindowHost.setWebActive(false)
     setTtsAppForeground(false)
   }
 

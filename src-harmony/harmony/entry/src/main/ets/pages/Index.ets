@@ -37,6 +37,17 @@ const keepsSystemContextMenu = (event: OnContextMenuShowEvent): boolean => {
   return false
 }
 
+const setControllerActive = (controller: webview.WebviewController, active: boolean): void => {
+  try {
+    if (active) {
+      controller.onActive()
+    } else {
+      controller.onInactive()
+    }
+  } catch (_error) {
+  }
+}
+
 class ReaderEditMenu {
   onCreateMenu(menuItems: TextMenuItem[]): TextMenuItem[] {
     if (isEditorMenu(menuItems)) {
@@ -68,6 +79,10 @@ struct Index {
   @State browserCanBack: boolean = false
   @State browserCanForward: boolean = false
   oauthSession: boolean = false
+  oauthAttached: boolean = false
+  pageLoaded: boolean = false
+  readerPaused: boolean = false
+  oauthPaused: boolean = false
   pageStack: NavPathStack = new NavPathStack()
 
   aboutToAppear(): void {
@@ -75,6 +90,9 @@ struct Index {
       this.pageStack.pushPathByName('reader', null, false)
     }
     AppWindowHost.bind(this.controller)
+    AppWindowHost.setWebActive = (active: boolean): void => {
+      this.applyWebActive(active)
+    }
     const page = AppWindowHost.oauthPage
     page.bound = true
     page.open = (url: string, oauth: boolean): void => {
@@ -92,6 +110,8 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    AppWindowHost.setWebActive = (_active: boolean): void => {
+    }
     const page = AppWindowHost.oauthPage
     page.bound = false
     page.open = (_url: string, _oauth: boolean): void => {
@@ -112,6 +132,8 @@ struct Index {
       }
       return
     }
+    this.oauthAttached = false
+    this.oauthPaused = false
     this.oauthController = new webview.WebviewController()
     this.browserCanBack = false
     this.browserCanForward = false
@@ -123,8 +145,50 @@ struct Index {
     this.oauthVisible = false
     this.oauthUrl = ''
     this.oauthSession = false
+    this.oauthAttached = false
+    this.oauthPaused = false
     this.browserCanBack = false
     this.browserCanForward = false
+  }
+
+  onReaderPageEnd(): void {
+    this.pageLoaded = true
+    if (!AppWindowHost.foreground) {
+      this.applyWebActive(false)
+    }
+  }
+
+  applyWebActive(active: boolean): void {
+    if (!this.pageLoaded) {
+      return
+    }
+    if (AppWindowHost.attached) {
+      if (active) {
+        if (this.readerPaused) {
+          setControllerActive(this.controller, true)
+          this.readerPaused = false
+        }
+      } else if (!this.readerPaused) {
+        setControllerActive(this.controller, false)
+        this.readerPaused = true
+      }
+    }
+    if (!this.oauthVisible || !this.oauthAttached) {
+      return
+    }
+    if (active) {
+      if (!this.oauthPaused) {
+        return
+      }
+      setControllerActive(this.oauthController, true)
+      this.oauthPaused = false
+      return
+    }
+    if (this.oauthPaused) {
+      return
+    }
+    setControllerActive(this.oauthController, false)
+    this.oauthPaused = true
   }
 
   consumeOauthBack(): boolean {
@@ -270,6 +334,10 @@ struct Index {
             logWebError(`install local scheme failed: ${errorText(error)}`)
           }
         })
+        .onPageEnd((event: OnPageEndEvent) => {
+          void event
+          this.onReaderPageEnd()
+        })
         .onErrorReceive((event: OnErrorReceiveEvent) => {
           if (!this.packaged) {
             return
@@ -370,6 +438,11 @@ struct Index {
             .mixedMode(MixedMode.All)
             .userAgent(OAUTH_USER_AGENT)
             .onControllerAttached(() => {
+              this.oauthAttached = true
+              if (this.pageLoaded && !AppWindowHost.foreground && !this.oauthPaused) {
+                setControllerActive(this.oauthController, false)
+                this.oauthPaused = true
+              }
               try {
                 this.oauthController.setCustomUserAgent(OAUTH_USER_AGENT)
               } catch (_error) {
