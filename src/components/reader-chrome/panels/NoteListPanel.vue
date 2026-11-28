@@ -302,7 +302,7 @@ onBeforeUnmount(() => {
       </template>
       <template v-else>
         <span
-          class="min-w-0 tabular-nums text-sm text-muted-foreground ms-2"
+          class="min-w-0 tabular-nums text-xs text-muted-foreground ms-2"
           :aria-label="t('reader.marksTabNotes', 'Notes')"
         >
           {{ filteredMarks.length }}

@@ -71,6 +71,10 @@
   stroke-linejoin: round;
 }
 
+.keepcape-image-menu__item svg.imageviewer-icon--ask-ai {
+  stroke-width: 1.75;
+}
+
 .keepcape-image-lens--more svg {
   fill: currentColor;
   stroke: none;

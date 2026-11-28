@@ -42,6 +42,10 @@
   stroke-linejoin: round;
   overflow: hidden;
 }
+.imageviewer-icon--ask-ai {
+  stroke-width: 1.75;
+}
+
 .imageviewer-icon--close {
   width: 24px;
   height: 24px;

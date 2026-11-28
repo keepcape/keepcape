@@ -392,7 +392,7 @@ const onMenuAction = (action: () => void) => {
 const menuItemClass =
   'flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-accent'
 const menuItemActiveClass = 'bg-secondary text-secondary-foreground hover:bg-secondary'
-const menuIconClass = 'size-4 shrink-0 stroke-[2] text-foreground/70'
+const menuIconClass = 'size-4 shrink-0 text-foreground/70'
 const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-foreground'
 </script>
 
