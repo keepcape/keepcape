@@ -1160,7 +1160,7 @@ export const useMarkToolbar = (options: {
       url: doc?.url,
       pageNumber,
     })
-    options.onOpenAi?.({
+    const draft = {
       citation: createSelectionCitation({
         simpleId: getSimpleId(options.reader),
         resourceTitle: context?.getTitle?.() || options.t('reader.untitledDocument', 'Untitled'),
@@ -1172,8 +1172,10 @@ export const useMarkToolbar = (options: {
         navUrl: nav.navUrl,
         ...resolveSelectionOffsets(range, contentRoot),
       }),
-    })
+    }
+    // Dismiss the toolbar history layer before opening AI so the panel stays.
     hide(true)
+    options.onOpenAi?.(draft)
     return true
   }
 
