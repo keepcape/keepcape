@@ -48,6 +48,8 @@
 }
 
 .imageviewer-icon--dots {
+  width: 26px;
+  height: 26px;
   fill: currentColor;
   stroke: none;
 }
@@ -230,14 +232,14 @@ html.is-mobile .keepcape-image-toolbar-actions .pswp__button {
 }
 
 html.is-mobile .button-containers.is-collapsed {
-  border-radius: 10px;
+  border-radius: 25px;
   padding: 2px 6px;
 }
 
 html.is-mobile .button-containers.is-collapsed .keepcape-image-toolbar-toggle {
-  width: 40px;
-  min-width: 40px;
-  height: 32px;
+  width: 44px;
+  min-width: 44px;
+  height: 36px;
 }
 
 html.is-mobile .button-containers:not(.is-collapsed) {
