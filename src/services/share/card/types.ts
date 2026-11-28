@@ -1,6 +1,11 @@
 export type ShareResultKind = 'translate' | 'explain' | 'lookup'
 
-export type ShareCardTheme = 'light' | 'dark'
+export type ShareCardTheme =
+  | 'light'
+  | 'sand'
+  | 'slate'
+  | 'indigo'
+  | 'dark'
 
 export type ShareCardDraft = {
   sourceText: string

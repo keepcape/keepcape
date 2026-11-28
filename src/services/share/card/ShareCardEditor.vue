@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import type { Font } from '@foxycape/core/kernal'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, LoaderCircle, Maximize2, Minimize2, Share2, Type,PencilSparkles  } from '@lucide/vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ChevronLeft } from '@lucide/vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
-import { Button } from '@/components/ui/button'
 import AppOverlay from '@/components/ui/overlay/AppOverlay.vue'
-import FontFamilyPicker from '@/components/reader-chrome/settings/FontFamilyPicker.vue'
-import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import { useHistoryLayer } from '@/composables'
 import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { createGoogleFont } from '@/mediaTypes/html/font/googleFonts'
 import { activateFont } from '@/services/font/fontActivator.ts'
 import { useLocale } from '@/i18n'
 import { copyExportedImage } from '@/image/saveImage'
@@ -27,6 +24,8 @@ import {
 } from './shareCardPrefs'
 import { buildShareQrUrl } from './shareQrUrl'
 import ShareCard from './ShareCard.vue'
+import ShareCardDock from './ShareCardDock.vue'
+import ShareCardPreview from './ShareCardPreview.vue'
 import type { ShareCardTheme, ShareFontChoice, ShareResultKind } from './types'
 
 const props = defineProps<{
@@ -54,15 +53,9 @@ const settingsCovering = computed(
 )
 const overlayOpen = computed(() => props.open && !settingsCovering.value)
 
-type Panel = 'none' | 'fonts' | 'fontPicker' | 'comment' | 'more'
-
-const panel = ref<Panel>('none')
 const theme = ref<ShareCardTheme>('light')
 const showQr = ref(true)
 const comment = ref('')
-const commentDraft = ref('')
-const commentExpanded = ref(false)
-const aiMenuOpen = ref(false)
 const recentFonts = ref<ShareFontChoice[]>([])
 const selectedFont = ref<ShareFontChoice>(fallbackShareFont())
 const qrDataUrl = ref('')
@@ -70,33 +63,12 @@ const SHARE_IMAGE_NAME = 'keepcape.png'
 const isExporting = ref(false)
 const readyBlob = ref<Blob | null>(null)
 let captureToken = 0
-const isGenerating = ref(false)
-const commentError = ref('')
-const frameWidth = ref(320)
-const cardHeight = ref(1440)
-const frameEl = ref<HTMLElement | null>(null)
-const previewHostEl = ref<HTMLElement | null>(null)
 const exportHostEl = ref<HTMLElement | null>(null)
-let commentAbort: AbortController | undefined
-let measureObserver: ResizeObserver | undefined
+const dockRef = ref<InstanceType<typeof ShareCardDock> | null>(null)
 let prefsReady = false
 
 const canPickFonts = computed(() => hasHostContext())
-
-const fontsOpen = computed(() => panel.value === 'fonts' || panel.value === 'fontPicker')
-const fontPickerOpen = computed(() => panel.value === 'fontPicker')
-const commentOpen = computed(() => panel.value === 'comment')
-const moreOpen = computed(() => panel.value === 'more')
-
-const scale = computed(() => Math.min(1, frameWidth.value / 1080))
-const previewStyle = computed(() => ({
-  width: '1080px',
-  transform: `scale(${scale.value})`,
-  transformOrigin: 'top left',
-}))
-const frameStyle = computed(() => ({
-  height: `${Math.max(1, Math.ceil(cardHeight.value * scale.value))}px`,
-}))
+const shareDisabled = computed(() => isExporting.value || !readyBlob.value)
 
 const cardProps = computed(() => ({
   sourceText: props.sourceText,
@@ -114,41 +86,13 @@ const editorOpen = ref(false)
 useHistoryLayer(editorOpen, () => emit('close'))
 watch(
   () => props.open,
-  (open) => {
+  (open, wasOpen) => {
     editorOpen.value = open
+    if (open && wasOpen === false) {
+      comment.value = ''
+    }
   },
 )
-useHistoryLayer(fontsOpen, () => {
-  panel.value = 'none'
-})
-useHistoryLayer(fontPickerOpen, () => {
-  if (panel.value === 'fontPicker') {
-    panel.value = 'fonts'
-  }
-})
-useHistoryLayer(commentOpen, () => {
-  commentExpanded.value = false
-  panel.value = 'none'
-})
-useHistoryLayer(commentExpanded, () => {
-  commentExpanded.value = false
-})
-useHistoryLayer(aiMenuOpen, () => {
-  aiMenuOpen.value = false
-})
-useHistoryLayer(moreOpen, () => {
-  panel.value = 'none'
-})
-
-const measure = () => {
-  if (frameEl.value) {
-    frameWidth.value = frameEl.value.clientWidth
-  }
-  const card = previewHostEl.value?.querySelector('.share-card')
-  if (card instanceof HTMLElement && card.scrollHeight > 0) {
-    cardHeight.value = card.scrollHeight
-  }
-}
 
 const toChoice = (font: { name: string; title?: string; family: string }): ShareFontChoice => ({
   name: font.name,
@@ -156,11 +100,25 @@ const toChoice = (font: { name: string; title?: string; family: string }): Share
   family: font.family,
 })
 
+const resolveShareFont = async (choice: ShareFontChoice) => {
+  const loaded = await getHostContext().fontLoader.getFont(choice.name)
+  if (loaded.name === choice.name) {
+    return loaded
+  }
+  if (choice.name.startsWith('google:')) {
+    const family = choice.name.slice('google:'.length).trim()
+    if (family) {
+      return createGoogleFont(family)
+    }
+  }
+  return loaded
+}
+
 const activateChoice = async (choice: ShareFontChoice, font?: Font) => {
   if (!hasHostContext()) {
     return
   }
-  const resolved = font ?? (await getHostContext().fontLoader.getFont(choice.name))
+  const resolved = font ?? (await resolveShareFont(choice))
   await activateFont(document, resolved)
 }
 
@@ -180,13 +138,45 @@ const persist = async () => {
   }
 }
 
+const refreshShareImage = async () => {
+  const token = ++captureToken
+  readyBlob.value = null
+  await nextTick()
+  if (token !== captureToken) {
+    return
+  }
+  const node = exportHostEl.value?.querySelector('.share-card')
+  if (!(node instanceof HTMLElement)) {
+    return
+  }
+  try {
+    const blob = await captureShareCard(node)
+    if (token !== captureToken) {
+      return
+    }
+    const prepare = getHostContext().fileVisitor.prepareShare
+    if (prepare) {
+      try {
+        await prepare(blob, SHARE_IMAGE_NAME)
+      } catch {
+        // The click can still copy or download this image.
+      }
+    }
+    if (token !== captureToken) {
+      return
+    }
+    readyBlob.value = blob
+  } catch {
+    // Leave the button disabled until a later capture succeeds.
+  }
+}
+
 const applyFont = async (choice: ShareFontChoice, font?: Font) => {
   selectedFont.value = choice
   recentFonts.value = rememberShareFont(recentFonts.value, choice)
   await activateChoice(choice, font)
   await persist()
   await nextTick()
-  measure()
   await refreshShareImage()
 }
 
@@ -231,153 +221,16 @@ const loadFonts = async () => {
   await refreshShareImage()
 }
 
-const onCardClick = () => {
-  if (panel.value === 'none') {
-    return
-  }
-  commentExpanded.value = false
-  aiMenuOpen.value = false
-  panel.value = 'none'
+const onPickCatalogFont = async (font: Font) => {
+  await applyFont(toChoice(font), font)
 }
 
 const closeEditor = () => {
   emit('close')
 }
 
-const openFonts = () => {
-  panel.value = 'fonts'
-}
-
-const openFontPicker = () => {
-  panel.value = 'fontPicker'
-}
-
-const closeFontPicker = () => {
-  panel.value = 'fonts'
-}
-
-const onPickCatalogFont = async (font: Font) => {
-  await applyFont(toChoice(font), font)
-  panel.value = 'fonts'
-}
-
-const openComment = () => {
-  commentDraft.value = comment.value
-  panel.value = 'comment'
-}
-
-const confirmComment = () => {
-  comment.value = commentDraft.value.trim()
-  commentExpanded.value = false
-  panel.value = 'none'
-}
-
-const toggleCommentExpand = () => {
-  commentExpanded.value = !commentExpanded.value
-}
-
-const openAiChoice = (choice: 'model' | 'language') => {
-  aiMenuOpen.value = false
-  if (choice === 'model') {
-    emit('openModelSettings')
-    return
-  }
-  emit('openLanguageSettings')
-}
-
-const openMore = () => {
-  panel.value = 'more'
-}
-
-const closePanel = () => {
-  if (panel.value === 'comment' && commentExpanded.value) {
-    commentExpanded.value = false
-    return
-  }
-  panel.value = 'none'
-}
-
-const commentErrorMessage = (error: unknown) => {
-  const code =
-    error && typeof error === 'object' && 'code' in error
-      ? (error as { code?: unknown }).code
-      : undefined
-  if (code === 'no-ai-token') {
-    return t('share_insufficient_ai_tokens', 'Official quota is used up')
-  }
-  if (code === 34 || code === '34') {
-    return t('share_require_login', 'Please log in to use this feature')
-  }
-  return t('reader.shareCommentFailed', 'Could not write a comment')
-}
-
-const onGenerateComment = async () => {
-  if (!props.generateComment || isGenerating.value) {
-    return
-  }
-  commentAbort?.abort()
-  const abort = new AbortController()
-  commentAbort = abort
-  commentError.value = ''
-  isGenerating.value = true
-  try {
-    commentDraft.value = await props.generateComment({
-      sourceText: props.sourceText,
-      bookTitle: props.bookTitle,
-      resultKind: props.resultKind,
-      resultText: props.resultText,
-      signal: abort.signal,
-    })
-    commentError.value = ''
-  } catch (error) {
-    if (abort.signal.aborted) {
-      return
-    }
-    commentError.value = commentErrorMessage(error)
-  } finally {
-    if (commentAbort === abort) {
-      isGenerating.value = false
-    }
-  }
-}
-
-watch(panel, (next, previous) => {
-  if (previous === 'comment' && next !== 'comment') {
-    commentError.value = ''
-  }
-})
-
-const refreshShareImage = async () => {
-  const token = ++captureToken
-  readyBlob.value = null
-  await nextTick()
-  if (token !== captureToken) {
-    return
-  }
-  const node = exportHostEl.value?.querySelector('.share-card')
-  if (!(node instanceof HTMLElement)) {
-    return
-  }
-  try {
-    const blob = await captureShareCard(node)
-    if (token !== captureToken) {
-      return
-    }
-    const prepare = getHostContext().fileVisitor.prepareShare
-    if (prepare) {
-      try {
-        await prepare(blob, SHARE_IMAGE_NAME)
-      } catch {
-        // The click can still copy or download this image.
-      }
-    }
-    if (token !== captureToken) {
-      return
-    }
-    readyBlob.value = blob
-  } catch {
-    // Leave the button disabled until a later capture succeeds.
-  }
+const onPreviewDismiss = () => {
+  dockRef.value?.closePanels()
 }
 
 const copyReadyCard = (blob: Blob): Promise<ShareImageOutcome> =>
@@ -421,20 +274,6 @@ onMounted(() => {
   }
   void loadFonts()
   void refreshQr()
-  measure()
-  measureObserver = new ResizeObserver(() => measure())
-  if (frameEl.value) {
-    measureObserver.observe(frameEl.value)
-  }
-  const card = previewHostEl.value?.querySelector('.share-card')
-  if (card) {
-    measureObserver.observe(card)
-  }
-})
-
-onBeforeUnmount(() => {
-  commentAbort?.abort()
-  measureObserver?.disconnect()
 })
 
 watch(
@@ -448,11 +287,6 @@ watch([theme, showQr], () => {
   void persist()
 })
 
-watch([comment, theme, showQr, selectedFont], async () => {
-  await nextTick()
-  measure()
-})
-
 watch(
   () => [
     props.sourceText,
@@ -460,7 +294,6 @@ watch(
     props.resultKind,
     props.resultText,
     comment.value,
-    theme.value,
     showQr.value,
     qrDataUrl.value,
     selectedFont.value.family,
@@ -477,18 +310,7 @@ watch(overlayOpen, async (visible) => {
     return
   }
   await nextTick()
-  measure()
   void refreshShareImage()
-  if (!measureObserver) {
-    return
-  }
-  if (frameEl.value) {
-    measureObserver.observe(frameEl.value)
-  }
-  const card = previewHostEl.value?.querySelector('.share-card')
-  if (card) {
-    measureObserver.observe(card)
-  }
 })
 </script>
 
@@ -497,7 +319,7 @@ watch(overlayOpen, async (visible) => {
     :open="overlayOpen"
     :padded="false"
     overlay-class="z-[80]"
-    backdrop-class="bg-black/55"
+    backdrop-class="bg-black"
     content-class="flex-col"
     :close-on-backdrop="false"
   >
@@ -528,316 +350,43 @@ watch(overlayOpen, async (visible) => {
         class="flex min-h-0 flex-1 justify-center overflow-x-hidden overflow-y-auto px-4 py-3 [scrollbar-gutter:stable]"
         :class="THIN_SCROLLBAR_CLASS"
       >
-        <div
-          ref="frameEl"
-          class="my-auto w-full max-w-[420px] shrink-0"
-        >
-          <div
-            class="relative overflow-hidden"
-            :style="frameStyle"
-          >
-            <div
-              ref="previewHostEl"
-              class="absolute top-0 left-0"
-              :style="previewStyle"
-              @click="onCardClick"
-            >
-              <ShareCard v-bind="cardProps" />
-            </div>
-          </div>
-        </div>
+        <ShareCardPreview
+          v-model:theme="theme"
+          :active="overlayOpen"
+          :source-text="sourceText"
+          :book-title="bookTitle"
+          :result-kind="resultKind"
+          :result-text="resultText"
+          :comment="comment"
+          :show-qr="showQr"
+          :qr-data-url="qrDataUrl"
+          :font-family="selectedFont.family"
+          @dismiss="onPreviewDismiss"
+          @settled="refreshShareImage"
+        />
       </div>
 
-      <div class="shrink-0">
-        <div
-          v-if="panel === 'none'"
-          class="mx-auto w-full max-w-[768px] px-3 pt-2 pb-4"
-        >
-          <!--
-          <div class="flex h-14 items-center justify-center">
-            <Button
-              type="button"
-              class="h-11 rounded-full px-6! min-w-[10rem]"
-              :disabled="isExporting || !readyBlob"
-              @click="publishCard('share')"
-            >
-              <LoaderCircle
-                v-if="isExporting || !readyBlob"
-                class="size-4 animate-spin"
-              />
-              <Share2
-                v-else
-                class="size-4"
-              />
-              {{ t('reader.share', 'Share') }}
-            </Button>
-          </div>
-          -->
-          <div class="flex items-center justify-around rounded-full bg-popover px-2 py-1.5 text-popover-foreground shadow-md">
-              <button
-                v-for="action in [
-                  { id: 'share', label: t('reader.share', 'Share'), icon: 'share' },
-                  { id: 'font', label: t('reader.shareFont', 'Font'), icon: 'font' },
-                  { id: 'comment', label: t('reader.shareWriteComment', 'Write a note'), icon: 'comment' },
-                  { id: 'more', label: t('reader.shareMore', 'More'), icon: 'more' },
-                ]"
-                :key="action.id"
-                type="button"
-                class="inline-flex size-11 items-center justify-center rounded-full text-popover-foreground hover:bg-accent disabled:opacity-50"
-                :aria-label="action.label"
-                :title="action.label"
-                :disabled="action.id === 'share' && (isExporting || !readyBlob)"
-                @click="action.id === 'share' ? publishCard('share') : action.id === 'font' ? openFonts() : action.id === 'comment' ? openComment() : openMore()"
-              >
-                <LoaderCircle
-                  v-if="action.id === 'share' && (isExporting || !readyBlob)"
-                  class="size-5 animate-spin"
-                />
-                <Share2
-                  v-else-if="action.icon === 'share'"
-                  class="size-5"
-                />
-                <Type
-                  v-else-if="action.icon === 'font'"
-                  class="size-5"
-                />
-                <PencilSparkles
-                  v-else-if="action.icon === 'comment'"
-                  class="size-5"
-                />
-                <Ellipsis
-                  v-else
-                  class="size-5"
-                />
-              </button>
-          </div>
-        </div>
-
-        <section
-          v-else
-          class="mx-auto flex w-full max-w-[768px] flex-col overflow-hidden bg-popover text-popover-foreground shadow-lg pb-4"
-          :class="commentExpanded && panel === 'comment'
-            ? 'fixed inset-y-0 left-1/2 z-20 h-dvh -translate-x-1/2 rounded-none p-safe'
-            : 'max-h-[min(70vh,560px)] rounded-t-2xl'"
-        >
-          <div
-            v-if="panel !== 'fontPicker'"
-            class="flex h-12 shrink-0 items-center gap-1 px-2"
-          >
-            <button
-              type="button"
-              class="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-accent"
-              :aria-label="t('reader.back', 'Back')"
-              @click="closePanel"
-            >
-              <ChevronLeft class="size-5 rtl:-scale-x-100" />
-            </button>
-            <button
-              type="button"
-              class="min-w-0 flex-1 truncate text-start text-sm font-medium"
-              @click="closePanel"
-            >
-              {{
-                panel === 'fonts'
-                  ? t('reader.shareFont', 'Font')
-                  : panel === 'comment'
-                    ? t('reader.shareWriteComment', 'Write a note')
-                    : t('reader.shareMore', 'More')
-              }}
-            </button>
-            <button
-              v-if="panel === 'comment'"
-              type="button"
-              class="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-accent"
-              :aria-label="commentExpanded ? t('reader.shareCollapseComment', 'Exit full screen') : t('reader.shareExpandComment', 'Full screen')"
-              @click="toggleCommentExpand"
-            >
-              <Minimize2
-                v-if="commentExpanded"
-                class="size-4"
-              />
-              <Maximize2
-                v-else
-                class="size-4"
-              />
-            </button>
-          </div>
-
-          <div
-            v-if="panel === 'fonts'"
-            class="max-h-[min(48vh,420px)] overflow-auto"
-            :class="THIN_SCROLLBAR_CLASS"
-          >
-            <button
-              v-for="font in recentFonts"
-              :key="font.name"
-              type="button"
-              class="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-accent"
-              @click="applyFont(font)"
-            >
-              <span
-                class="min-w-0 flex-1 truncate text-base"
-                :style="{ fontFamily: font.family }"
-              >{{ font.title }}</span>
-              <Check
-                v-if="font.name === selectedFont.name"
-                class="size-4 shrink-0"
-              />
-            </button>
-            <button
-              v-if="canPickFonts"
-              type="button"
-              class="flex w-full items-center justify-between gap-3 px-4 py-3 text-start text-sm text-muted-foreground hover:bg-accent"
-              @click="openFontPicker"
-            >
-              <span>{{ t('reader.shareMoreFonts', 'More fonts') }}</span>
-              <ChevronRight class="size-4 shrink-0 rtl:-scale-x-100" />
-            </button>
-          </div>
-
-          <div
-            v-else-if="panel === 'fontPicker' && canPickFonts"
-            class="max-h-[min(56vh,480px)] overflow-auto px-2 pb-3"
-            :class="THIN_SCROLLBAR_CLASS"
-          >
-            <FontFamilyPicker
-              pick-only
-              :selected-name="selectedFont.name"
-              @pick="onPickCatalogFont"
-              @close="closeFontPicker"
-            />
-          </div>
-
-          <div
-            v-else-if="panel === 'comment'"
-            class="flex min-h-0 flex-1 flex-col px-3 pb-3"
-          >
-            <textarea
-              v-model="commentDraft"
-              rows="2"
-              class="w-full resize-none rounded-xl border bg-background px-3 py-2 text-sm leading-6"
-              :class="commentExpanded ? 'min-h-0 flex-1' : ''"
-              :placeholder="t('reader.shareCommentPlaceholder', 'Write how this passage feels')"
-              :disabled="isGenerating"
-            />
-            <div v-if="generateComment" class="mt-3 flex flex-col gap-2">
-              <div class="flex items-center gap-2">
-                <div class="flex overflow-hidden rounded-md bg-secondary text-secondary-foreground">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    class="rounded-none shadow-none"
-                    :disabled="isGenerating"
-                    @click="onGenerateComment"
-                  >
-                    <LoaderCircle
-                      v-if="isGenerating"
-                      class="size-4 animate-spin"
-                    />
-                    {{ t('reader.shareGenerateComment', 'Write with AI') }}
-                  </Button>
-                  <PopoverRoot v-model:open="aiMenuOpen">
-                    <PopoverTrigger as-child>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        class="rounded-none border-s border-border shadow-none"
-                        :aria-label="t('reader.shareAiOptions', 'AI options')"
-                        :aria-expanded="aiMenuOpen"
-                        :disabled="isGenerating"
-                      >
-                        <ChevronDown class="size-4" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverPortal>
-                      <PopoverContent
-                        align="start"
-                        :side-offset="6"
-                        class="z-[90] flex w-max min-w-40 flex-col gap-1 rounded-md border bg-popover px-2 py-2 text-popover-foreground shadow-md"
-                        @pointerdown.stop
-                      >
-                        <button
-                          type="button"
-                          class="rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
-                          @click="openAiChoice('model')"
-                        >
-                          {{ t('reader.modelConfig', 'Model configuration') }}
-                        </button>
-                        <button
-                          type="button"
-                          class="rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
-                          @click="openAiChoice('language')"
-                        >
-                          {{ t('reader.replyLanguage', 'Reply language') }}
-                        </button>
-                      </PopoverContent>
-                    </PopoverPortal>
-                  </PopoverRoot>
-                </div>
-                <div class="ms-auto flex items-center gap-2">
-                  <Button
-                    type="button"
-                    :disabled="isGenerating"
-                    @click="confirmComment"
-                  >
-                    {{ t('reader.shareCommentConfirm', 'Done') }}
-                  </Button>
-                </div>
-              </div>
-              <p
-                v-if="commentError"
-                class="text-sm text-destructive"
-                role="alert"
-              >
-                {{ commentError }}
-              </p>
-            </div>
-          </div>
-
-          <div
-            v-else
-            class="pb-2 flex flex-col gap-2"
-          >
-            <div class="flex items-center justify-between gap-3 px-4 py-3">
-              <span class="text-sm">{{ t('reader.shareCardTheme', 'Card theme') }}</span>
-              <div class="flex items-center gap-3">
-                <button
-                  type="button"
-                  class="inline-flex size-7 items-center justify-center rounded-full border border-black/10"
-                  :style="{ background: '#f3eee4' }"
-                  :aria-label="t('reader.shareThemeLight', 'Light')"
-                  :aria-pressed="theme === 'light'"
-                  @click="theme = 'light'"
-                >
-                  <Check
-                    v-if="theme === 'light'"
-                    class="size-3.5 text-[#1c1917]"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex size-7 items-center justify-center rounded-full border border-white/20"
-                  :style="{ background: '#161311' }"
-                  :aria-label="t('reader.shareThemeDark', 'Dark')"
-                  :aria-pressed="theme === 'dark'"
-                  @click="theme = 'dark'"
-                >
-                  <Check
-                    v-if="theme === 'dark'"
-                    class="size-3.5 text-[#f6f1e8]"
-                  />
-                </button>
-              </div>
-            </div>
-            <SettingSwitch
-             class="px-4"
-              v-model="showQr"
-              :label="t('reader.shareShowQr', 'Show QR code')"
-            />
-          </div>
-        </section>
-      </div>
+      <ShareCardDock
+        ref="dockRef"
+        v-model:comment="comment"
+        v-model:theme="theme"
+        v-model:show-qr="showQr"
+        :open="open"
+        :source-text="sourceText"
+        :book-title="bookTitle"
+        :result-kind="resultKind"
+        :result-text="resultText"
+        :recent-fonts="recentFonts"
+        :selected-font="selectedFont"
+        :can-pick-fonts="canPickFonts"
+        :share-disabled="shareDisabled"
+        :apply-font="(choice) => applyFont(choice)"
+        :pick-font="onPickCatalogFont"
+        :generate-comment="generateComment"
+        @share="publishCard('share')"
+        @open-model-settings="emit('openModelSettings')"
+        @open-language-settings="emit('openLanguageSettings')"
+      />
 
       <div
         ref="exportHostEl"

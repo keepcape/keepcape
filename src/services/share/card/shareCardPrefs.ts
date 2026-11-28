@@ -1,4 +1,5 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { isShareCardTheme } from './shareCardThemes'
 import type { ShareCardPrefs, ShareFontChoice } from './types'
 
 const TABLE = 'share-card'
@@ -36,20 +37,32 @@ const normalize = (value: unknown): ShareCardPrefs => {
     ? stored.recentFonts.filter(isFont).slice(0, SHARE_FONT_LIMIT)
     : []
   return {
-    theme: stored.theme === 'dark' ? 'dark' : 'light',
+    theme: isShareCardTheme(stored.theme) ? stored.theme : 'light',
     showQr: stored.showQr !== false,
     fontName: typeof stored.fontName === 'string' ? stored.fontName : '',
     recentFonts,
   }
 }
 
+const isDefaultShareFont = (font: ShareFontChoice) =>
+  font.name === 'serif' || font.name === 'default'
+
 export const rememberShareFont = (
   fonts: ShareFontChoice[],
   next: ShareFontChoice,
   limit = SHARE_FONT_LIMIT,
 ): ShareFontChoice[] => {
-  const rest = fonts.filter((font) => font.name !== next.name)
-  return [next, ...rest].slice(0, limit)
+  const index = fonts.findIndex((font) => font.name === next.name)
+  const nextList = fonts.slice()
+  if (index >= 0) {
+    nextList[index] = next
+  } else {
+    nextList.push(next)
+  }
+  const defaults = nextList.filter(isDefaultShareFont)
+  const rest = nextList.filter((font) => !isDefaultShareFont(font))
+  const room = Math.max(0, limit - defaults.length)
+  return [...defaults, ...rest.slice(-room)]
 }
 
 export const loadShareCardPrefs = async (): Promise<ShareCardPrefs> => {

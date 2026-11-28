@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { shareCardPalette } from './shareCardThemes'
 import type { ShareCardTheme, ShareResultKind } from './types'
 
 const props = defineProps<{
@@ -14,24 +15,7 @@ const props = defineProps<{
   fontFamily: string
 }>()
 
-const palette = computed(() => {
-  if (props.theme === 'dark') {
-    return {
-      background: '#161311',
-      ink: '#f6f1e8',
-      muted: '#a8a29e',
-      rule: 'rgba(246, 241, 232, 0.16)',
-      resultSurface: '#221e1b',
-    }
-  }
-  return {
-    background: '#f3eee4',
-    ink: '#1c1917',
-    muted: '#78716c',
-    rule: 'rgba(28, 25, 23, 0.12)',
-    resultSurface: '#fbf8f2',
-  }
-})
+const palette = computed(() => shareCardPalette(props.theme))
 
 const hasResult = computed(() => Boolean(props.resultKind && props.resultText?.trim()))
 
@@ -58,12 +42,13 @@ const cardStyle = computed(() => ({
         </section>
       </template>
       <section v-else class="share-quote">
-        <p class="share-quote-text text-[length:calc(var(--spacing)*16)]">
+        <p class="share-quote-text text-[length:calc(var(--spacing)*13)]">
           {{ sourceText }}
         </p>
       </section>
 
       <section v-if="comment?.trim()" class="share-comment">
+        <span class="share-comment-mark" :style="{ background: palette.muted }" />
         <p class="share-comment-text text-[length:calc(var(--spacing)*10)]">
           {{ comment }}
         </p>
@@ -78,7 +63,7 @@ const cardStyle = computed(() => ({
     <footer class="share-footer" :style="{ borderColor: palette.rule }">
       <div class="share-brand">
         <span class="share-brand-mark text-[length:calc(var(--spacing)*5.5)]">K</span>
-        <span class="share-brand-name  text-3xl" :style="{ color: palette.muted }">Keepcape</span>
+        <span class="share-brand-name text-4xl" :style="{ color: palette.muted }">Keepcape</span>
       </div>
       <div class="share-qr" :class="{ 'share-qr-hidden': !showQr }">
         <img v-if="qrDataUrl" :src="qrDataUrl" alt="">
@@ -146,7 +131,20 @@ const cardStyle = computed(() => ({
 
 .share-quote-text {
   font-weight: 560;
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+.share-comment {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.share-comment-mark {
+  display: block;
+  width: 72px;
+  height: 3px;
+  border-radius: 2px;
 }
 
 .share-comment-text {
@@ -166,7 +164,7 @@ const cardStyle = computed(() => ({
 
 .share-footer {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
   margin-top: 28px;

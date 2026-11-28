@@ -22,10 +22,15 @@ describe('buildShareQrUrl', () => {
 })
 
 describe('rememberShareFont', () => {
-  it('puts the latest font first and drops duplicates past the limit', () => {
+  it('keeps an existing font in place and appends a new one', () => {
     const recent = [font('a'), font('b'), font('c')]
-    expect(rememberShareFont(recent, font('b'), 3).map((item) => item.name)).toEqual(['b', 'a', 'c'])
-    expect(rememberShareFont(recent, font('d'), 3).map((item) => item.name)).toEqual(['d', 'a', 'b'])
+    expect(rememberShareFont(recent, font('b'), 3).map((item) => item.name)).toEqual(['a', 'b', 'c'])
+    expect(rememberShareFont(recent, font('d'), 3).map((item) => item.name)).toEqual(['b', 'c', 'd'])
+  })
+
+  it('keeps the default font first and drops older non-default fonts', () => {
+    const recent = [font('a'), font('serif'), font('c')]
+    expect(rememberShareFont(recent, font('b'), 3).map((item) => item.name)).toEqual(['serif', 'c', 'b'])
   })
 })
 
