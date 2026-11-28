@@ -17,6 +17,10 @@
       "value": "用于在锁屏和后台继续朗读"
     },
     {
+      "name": "gallery_write_reason",
+      "value": "用于把导出的图片保存到相册"
+    },
+    {
       "name": "oauth_back",
       "value": "返回"
     },

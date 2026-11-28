@@ -1,4 +1,4 @@
-import { common, wantConstant } from '@kit.AbilityKit'
+import { abilityAccessCtrl, common, Permissions, wantConstant } from '@kit.AbilityKit'
 import { deviceInfo, pasteboard } from '@kit.BasicServicesKit'
 import { image } from '@kit.ImageKit'
 import { preferences, uniformTypeDescriptor } from '@kit.ArkData'
@@ -672,17 +672,78 @@ const fsDirectorySize = (args: CallArgs): number => {
 let stagedSharePath: string = ''
 let stagedShareUri: string = ''
 
-const saveImage = async (args: CallArgs): Promise<SavedFile> => {
-  const context = requireContext()
-  const bytes = decodeBase64(args.data)
-  const fileName = safeName(args.fileName, 'image.png')
+const GALLERY_WRITE: Permissions = 'ohos.permission.WRITE_IMAGEVIDEO'
+let galleryWritePrompted: boolean = false
+
+const isPermissionDenied = (error: Object): boolean => {
+  const coded = error as ErrorWithCode
+  return coded.code === 201
+}
+
+const ensureGalleryWrite = async (context: common.UIAbilityContext): Promise<boolean> => {
+  const atManager = abilityAccessCtrl.createAtManager()
+  try {
+    const status = await atManager.checkAccessToken(context.applicationInfo.accessTokenId, GALLERY_WRITE)
+    if (status === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED) {
+      return true
+    }
+  } catch (error) {
+    return false
+  }
+  if (galleryWritePrompted) {
+    return false
+  }
+  galleryWritePrompted = true
+  try {
+    const permissions: Array<Permissions> = [GALLERY_WRITE]
+    const result = await atManager.requestPermissionsFromUser(context, permissions)
+    if (result.authResults.length === 0) {
+      return false
+    }
+    const granted = result.authResults[0] as abilityAccessCtrl.GrantStatus
+    return granted === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED
+  } catch (error) {
+    return false
+  }
+}
+
+const writeGalleryUri = (uri: string, bytes: Uint8Array): void => {
+  const opened = fileIo.openSync(uri, fileIo.OpenMode.WRITE_ONLY)
+  try {
+    fileIo.writeSync(opened.fd, exactBuffer(bytes))
+  } finally {
+    fileIo.closeSync(opened)
+  }
+}
+
+const saveGrantedImage = async (
+  context: common.UIAbilityContext,
+  bytes: Uint8Array,
+  fileName: string,
+  mimeType: string,
+): Promise<SavedFile> => {
+  const helper = photoAccessHelper.getPhotoAccessHelper(context)
+  const options: photoAccessHelper.CreateOptions = {
+    title: galleryTitle(fileName),
+  }
+  const uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, galleryExtension(fileName, mimeType), options)
+  writeGalleryUri(uri, bytes)
+  return savedFile(uri)
+}
+
+const saveImageByDialog = async (
+  context: common.UIAbilityContext,
+  bytes: Uint8Array,
+  fileName: string,
+  mimeType: string,
+): Promise<SavedFile> => {
   const path = cachePath(context, fileName)
   writeBytes(path, bytes)
   try {
     const helper = photoAccessHelper.getPhotoAccessHelper(context)
     const config: photoAccessHelper.PhotoCreationConfig = {
       title: galleryTitle(fileName),
-      fileNameExtension: galleryExtension(fileName, args.mimeType),
+      fileNameExtension: galleryExtension(fileName, mimeType),
       photoType: photoAccessHelper.PhotoType.IMAGE,
       subtype: photoAccessHelper.PhotoSubtype.DEFAULT,
     }
@@ -694,12 +755,7 @@ const saveImage = async (args: CallArgs): Promise<SavedFile> => {
     if (uri.length === 0) {
       return savedFile('')
     }
-    const opened = fileIo.openSync(uri, fileIo.OpenMode.WRITE_ONLY)
-    try {
-      fileIo.writeSync(opened.fd, exactBuffer(bytes))
-    } finally {
-      fileIo.closeSync(opened)
-    }
+    writeGalleryUri(uri, bytes)
     return savedFile(uri)
   } catch (error) {
     const caught = error as Object
@@ -710,6 +766,23 @@ const saveImage = async (args: CallArgs): Promise<SavedFile> => {
   } finally {
     removeFile(path)
   }
+}
+
+const saveImage = async (args: CallArgs): Promise<SavedFile> => {
+  const context = requireContext()
+  const bytes = decodeBase64(args.data)
+  const fileName = safeName(args.fileName, 'image.png')
+  if (await ensureGalleryWrite(context)) {
+    try {
+      return await saveGrantedImage(context, bytes, fileName, args.mimeType)
+    } catch (error) {
+      const caught = error as Object
+      if (!isPermissionDenied(caught)) {
+        throw caught instanceof Error ? caught : new Error('Unable to access the file')
+      }
+    }
+  }
+  return saveImageByDialog(context, bytes, fileName, args.mimeType)
 }
 
 const copyImage = async (args: CallArgs): Promise<void> => {
