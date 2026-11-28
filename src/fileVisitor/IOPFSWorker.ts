@@ -16,8 +16,14 @@ export interface IOPFSWorker extends IDisposable {
 
   /**
    * Return the OPFS file. Bytes stay on disk until the caller reads them.
+   * When the cloned file is unreadable, the proxy reads the bytes instead.
    */
   readFile: (filePath: string) => Promise<Blob>
+
+  /**
+   * Read `length` bytes starting at `offset` without loading the rest of the file.
+   */
+  readFileChunk: (filePath: string, offset: number, length: number) => Promise<Uint8Array>
 
   /**
    * Delete a file from OPFS.

@@ -278,6 +278,13 @@ export class WebFileVisitor implements IFileVisitor {
     return total
   }
 
+  async readFileChunk(file: string, offset: number, fileLength: number): Promise<Uint8Array> {
+    if (!supportOPFS() || !file) {
+      return new Uint8Array()
+    }
+    return this.opfsWorker.readFileChunk(await this.place(file), offset, fileLength)
+  }
+
   async readFile(file: FileHandle): Promise<Blob> {
     if (file instanceof File) {
       return file

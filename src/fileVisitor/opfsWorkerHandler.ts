@@ -6,6 +6,11 @@ const workerSelf = self as unknown as WorkerScope
 
 let rootDirectory: FileSystemDirectoryHandle | null = null
 
+/** Drop the cached OPFS root. Tests use this so the next call reads storage again. */
+export const resetOpfsWorkerRoot = () => {
+  rootDirectory = null
+}
+
 const initRootDirectory = async (): Promise<FileSystemDirectoryHandle> => {
   if (!rootDirectory) {
     rootDirectory = await navigator.storage.getDirectory()
@@ -185,20 +190,34 @@ const moveFile = async (fromPath: string, toPath: string): Promise<string> => {
 }
 
 const readFile = async (filePath: string): Promise<File> => {
-  const root = await initRootDirectory()
-  const parts = normalizeOpfsPath(filePath).split('/').filter((part) => part)
-  if (parts.length === 0) {
-    throw new Error('Invalid file path')
-  }
-
-  let currentDir = root
-  for (let i = 0; i < parts.length - 1; i++) {
-    currentDir = await currentDir.getDirectoryHandle(parts[i])
-  }
-
-  const fileName = parts[parts.length - 1]
-  const fileHandle = await currentDir.getFileHandle(fileName)
+  const fileHandle = await getFileHandle(filePath)
   return await fileHandle.getFile()
+}
+
+/**
+ * Copy one range out of an OPFS file. The caller transfers only this buffer.
+ */
+export const sliceStoredFile = async (file: Blob, offset: number, length: number): Promise<ArrayBuffer> => {
+  if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(length) || length < 0) {
+    throw new Error('offset and length are required for readFileChunk action')
+  }
+  return await file.slice(offset, offset + length).arrayBuffer()
+}
+
+const readFileChunk = async (filePath: string, offset: number, length: number): Promise<ArrayBuffer> => {
+  const file = await readFile(filePath)
+  return await sliceStoredFile(file, offset, length)
+}
+
+/** Full bytes for a caller that cannot read the lazy OPFS file. */
+const readFileBytes = async (filePath: string) => {
+  const file = await readFile(filePath)
+  return {
+    data: await file.arrayBuffer(),
+    fileName: file.name,
+    mimetype: file.type,
+    lastModified: file.lastModified,
+  }
 }
 
 /**
@@ -227,7 +246,7 @@ const deleteFile = async (filePath: string): Promise<void> => {
 
 const fileExists = async (filePath: string): Promise<boolean> => {
   try {
-    await readFile(filePath)
+    await getFileHandle(filePath)
     return true
   } catch {
     return false
@@ -235,7 +254,7 @@ const fileExists = async (filePath: string): Promise<boolean> => {
 }
 
 const getFileSize = async (filePath: string): Promise<number> => {
-  const file = await readFile(filePath)
+  const file = await (await getFileHandle(filePath)).getFile()
   return file.size
 }
 
@@ -365,6 +384,34 @@ export const handleOpfsWorkerMessage = async (data: Record<string, unknown>) => 
           file,
           message: 'File read successfully',
         })
+      }
+      case 'readFileChunk': {
+        const offset = Number(data.offset)
+        const length = Number(data.length)
+        const filePath = data.filePath as string
+        if (!filePath) {
+          throw new Error('filePath is required for readFileChunk action')
+        }
+        const bytes = await readFileChunk(filePath, offset, length)
+        return postSuccess({ eventId, action, data: bytes }, [bytes])
+      }
+      case 'readFileBytes': {
+        const filePath = data.filePath as string
+        if (!filePath) {
+          throw new Error('filePath is required for readFileBytes action')
+        }
+        const stored = await readFileBytes(filePath)
+        return postSuccess(
+          {
+            eventId,
+            action,
+            data: stored.data,
+            fileName: stored.fileName,
+            mimetype: stored.mimetype,
+            lastModified: stored.lastModified,
+          },
+          [stored.data],
+        )
       }
       case 'deleteFile': {
         await deleteFile(data.filePath as string)

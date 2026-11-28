@@ -76,6 +76,8 @@ class MockWorker {
   onmessageerror: ((e: MessageEvent) => void) | null = null
   posted: Record<string, unknown>[] = []
   nextState: 'SUCCESS' | 'FAIL' | 'ERROR' = 'SUCCESS'
+  readFileResult: unknown = new File([new Uint8Array([1, 2])], 'a.epub', { type: 'text/plain' })
+  bytePayload = new Uint8Array([1, 2, 3, 4]).buffer
   private readonly listeners = new Set<(e: MessageEvent) => void>()
 
   addEventListener(type: string, listener: EventListener) {
@@ -103,7 +105,18 @@ class MockWorker {
           data.filePath = payload.filePath
         }
         if (action === 'readFile') {
-          data.file = new File([new Uint8Array([1, 2])], 'a.epub', { type: 'text/plain' })
+          data.file = this.readFileResult
+        }
+        if (action === 'readFileBytes') {
+          data.data = this.bytePayload.slice(0)
+          data.fileName = 'a.epub'
+          data.mimetype = 'application/epub+zip'
+          data.lastModified = 20
+        }
+        if (action === 'readFileChunk') {
+          const offset = Number(payload.offset)
+          const length = Number(payload.length)
+          data.data = this.bytePayload.slice(offset, offset + length)
         }
         if (action === 'fileExists') {
           data.exists = true
@@ -173,6 +186,11 @@ const createMockOpfsWorker = (): IOPFSWorker & {
       merged.set(new Uint8Array(data), position)
       files.set(filePath, { blob: new Blob([merged]), size })
     },
+    readFileChunk: async (filePath, offset, length) => {
+      const stored = files.get(filePath)
+      const bytes = new Uint8Array(await (stored?.blob ?? new Blob()).arrayBuffer())
+      return bytes.subarray(offset, offset + length)
+    },
     dispose: async () => {},
   }
 }
@@ -240,6 +258,53 @@ describe('OPFSWorker', () => {
     await expect(opfs.fileExists('missing.epub')).rejects.toMatchObject({ state: 'ERROR' })
     await opfs.dispose()
   })
+
+  it('keeps a readable file and does not request a byte copy', async () => {
+    const worker = new MockWorker()
+    const opfs = new OPFSWorker(worker as unknown as Worker)
+    const blob = await opfs.readFile('cache/a.epub')
+    expect(worker.posted.map((message) => message.action)).toEqual(['readFile'])
+    expect(blob).toBeInstanceOf(File)
+    expect(blob.size).toBe(2)
+    await opfs.dispose()
+  })
+
+  it('copies bytes when the worker file is empty', async () => {
+    const worker = new MockWorker()
+    worker.readFileResult = new File([], 'a.epub')
+    const opfs = new OPFSWorker(worker as unknown as Worker)
+    const blob = await opfs.readFile('keepcape/books/a.epub')
+    expect(worker.posted.map((message) => message.action)).toEqual(['readFile', 'readFileBytes'])
+    expect(blob).toBeInstanceOf(File)
+    expect(blob.size).toBe(4)
+    expect(blob.type).toBe('application/epub+zip')
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]))
+    await opfs.dispose()
+  })
+
+  it('copies bytes when the worker result is not a file', async () => {
+    const worker = new MockWorker()
+    worker.readFileResult = { size: 12 }
+    const opfs = new OPFSWorker(worker as unknown as Worker)
+    const blob = await opfs.readFile('keepcape/books/a.epub')
+    expect(worker.posted.map((message) => message.action)).toEqual(['readFile', 'readFileBytes'])
+    expect(await blob.text()).toBeTruthy()
+    await opfs.dispose()
+  })
+
+  it('asks the worker for one range', async () => {
+    const worker = new MockWorker()
+    const opfs = new OPFSWorker(worker as unknown as Worker)
+    const chunk = await opfs.readFileChunk('keepcape/books/a.epub', 1, 2)
+    expect(worker.posted[0]).toMatchObject({
+      action: 'readFileChunk',
+      filePath: 'keepcape/books/a.epub',
+      offset: 1,
+      length: 2,
+    })
+    expect(Array.from(chunk)).toEqual([2, 3])
+    await opfs.dispose()
+  })
 })
 
 describe('WebFileVisitor', () => {
@@ -292,6 +357,18 @@ describe('WebFileVisitor', () => {
     expect(await visitor.getDirectorySize('cache')).toBe(payload.byteLength)
     expect(await visitor.checkContainFiles('cache', ['.epub'])).toBe(true)
     expect(await visitor.getFileCount('cache', false, ['.epub'])).toBe(1)
+  })
+
+  it('reads one OPFS range without calling readFile', async () => {
+    enableOpfs()
+    const opfs = createMockOpfsWorker()
+    const payload = Uint8Array.of(1, 2, 3, 4)
+    await opfs.saveFile('keepcape/books/a.epub', payload.buffer, 'application/epub+zip')
+    const readFile = vi.spyOn(opfs, 'readFile')
+    const visitor = new WebFileVisitor(createMockHttpClient(), new MemoryStorage(), opfs)
+    const chunk = await visitor.readFileChunk('keepcape/books/a.epub', 1, 2)
+    expect(Array.from(chunk)).toEqual([2, 3])
+    expect(readFile).not.toHaveBeenCalled()
   })
 
   it('saves blobs to OPFS when requested', async () => {

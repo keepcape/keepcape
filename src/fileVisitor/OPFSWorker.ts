@@ -60,12 +60,52 @@ export class OPFSWorker implements IOPFSWorker {
   async readFile(filePath: string) {
     this.checkDisposed()
     const eventId = getUuid(true)
-    return this.request(eventId, { eventId, action: 'readFile', filePath }, undefined, (result) => {
-      const file = result.file
-      if (!(file instanceof File)) {
+    const file = await this.request(
+      eventId,
+      { eventId, action: 'readFile', filePath },
+      undefined,
+      (result) => result.file,
+    )
+    if (file instanceof File && file.size > 0) {
+      return file
+    }
+    return this.readUnreadableFile(filePath)
+  }
+
+  async readFileChunk(filePath: string, offset: number, length: number) {
+    this.checkDisposed()
+    const eventId = getUuid(true)
+    return this.request(
+      eventId,
+      { eventId, action: 'readFileChunk', filePath, offset, length },
+      undefined,
+      (result) => {
+        const data = result.data
+        if (!(data instanceof ArrayBuffer)) {
+          throw new Error('Unable to access the file')
+        }
+        return new Uint8Array(data)
+      },
+    )
+  }
+
+  /** Firefox cannot read an OPFS file cloned from the worker. Copy the bytes instead. */
+  private readUnreadableFile = async (filePath: string) => {
+    this.checkDisposed()
+    const eventId = getUuid(true)
+    return this.request(eventId, { eventId, action: 'readFileBytes', filePath }, undefined, (result) => {
+      const data = result.data
+      if (!(data instanceof ArrayBuffer)) {
         throw new Error('Unable to access the file')
       }
-      return file
+      const name =
+        (typeof result.fileName === 'string' && result.fileName) || filePath.split('/').pop() || 'file'
+      const type = typeof result.mimetype === 'string' ? result.mimetype : ''
+      const lastModified = typeof result.lastModified === 'number' ? result.lastModified : undefined
+      return new File([data], name, {
+        type,
+        ...(lastModified !== undefined ? { lastModified } : {}),
+      })
     })
   }
 
