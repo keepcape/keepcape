@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {
-  Astroid,
   Bookmark,
   Highlighter,
   Languages,
@@ -9,6 +8,7 @@ import {
   MoreHorizontal,
   Search,
   Settings,
+  Sparkles,
   Volume2,
   X,
 } from '@lucide/vue'
@@ -596,7 +596,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             data-id="toggle-ai"
             @click="onMenuAction(() => emit('ai'))"
           >
-            <Astroid :class="menuIconClass" />
+            <Sparkles :class="menuIconClass" :stroke-width="1.75" />
             <span class="min-w-0 truncate" :title="t('reader.ai', 'AI')">
               {{ t('reader.ai', 'AI') }}
             </span>
@@ -787,7 +787,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             :title="t('reader.ai', 'AI')"
             @click="emit('ai')"
           >
-            <Astroid :stroke-width="2" />
+            <Sparkles :stroke-width="1.75" />
           </Button>
           <Button
             v-if="canTts && !isTtsBusy"

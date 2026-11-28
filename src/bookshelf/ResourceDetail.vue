@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Astroid, BookOpen, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
+import { Sparkles, BookOpen, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -630,7 +630,7 @@ const editIconClass =
                 v-else-if="enrichStatusKind === 'failed'"
                 :class="hasSucceededEnrich ? undefined : 'text-destructive'"
               />
-              <Astroid v-else />
+              <Sparkles v-else :stroke-width="1.75" />
               {{ t('bookshelf.enrichDetails', 'Enrich details') }}
             </Button>
             <div class="ms-auto flex min-w-0 items-center">

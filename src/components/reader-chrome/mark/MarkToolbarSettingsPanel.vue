@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
-  Astroid,
   Baseline,
   BookA,
   ChevronLeft,
   Highlighter,
   Languages,
   MessageCircleQuestionMark,
+  Sparkles,
   SpellCheck2,
   SquarePen,
   Volume2,
@@ -148,7 +148,8 @@ const displayAi = createVisibilityModel('displayAiInToolbar')
       <SettingSwitch
         v-model="displayAi"
         class="px-2"
-        :icon="Astroid"
+        :icon="Sparkles"
+        :icon-stroke-width="1.75"
         :label="labels.askAi()"
       />
     </div>

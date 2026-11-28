@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
-import { ArrowLeft, Astroid, Camera, ChevronRight, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
+import { ArrowLeft, Sparkles, Camera, ChevronRight, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
@@ -502,7 +502,7 @@ const onAvatarCropped = async (blob: Blob) => {
           data-id="user-center-ai-usage"
           @click="onOpenChild('aiUsage')"
         >
-          <Astroid class="size-4 shrink-0 text-muted-foreground" />
+          <Sparkles class="size-4 shrink-0 text-muted-foreground" :stroke-width="1.75" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.aiUsage', 'AI usage') }}</span>
           <span
             v-if="aiUsageRemainingLabel"

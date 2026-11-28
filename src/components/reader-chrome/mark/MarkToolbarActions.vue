@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { MarkStyleName } from '@/mark/types'
 import { computed } from 'vue'
-import { Astroid, BookA, MessageCircleQuestionMark , Copy, Languages,SquarePen ,Highlighter,Eraser  , Volume2,Baseline,SpellCheck2  , ListX } from '@lucide/vue'
+import { Sparkles, BookA, MessageCircleQuestionMark , Copy, Globe,SquarePen ,Highlighter,Eraser  , Volume2,Baseline,SpellCheck2  , ListX } from '@lucide/vue'
 import { cn } from '@/lib/utils'
 import { useSettingsStore } from '@/stores'
 import MarkToolbarMoreMenu from './MarkToolbarMoreMenu.vue'
@@ -171,7 +171,7 @@ const styleDotClass = 'absolute bottom-[-1px] size-1 rounded-full'
       :title="labels.note()"
       @click.stop="emit('openNotes')"
     >
-    <SquarePen class="size-3.75" />
+    <SquarePen class="size-4" />
     </button>
 
     <button
@@ -193,7 +193,7 @@ const styleDotClass = 'absolute bottom-[-1px] size-1 rounded-full'
       :title="labels.translate()"
       @click.stop="emit('openTranslate')"
     >
-      <Languages class="size-3.75 opacity-90" />
+      <Globe class="size-4 opacity-90" />
     </button>
 
     <button
@@ -226,7 +226,7 @@ const styleDotClass = 'absolute bottom-[-1px] size-1 rounded-full'
       :title="labels.askAi()"
       @click.stop="emit('openAi')"
     >
-      <Astroid class="size-4 opacity-90" />
+      <Sparkles class="size-4 opacity-90" :stroke-width="1.75" />
     </button>
 
     <MarkToolbarMoreMenu

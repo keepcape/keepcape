@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, ref } from 'vue'
-import { Astroid, MoreHorizontal, Trash2 } from '@lucide/vue'
+import { Sparkles, MoreHorizontal, Trash2 } from '@lucide/vue'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { gotoDocumentCitation, getReaderRelatedId } from '@/ai/chat/gotoCitation'
 import { Button } from '@/components/ui/button'
@@ -217,7 +217,7 @@ const onDeleteRecord = async (record: ExplainRecord) => {
               role="menuitem"
               @click.stop="onDeeper"
             >
-              <Astroid class="size-3.5 shrink-0" />
+              <Sparkles class="size-3.5 shrink-0" :stroke-width="1.75" />
               {{ t('reader.explainPassageDeeper', 'Learn more') }}
             </button>
             <button

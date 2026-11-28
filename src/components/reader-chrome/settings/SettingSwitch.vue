@@ -11,6 +11,7 @@ const props = defineProps<{
   badge?: string
   disabled?: boolean
   icon?: Component
+  iconStrokeWidth?: number
   class?: ClassValue
 }>()
 
@@ -43,6 +44,7 @@ const toggle = () => {
         v-if="icon"
         :is="icon"
         class="size-4 shrink-0 text-muted-foreground"
+        :stroke-width="iconStrokeWidth"
       />
       <span class="min-w-0">
         <span class="block text-sm">

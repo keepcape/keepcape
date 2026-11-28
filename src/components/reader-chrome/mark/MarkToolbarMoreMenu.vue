@@ -2,7 +2,6 @@
 import { computed, watch } from 'vue'
 import type { MarkStyleName } from '@/mark/types'
 import {
-  Astroid,
   Baseline,
   EllipsisVertical,
   Highlighter,
@@ -11,6 +10,7 @@ import {
   MessageCircleQuestionMark,
   Settings,
   Share2,
+  Sparkles,
   SpellCheck2,
   SquarePen,
   Volume2,
@@ -259,9 +259,10 @@ const onInteractOutside = (event: Event) => {
               v-else-if="item.id === 'lookup'"
               class="size-4"
             />
-            <Astroid
+            <Sparkles
               v-else
               class="size-4"
+              :stroke-width="1.75"
             />
           </span>
           {{ item.label }}
