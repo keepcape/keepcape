@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
     class="pointer-events-auto flex px-1 py-3"
     :class="plain
       ? 'items-center gap-1'
-      : ['gap-1 rounded-full border bg-background shadow-md', layout === 'vertical' ? 'flex-col w-[var(--chrome-rail-float)] ' : 'flex-row']"
+      : ['gap-1 rounded-full bg-background', layout === 'vertical' ? 'reader-float-rail flex-col w-[var(--chrome-rail-float)]' : 'flex-row border shadow-md']"
     data-id="tts-session-controls"
   >
     <Button
@@ -138,3 +138,9 @@ onBeforeUnmount(() => {
     </Button>
   </div>
 </template>
+
+<style scoped>
+.reader-float-rail {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+</style>

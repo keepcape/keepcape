@@ -769,15 +769,17 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             class="relative" v-bind="noDragAttrs"
           >
             <FulltextTranslateButton
-              size="icon"
-              class="rounded-full"
+              size="icon-sm"
+              :class="fulltextEnabled
+                ? 'rounded-full bg-brand-primary text-white hover:bg-brand-primary/90 hover:text-white'
+                : 'rounded-full'"
               :is-busy="fulltextBusy"
               @click="openFulltextSettings"
             />
           </div>
           <Button
             v-if="!showAi"
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             class="rounded-full"
             type="button"
@@ -789,7 +791,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
           </Button>
           <Button
             v-if="canTts && !isTtsBusy"
-            size="icon"
+            size="icon-sm"
             variant="ghost"
             class="rounded-full"
             type="button"
@@ -804,6 +806,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <TtsSessionControls
         v-if="visible && canTts && isTtsBusy"
         layout="vertical"
+        :plain="true"
         :tts="tts"
         :loading="ttsLoading"
         @settings="openTtsSettings"
