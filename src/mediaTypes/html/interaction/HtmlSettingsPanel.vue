@@ -5,7 +5,7 @@ import { isVerticalWritingMode } from '@foxycape/core/mediaTypes/html/renderer/l
 import { asCustomHtmlOptions } from '@/mediaTypes/html/CustomHtmlOptions'
 import { ContentCssVariables } from '@/mediaTypes/html'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { isTouchUi, useHistoryLayer } from '@/composables'
+import { isTouchUi } from '@/composables'
 import { useLocale } from '@/i18n'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
 import {
@@ -24,13 +24,10 @@ import { SettingSelect } from '@/components/ui/setting-select'
 import SettingSlider from '@/components/reader-chrome/settings/SettingSlider.vue'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import SettingThemePicker from '@/components/reader-chrome/settings/SettingThemePicker.vue'
-import FontFamilyPicker from '@/components/reader-chrome/settings/FontFamilyPicker.vue'
-import FontFamilyNavRow from '@/components/reader-chrome/settings/FontFamilyNavRow.vue'
-import FontSizeControl from '@/components/reader-chrome/settings/FontSizeControl.vue'
 import LineHeightControl from '@/components/reader-chrome/settings/LineHeightControl.vue'
 import PageMarginControl from '@/components/reader-chrome/settings/PageMarginControl.vue'
 import TextIndentControl from '@/components/reader-chrome/settings/TextIndentControl.vue'
-import { enableHtmlLocalFonts } from './enableHtmlLocalFonts'
+import HtmlFontSettings from './HtmlFontSettings.vue'
 import { parseNumeric, useHtmlTypographySettings } from './useHtmlTypographySettings'
 import type { HtmlSettingsSubpage, SettingsSubpage } from '@/components/reader-chrome/settings/settingsSubpage'
 
@@ -64,30 +61,24 @@ const showGroup = (id: HtmlSettingsSubpage) => {
 
 const { t } = useLocale()
 
+const isFontPickerOpen = ref(false)
+
+const onPickerOpen = (open: boolean) => {
+  isFontPickerOpen.value = open
+  emit('update:pickerOpen', open)
+}
+
 const {
-  fontSize,
-  fontFamilyTitle,
-  fontFamilySource,
-  fontPickerOpen,
-  isFontFamilyHighlight,
   lineHeight,
   enableTextIndent,
   pageMargin,
-  pickerFontProvider,
-  defaultFontSize,
   defaultLineHeight,
   defaultPageMargin,
-  onFontSize,
   onLineHeight,
   onPageMargin,
   onTextIndent,
-  openFontPicker,
-  closeFontPicker,
-  onFontFamilyChanged,
-  clearFontFamilyHighlight,
 } = useHtmlTypographySettings(() => props.reader)
 
-const fontWeight = ref('normal')
 const paragraphHeight = ref(0.5)
 const textAlign = ref('start')
 const writingMode = ref<WritingMode>('horizontal-tb')
@@ -138,7 +129,6 @@ const syncFromRenderer = () => {
     return
   }
   const styles = renderer.styleProvider
-  fontWeight.value = styles.getVariableValue(ContentCssVariables.FontWeight) || 'normal'
   paragraphHeight.value = parseNumeric(
     styles.getVariableValue(ContentCssVariables.ParagraphMarginBottom),
     0.5,
@@ -190,17 +180,6 @@ const delay = (timer: ReturnType<typeof setTimeout> | undefined, run: () => void
     clearTimeout(timer)
   }
   return setTimeout(run, 120)
-}
-
-watch(fontPickerOpen, (open) => {
-  emit('update:pickerOpen', open)
-})
-
-useHistoryLayer(fontPickerOpen, closeFontPicker)
-
-const onFontWeight = (value: string) => {
-  fontWeight.value = value
-  void applyStyle(ContentCssVariables.FontWeight, value)
 }
 
 const onParagraphHeight = (value: number) => {
@@ -360,12 +339,6 @@ const columnLayoutOptions = computed(() => [
   { value: 'autoColumn', label: t('reader.layoutAuto', 'Auto pages') },
 ])
 
-const fontWeightOptions = computed(() => [
-  { value: '300', label: t('reader.fontWeightLight', 'Light') },
-  { value: 'normal', label: t('reader.fontWeightNormal', 'Regular') },
-  { value: 'bold', label: t('reader.fontWeightBold', 'Bold') },
-])
-
 const textAlignOptions = computed(() => [
   { value: 'start', label: t('reader.alignAuto', 'Auto') },
   { value: 'left', label: t('reader.alignLeft', 'Left') },
@@ -438,12 +411,6 @@ watch(
   { immediate: true },
 )
 
-const onHtmlLocalFonts = (enabled: boolean) => {
-  if (props.reader) {
-    enableHtmlLocalFonts(props.reader, enabled)
-  }
-}
-
 onBeforeUnmount(() => {
   emit('update:pickerOpen', false)
   unbind?.()
@@ -460,19 +427,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <FontFamilyPicker
-    v-if="fontPickerOpen && reader && pickerFontProvider"
-    :reader="reader"
-    :font-provider="pickerFontProvider"
-    :show-font-size="false"
-    :change-local-fonts="onHtmlLocalFonts"
-    @close="closeFontPicker"
-    @changed="onFontFamilyChanged"
-  />
-  <div
-    v-else
-    class="flex flex-col gap-4"
-  >
+  <div class="flex flex-col gap-4">
+    <HtmlFontSettings
+      v-if="showGroup('fonts') || isFontPickerOpen"
+      :reader="reader"
+      :title="groupHeading(t('reader.groupFonts', 'Fonts'))"
+      @update:picker-open="onPickerOpen"
+    />
+    <template v-if="!isFontPickerOpen">
     <SettingGroup v-if="showNavList">
       <SettingNavRow
         :label="t('reader.groupFonts', 'Fonts')"
@@ -492,29 +454,6 @@ onBeforeUnmount(() => {
       <SettingNavRow
         :label="t('reader.groupTheme', 'Theme')"
         @click="activeSubpage = 'theme'"
-      />
-    </SettingGroup>
-    <SettingGroup
-      v-if="showGroup('fonts')"
-      :title="groupHeading(t('reader.groupFonts', 'Fonts'))"
-    >
-      <FontFamilyNavRow
-        :font-family-title="fontFamilyTitle"
-        :font-family-source="fontFamilySource"
-        :highlight="isFontFamilyHighlight"
-        @click="openFontPicker"
-        @animationend="clearFontFamilyHighlight"
-      />
-      <FontSizeControl
-        :model-value="fontSize"
-        :default-value="defaultFontSize"
-        @update:model-value="onFontSize"
-      />
-      <SettingSelect
-        :model-value="fontWeight"
-        :label="t('reader.fontWeight', 'Font weight')"
-        :options="fontWeightOptions"
-        @update:model-value="onFontWeight"
       />
     </SettingGroup>
     <SettingGroup
@@ -645,5 +584,6 @@ onBeforeUnmount(() => {
         @update:model-value="onViewImages"
       />
     </SettingGroup>
+    </template>
   </div>
 </template>

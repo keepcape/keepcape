@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
+import { ref } from 'vue'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import FontSizeControl from '@/components/reader-chrome/settings/FontSizeControl.vue'
@@ -9,6 +10,7 @@ import SettingGroup from '@/components/reader-chrome/settings/SettingGroup.vue'
 import SettingNavRow from '@/components/reader-chrome/settings/SettingNavRow.vue'
 import SettingSlider from '@/components/reader-chrome/settings/SettingSlider.vue'
 import SettingThemePicker from '@/components/reader-chrome/settings/SettingThemePicker.vue'
+import HtmlFontSettings from './HtmlFontSettings.vue'
 import { useHtmlTypographySettings } from './useHtmlTypographySettings'
 
 const props = defineProps<{
@@ -20,6 +22,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const fontPickerOpen = ref(false)
 
 const {
   fontSize,
@@ -48,7 +51,7 @@ const {
       class="mb-2 mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto px-3"
       :class="THIN_SCROLLBAR_CLASS"
     >
-      <SettingGroup>
+      <SettingGroup v-if="!fontPickerOpen">
         <div>
           <div class="grid grid-cols-2">
             <div class="min-w-0">
@@ -89,10 +92,19 @@ const {
           </div>
         </div>
       </SettingGroup>
-      <SettingGroup :title="t('reader.groupTheme', 'Theme')">
+      <HtmlFontSettings
+        :reader="reader"
+        :show-font-size="false"
+        :title="t('reader.groupFonts', 'Fonts')"
+        @update:picker-open="fontPickerOpen = $event"
+      />
+      <SettingGroup
+        v-if="!fontPickerOpen"
+        :title="t('reader.groupTheme', 'Theme')"
+      >
         <SettingThemePicker :reader="reader" />
       </SettingGroup>
-      <SettingGroup>
+      <SettingGroup v-if="!fontPickerOpen">
         <SettingNavRow
           data-id="open-all-settings"
           :label="t('reader.allSettings', 'All settings')"
