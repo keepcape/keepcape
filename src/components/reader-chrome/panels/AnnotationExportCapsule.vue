@@ -3,6 +3,7 @@ import { ArrowDownToLine, Copy, Ellipsis, ImageDown, Share2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
+import { useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { isMobileNativeHost } from '@/export/annotationExport'
 import { useLocale } from '@/i18n'
 
@@ -21,8 +22,23 @@ const emit = defineEmits<{
 const { t } = useLocale()
 const menuOpen = ref(false)
 
-const choose = (action: 'share' | 'saveImage' | 'export') => {
+const closeMenu = () => {
   menuOpen.value = false
+}
+
+useHistoryLayer(menuOpen, closeMenu)
+useDismissOnOutside({
+  isOpen: menuOpen,
+  getRoots: () => [
+    document.querySelector<HTMLElement>('[data-annotation-export-more]'),
+    document.querySelector<HTMLElement>('[data-annotation-export-more-menu]'),
+  ],
+  onDismiss: closeMenu,
+  swallowFollowingClick: true,
+})
+
+const choose = (action: 'share' | 'saveImage' | 'export') => {
+  closeMenu()
   switch (action) {
     case 'share':
       emit('share')
@@ -62,6 +78,7 @@ const choose = (action: 'share' | 'saveImage' | 'export') => {
             size="icon-sm"
             variant="ghost"
             class="size-8"
+            data-annotation-export-more
             :disabled="count === 0 || busy"
             :title="t('reader.annotationMore', 'More')"
             :aria-label="t('reader.annotationMore', 'More')"
@@ -75,6 +92,7 @@ const choose = (action: 'share' | 'saveImage' | 'export') => {
             align="end"
             :side-offset="8"
             data-reader-overlay
+            data-annotation-export-more-menu
             class="pointer-events-auto z-[80] flex w-max flex-col gap-2 rounded-md border bg-popover p-2 text-popover-foreground shadow-md"
           >
             <button

@@ -71,7 +71,7 @@ const isScrollbarPointer = (textarea: HTMLTextAreaElement, event: PointerEvent) 
 }
 
 const captureTextareaPointer = (event: PointerEvent) => {
-  if (event.button !== 0) {
+  if (event.button !== 0 || event.pointerType === 'touch') {
     return
   }
   const textarea = event.currentTarget
@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
       v-if="isReady"
       ref="textareaEl"
       v-model="draft"
-      class="mx-2.5 box-border min-h-[88px] w-[calc(100%-20px)] resize-none overflow-auto rounded-lg border border-border bg-transparent p-2 font-[inherit] text-sm font-normal leading-normal text-inherit outline-none placeholder:text-muted-foreground"
+      class="mx-2.5 box-border min-h-[88px] w-[calc(100%-20px)] resize-none touch-pan-y overflow-auto overscroll-contain rounded-lg border border-border bg-transparent p-2 font-[inherit] text-sm font-normal leading-normal text-inherit outline-none placeholder:text-muted-foreground"
       :class="[
         THIN_SCROLLBAR_CLASS,
         'mb-2.5',

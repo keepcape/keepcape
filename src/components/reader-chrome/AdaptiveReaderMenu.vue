@@ -806,7 +806,6 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <TtsSessionControls
         v-if="visible && canTts && isTtsBusy"
         layout="vertical"
-        :plain="true"
         :tts="tts"
         :loading="ttsLoading"
         @settings="openTtsSettings"

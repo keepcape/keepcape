@@ -407,6 +407,9 @@ const syncStickyTitle = () => {
 
 useHistoryLayer(sortMenuOpen, closeSortMenu)
 useHistoryLayer(filterOpen, closeFilter)
+useHistoryLayer(selection.selecting, () => {
+  selection.cancel()
+})
 
 useDismissOnOutside({
   isOpen: sortMenuOpen,

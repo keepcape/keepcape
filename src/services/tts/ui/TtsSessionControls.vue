@@ -92,7 +92,7 @@ onBeforeUnmount(() => {
     class="pointer-events-auto flex px-1 py-3"
     :class="plain
       ? 'items-center gap-1'
-      : ['gap-1 rounded-full bg-background', layout === 'vertical' ? 'reader-float-rail flex-col w-[var(--chrome-rail-float)]' : 'flex-row border shadow-md']"
+      : ['gap-1 rounded-full bg-background', layout === 'vertical' ? 'reader-float-rail flex-col items-center border w-[var(--chrome-rail-float)]' : 'flex-row border shadow-md']"
     data-id="tts-session-controls"
   >
     <Button

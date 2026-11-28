@@ -312,6 +312,9 @@ const onDataChange = (payload: { dataType?: string }) => {
 
 useHistoryLayer(sortMenuOpen, closeSortMenu)
 useHistoryLayer(searchOpen, closeSearch)
+useHistoryLayer(selection.selecting, () => {
+  selection.cancel()
+})
 
 useDismissOnOutside({
   isOpen: sortMenuOpen,
