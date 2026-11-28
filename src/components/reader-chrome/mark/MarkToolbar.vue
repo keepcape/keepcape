@@ -314,13 +314,16 @@ const waitForMoreMenuDismissed = async () => {
   })
 }
 
+const canOpenSettingsFrom = (mode: typeof state.panelMode) =>
+  mode === 'toolbar' || mode === 'colors'
+
 const onOpenSettings = async () => {
   if (state.panelMode === 'settings') {
     return
   }
   moreMenuOpen.value = false
   await waitForMoreMenuDismissed()
-  if (!state.visible || state.panelMode !== 'toolbar') {
+  if (!state.visible || !canOpenSettingsFrom(state.panelMode)) {
     return
   }
   captureToolbarLayout()
