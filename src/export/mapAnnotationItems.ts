@@ -1,8 +1,8 @@
 import type { Mark } from '@/mark/Mark'
 import { getNotes } from '@/mark/Mark'
 import type { TranslateMark } from '@/services/translator'
-import type { ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
-import type { LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
+import { visibleExplainRecords, type ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
+import { visibleLookupRecords, type LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { AnnotationExportItem, AnnotationExportIcon } from './annotationMarkdown'
 
@@ -152,12 +152,10 @@ export const mapExplainItem = (
   navTitle: mark.navTitle,
   pageNumber: mark.pageNumber,
   updatedAt: mark.updatedAt,
-  sections: (mark.results ?? [])
-    .filter((record) => record.explanation.trim())
-    .map((record) => ({
-      title: sectionTitle(record.detail),
-      body: record.explanation.trim(),
-    })),
+  sections: visibleExplainRecords(mark).map((record) => ({
+    title: sectionTitle(record.detail),
+    body: record.explanation.trim(),
+  })),
 })
 
 export const mapLookupItem = (
@@ -171,10 +169,8 @@ export const mapLookupItem = (
   navTitle: mark.navTitle,
   pageNumber: mark.pageNumber,
   updatedAt: mark.updatedAt,
-  sections: (mark.results ?? [])
-    .filter((record) => record.lookup.trim())
-    .map((record) => ({
-      title: sectionTitle(record.detail),
-      body: record.lookup.trim(),
-    })),
+  sections: visibleLookupRecords(mark).map((record) => ({
+    title: sectionTitle(record.detail),
+    body: record.lookup.trim(),
+  })),
 })

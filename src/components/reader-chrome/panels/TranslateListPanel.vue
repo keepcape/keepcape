@@ -17,6 +17,7 @@ import {
   translateMarkMatchesKeyword,
   type TranslateMark,
 } from '@/services/translator'
+import AnnotationDeleteDialog from './AnnotationDeleteDialog.vue'
 import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
 import AnnotationListCapture from './AnnotationListCapture.vue'
 import AnnotationExportDialog from './AnnotationExportDialog.vue'
@@ -142,6 +143,33 @@ const openExport = () => {
 
 const confirmExport = () => {
   void exportActions.confirmExport(selection.selectedIds.value)
+}
+
+const deleteOpen = ref(false)
+const deleteBusy = ref(false)
+
+const openDelete = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  deleteOpen.value = true
+}
+
+const confirmDelete = async () => {
+  const ids = [...selection.selectedIds.value]
+  const marker = getTranslateMarker()
+  if (!marker || ids.length === 0 || deleteBusy.value) {
+    return
+  }
+  deleteBusy.value = true
+  try {
+    await marker.deleteMarks(ids)
+    deleteOpen.value = false
+    selection.cancel()
+    await loadMarks()
+  } finally {
+    deleteBusy.value = false
+  }
 }
 
 const getTranslateRowId = (row: MarkListRow) => {
@@ -585,17 +613,24 @@ onBeforeUnmount(() => {
     <AnnotationExportCapsule
       v-if="selection.selecting.value"
       :count="selection.selectedCount.value"
-      :busy="exportBusy"
+      :busy="exportBusy || deleteBusy"
       @share="shareSelected"
       @save-image="saveImageSelected"
       @copy-text="copyTextSelected"
       @export="openExport"
+      @delete="openDelete"
     />
     <AnnotationExportDialog
       v-model:open="exportOpen"
       :busy="exportBusy"
       @copy="copySelected"
       @confirm="confirmExport"
+    />
+    <AnnotationDeleteDialog
+      v-model:open="deleteOpen"
+      :count="selection.selectedCount.value"
+      :busy="deleteBusy"
+      @confirm="confirmDelete"
     />
   </div>
 </template>

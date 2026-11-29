@@ -15,6 +15,27 @@ type PositionReaderOverlayMenuOptions = {
   zIndex?: string
 }
 
+export const placeMenuAtTriggerStart = (
+  style: OverlayMenuStyle,
+  trigger: HTMLElement,
+  root: HTMLElement,
+  menuWidth: number,
+  rtl: boolean,
+): OverlayMenuStyle => {
+  const triggerRect = trigger.getBoundingClientRect()
+  const rootRect = root.getBoundingClientRect()
+  const start = Math.max(
+    0,
+    rtl ? rootRect.right - triggerRect.right : triggerRect.left - rootRect.left,
+  )
+  const maxStart = Math.max(0, rootRect.width - menuWidth)
+  return {
+    ...style,
+    insetInlineEnd: 'auto',
+    insetInlineStart: `${Math.min(start, maxStart)}px`,
+  }
+}
+
 export const popFromTriggerClass = (above: boolean, align: 'start' | 'end' | 'center' = 'end') => {
   if (align === 'center') {
     return above ? 'pop-scale pop-origin-bottom' : 'pop-scale pop-origin-top'

@@ -5,7 +5,7 @@ import { Sparkles, MoreHorizontal, Trash2 } from '@lucide/vue'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { gotoDocumentCitation, getReaderRelatedId } from '@/ai/chat/gotoCitation'
 import { Button } from '@/components/ui/button'
-import { popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
+import { placeMenuAtTriggerStart, popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/i18n'
 import { useWorkspaceStore } from '@/stores'
@@ -18,9 +18,11 @@ import {
 import {
   findLookupRecord,
   lookupMarkToCitation,
+  visibleLookupRecords,
   type LookupMark,
   type LookupRecord,
 } from '@/fulltext-translate/unstuck/lookupMark'
+import AnnotationDeleteConfirm from './AnnotationDeleteConfirm.vue'
 import ExpandableText from './ExpandableText.vue'
 
 const props = defineProps<{
@@ -38,11 +40,30 @@ const emit = defineEmits<{
 const { t, language } = useLocale()
 const workspace = useWorkspaceStore()
 const menuOpen = ref(false)
+const confirmingDelete = ref(false)
+const deleting = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
+const recordConfirmId = ref<string | null>(null)
+const recordTrigger = ref<HTMLElement | null>(null)
+const recordMenuOpen = computed(() => recordConfirmId.value !== null)
 const { menuEl, menuStyle, menuAbove, rootEl, triggerDir, syncMenuPosition } = useReaderOverlayMenu(menuRoot)
+const {
+  menuEl: recordMenuEl,
+  menuStyle: recordMenuStyle,
+  menuAbove: recordMenuAbove,
+  rootEl: recordRootEl,
+  triggerDir: recordTriggerDir,
+  syncMenuPosition: syncRecordMenuPosition,
+} = useReaderOverlayMenu(recordTrigger)
+
+const closeRecordConfirm = () => {
+  recordConfirmId.value = null
+  recordTrigger.value = null
+}
 
 const closeMenu = () => {
   menuOpen.value = false
+  confirmingDelete.value = false
 }
 
 const toggleMenu = async () => {
@@ -50,21 +71,32 @@ const toggleMenu = async () => {
     closeMenu()
     return
   }
+  closeRecordConfirm()
+  confirmingDelete.value = false
   menuOpen.value = true
   await syncMenuPosition({ maxHeight: 128 })
 }
 
+const askDelete = async () => {
+  confirmingDelete.value = true
+  await syncMenuPosition({ maxHeight: 180 })
+}
+
 useHistoryLayer(menuOpen, closeMenu)
+useHistoryLayer(recordMenuOpen, closeRecordConfirm)
 useDismissOnOutside({
   isOpen: menuOpen,
   getRoots: () => [menuRoot.value, menuEl.value],
   onDismiss: closeMenu,
 })
+useDismissOnOutside({
+  isOpen: recordMenuOpen,
+  getRoots: () => [recordTrigger.value, recordMenuEl.value],
+  onDismiss: closeRecordConfirm,
+})
 
 const displayText = computed(() => props.mark.text || '')
-const records = computed(() =>
-  (props.mark.results ?? []).filter((item) => item.lookup.trim()),
-)
+const records = computed(() => visibleLookupRecords(props.mark))
 
 const displayDate = useDisplayDate(() => props.mark.updatedAt)
 
@@ -112,25 +144,67 @@ const onDeeper = async () => {
 }
 
 const onDeleteMark = async () => {
-  closeMenu()
-  await deleteLookupMark(props.mark.markId, props.reader ?? undefined)
-  emit('deleted')
+  if (deleting.value) {
+    return
+  }
+  deleting.value = true
+  try {
+    await deleteLookupMark(props.mark.markId, props.reader ?? undefined)
+    closeMenu()
+    emit('deleted')
+  } finally {
+    deleting.value = false
+  }
 }
 
-const onDeleteRecord = async (record: LookupRecord) => {
-  await deleteLookupRecord(props.mark.markId, record.id, props.reader ?? undefined)
-  emit('deleted')
-  await nextTick()
-  emit('resized')
+const askDeleteRecord = async (record: LookupRecord, event: MouseEvent) => {
+  closeMenu()
+  recordTrigger.value = event.currentTarget as HTMLElement
+  recordConfirmId.value = record.id
+  await syncRecordMenuPosition({ maxHeight: 180 })
+  const trigger = recordTrigger.value
+  const root = recordRootEl.value
+  const menu = recordMenuEl.value
+  if (!trigger || !root || !menu) {
+    return
+  }
+  recordMenuStyle.value = placeMenuAtTriggerStart(
+    recordMenuStyle.value,
+    trigger,
+    root,
+    menu.offsetWidth,
+    recordTriggerDir.value === 'rtl',
+  )
+}
+
+const onDeleteRecord = async () => {
+  if (deleting.value) {
+    return
+  }
+  const record = records.value.find((item) => item.id === recordConfirmId.value)
+  if (!record) {
+    closeRecordConfirm()
+    return
+  }
+  deleting.value = true
+  try {
+    await deleteLookupRecord(props.mark.markId, record.id, props.reader ?? undefined)
+    closeRecordConfirm()
+    emit('deleted')
+    await nextTick()
+    emit('resized')
+  } finally {
+    deleting.value = false
+  }
 }
 </script>
 
 <template>
   <div
-    :data-menu-open="menuOpen ? 'true' : undefined"
+    :data-menu-open="menuOpen || recordMenuOpen ? 'true' : undefined"
     :class="cn(
       'group relative flex flex-col gap-1.5 px-3 py-2.5 after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-[1px] after:bg-border/70',
-      menuOpen ? 'z-10' : '',
+      menuOpen || recordMenuOpen ? 'z-10' : '',
       hideDivider ? 'after:hidden' : '',
     )"
   >
@@ -162,12 +236,16 @@ const onDeleteRecord = async (record: LookupRecord) => {
             type="button"
             size="xs"
             variant="ghost"
-            class="h-5 px-1.5 text-xs text-muted-foreground opacity-0 hover:text-destructive group-hover/record:opacity-100 focus-visible:opacity-100"
-            :title="t('reader.deleteLookupRecord', 'Delete')"
-            :aria-label="t('reader.deleteLookupRecord', 'Delete')"
-            @click.stop="onDeleteRecord(record)"
+            class="h-5 px-1.5 text-xs text-muted-foreground hover:text-destructive focus-visible:opacity-100"
+            :class="recordConfirmId === record.id
+              ? 'text-destructive opacity-100'
+              : 'opacity-0 group-hover/record:opacity-100'"
+            :title="t('reader.delete', 'Delete')"
+            :aria-label="t('reader.delete', 'Delete')"
+            @click.stop="askDeleteRecord(record, $event)"
           >
-            {{ t('reader.deleteLookupRecord', 'Delete') }}
+            <Trash2 class="size-3" />
+            {{ t('reader.delete', 'Delete') }}
           </Button>
         </div>
       </div>
@@ -207,27 +285,58 @@ const onDeleteRecord = async (record: LookupRecord) => {
             data-reader-overlay
             :dir="triggerDir"
             :style="menuStyle"
-            role="menu"
+            :role="confirmingDelete ? 'dialog' : 'menu'"
           >
-            <button
-              type="button"
-              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-              role="menuitem"
-              @click.stop="onDeeper"
-            >
-              <Sparkles class="size-3.5 shrink-0" :stroke-width="1.75" />
-              {{ t('reader.lookupWordDeeper', 'Learn more') }}
-            </button>
-            <button
-              type="button"
-              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-              role="menuitem"
-              @click.stop="onDeleteMark"
-            >
-              <Trash2 class="size-3.5 shrink-0" />
-              {{ t('reader.deleteLookup', 'Delete lookup') }}
-            </button>
+            <AnnotationDeleteConfirm
+              v-if="confirmingDelete"
+              :busy="deleting"
+              @cancel="closeMenu"
+              @confirm="onDeleteMark"
+            />
+            <template v-else>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="onDeeper"
+              >
+                <Sparkles class="size-3.5 shrink-0" :stroke-width="1.75" />
+                {{ t('reader.lookupWordDeeper', 'Learn more') }}
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="askDelete"
+              >
+                <Trash2 class="size-3.5 shrink-0" />
+                {{ t('reader.delete', 'Delete') }}
+              </button>
+            </template>
           </div>
+          </Transition>
+        </Teleport>
+        <Teleport
+          v-if="recordRootEl"
+          :to="recordRootEl"
+        >
+          <Transition name="pop-scale">
+            <div
+              v-if="recordMenuOpen"
+              ref="recordMenuEl"
+              :class="popFromTriggerClass(recordMenuAbove, 'start')"
+              class="z-20 flex flex-col rounded-md border bg-popover p-2.5 text-popover-foreground shadow-md"
+              data-reader-overlay
+              :dir="recordTriggerDir"
+              :style="recordMenuStyle"
+              role="dialog"
+            >
+              <AnnotationDeleteConfirm
+                :busy="deleting"
+                @cancel="closeRecordConfirm"
+                @confirm="onDeleteRecord"
+              />
+            </div>
           </Transition>
         </Teleport>
       </div>

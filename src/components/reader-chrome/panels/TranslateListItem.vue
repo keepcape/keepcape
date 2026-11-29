@@ -2,11 +2,12 @@
 import { computed, nextTick, ref } from 'vue'
 import { MoreHorizontal, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
+import { placeMenuAtTriggerStart, popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/i18n'
 import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
 import type { TranslateMark, TranslateRecord } from '@/services/translator'
+import AnnotationDeleteConfirm from './AnnotationDeleteConfirm.vue'
 import ExpandableText from './ExpandableText.vue'
 
 const props = defineProps<{
@@ -23,11 +24,30 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const menuOpen = ref(false)
+const confirmingDelete = ref(false)
+const deleting = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
+const recordConfirmId = ref<string | null>(null)
+const recordTrigger = ref<HTMLElement | null>(null)
+const recordMenuOpen = computed(() => recordConfirmId.value !== null)
 const { menuEl, menuStyle, menuAbove, rootEl, triggerDir, syncMenuPosition } = useReaderOverlayMenu(menuRoot)
+const {
+  menuEl: recordMenuEl,
+  menuStyle: recordMenuStyle,
+  menuAbove: recordMenuAbove,
+  rootEl: recordRootEl,
+  triggerDir: recordTriggerDir,
+  syncMenuPosition: syncRecordMenuPosition,
+} = useReaderOverlayMenu(recordTrigger)
+
+const closeRecordConfirm = () => {
+  recordConfirmId.value = null
+  recordTrigger.value = null
+}
 
 const closeMenu = () => {
   menuOpen.value = false
+  confirmingDelete.value = false
 }
 
 const toggleMenu = async () => {
@@ -35,15 +55,28 @@ const toggleMenu = async () => {
     closeMenu()
     return
   }
+  closeRecordConfirm()
+  confirmingDelete.value = false
   menuOpen.value = true
   await syncMenuPosition({ maxHeight: 80 })
 }
 
+const askDelete = async () => {
+  confirmingDelete.value = true
+  await syncMenuPosition({ maxHeight: 180 })
+}
+
 useHistoryLayer(menuOpen, closeMenu)
+useHistoryLayer(recordMenuOpen, closeRecordConfirm)
 useDismissOnOutside({
   isOpen: menuOpen,
   getRoots: () => [menuRoot.value, menuEl.value],
   onDismiss: closeMenu,
+})
+useDismissOnOutside({
+  isOpen: recordMenuOpen,
+  getRoots: () => [recordTrigger.value, recordMenuEl.value],
+  onDismiss: closeRecordConfirm,
 })
 
 const displayText = computed(() => props.mark.text || '')
@@ -68,25 +101,67 @@ const gotoMark = async () => {
 }
 
 const deleteMark = async () => {
-  closeMenu()
-  await props.getTranslateMarker()?.deleteMark(props.mark.markId)
-  emit('deleted')
+  if (deleting.value) {
+    return
+  }
+  deleting.value = true
+  try {
+    await props.getTranslateMarker()?.deleteMark(props.mark.markId)
+    closeMenu()
+    emit('deleted')
+  } finally {
+    deleting.value = false
+  }
 }
 
-const deleteRecord = async (record: TranslateRecord) => {
-  await props.getTranslateMarker()?.deleteRecord(props.mark.markId, record.id)
-  emit('deleted')
-  await nextTick()
-  emit('resized')
+const askDeleteRecord = async (record: TranslateRecord, event: MouseEvent) => {
+  closeMenu()
+  recordTrigger.value = event.currentTarget as HTMLElement
+  recordConfirmId.value = record.id
+  await syncRecordMenuPosition({ maxHeight: 180 })
+  const trigger = recordTrigger.value
+  const root = recordRootEl.value
+  const menu = recordMenuEl.value
+  if (!trigger || !root || !menu) {
+    return
+  }
+  recordMenuStyle.value = placeMenuAtTriggerStart(
+    recordMenuStyle.value,
+    trigger,
+    root,
+    menu.offsetWidth,
+    recordTriggerDir.value === 'rtl',
+  )
+}
+
+const deleteRecord = async () => {
+  if (deleting.value) {
+    return
+  }
+  const record = records.value.find((item) => item.id === recordConfirmId.value)
+  if (!record) {
+    closeRecordConfirm()
+    return
+  }
+  deleting.value = true
+  try {
+    await props.getTranslateMarker()?.deleteRecord(props.mark.markId, record.id)
+    closeRecordConfirm()
+    emit('deleted')
+    await nextTick()
+    emit('resized')
+  } finally {
+    deleting.value = false
+  }
 }
 </script>
 
 <template>
   <div
-    :data-menu-open="menuOpen ? 'true' : undefined"
+    :data-menu-open="menuOpen || recordMenuOpen ? 'true' : undefined"
     :class="cn(
       'group relative flex flex-col gap-1.5 px-3 py-2.5 after:pointer-events-none after:absolute after:inset-x-3 after:bottom-0 after:h-[1px] after:bg-border/70',
-      menuOpen ? 'z-10' : '',
+      menuOpen || recordMenuOpen ? 'z-10' : '',
       hideDivider ? 'after:hidden' : '',
     )"
   >
@@ -118,12 +193,16 @@ const deleteRecord = async (record: TranslateRecord) => {
             type="button"
             size="xs"
             variant="ghost"
-            class="h-5 px-1.5 text-xs text-muted-foreground opacity-0 hover:text-destructive group-hover/record:opacity-100 focus-visible:opacity-100"
-            :title="t('reader.deleteTranslateRecord', 'Delete')"
-            :aria-label="t('reader.deleteTranslateRecord', 'Delete')"
-            @click.stop="deleteRecord(record)"
+            class="h-5 px-1.5 text-xs text-muted-foreground hover:text-destructive focus-visible:opacity-100"
+            :class="recordConfirmId === record.id
+              ? 'text-destructive opacity-100'
+              : 'opacity-0 group-hover/record:opacity-100'"
+            :title="t('reader.delete', 'Delete')"
+            :aria-label="t('reader.delete', 'Delete')"
+            @click.stop="askDeleteRecord(record, $event)"
           >
-            {{ t('reader.deleteTranslateRecord', 'Delete') }}
+            <Trash2 class="size-3" />
+            {{ t('reader.delete', 'Delete') }}
           </Button>
         </div>
       </div>
@@ -163,18 +242,48 @@ const deleteRecord = async (record: TranslateRecord) => {
             data-reader-overlay
             :dir="triggerDir"
             :style="menuStyle"
-            role="menu"
+            :role="confirmingDelete ? 'dialog' : 'menu'"
           >
+            <AnnotationDeleteConfirm
+              v-if="confirmingDelete"
+              :busy="deleting"
+              @cancel="closeMenu"
+              @confirm="deleteMark"
+            />
             <button
+              v-else
               type="button"
               class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
               role="menuitem"
-              @click.stop="deleteMark"
+              @click.stop="askDelete"
             >
               <Trash2 class="size-3.5 shrink-0" />
-              {{ t('reader.deleteTranslate', 'Delete translation') }}
+              {{ t('reader.delete', 'Delete') }}
             </button>
           </div>
+          </Transition>
+        </Teleport>
+        <Teleport
+          v-if="recordRootEl"
+          :to="recordRootEl"
+        >
+          <Transition name="pop-scale">
+            <div
+              v-if="recordMenuOpen"
+              ref="recordMenuEl"
+              :class="popFromTriggerClass(recordMenuAbove, 'start')"
+              class="z-20 flex flex-col rounded-md border bg-popover p-2.5 text-popover-foreground shadow-md"
+              data-reader-overlay
+              :dir="recordTriggerDir"
+              :style="recordMenuStyle"
+              role="dialog"
+            >
+              <AnnotationDeleteConfirm
+                :busy="deleting"
+                @cancel="closeRecordConfirm"
+                @confirm="deleteRecord"
+              />
+            </div>
           </Transition>
         </Teleport>
       </div>

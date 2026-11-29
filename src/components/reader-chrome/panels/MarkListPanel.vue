@@ -25,6 +25,7 @@ import { mapHighlightItem } from '@/export/mapAnnotationItems'
 import { selectedMarkCaptureRows, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
 import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
 import { useAnnotationSelection } from '@/export/useAnnotationSelection'
+import AnnotationDeleteDialog from './AnnotationDeleteDialog.vue'
 import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
 import AnnotationListCapture from './AnnotationListCapture.vue'
 import AnnotationExportDialog from './AnnotationExportDialog.vue'
@@ -205,6 +206,34 @@ const openExport = () => {
 
 const confirmExport = () => {
   void exportActions.confirmExport(selection.selectedIds.value)
+}
+
+const deleteOpen = ref(false)
+const deleteBusy = ref(false)
+
+const openDelete = () => {
+  if (selection.selectedCount.value === 0) {
+    return
+  }
+  deleteOpen.value = true
+}
+
+const confirmDelete = async () => {
+  const marker = getMarker()
+  const ids = new Set(selection.selectedIds.value)
+  const chosen = marks.value.filter((item) => ids.has(item.markId))
+  if (!marker || chosen.length === 0 || deleteBusy.value) {
+    return
+  }
+  deleteBusy.value = true
+  try {
+    await marker.deleteMarks(chosen)
+    deleteOpen.value = false
+    selection.cancel()
+    await loadMarks()
+  } finally {
+    deleteBusy.value = false
+  }
 }
 
 const rowsOf = (items: Mark[]) =>
@@ -655,17 +684,24 @@ onBeforeUnmount(() => {
     <AnnotationExportCapsule
       v-if="selection.selecting.value"
       :count="selection.selectedCount.value"
-      :busy="exportBusy"
+      :busy="exportBusy || deleteBusy"
       @share="shareSelected"
       @save-image="saveImageSelected"
       @copy-text="copyTextSelected"
       @export="openExport"
+      @delete="openDelete"
     />
     <AnnotationExportDialog
       v-model:open="exportOpen"
       :busy="exportBusy"
       @copy="copySelected"
       @confirm="confirmExport"
+    />
+    <AnnotationDeleteDialog
+      v-model:open="deleteOpen"
+      :count="selection.selectedCount.value"
+      :busy="deleteBusy"
+      @confirm="confirmDelete"
     />
   </div>
 </template>

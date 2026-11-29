@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/i18n'
+import AnnotationDeleteConfirm from './AnnotationDeleteConfirm.vue'
 import MarkQuoteText from './MarkQuoteText.vue'
 import NoteCard from './NoteCard.vue'
 
@@ -30,6 +31,8 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const menuOpen = ref(false)
+const confirmingDelete = ref(false)
+const deleting = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
 const { menuEl, menuStyle, menuAbove, rootEl, triggerDir, syncMenuPosition } = useReaderOverlayMenu(menuRoot)
 
@@ -44,6 +47,7 @@ const displayNotes = computed(() => {
 
 const closeMenu = () => {
   menuOpen.value = false
+  confirmingDelete.value = false
 }
 
 const toggleMenu = async () => {
@@ -51,10 +55,16 @@ const toggleMenu = async () => {
     closeMenu()
     return
   }
+  confirmingDelete.value = false
   menuOpen.value = true
   await syncMenuPosition({
     maxHeight: 120,
   })
+}
+
+const askDelete = async () => {
+  confirmingDelete.value = true
+  await syncMenuPosition({ maxHeight: 160 })
 }
 
 useHistoryLayer(menuOpen, closeMenu)
@@ -132,16 +142,24 @@ const openNote = () => {
 }
 
 const deleteMark = async () => {
-  closeMenu()
+  if (deleting.value) {
+    return
+  }
+  deleting.value = true
   const isBookmark = props.mark.type === 'bookmark'
   const isFavorite = props.mark.type === 'favorite'
-  await props.getMarker()?.deleteMark(props.mark.markId)
-  if (isBookmark) {
-    props.reader?.notifier.success(t('reader.bookmarkRemoved', 'Bookmark removed'))
-  } else if (isFavorite) {
-    props.reader?.notifier.success(t('reader.collectedImageRemoved', 'Collected image removed'))
+  try {
+    await props.getMarker()?.deleteMark(props.mark.markId)
+    closeMenu()
+    if (isBookmark) {
+      props.reader?.notifier.success(t('reader.bookmarkRemoved', 'Bookmark removed'))
+    } else if (isFavorite) {
+      props.reader?.notifier.success(t('reader.collectedImageRemoved', 'Collected image removed'))
+    }
+    emit('deleted')
+  } finally {
+    deleting.value = false
   }
-  emit('deleted')
 }
 </script>
 
@@ -231,29 +249,37 @@ const deleteMark = async () => {
               data-reader-overlay
               :dir="triggerDir"
               :style="menuStyle"
-              role="menu"
+              :role="confirmingDelete ? 'dialog' : 'menu'"
             >
-              <button
-                type="button"
-                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-                role="menuitem"
-                @click.stop="openNote"
-              >
-                <Pencil v-if="displayNotes.length" class="size-3.5 shrink-0" />
-                <SquarePen v-else class="size-3.5 shrink-0" />
-                {{ displayNotes.length
-                  ? t('reader.editExistingNote', 'Edit note')
-                  : t('reader.addNote', 'Add note') }}
-              </button>
-              <button
-                type="button"
-                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-                role="menuitem"
-                @click.stop="deleteMark"
-              >
-                <Eraser class="size-3.5 shrink-0" />
-                {{ t('reader.deleteMark', 'Delete annotation') }}
-              </button>
+              <AnnotationDeleteConfirm
+                v-if="confirmingDelete"
+                :busy="deleting"
+                @cancel="closeMenu"
+                @confirm="deleteMark"
+              />
+              <template v-else>
+                <button
+                  type="button"
+                  class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                  role="menuitem"
+                  @click.stop="openNote"
+                >
+                  <Pencil v-if="displayNotes.length" class="size-3.5 shrink-0" />
+                  <SquarePen v-else class="size-3.5 shrink-0" />
+                  {{ displayNotes.length
+                    ? t('reader.editExistingNote', 'Edit note')
+                    : t('reader.addNote', 'Add note') }}
+                </button>
+                <button
+                  type="button"
+                  class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                  role="menuitem"
+                  @click.stop="askDelete"
+                >
+                  <Eraser class="size-3.5 shrink-0" />
+                  {{ t('reader.delete', 'Delete') }}
+                </button>
+              </template>
             </div>
             </Transition>
           </Teleport>

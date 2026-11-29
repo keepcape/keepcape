@@ -30,6 +30,7 @@ export type ITranslateMarker = {
   getMark: (markId: string) => Promise<TranslateMark | undefined>
   getMarks: () => Promise<TranslateMark[]>
   deleteMark: (markId: string) => Promise<void>
+  deleteMarks: (markIds: string[]) => Promise<void>
   deleteRecord: (markId: string, recordId: string) => Promise<void>
   goto: (mark: TranslateMark) => Promise<void>
 }

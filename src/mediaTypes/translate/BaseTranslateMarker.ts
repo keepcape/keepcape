@@ -135,16 +135,34 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
   }
 
   async deleteMark(markId: string): Promise<void> {
+    const mark = await this.removeStoredMark(markId)
+    if (mark) {
+      this.emitDataChange('delete', [mark])
+    }
+  }
+
+  async deleteMarks(markIds: string[]): Promise<void> {
+    const removed: TranslateMark[] = []
+    for (const markId of markIds) {
+      const mark = await this.removeStoredMark(markId)
+      if (mark) {
+        removed.push(mark)
+      }
+    }
+    if (removed.length > 0) {
+      this.emitDataChange('delete', removed)
+    }
+  }
+
+  private async removeStoredMark(markId: string): Promise<TranslateMark | undefined> {
     if (!markId) {
-      return
+      return undefined
     }
     await this.ensureReady()
     const mark = this.cache.get(markId)
     this.cache.delete(markId)
     await this.storage.delete(await this.account.getOwnerId(), markId)
-    if (mark) {
-      this.emitDataChange('delete', [mark])
-    }
+    return mark
   }
 
   protected async ensureReady() {

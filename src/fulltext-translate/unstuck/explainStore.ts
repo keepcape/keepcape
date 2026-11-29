@@ -87,20 +87,36 @@ export const listExplainMarks = async (simpleId: string): Promise<ExplainMark[]>
   return host.storage.listByResource(host.ownerId, id)
 }
 
+export const deleteExplainMarks = async (
+  markIds: string[],
+  reader?: Reader,
+): Promise<void> => {
+  const host = await resolveStorage()
+  if (!host || markIds.length === 0) {
+    return
+  }
+  const removed: ExplainMark[] = []
+  for (const markId of markIds) {
+    const id = markId.trim()
+    if (!id) {
+      continue
+    }
+    const existing = await host.storage.get(host.ownerId, id)
+    await host.storage.delete(host.ownerId, id)
+    if (existing) {
+      removed.push(existing)
+    }
+  }
+  if (removed.length > 0) {
+    emitExplainChange(reader, 'delete', removed)
+  }
+}
+
 export const deleteExplainMark = async (
   markId: string,
   reader?: Reader,
 ): Promise<void> => {
-  const host = await resolveStorage()
-  const id = markId.trim()
-  if (!host || !id) {
-    return
-  }
-  const existing = await host.storage.get(host.ownerId, id)
-  await host.storage.delete(host.ownerId, id)
-  if (existing) {
-    emitExplainChange(reader, 'delete', [existing])
-  }
+  await deleteExplainMarks([markId], reader)
 }
 
 export const deleteExplainRecord = async (

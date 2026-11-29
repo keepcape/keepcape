@@ -87,20 +87,36 @@ export const listLookupMarks = async (simpleId: string): Promise<LookupMark[]> =
   return host.storage.listByResource(host.ownerId, id)
 }
 
+export const deleteLookupMarks = async (
+  markIds: string[],
+  reader?: Reader,
+): Promise<void> => {
+  const host = await resolveStorage()
+  if (!host || markIds.length === 0) {
+    return
+  }
+  const removed: LookupMark[] = []
+  for (const markId of markIds) {
+    const id = markId.trim()
+    if (!id) {
+      continue
+    }
+    const existing = await host.storage.get(host.ownerId, id)
+    await host.storage.delete(host.ownerId, id)
+    if (existing) {
+      removed.push(existing)
+    }
+  }
+  if (removed.length > 0) {
+    emitLookupChange(reader, 'delete', removed)
+  }
+}
+
 export const deleteLookupMark = async (
   markId: string,
   reader?: Reader,
 ): Promise<void> => {
-  const host = await resolveStorage()
-  const id = markId.trim()
-  if (!host || !id) {
-    return
-  }
-  const existing = await host.storage.get(host.ownerId, id)
-  await host.storage.delete(host.ownerId, id)
-  if (existing) {
-    emitLookupChange(reader, 'delete', [existing])
-  }
+  await deleteLookupMarks([markId], reader)
 }
 
 export const deleteLookupRecord = async (

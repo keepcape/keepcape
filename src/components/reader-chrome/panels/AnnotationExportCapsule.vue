@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownToLine, Copy, Ellipsis, ImageDown, Share2 } from '@lucide/vue'
+import { ArrowDownToLine, Copy, Ellipsis, ImageDown, Share2, Trash2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ const emit = defineEmits<{
   saveImage: []
   copyText: []
   export: []
+  delete: []
 }>()
 
 const { t } = useLocale()
@@ -37,7 +38,7 @@ useDismissOnOutside({
   swallowFollowingClick: true,
 })
 
-const choose = (action: 'share' | 'saveImage' | 'export') => {
+const choose = (action: 'share' | 'saveImage' | 'export' | 'delete') => {
   closeMenu()
   switch (action) {
     case 'share':
@@ -48,6 +49,9 @@ const choose = (action: 'share' | 'saveImage' | 'export') => {
       return
     case 'export':
       emit('export')
+      return
+    case 'delete':
+      emit('delete')
       return
   }
 }
@@ -119,6 +123,14 @@ const choose = (action: 'share' | 'saveImage' | 'export') => {
             >
               <ImageDown class="size-4 shrink-0" />
               {{ t('reader.annotationSaveImage', 'Save image') }}
+            </button>
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm text-destructive hover:bg-muted"
+              @click="choose('delete')"
+            >
+              <Trash2 class="size-4 shrink-0" />
+              {{ t('reader.annotationDeleteSelected', 'Delete selected') }}
             </button>
           </PopoverContent>
         </PopoverPortal>

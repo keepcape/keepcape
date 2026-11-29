@@ -47,4 +47,4 @@ export {
   type MobileHistoryStackOptions,
 } from './useMobileHistoryStack'
 export { useReaderHost } from './useReaderHost'
-export { popFromTriggerClass, useReaderOverlayMenu } from './useReaderOverlayMenu'
+export { placeMenuAtTriggerStart, popFromTriggerClass, useReaderOverlayMenu } from './useReaderOverlayMenu'

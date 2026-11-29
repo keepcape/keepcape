@@ -152,6 +152,16 @@ export const removeExplainRecord = (mark: ExplainMark, recordId: string): boolea
   return true
 }
 
+/** Prefer a detailed result. A brief result is shown only when no detailed text exists. */
+export const visibleExplainRecords = (mark: Pick<ExplainMark, 'results'>): ExplainRecord[] => {
+  const filled = (mark.results ?? []).filter((item) => item.explanation.trim())
+  const detailed = filled.filter((item) => normalizeExplainDetail(item.detail) === 'detailed')
+  if (detailed.length > 0) {
+    return detailed
+  }
+  return filled.filter((item) => normalizeExplainDetail(item.detail) !== 'detailed')
+}
+
 export const findExplainRecord = (
   mark: ExplainMark | undefined,
   detail: ExplainPassageDetail,
@@ -174,5 +184,5 @@ export const explainMarkMatchesKeyword = (
   if ((mark.text ?? '').toLowerCase().includes(needle)) {
     return true
   }
-  return (mark.results ?? []).some((item) => item.explanation.toLowerCase().includes(needle))
+  return visibleExplainRecords(mark).some((item) => item.explanation.toLowerCase().includes(needle))
 }

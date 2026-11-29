@@ -149,6 +149,16 @@ export const removeLookupRecord = (mark: LookupMark, recordId: string): boolean 
   return true
 }
 
+/** Prefer a detailed result. A brief result is shown only when no detailed text exists. */
+export const visibleLookupRecords = (mark: Pick<LookupMark, 'results'>): LookupRecord[] => {
+  const filled = (mark.results ?? []).filter((item) => item.lookup.trim())
+  const detailed = filled.filter((item) => normalizeLookupDetail(item.detail) === 'detailed')
+  if (detailed.length > 0) {
+    return detailed
+  }
+  return filled.filter((item) => normalizeLookupDetail(item.detail) !== 'detailed')
+}
+
 export const findLookupRecord = (
   mark: LookupMark | undefined,
   detail: LookupWordDetail,
@@ -171,5 +181,5 @@ export const lookupMarkMatchesKeyword = (
   if ((mark.text ?? '').toLowerCase().includes(needle)) {
     return true
   }
-  return (mark.results ?? []).some((item) => item.lookup.toLowerCase().includes(needle))
+  return visibleLookupRecords(mark).some((item) => item.lookup.toLowerCase().includes(needle))
 }
