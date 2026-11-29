@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronsUpDown, LoaderCircle, Settings, Share2 } from '@lucide/vue'
+import { ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Settings, Share2 } from '@lucide/vue'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { DocumentCitation } from '@/ai/chat'
 import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { CustomError, getLlm } from '@/ai/llm'
@@ -53,8 +54,6 @@ const isLoading = ref(true)
 const detail = ref<ExplainPassageDetail>('brief')
 const settingsOpen = ref(false)
 const detailOpen = ref(false)
-const settingsTriggerEl = ref<HTMLElement | null>(null)
-const settingsMenuEl = ref<HTMLElement | null>(null)
 const detailTriggerEl = ref<HTMLElement | null>(null)
 const detailMenuEl = ref<HTMLElement | null>(null)
 let abort: AbortController | null = null
@@ -120,21 +119,25 @@ const requestLayout = async () => {
 }
 
 const closeMenus = () => {
+  const wasOpen = settingsOpen.value || detailOpen.value
   settingsOpen.value = false
   detailOpen.value = false
+  if (wasOpen) {
+    void requestLayout()
+  }
+}
+
+const onHeaderBack = () => {
+  if (settingsOpen.value) {
+    closeMenus()
+    return
+  }
+  emit('back')
 }
 
 useHistoryLayer(settingsOpen, closeMenus)
 useHistoryLayer(detailOpen, () => {
   detailOpen.value = false
-})
-
-useDismissOnOutside({
-  isOpen: settingsOpen,
-  getRoots: () => [settingsTriggerEl.value, settingsMenuEl.value],
-  onDismiss: () => {
-    closeMenus()
-  },
 })
 
 useDismissOnOutside({
@@ -258,7 +261,6 @@ const toggleDetailMenu = () => {
 
 const onPickDetail = async (next: ExplainPassageDetail) => {
   detailOpen.value = false
-  settingsOpen.value = false
   if (detail.value === next) {
     void requestLayout()
     return
@@ -348,7 +350,7 @@ onBeforeUnmount(() => {
   <div
     data-explain-passage-panel
     class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
-    :class="settingsOpen || detailOpen ? 'overflow-visible' : 'overflow-hidden'"
+    :class="detailOpen ? 'overflow-visible' : 'overflow-hidden'"
     :aria-busy="isLoading"
     @pointerdown.stop
   >
@@ -359,92 +361,120 @@ onBeforeUnmount(() => {
           size="icon-sm"
           variant="ghost"
           class="size-7 text-muted-foreground"
-          :aria-label="t('reader.backToToolbar', 'Back')"
-          :title="t('reader.backToToolbar', 'Back')"
-          @click.stop="emit('back')"
+          :aria-label="settingsOpen ? t('reader.back', 'Back') : t('reader.backToToolbar', 'Back')"
+          :title="settingsOpen ? t('reader.back', 'Back') : t('reader.backToToolbar', 'Back')"
+          @click.stop="onHeaderBack"
         >
           <ChevronLeft class="size-4 rtl:-scale-x-100" />
         </Button>
       </div>
       <span class="text-center text-[13px] font-normal leading-[1.4]">
-        {{ t('reader.explainPassage', 'Explain this passage') }}
+        {{ settingsOpen ? t('reader.explainPassageSettings', 'Explanation settings') : t('reader.explainPassage', 'Explain this passage') }}
       </span>
       <div class="flex items-center justify-end">
-        <div ref="settingsTriggerEl" class="relative">
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            class="size-7 text-muted-foreground"
-            :aria-label="t('reader.explainPassageSettings', 'Explanation settings')"
-            :title="t('reader.explainPassageSettings', 'Explanation settings')"
-            :aria-expanded="settingsOpen"
-            @click.stop="toggleSettings"
-          >
-            <Settings class="size-3.5" />
-          </Button>
-          <Transition name="pop-scale">
-          <div
-            v-if="settingsOpen"
-            ref="settingsMenuEl"
-            class="pop-scale pop-origin-top-end absolute end-0 top-full z-20 mt-0.5 w-64 overflow-visible rounded-md border border-border bg-popover py-1.5 shadow-md"
-            @pointerdown.stop
-          >
-            <div class="flex items-center justify-between gap-3 px-2.5 py-1.5">
-              <span class="min-w-0 text-sm">
-                {{ t('reader.explainPassageDetail', 'Default detail') }}
-              </span>
-              <div class="relative shrink-0">
-                <button
-                  ref="detailTriggerEl"
-                  type="button"
-                  class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-accent"
-                  :aria-expanded="detailOpen"
-                  @click.stop="toggleDetailMenu"
-                >
-                  <span class="min-w-0 whitespace-nowrap">{{ detailLabel() }}</span>
-                  <ChevronsUpDown class="size-3 shrink-0 opacity-70" />
-                </button>
-                <Transition name="pop-scale">
-                <div
-                  v-if="detailOpen"
-                  ref="detailMenuEl"
-                  class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
-                  @pointerdown.stop
-                >
-                  <button
-                    v-for="option in detailOptions"
-                    :key="option.value"
-                    type="button"
-                    class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
-                    :class="detail === option.value ? 'bg-accent' : ''"
-                    :aria-selected="detail === option.value"
-                    @click.stop="onPickDetail(option.value)"
-                  >
-                    {{ option.label() }}
-                  </button>
-                </div>
-                </Transition>
-              </div>
-            </div>
-            <div class="my-1 h-px bg-border" />
-            <StackedChoiceButton
-              :label="t('reader.modelConfig', 'Model configuration')"
-              :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
-              @click.stop="openModelSettings"
-            />
-            <StackedChoiceButton
-              :label="t('reader.replyLanguage', 'Reply language')"
-              :value="replyLanguageTitle || t('reader.replyLanguage', 'Reply language')"
-              @click.stop="openLanguageSettings"
-            />
-          </div>
-          </Transition>
-        </div>
+        <Button
+          v-show="!settingsOpen"
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          class="size-7 text-muted-foreground"
+          :aria-label="t('reader.explainPassageSettings', 'Explanation settings')"
+          :title="t('reader.explainPassageSettings', 'Explanation settings')"
+          :aria-expanded="settingsOpen"
+          @click.stop="toggleSettings"
+        >
+          <Settings class="size-3.5" />
+        </Button>
       </div>
     </div>
 
     <div
+      v-if="settingsOpen"
+      class="flex flex-col px-1 pb-2"
+    >
+      <div class="flex items-center justify-between gap-3 px-2.5 py-2">
+        <span class="flex min-w-0 items-center gap-0.5">
+          <span class="min-w-0 text-sm">
+            {{ t('reader.explainPassageDetail', 'Default detail') }}
+          </span>
+          <PopoverRoot>
+            <PopoverTrigger as-child>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                class="size-6 shrink-0 text-muted-foreground"
+                :aria-label="t('reader.explainPassageDetail', 'Default detail')"
+              >
+                <CircleHelp class="size-3.5" :stroke-width="1.5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverPortal>
+              <PopoverContent
+                side="bottom"
+                align="start"
+                :side-offset="4"
+                class="z-[90] w-56 rounded-md border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-md"
+                @pointerdown.stop
+              >
+                <p class="m-0">
+                  <span class="text-foreground">{{ t('reader.explainPassageBrief', 'Brief') }}</span>{{ t('reader.explainPassageDetailBriefHint', ': Keeps you reading.') }}
+                </p>
+                <p class="m-0 mt-1">
+                  <span class="text-foreground">{{ t('reader.explainPassageDetailed', 'Detailed') }}</span>{{ t('reader.explainPassageDetailDetailedHint', ': Makes this passage clear.') }}
+                </p>
+              </PopoverContent>
+            </PopoverPortal>
+          </PopoverRoot>
+        </span>
+        <div class="relative shrink-0">
+          <button
+            ref="detailTriggerEl"
+            type="button"
+            class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md bg-brand-primary px-2 text-xs text-white hover:bg-brand-primary/90"
+            :aria-expanded="detailOpen"
+            @click.stop="toggleDetailMenu"
+          >
+            <span class="min-w-0 whitespace-nowrap">{{ detailLabel() }}</span>
+            <ChevronsUpDown class="size-3 shrink-0 text-white" />
+          </button>
+          <Transition name="pop-scale">
+            <div
+              v-if="detailOpen"
+              ref="detailMenuEl"
+              class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
+              @pointerdown.stop
+            >
+              <button
+                v-for="option in detailOptions"
+                :key="option.value"
+                type="button"
+                class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
+                :class="detail === option.value ? 'bg-accent' : ''"
+                :aria-selected="detail === option.value"
+                @click.stop="onPickDetail(option.value)"
+              >
+                {{ option.label() }}
+              </button>
+            </div>
+          </Transition>
+        </div>
+      </div>
+      <div class="my-1 h-px bg-border" />
+      <StackedChoiceButton
+        :label="t('reader.modelConfig', 'Model configuration')"
+        :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
+        @click.stop="openModelSettings"
+      />
+      <StackedChoiceButton
+        :label="t('reader.replyLanguage', 'Reply language')"
+        :value="replyLanguageTitle || t('reader.replyLanguage', 'Reply language')"
+        @click.stop="openLanguageSettings"
+      />
+    </div>
+
+    <div
+      v-else
       class="flex flex-col gap-1.5 px-3 pb-2 overflow-hidden"
     >
       <p
