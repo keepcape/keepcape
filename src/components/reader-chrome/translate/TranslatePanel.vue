@@ -37,14 +37,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
-const view = ref<'main' | 'language'>('main')
+const view = ref<'main' | 'language' | 'settings'>('main')
 const engineOpen = ref(false)
-const settingsOpen = ref(false)
 const qualityOpen = ref(false)
 const engineTriggerEl = ref<HTMLElement | null>(null)
 const engineMenuEl = ref<HTMLElement | null>(null)
-const settingsTriggerEl = ref<HTMLElement | null>(null)
-const settingsMenuEl = ref<HTMLElement | null>(null)
 const qualityTriggerEl = ref<HTMLElement | null>(null)
 const qualityMenuEl = ref<HTMLElement | null>(null)
 const translateCount = ref(0)
@@ -178,12 +175,16 @@ useHistoryLayer(
   },
 )
 
+useHistoryLayer(
+  () => view.value === 'settings',
+  () => {
+    view.value = 'main'
+    qualityOpen.value = false
+  },
+)
+
 useHistoryLayer(engineOpen, () => {
   engineOpen.value = false
-})
-useHistoryLayer(settingsOpen, () => {
-  settingsOpen.value = false
-  qualityOpen.value = false
 })
 useHistoryLayer(qualityOpen, () => {
   qualityOpen.value = false
@@ -194,15 +195,6 @@ useDismissOnOutside({
   getRoots: () => [engineTriggerEl.value, engineMenuEl.value],
   onDismiss: () => {
     engineOpen.value = false
-  },
-})
-
-useDismissOnOutside({
-  isOpen: settingsOpen,
-  getRoots: () => [settingsTriggerEl.value, settingsMenuEl.value],
-  onDismiss: () => {
-    settingsOpen.value = false
-    qualityOpen.value = false
   },
 })
 
@@ -293,9 +285,8 @@ watch([isReady, type, inuseModel], () => {
 
 const onBack = () => {
   engineOpen.value = false
-  settingsOpen.value = false
   qualityOpen.value = false
-  if (view.value === 'language') {
+  if (view.value === 'language' || view.value === 'settings') {
     view.value = 'main'
     return
   }
@@ -310,19 +301,15 @@ const onPickLanguage = async (code: string) => {
 }
 
 const toggleEngineMenu = () => {
-  settingsOpen.value = false
   qualityOpen.value = false
   engineOpen.value = !engineOpen.value
 }
 
-const toggleSettingsMenu = () => {
+const openSettings = () => {
   engineOpen.value = false
   qualityOpen.value = false
-  settingsOpen.value = !settingsOpen.value
-  if (settingsOpen.value) {
-    void refreshModelLabel()
-  }
-  void requestLayout()
+  view.value = 'settings'
+  void refreshModelLabel()
 }
 
 const toggleQualityMenu = () => {
@@ -339,7 +326,6 @@ const onSelectEngine = async (nextType: string) => {
 
 const onSelectQuality = async (nextQuality: TranslateQuality) => {
   qualityOpen.value = false
-  settingsOpen.value = false
   if (quality.value === nextQuality) {
     void requestLayout()
     return
@@ -351,14 +337,12 @@ const onSelectQuality = async (nextQuality: TranslateQuality) => {
 }
 
 const openModelSettings = () => {
-  settingsOpen.value = false
   qualityOpen.value = false
   emit('openModelSettings')
 }
 
 const openLanguagePanel = () => {
   engineOpen.value = false
-  settingsOpen.value = false
   qualityOpen.value = false
   view.value = 'language'
 }
@@ -384,7 +368,7 @@ const openTranslateList = () => {
   <div
     data-translate-panel
     class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
-    :class="settingsOpen || engineOpen || qualityOpen ? 'overflow-visible' : 'overflow-hidden'"
+    :class="engineOpen || qualityOpen ? 'overflow-visible' : 'overflow-hidden'"
     @pointerdown.stop
   >
     <TranslateLanguagePanel
@@ -395,6 +379,83 @@ const openTranslateList = () => {
       @pick="onPickLanguage"
       @layout="emit('layout')"
     />
+
+    <div
+      v-else-if="view === 'settings'"
+      class="flex w-full flex-col"
+      :class="qualityOpen ? 'overflow-visible' : 'overflow-hidden'"
+    >
+      <div class="grid min-h-10 grid-cols-[1fr_auto_1fr] items-center gap-1 px-3 py-1">
+        <div class="flex items-center">
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="size-7"
+            :aria-label="t('reader.back', 'Back')"
+            :title="t('reader.back', 'Back')"
+            @click.stop="onBack"
+          >
+            <ChevronLeft class="size-4 rtl:-scale-x-100" />
+          </Button>
+        </div>
+        <span class="text-center text-sm font-normal leading-[1.4]">
+          {{ t('reader.translateSettings', 'Translation settings') }}
+        </span>
+        <div class="flex items-center justify-end" />
+      </div>
+      <div class="flex flex-col px-1.5 pb-2">
+        <div class="flex items-center justify-between gap-3 px-2.5 py-1.5">
+          <span class="min-w-0">
+            <span class="block text-sm">
+              {{ t('reader.translateQuality', 'Translation quality') }}
+            </span>
+            <span class="mt-0.5 block text-xs leading-snug text-muted-foreground">
+              {{ qualityHint }}
+            </span>
+          </span>
+          <div class="relative shrink-0">
+            <button
+              ref="qualityTriggerEl"
+              type="button"
+              class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md bg-brand-primary px-2 text-xs text-white hover:bg-brand-primary/90"
+              :title="t('reader.translateQuality', 'Translation quality')"
+              :aria-expanded="qualityOpen"
+              @click.stop="toggleQualityMenu"
+            >
+              <span class="min-w-0 whitespace-nowrap">{{ qualityLabel }}</span>
+              <ChevronsUpDown class="size-3 shrink-0 text-white" />
+            </button>
+            <Transition name="pop-scale">
+              <div
+                v-if="qualityOpen"
+                ref="qualityMenuEl"
+                class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
+                @pointerdown.stop
+              >
+                <button
+                  v-for="option in qualityOptions"
+                  :key="option.value"
+                  type="button"
+                  class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
+                  :class="selectedQuality === option.value ? 'bg-accent' : ''"
+                  :aria-selected="selectedQuality === option.value"
+                  @click.stop="onSelectQuality(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+            </Transition>
+          </div>
+        </div>
+        <div class="my-1 h-px bg-border" />
+        <StackedChoiceButton
+          :label="t('reader.modelConfig', 'Model configuration')"
+          :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
+          @click.stop="openModelSettings"
+        />
+      </div>
+    </div>
 
     <template v-else>
       <div class="relative z-20" :aria-busy="isLoading">
@@ -429,13 +490,11 @@ const openTranslateList = () => {
                 </button>
                 <button
                   v-if="type === AiPlatformName"
-                  ref="settingsTriggerEl"
                   type="button"
                   class="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-accent"
-                  :title="t('reader.modelConfig', 'Model configuration')"
-                  :aria-label="t('reader.modelConfig', 'Model configuration')"
-                  :aria-expanded="settingsOpen"
-                  @click.stop="toggleSettingsMenu"
+                  :title="t('reader.translateSettings', 'Translation settings')"
+                  :aria-label="t('reader.translateSettings', 'Translation settings')"
+                  @click.stop="openSettings"
                 >
                   <Settings class="size-3.5" />
                 </button>
@@ -458,64 +517,6 @@ const openTranslateList = () => {
                 >
                   {{ option.label }}
                 </button>
-              </div>
-              </Transition>
-              <Transition name="pop-scale">
-              <div
-                v-if="type === AiPlatformName && settingsOpen"
-                ref="settingsMenuEl"
-                class="pop-scale pop-origin-top-start absolute start-0 top-full z-20 mt-0.5 w-64 overflow-visible rounded-md border border-border bg-popover py-1.5 shadow-md"
-                @pointerdown.stop
-              >
-                <div class="flex items-center justify-between gap-3 px-2.5 py-1.5">
-                  <span class="min-w-0">
-                    <span class="block text-sm">
-                      {{ t('reader.translateQuality', 'Translation quality') }}
-                    </span>
-                    <span class="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                      {{ qualityHint }}
-                    </span>
-                  </span>
-                  <div class="relative shrink-0">
-                    <button
-                      ref="qualityTriggerEl"
-                      type="button"
-                      class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-accent"
-                      :title="t('reader.translateQuality', 'Translation quality')"
-                      :aria-expanded="qualityOpen"
-                      @click.stop="toggleQualityMenu"
-                    >
-                      <span class="min-w-0 whitespace-nowrap">{{ qualityLabel }}</span>
-                      <ChevronsUpDown class="size-3 shrink-0 opacity-70" />
-                    </button>
-                    <Transition name="pop-scale">
-                    <div
-                      v-if="qualityOpen"
-                      ref="qualityMenuEl"
-                      class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
-                      @pointerdown.stop
-                    >
-                      <button
-                        v-for="option in qualityOptions"
-                        :key="option.value"
-                        type="button"
-                        class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
-                        :class="selectedQuality === option.value ? 'bg-accent' : ''"
-                        :aria-selected="selectedQuality === option.value"
-                        @click.stop="onSelectQuality(option.value)"
-                      >
-                        {{ option.label }}
-                      </button>
-                    </div>
-                    </Transition>
-                  </div>
-                </div>
-                <div class="my-1 h-px bg-border" />
-                <StackedChoiceButton
-                  :label="t('reader.modelConfig', 'Model configuration')"
-                  :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
-                  @click.stop="openModelSettings"
-                />
               </div>
               </Transition>
             </div>

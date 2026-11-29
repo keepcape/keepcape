@@ -166,7 +166,7 @@ const isPanelMode = computed(
 
 const toolbarClass = computed(() => [
   'pointer-events-auto absolute z-50 flex min-w-0 max-w-[96%] select-none flex-col items-center gap-2 text-popover-foreground',
-  isPanelMode.value ? 'w-[min(320px,92vw)]' : 'w-fit',
+  isPanelMode.value ? 'w-[min(350px,92vw)]' : 'w-fit',
   isPositioned.value ? '' : 'invisible pointer-events-none',
   enterClass.value,
 ])

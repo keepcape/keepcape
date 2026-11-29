@@ -203,6 +203,7 @@
   "reader.copyFailed": "复制失败",
   "reader.modelConfig": "模型配置",
   "reader.officialModel": "官方模型",
+  "reader.translateSettings": "翻译设置",
   "reader.translateQuality": "翻译质量",
   "reader.translateSpeedFirst": "速度优先",
   "reader.translateQualityFirst": "质量优先",

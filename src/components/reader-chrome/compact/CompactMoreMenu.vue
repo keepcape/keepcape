@@ -19,7 +19,7 @@ const { t } = useLocale()
 const menuItemClass =
   'flex items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-accent whitespace-nowrap'
 const menuItemActiveClass = 'bg-secondary text-secondary-foreground hover:bg-secondary'
-const menuIconClass = 'size-4 shrink-0 stroke-[1.5] text-foreground/80'
+const menuIconClass = 'size-4 shrink-0 stroke-[1.5] text-muted-foreground'
 </script>
 
 <template>

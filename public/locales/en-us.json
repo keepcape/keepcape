@@ -203,6 +203,7 @@
   "reader.copyFailed": "Failed to copy",
   "reader.modelConfig": "Model configuration",
   "reader.officialModel": "Official model",
+  "reader.translateSettings": "Translation settings",
   "reader.translateQuality": "Translation quality",
   "reader.translateSpeedFirst": "Speed first",
   "reader.translateQualityFirst": "Quality first",

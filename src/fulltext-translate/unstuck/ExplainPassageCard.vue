@@ -390,9 +390,9 @@ onBeforeUnmount(() => {
 
     <div
       v-if="settingsOpen"
-      class="flex flex-col px-1 pb-2"
+      class="flex flex-col px-1.5 pb-2"
     >
-      <div class="flex items-center justify-between gap-3 px-2.5 py-2">
+      <div class="flex items-center justify-between gap-3 px-3 py-2">
         <span class="flex min-w-0 items-center gap-0.5">
           <span class="min-w-0 text-sm">
             {{ t('reader.explainPassageDetail', 'Default detail') }}
