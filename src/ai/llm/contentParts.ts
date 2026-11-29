@@ -41,10 +41,14 @@ export type ToolContentPart = {
   name?: string
 }
 
+export type DeeperKind = 'explain' | 'lookup'
+
 export type UserContentPart = {
   type: 'user'
   content: string | Array<ChatCompletionContentPart>
   displayInput?: string
+  /** Set on a learn-more turn so a later regenerate keeps that system-prompt exception. */
+  deeperKind?: DeeperKind
 }
 
 export type ContentPart = AssistantContentPart | ToolContentPart | UserContentPart

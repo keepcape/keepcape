@@ -1,5 +1,5 @@
 import type { ChatCompletionContentPart } from 'openai/resources'
-import type { ContentPart } from '../llm/contentParts'
+import type { ContentPart, DeeperKind } from '../llm/contentParts'
 import type { TokenUsage } from '../llm/types'
 
 export type ResourceRef = {
@@ -73,4 +73,6 @@ export type AiDraft = {
   images?: string[]
   /** Sent with the next turn only. Not shown and not stored on the message. */
   imageContext?: string
+  /** Learn-more handoff. Stored on the user message so regenerate keeps the exception. */
+  deeperKind?: DeeperKind
 }

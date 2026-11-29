@@ -619,6 +619,7 @@ const sendMessage = async (
   quote?: DocumentCitation,
   displayInput?: string,
   imageContext?: string,
+  deeperKind?: 'explain' | 'lookup',
 ) => {
   if ((!text && images.length === 0) || isViewGenerating.value || !boundSimpleId()) {
     return
@@ -637,6 +638,7 @@ const sendMessage = async (
         quote,
         displayInput,
         imageContext,
+        deeperKind,
         simpleIds: simpleIds,
         documents: documentsForIds(simpleIds),
         responseLanguage: responseLanguage || undefined,
@@ -676,7 +678,7 @@ const applyDraft = () => {
   if (draft.autoSend && draft.text?.trim()) {
     const quote = citation ?? pendingQuote.value
     pendingQuote.value = undefined
-    void sendMessage(draft.text.trim(), [], quote, draft.displayInput)
+    void sendMessage(draft.text.trim(), [], quote, draft.displayInput, undefined, draft.deeperKind)
   }
 }
 

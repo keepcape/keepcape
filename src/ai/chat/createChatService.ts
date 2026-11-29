@@ -1,6 +1,6 @@
 import type { ChatCompletionContentPart, ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import type { LlmToolCall } from '../llm/contentParts'
+import type { DeeperKind, LlmToolCall } from '../llm/contentParts'
 import type { Llm } from '../llm/createLlm'
 import type { ILlmChatStorage, PagingLlmChats, StoredLlmChat, StoredLlmMessage } from '@/storage/ILlmChatStorage'
 import type { DataSearchOptions } from '@/storage/IStorage'
@@ -17,6 +17,14 @@ import type {
   LlmMessage,
   ResourceRef,
 } from './types'
+
+const readDeeperKind = (message: LlmMessage): DeeperKind | undefined => {
+  const part = message.contents?.find((item) => item.type === 'user')
+  if (part?.type !== 'user') {
+    return undefined
+  }
+  return part.deeperKind === 'explain' || part.deeperKind === 'lookup' ? part.deeperKind : undefined
+}
 
 const HISTORY_COUNT = 16
 const TITLE_MAX_CHARS = 40
@@ -62,6 +70,7 @@ export type SendChatInput = {
   simpleIds?: string[]
   responseLanguage?: string
   displayInput?: string
+  deeperKind?: DeeperKind
 }
 
 export type RegenerateChatInput = {
@@ -364,6 +373,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
       simpleIds?: string[]
       responseLanguage?: string
       imageContext?: string
+      deeperKind?: DeeperKind
     },
     callbacks?: SendChatCallbacks,
   ) => {
@@ -433,6 +443,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
             hasBookTools: !!bookTools?.tools?.length,
             hasCurrentImages: images.length > 0,
             hasImageContext: !!input.imageContext?.trim(),
+            deeperKind: input.deeperKind ?? readDeeperKind(userMessage),
           }),
         },
         ...promptMessages.slice(-HISTORY_COUNT),
@@ -588,8 +599,13 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
       content: '',
       state: 'done',
       citations: input.quote ? uniqueCitations([input.quote]) : undefined,
-      contents: displayInput
-        ? [{ type: 'user', content: input.text, displayInput }]
+      contents: displayInput || input.deeperKind
+        ? [{
+            type: 'user',
+            content: input.text,
+            ...(displayInput ? { displayInput } : {}),
+            ...(input.deeperKind ? { deeperKind: input.deeperKind } : {}),
+          }]
         : undefined,
     }
     const assistantMessage: LlmMessage = {
@@ -617,6 +633,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
         simpleIds: input.simpleIds,
         responseLanguage: input.responseLanguage,
         imageContext: input.imageContext,
+        deeperKind: input.deeperKind,
       },
       callbacks,
     )

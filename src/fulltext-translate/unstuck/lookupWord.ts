@@ -33,14 +33,76 @@ export type DeeperLookupPromptInput = {
   passage: string
   language: string
   briefLookup?: string
+  detailedLookup?: string
 } & LookupWordBookContext
 
-export const LOOKUP_PROMPT_REVISION = 2
+export const LOOKUP_PROMPT_REVISION = 4
 
-const sentenceLimit = (detail: LookupWordDetail | undefined) => (detail === 'detailed' ? 10 : 2)
+const BRIEF_WORD_SENTENCE_LIMIT = 1
+const BRIEF_SENTENCE_LIMIT = 2
+const DETAILED_LINE_LIMIT = 3
+
+const plainVoice =
+  'Talk as if you are sitting beside the reader, and speak about the text, not about the reader. Do not say that anyone is stuck, blocked, confused, or unable to read. Never open with, or use, phrases like "what is blocking you", "the hard part is", "卡住你的是", "让你读不下去的是", or "难懂的是". Say the plain meaning directly. Do not open with a stock phrase in the reply language, such as "this passage means", "the word means", "according to the context", or "in conclusion".'
 
 const pronunciationLine =
-  'Put the pronunciation in the same sentence as the meaning, before the sense, as in "ward /wɔːrd/ means a protective barrier." For a word or short phrase, show how that word is pronounced. For a sentence, give the sentence meaning, then the pronunciation and meaning of any words in it the reader may not know. Use the source word\'s own language: IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Do not rewrite the pronunciation in the reply language. Omit it when unsure. Do not invent one.'
+  'Put the pronunciation immediately after the word and before its sense, as in "ward /wɔːrd/, here a protective barrier." Use the source word\'s own language: IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Do not rewrite the pronunciation in the reply language. Omit it when unsure. Do not invent one. Do not place it at the end of the line or repeat it later.'
+
+const selectionIsSentence = (passage: string | undefined) => {
+  const text = passage?.trim() ?? ''
+  if (!text) {
+    return true
+  }
+  if (/[。！？.!?]/.test(text)) {
+    return true
+  }
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length >= 6) {
+    return true
+  }
+  const cjk = text.match(/[\u4e00-\u9fff]/g)?.length ?? 0
+  return cjk >= 12
+}
+
+const splitSentences = (text: string) =>
+  text
+    .split(/(?<=[。！？.!?])(?:\s+)?/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+
+const cleanLines = (content: string) =>
+  content
+    .replace(/```[\s\S]*?```/g, ' ')
+    .split(/\n+/)
+    .map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim())
+    .filter(Boolean)
+
+const joinBriefSentences = (sentences: string[]) => {
+  const joiner = sentences.some((item) => /[。！？]$/.test(item)) ? '' : ' '
+  return sentences.join(joiner)
+}
+
+const normalizeDetailedLines = (content: string) => {
+  const lines = cleanLines(content)
+  const rows = lines.length > 1 ? lines : splitSentences(lines[0] ?? '')
+  return rows.slice(0, DETAILED_LINE_LIMIT).join('\n')
+}
+
+const appendShownCard = (
+  lines: string[],
+  shown: Array<{ label: string; text?: string }>,
+) => {
+  const rows = shown.flatMap((item) => {
+    const text = item.text?.trim()
+    return text ? [`${item.label}: ${text}`] : []
+  })
+  lines.push('', '### Card already shown')
+  if (rows.length === 0) {
+    lines.push('The card has no reply from the current prompts yet. Do not invent a card to repeat.')
+    return
+  }
+  lines.push('Do not repeat any of this.', ...rows)
+}
 
 const appendBookContext = (lines: string[], context: LookupWordBookContext) => {
   const title = context.bookTitle?.trim()
@@ -81,13 +143,20 @@ export const buildLookupWordPrompt = (input: LookupWordPromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
   const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
   const lines = [
-    'Look up this selection as a dictionary entry for the current reading context.',
+    'Look up this selection for the current sentence.',
     detail === 'detailed'
-      ? `Write 6 to 10 short sentences in ${input.language}. Cover the sense in context, part of speech or sentence structure, and notable words or collocations.`
-      : `Write 1 to 2 short sentences in ${input.language}. If it is a word or short phrase, give its meaning in this sentence, plus part of speech when clear. If it is a sentence, explain what the sentence means, then gloss any words in it the reader may not know.`,
+      ? `Write at most 3 short lines in ${input.language}, each on its own line.`
+      : `If it is a word or short phrase, write one short sentence in ${input.language}. If it is a sentence, write at most two short sentences in ${input.language}.`,
+    detail === 'detailed'
+      ? 'Line 1: the sense in this sentence. For a word, put the pronunciation immediately after the word and before the sense. For a sentence, keep the pronunciation beside the hard word. Line 2: how it is used here — one collocation, or the part of speech and its role in the sentence. Line 3: either one short example fitted to this book, or the register and feeling, whichever helps more.'
+      : 'For a word or short phrase, give only its sense in this sentence, plus the part of speech when that is clear. For a sentence, the first sentence says what the sentence means, and the second points at most one hard word. Do not add collocations, examples, related words, or other senses.',
     pronunciationLine,
+    ...(detail === 'detailed'
+      ? ['Do not repeat the pronunciation on a later line. Do not list every sense, the etymology, or confusable words.']
+      : []),
     'Book blurb, era, and nearby text are for choosing the sense only. Do not recap them.',
     'Stay inside this excerpt. Do not spoil later plot, later chapters, or unseen outcomes.',
+    plainVoice,
     'No headings, lists, or translator notes.',
   ]
   appendBookContext(lines, input)
@@ -97,45 +166,42 @@ export const buildLookupWordPrompt = (input: LookupWordPromptInput) => {
 
 export const buildDeeperLookupPrompt = (input: DeeperLookupPromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
-  const brief = input.briefLookup?.trim()
   const lines = [
-    'The reader already has a short dictionary gloss and wants a fuller lexical explanation of the same selection in the current sentence.',
-    `Write in ${input.language}.`,
-    'Cover the senses, grammar, and collocations this selection needs in the current sentence — enough to keep reading.',
-    pronunciationLine,
+    'The reader already saw the dictionary card for this same selection and wants the next layer.',
+    `Write in ${input.language}. Start with the new point. Do not open by saying the card was already shown.`,
+    'Do not repeat the card\'s sense, its example, or its pronunciation at the end.',
+    'Add only the next layer: one or two related or easily confused words, with the difference; how this word is used elsewhere in this chapter, which you may look up; if another sense is easy to mix in, one sentence on why this is not that sense.',
+    'When you mark a new word, put the pronunciation immediately after that word: IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Omit it when unsure. Do not invent one.',
+    'Do not turn this into a literary reading of the passage.',
     'Do not spoil later plot, later chapters, or unseen outcomes.',
     'Do not summarize the whole book. Do not recap the blurb.',
+    plainVoice,
   ]
   appendBookContext(lines, input)
-  if (brief) {
-    lines.push('', '### Short gloss already shown', brief)
-  }
+  appendShownCard(lines, [
+    { label: 'Brief', text: input.briefLookup },
+    { label: 'Detailed', text: input.detailedLookup },
+  ])
   lines.push('', '### Selection', passage)
   return lines.join('\n')
 }
 
 export const lookupWordSystemPrompt = (detail: LookupWordDetail | undefined) =>
   detail === 'detailed'
-    ? 'You are a reading dictionary. Give a fuller lexical explanation of one selection, including how the word is pronounced in the same sentence as its meaning. Answer in 6-10 sentences. Never summarize the book. Do not invent a pronunciation.'
-    : 'You are a reading dictionary. Define one selection in its current context and include how the word is pronounced in the same sentence as its meaning. Answer in 1-2 sentences. Never summarize the book. Do not invent a pronunciation.'
+    ? `You are a reading dictionary. Use at most 3 short lines. The first line is the sense in this sentence, with pronunciation immediately after the word and before the sense. For a sentence, keep the pronunciation beside the hard word. Then one line for how it is used here: one collocation, or the part of speech and its role. Then one line that is either a short example fitted to this book or the word's register and feeling, whichever helps more. Do not move or repeat the pronunciation at the end. Do not list every sense, etymology, or confusable words. Never summarize the book. Do not invent a pronunciation. ${plainVoice}`
+    : `You are a reading dictionary. Give only the sense in this sentence. For a word or short phrase, use one sentence. For a sentence, use at most two: first what the sentence means, then at most one hard word. Put pronunciation immediately after that word and before the sense. IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Omit pronunciation when unsure. Do not invent one. Do not add collocations, examples, related words, or other senses. Never summarize the book. ${plainVoice}`
 
 export const normalizeLookupWord = (
   content: string,
   detail: LookupWordDetail | undefined = 'brief',
+  passage?: string,
 ): string => {
-  const lines = content
-    .replace(/```[\s\S]*?```/g, ' ')
-    .split(/\n+/)
-    .map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim())
-    .filter(Boolean)
-  const text = lines.join(' ').replace(/\s+/g, ' ').trim()
-  const sentences = text
-    .split(/(?<=[。！？.!?])(?:\s+)?/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, sentenceLimit(detail))
-  const joiner = sentences.some((item) => /[。！？]$/.test(item)) ? '' : ' '
-  return sentences.join(joiner)
+  if (detail === 'detailed') {
+    return normalizeDetailedLines(content)
+  }
+  const text = cleanLines(content).join(' ').replace(/\s+/g, ' ').trim()
+  const limit = selectionIsSentence(passage) ? BRIEF_SENTENCE_LIMIT : BRIEF_WORD_SENTENCE_LIMIT
+  return joinBriefSentences(splitSentences(text).slice(0, limit))
 }
 
 export const lookupWord = async (input: LookupWordInput): Promise<string> => {
@@ -182,5 +248,5 @@ export const lookupWord = async (input: LookupWordInput): Promise<string> => {
   if (!result?.success) {
     return ''
   }
-  return normalizeLookupWord(result.content, detail)
+  return normalizeLookupWord(result.content, detail, passage)
 }

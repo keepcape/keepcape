@@ -16,6 +16,7 @@ import {
   deleteLookupRecord,
 } from '@/fulltext-translate/unstuck/lookupStore'
 import {
+  findLookupRecord,
   lookupMarkToCitation,
   type LookupMark,
   type LookupRecord,
@@ -91,11 +92,6 @@ const resolveReplyLanguage = async () => {
   }
 }
 
-const briefLookup = (mark: LookupMark) =>
-  mark.results?.find((item) => item.detail === 'brief' && item.lookup.trim())?.lookup
-  || mark.results?.find((item) => item.lookup.trim())?.lookup
-  || ''
-
 const onDeeper = async () => {
   closeMenu()
   const book = await restoreStoredBookContext(props.reader, props.mark)
@@ -104,12 +100,14 @@ const onDeeper = async () => {
     text: buildDeeperLookupPrompt({
       passage: props.mark.text,
       language: await resolveReplyLanguage(),
-      briefLookup: briefLookup(props.mark),
+      briefLookup: findLookupRecord(props.mark, 'brief')?.lookup,
+      detailedLookup: findLookupRecord(props.mark, 'detailed')?.lookup,
       ...book,
     }),
     citation: lookupMarkToCitation(props.mark, simpleId),
     displayInput: t('reader.lookupWordDeeper', 'Learn more'),
     autoSend: true,
+    deeperKind: 'lookup',
   })
 }
 

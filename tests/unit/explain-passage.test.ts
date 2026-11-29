@@ -63,8 +63,11 @@ describe('buildExplainPassagePrompt', () => {
       nearbyText: 'Before that the bells rang.',
     })
     expect(prompt).toContain('1 to 2 short sentences')
-    expect(prompt).toContain('does not understand this passage')
-    expect(prompt).toContain('Do not leave the passage to talk in general')
+    expect(prompt).toContain('Name the unclear bit itself')
+    expect(prompt).toContain('卡住你的是')
+    expect(prompt).toContain('ward /wɔːrd/，这里是最后一道防护。')
+    expect(prompt).not.toContain('one thing blocking')
+    expect(prompt).toContain('Do not paraphrase the passage line by line')
     expect(prompt).toContain('Do not summarize the rest of the book')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('A city loses its last ward.')
@@ -78,7 +81,9 @@ describe('buildExplainPassagePrompt', () => {
       language: 'zh-cn',
       detail: 'detailed',
     })
-    expect(prompt).toContain('6 to 10 short sentences')
+    expect(prompt).toContain('at most 3 short lines')
+    expect(prompt).toContain('who refers to whom')
+    expect(prompt).toContain('Do not give allusion sources')
   })
 })
 
@@ -89,9 +94,12 @@ describe('buildDeeperExplainPrompt', () => {
       language: 'zh-cn',
       briefExplanation: 'The last protection failed.',
     })
-    expect(prompt).toContain('still does not understand this same passage')
+    expect(prompt).toContain('already saw the card')
+    expect(prompt).toContain('Do not repeat the card')
+    expect(prompt).toContain('Do not open by saying the card was already shown')
+    expect(prompt).not.toContain('still does not understand')
     expect(prompt).not.toContain('why this passage is hard')
-    expect(prompt).toContain('The last protection failed.')
+    expect(prompt).toContain('Brief: The last protection failed.')
     expect(prompt).toContain('The ward collapsed.')
   })
 })
@@ -124,6 +132,17 @@ describe('upsertExplainRecord', () => {
     expect(mark.results).toHaveLength(2)
     expect(findExplainRecord(mark, 'brief')?.explanation).toBe('结界已经守不住了。')
     expect(findExplainRecord(mark, 'detailed')?.explanation).toBe('城中最后一道结界垮了。')
+  })
+
+  it('ignores a cached explanation from an older prompt', () => {
+    const mark = buildExplainMark({ simpleId: 'book-1', text: 'The ward collapsed.' })
+    mark.results = [{
+      id: 'old',
+      detail: 'brief',
+      explanation: '结界垮了。',
+      updatedAt: 1,
+    }]
+    expect(findExplainRecord(mark, 'brief')).toBeUndefined()
   })
 
   it('uses the same markId for the same book and text', () => {
@@ -227,8 +246,8 @@ describe('normalizeExplainPassage', () => {
     expect(text).toBe('一。二。')
   })
 
-  it('keeps more sentences in detailed mode', () => {
-    const text = normalizeExplainPassage('一。二。三。四。五。六。七。', 'detailed')
-    expect(text).toBe('一。二。三。四。五。六。七。')
+  it('keeps at most three lines in detailed mode', () => {
+    expect(normalizeExplainPassage('一。二。三。四。五。六。七。', 'detailed')).toBe('一。\n二。\n三。')
+    expect(normalizeExplainPassage('一。\n二。\n三。\n四。', 'detailed')).toBe('一。\n二。\n三。')
   })
 })

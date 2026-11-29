@@ -1,11 +1,12 @@
 import { computeUniqueId, getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { DocumentCitation } from '@/ai/chat'
-import { clipUnstuckPassage, type ExplainPassageDetail } from './explainPassage'
+import { clipUnstuckPassage, EXPLAIN_PROMPT_REVISION, type ExplainPassageDetail } from './explainPassage'
 
 export type ExplainRecord = {
   id: string
   detail: ExplainPassageDetail
   explanation: string
+  promptRevision?: number
   updatedAt: number
 }
 
@@ -121,6 +122,7 @@ export const upsertExplainRecord = (
   const existing = mark.results.find((item) => item.detail === detail)
   if (existing) {
     existing.explanation = input.explanation
+    existing.promptRevision = EXPLAIN_PROMPT_REVISION
     existing.updatedAt = now
     mark.updatedAt = now
     return existing
@@ -129,6 +131,7 @@ export const upsertExplainRecord = (
     id: getRandomId(),
     detail,
     explanation: input.explanation,
+    promptRevision: EXPLAIN_PROMPT_REVISION,
     updatedAt: now,
   }
   mark.results.push(record)
@@ -154,7 +157,10 @@ export const findExplainRecord = (
   detail: ExplainPassageDetail,
 ): ExplainRecord | undefined =>
   mark?.results?.find(
-    (item) => item.detail === normalizeExplainDetail(detail) && !!item.explanation.trim(),
+    (item) =>
+      item.detail === normalizeExplainDetail(detail)
+      && item.promptRevision === EXPLAIN_PROMPT_REVISION
+      && !!item.explanation.trim(),
   )
 
 export const explainMarkMatchesKeyword = (

@@ -1117,6 +1117,7 @@ export const useMarkToolbar = (options: {
       citation,
       displayInput: options.t('reader.lookupWordDeeper', 'Learn more'),
       autoSend: true,
+      deeperKind: 'lookup',
     })
   }
 
@@ -1128,6 +1129,7 @@ export const useMarkToolbar = (options: {
       citation,
       displayInput: options.t('reader.explainPassageDeeper', 'Learn more'),
       autoSend: true,
+      deeperKind: 'explain',
     })
   }
 

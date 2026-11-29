@@ -95,21 +95,19 @@ const resolveReplyLanguage = async () => {
 const onDeeper = async () => {
   closeMenu()
   const book = await restoreStoredBookContext(props.reader, props.mark)
-  const brief =
-    findExplainRecord(props.mark, 'brief')?.explanation
-    || props.mark.results?.find((item) => item.explanation.trim())?.explanation
-    || ''
   const simpleId = getReaderRelatedId(props.reader) || props.mark.simpleId
   workspace.openAi({
     text: buildDeeperExplainPrompt({
       passage: props.mark.text,
       language: await resolveReplyLanguage(),
-      briefExplanation: brief,
+      briefExplanation: findExplainRecord(props.mark, 'brief')?.explanation,
+      detailedExplanation: findExplainRecord(props.mark, 'detailed')?.explanation,
       ...book,
     }),
     citation: explainMarkToCitation(props.mark, simpleId),
     displayInput: t('reader.explainPassageDeeper', 'Learn more'),
     autoSend: true,
+    deeperKind: 'explain',
   })
 }
 

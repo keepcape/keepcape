@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Settings, Share2 } from '@lucide/vue'
+import { ChevronDown, ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Settings, Share2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { DocumentCitation } from '@/ai/chat'
 import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
@@ -52,8 +52,12 @@ const workspace = useWorkspaceStore()
 const text = ref('')
 const isLoading = ref(true)
 const detail = ref<ExplainPassageDetail>('brief')
+const preferredDetail = ref<ExplainPassageDetail>('brief')
 const settingsOpen = ref(false)
 const detailOpen = ref(false)
+const furtherOpen = ref(false)
+const furtherTriggerEl = ref<HTMLElement | null>(null)
+const furtherMenuEl = ref<HTMLElement | null>(null)
 const detailTriggerEl = ref<HTMLElement | null>(null)
 const detailMenuEl = ref<HTMLElement | null>(null)
 let abort: AbortController | null = null
@@ -79,7 +83,7 @@ const detailOptions = [
 ]
 
 const detailLabel = () =>
-  detailOptions.find((option) => option.value === detail.value)?.label() ?? detail.value
+  detailOptions.find((option) => option.value === preferredDetail.value)?.label() ?? preferredDetail.value
 
 const inuseModelLabel = ref('')
 const replyLanguageTitle = ref('')
@@ -128,6 +132,10 @@ const closeMenus = () => {
 }
 
 const onHeaderBack = () => {
+  if (furtherOpen.value) {
+    furtherOpen.value = false
+    return
+  }
   if (settingsOpen.value) {
     closeMenus()
     return
@@ -135,9 +143,25 @@ const onHeaderBack = () => {
   emit('back')
 }
 
+const onPickFurtherDeeper = () => {
+  furtherOpen.value = false
+  void onDeeper()
+}
+
 useHistoryLayer(settingsOpen, closeMenus)
 useHistoryLayer(detailOpen, () => {
   detailOpen.value = false
+})
+useHistoryLayer(furtherOpen, () => {
+  furtherOpen.value = false
+})
+
+useDismissOnOutside({
+  isOpen: furtherOpen,
+  getRoots: () => [furtherTriggerEl.value, furtherMenuEl.value],
+  onDismiss: () => {
+    furtherOpen.value = false
+  },
 })
 
 useDismissOnOutside({
@@ -260,13 +284,24 @@ const toggleDetailMenu = () => {
 }
 
 const onPickDetail = async (next: ExplainPassageDetail) => {
+  furtherOpen.value = false
   detailOpen.value = false
+  preferredDetail.value = next
+  await saveExplainPassagePrefs({ detail: next })
   if (detail.value === next) {
     void requestLayout()
     return
   }
   detail.value = next
-  await saveExplainPassagePrefs({ detail: next })
+  await runExplain()
+}
+
+const onFurther = async () => {
+  furtherOpen.value = false
+  if (detail.value === 'detailed') {
+    return
+  }
+  detail.value = 'detailed'
   await runExplain()
 }
 
@@ -309,13 +344,33 @@ watch(
   },
 )
 
+const visibleCardText = () => {
+  const value = text.value.trim()
+  if (isLoading.value || !value) {
+    return ''
+  }
+  if (value.startsWith(t('reader.explainPassageFailed', 'Could not explain this passage.'))) {
+    return ''
+  }
+  return value
+}
+
 const onDeeper = async () => {
+  const markId = props.markId?.trim() ?? ''
+  const [cachedBrief, cachedDetailed] = markId
+    ? await Promise.all([
+        findCachedExplanation(markId, 'brief'),
+        findCachedExplanation(markId, 'detailed'),
+      ])
+    : [undefined, undefined]
+  const visible = visibleCardText()
   emit(
     'deeper',
     buildDeeperExplainPrompt({
       passage: props.sourceText,
       language: await resolveReplyLanguage(),
-      briefExplanation: isLoading.value ? '' : text.value,
+      briefExplanation: detail.value === 'brief' ? visible || cachedBrief : cachedBrief,
+      detailedExplanation: detail.value === 'detailed' ? visible || cachedDetailed : cachedDetailed,
       ...bookContext(),
     }),
   )
@@ -325,6 +380,7 @@ onMounted(async () => {
   await requestLayout()
   const prefs = await loadExplainPassagePrefs()
   detail.value = prefs.detail
+  preferredDetail.value = prefs.detail
   const [model, languageCode] = await Promise.all([
     readModelKey(),
     resolveReplyLanguage(),
@@ -450,8 +506,8 @@ onBeforeUnmount(() => {
                 :key="option.value"
                 type="button"
                 class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
-                :class="detail === option.value ? 'bg-accent' : ''"
-                :aria-selected="detail === option.value"
+                :class="preferredDetail === option.value ? 'bg-accent' : ''"
+                :aria-selected="preferredDetail === option.value"
                 @click.stop="onPickDetail(option.value)"
               >
                 {{ option.label() }}
@@ -486,7 +542,7 @@ onBeforeUnmount(() => {
       </p>
       <p
         v-else
-        class="m-0 whitespace-pre-wrap break-words text-sm max-h-[250px] leading-6 text-foreground [overflow-wrap:anywhere] overflow-auto"
+        class="m-0 whitespace-pre-wrap break-words text-sm max-h-[250px] leading-6 text-foreground [overflow-wrap:anywhere] overflow-auto select-text"
        :class="[THIN_SCROLLBAR_CLASS]"
         >
         {{ text }}
@@ -504,7 +560,58 @@ onBeforeUnmount(() => {
         >
           <Share2 class="size-3.5" />
         </Button>
+        <div
+          v-if="detail === 'brief'"
+          class="inline-flex overflow-hidden rounded-md"
+        >
+          <Button
+            type="button"
+            size="xs"
+            class="rounded-none px-3 py-2"
+            :disabled="isLoading"
+            @click.stop="onFurther"
+          >
+            {{ t('reader.explainPassageFurther', 'A bit more') }}
+          </Button>
+          <span ref="furtherTriggerEl" class="inline-flex">
+            <PopoverRoot v-model:open="furtherOpen">
+              <PopoverTrigger as-child>
+                <Button
+                  type="button"
+                  size="xs"
+                  class="rounded-none border-s border-primary-foreground/30 px-1.5 py-2"
+                  :disabled="isLoading"
+                  :aria-expanded="furtherOpen"
+                  :aria-label="t('reader.explainPassageDeeper', 'Learn more')"
+                  @click.stop
+                >
+                  <ChevronDown class="size-3.5" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverPortal>
+                <PopoverContent
+                  side="bottom"
+                  align="end"
+                  :side-offset="4"
+                  class="z-[90] w-max rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+                  @pointerdown.stop
+                >
+                  <div ref="furtherMenuEl">
+                    <button
+                      type="button"
+                      class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
+                      @click.stop="onPickFurtherDeeper"
+                    >
+                      {{ t('reader.explainPassageDeeper', 'Learn more') }}
+                    </button>
+                  </div>
+                </PopoverContent>
+              </PopoverPortal>
+            </PopoverRoot>
+          </span>
+        </div>
         <Button
+          v-else
           type="button"
           size="xs"
           class="px-3 py-2"

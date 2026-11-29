@@ -21,6 +21,29 @@ describe('buildChatSystemPrompt', () => {
     expect(prompt).not.toContain('Attached Image')
   })
 
+  it('does not re-explain the passage on a learn-more turn', () => {
+    const prompt = buildChatSystemPrompt({
+      documents: [{ simpleId: 'book-a', title: 'Guide' }],
+      hasSelectionFocus: true,
+      hasBookTools: true,
+      deeperKind: 'explain',
+    })
+    expect(prompt).toContain('Do not explain the passage again')
+    expect(prompt).toContain('Evidence for this next layer')
+    expect(prompt).not.toContain('Selected passage is what to explain')
+    expect(prompt).not.toContain('MUST first call tools')
+
+    const lookup = buildChatSystemPrompt({
+      documents: [{ simpleId: 'book-a', title: 'Guide' }],
+      hasSelectionFocus: true,
+      hasBookTools: true,
+      deeperKind: 'lookup',
+    })
+    expect(lookup).toContain('Do not define it again')
+    expect(lookup).not.toContain('Selected passage is what to explain')
+    expect(lookup).not.toContain('MUST first call tools')
+  })
+
   it('uses bibliographic background when the book was not analyzed', () => {
     const prompt = buildChatSystemPrompt({
       unanalyzedBooks: [

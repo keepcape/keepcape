@@ -21,15 +21,17 @@ describe('buildLookupWordPrompt', () => {
       bookTitle: 'The Silent City',
       nearbyText: 'Before that the bells rang.',
     })
-    expect(prompt).toContain('1 to 2 short sentences')
-    expect(prompt).toContain('words in it the reader may not know')
+    expect(prompt).toContain('at most two short sentences')
+    expect(prompt).toContain('at most one hard word')
     expect(prompt).toContain('part of speech')
+    expect(prompt).toContain('immediately after the word')
+    expect(prompt).toContain('卡住你的是')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('Before that the bells rang.')
     expect(prompt).toContain('The ward collapsed.')
     expect(prompt).toContain('Do not spoil later plot')
     expect(prompt).toContain('tone-marked pinyin')
-    expect(prompt).toContain('same sentence as the meaning')
+    expect(prompt).not.toContain('same sentence as the meaning')
   })
 
   it('asks for a longer lexical explanation in detailed mode', () => {
@@ -38,8 +40,8 @@ describe('buildLookupWordPrompt', () => {
       language: 'zh-cn',
       detail: 'detailed',
     })
-    expect(prompt).toContain('6 to 10 short sentences')
-    expect(prompt).toContain('collocations')
+    expect(prompt).toContain('at most 3 short lines')
+    expect(prompt).toContain('one collocation')
     expect(prompt).toContain('IPA for English')
     expect(prompt).toContain('Do not invent one')
   })
@@ -47,9 +49,9 @@ describe('buildLookupWordPrompt', () => {
 
 describe('lookupWordSystemPrompt', () => {
   it('asks for pronunciation in both brief and detailed answers', () => {
-    expect(lookupWordSystemPrompt('brief')).toContain('how the word is pronounced')
-    expect(lookupWordSystemPrompt('detailed')).toContain('how the word is pronounced')
-    expect(lookupWordSystemPrompt('brief')).toContain('Do not invent a pronunciation')
+    expect(lookupWordSystemPrompt('brief')).toContain('immediately after that word')
+    expect(lookupWordSystemPrompt('detailed')).toContain('immediately after the word')
+    expect(lookupWordSystemPrompt('brief')).toContain('Do not invent one')
   })
 })
 
@@ -60,13 +62,14 @@ describe('buildDeeperLookupPrompt', () => {
       language: 'zh-cn',
       briefLookup: '结界垮了。',
     })
-    expect(prompt).toContain('fuller lexical explanation')
-    expect(prompt).toContain('current sentence')
+    expect(prompt).toContain('next layer')
+    expect(prompt).toContain('Do not repeat the card')
+    expect(prompt).toContain('Do not open by saying the card was already shown')
     expect(prompt).not.toContain('why the wording is hard')
-    expect(prompt).toContain('结界垮了。')
+    expect(prompt).toContain('Brief: 结界垮了。')
     expect(prompt).toContain('Do not summarize the whole book')
     expect(prompt).toContain('kana for Japanese')
-    expect(prompt).toContain('same sentence as the meaning')
+    expect(prompt).toContain('immediately after that word')
   })
 })
 
@@ -75,10 +78,9 @@ describe('normalizeLookupWord', () => {
     expect(normalizeLookupWord('一。二。三。四。')).toBe('一。二。')
   })
 
-  it('keeps more sentences in detailed mode', () => {
-    expect(normalizeLookupWord('一。二。三。四。五。六。七。', 'detailed')).toBe(
-      '一。二。三。四。五。六。七。',
-    )
+  it('keeps one sentence for a word and at most three lines when detailed', () => {
+    expect(normalizeLookupWord('一。二。三。', 'brief', 'ward')).toBe('一。')
+    expect(normalizeLookupWord('一。二。三。四。五。六。七。', 'detailed')).toBe('一。\n二。\n三。')
   })
 })
 
