@@ -54,10 +54,8 @@ describe('compact chrome follows book direction', () => {
     expect(header.classes().join(' ')).not.toContain('ps-[')
     expect(header.classes().join(' ')).not.toContain('pe-[')
     expect(header.element.firstElementChild).toBe(inset.element)
-    const back = header.get('[data-id="reader-compact-back"]')
-    expect(inset.element.nextElementSibling).toBe(back.element)
-    expect(back.element.nextElementSibling).toBe(tools.element)
-    expect(back.attributes('title')).toBe('Back')
+    expect(header.find('[data-id="reader-compact-back"]').exists()).toBe(false)
+    expect(inset.element.nextElementSibling).toBe(tools.element)
     expect(tools.get('[data-id="toggle-sidebar"]').element.nextElementSibling?.className).toContain(
       'flex-1',
     )
@@ -111,7 +109,91 @@ describe('compact chrome follows book direction', () => {
     )
     expect(source).toContain('end-[max(0.75rem,var(--safe-r))]')
     expect(source).toContain('rtl:end-[max(0.75rem,var(--safe-l))]')
+    expect(source).toContain('data-id="reader-compact-side"')
     expect(source).toContain('<CompactRightRail')
+    expect(source).toContain('data-id="reader-compact-back"')
+  })
+
+  it('puts the back button in its own capsule above the compact side rail', async () => {
+    const previousTouchPoints = navigator.maxTouchPoints
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 1 })
+    try {
+      const wrapper = mount(AdaptiveReaderMenu, {
+        props: {
+          isCompact: true,
+          visible: true,
+          isReady: true,
+          title: 'Chapter',
+          isBookmarked: false,
+          isSidebarOpen: false,
+          showToc: false,
+          showMarks: false,
+          showAi: true,
+          showSettings: false,
+          showProgress: false,
+          showZoom: false,
+          showBottomBar: false,
+          showSearch: false,
+          canSearch: false,
+        },
+      })
+      await nextTick()
+      expect(wrapper.find('[data-id="reader-compact-header"] [data-id="reader-compact-back"]').exists()).toBe(
+        false,
+      )
+      const side = wrapper.get('[data-id="reader-compact-side"]')
+      const back = side.get('[data-id="reader-compact-back"]')
+      const backRail = back.element.closest('[data-id="reader-compact-rail"]')
+      expect(back.attributes('title')).toBe('Back')
+      expect(back.attributes('aria-label')).toBe('Back')
+      expect(backRail).toBeTruthy()
+      expect(backRail?.className).toContain('h-[var(--chrome-rail-float)]')
+      expect(backRail?.className).toContain('w-[var(--chrome-rail-float)]')
+      expect(backRail?.className).toContain('justify-center')
+      expect(backRail?.className).toContain('items-center')
+      expect(back.get('svg').classes()).toContain('size-4')
+      expect(backRail?.querySelector('[data-id="toggle-ai"]')).toBeNull()
+      expect(side.find('[data-id="reader-compact-rail"]').exists()).toBe(true)
+      expect(side.findAll('[data-id="reader-compact-rail"]')).toHaveLength(1)
+      await back.trigger('click')
+      expect(wrapper.emitted('close')).toEqual([[]])
+      wrapper.unmount()
+
+      const withTools = mount(AdaptiveReaderMenu, {
+        props: {
+          isCompact: true,
+          visible: true,
+          isReady: true,
+          title: 'Chapter',
+          isBookmarked: false,
+          isSidebarOpen: false,
+          showToc: false,
+          showMarks: false,
+          showAi: false,
+          showSettings: false,
+          showProgress: false,
+          showZoom: false,
+          showBottomBar: false,
+          showSearch: false,
+          canSearch: false,
+        },
+      })
+      await nextTick()
+      const rails = withTools.get('[data-id="reader-compact-side"]').findAll('[data-id="reader-compact-rail"]')
+      expect(rails).toHaveLength(2)
+      expect(rails[0]?.find('[data-id="reader-compact-back"]').exists()).toBe(true)
+      expect(rails[0]?.find('[data-id="toggle-ai"]').exists()).toBe(false)
+      expect(rails[1]?.find('[data-id="toggle-ai"]').exists()).toBe(true)
+      expect(rails[1]?.find('[data-id="reader-compact-back"]').exists()).toBe(false)
+      expect(rails[0]?.classes()).toContain('justify-center')
+      expect(rails[1]?.classes().join(' ')).not.toContain('justify-center')
+      withTools.unmount()
+    } finally {
+      Object.defineProperty(navigator, 'maxTouchPoints', {
+        configurable: true,
+        value: previousTouchPoints,
+      })
+    }
   })
 
   it('uses physical left/right safe padding on the compact bottom bar', () => {

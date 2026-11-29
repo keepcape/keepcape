@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowLeft, MoreHorizontal } from '@lucide/vue'
+import { MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useAppWindowControls } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -19,14 +19,12 @@ defineProps<{
   isSidebarOpen: boolean
   isCaptionColumn?: boolean
   moreOpen: boolean
-  isCloseClickGuarded?: boolean
   toolsDir: BookTextDirection
 }>()
 
 const emit = defineEmits<{
   sidebar: []
   more: []
-  close: []
 }>()
 
 const moreTriggerEl = ref<HTMLElement | null>(null)
@@ -46,19 +44,6 @@ const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCo
     :dir="captionSide === 'right' ? 'rtl' : 'ltr'"
   >
     <AppWindowCaptionInset :visible="isCaptionColumn" />
-    <Button
-      size="icon"
-      variant="ghost"
-      type="button"
-      data-id="reader-compact-back"
-      v-bind="noDragAttrs"
-      :class="isCloseClickGuarded ? 'pointer-events-none' : ''"
-      :title="t('reader.back', 'Back')"
-      :aria-label="t('reader.back', 'Back')"
-      @click="emit('close')"
-    >
-      <ArrowLeft class="size-4 stroke-[1.5] rtl:-scale-x-100" />
-    </Button>
     <div
       class="flex min-w-0 flex-1 items-center gap-1"
       :dir="toolsDir"

@@ -1,6 +1,13 @@
+<script setup lang="ts">
+defineProps<{
+  square?: boolean
+}>()
+</script>
+
 <template>
   <div
-    class="reader-compact-rail pointer-events-auto flex w-[var(--chrome-rail-float)] flex-col items-center gap-2 rounded-full bg-background px-1 py-3 border"
+    class="reader-compact-rail pointer-events-auto flex w-[var(--chrome-rail-float)] flex-col items-center rounded-full border bg-background"
+    :class="square ? 'h-[var(--chrome-rail-float)] justify-center' : 'gap-2 px-1 py-3'"
     data-id="reader-compact-rail"
   >
     <slot />

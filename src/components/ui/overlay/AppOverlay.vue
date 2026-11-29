@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type StyleValue } from 'vue'
 import { resolveOverlayRoot } from '@/composables'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +12,7 @@ const props = withDefaults(
     padded?: boolean
     overlayClass?: string
     backdropClass?: string
+    backdropStyle?: StyleValue
     contentClass?: string
     overlayId?: string
     closeOnBackdrop?: boolean
@@ -66,6 +67,7 @@ const onBackdrop = () => {
         <div
           class="absolute inset-0"
           :class="backdropClass"
+          :style="backdropStyle"
           @click="onBackdrop"
         />
         <div
@@ -92,6 +94,7 @@ const onBackdrop = () => {
       <div
         class="absolute inset-0"
         :class="backdropClass"
+        :style="backdropStyle"
         @click="onBackdrop"
       />
       <div

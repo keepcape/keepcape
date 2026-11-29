@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useUserRailSwipe } from '@/app-shell/useUserRailSwipe'
 import { ArrowLeft, FolderInput, Link, Plus, X } from '@lucide/vue'
 import { AppOverlay } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
@@ -34,7 +35,7 @@ import UrlImportForm from './import/UrlImportForm.vue'
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
-const { layoutSize } = useAdaptiveChrome()
+const { layoutSize, width } = useAdaptiveChrome()
 const isCompact = computed(() => layoutSize.value === 'compact')
 const isDesktopDevice = computed(
   () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
@@ -59,6 +60,47 @@ const visibleCloudImportEntries = computed(() =>
 )
 const showDropZone = computed(() => isDesktopDevice.value && !isCompact.value)
 const isPanelOpen = computed(() => bookshelf.isImportPanelOpen)
+const importSwipeWidth = computed(() => Math.max(width.value, 1))
+const isImportSwipeOpen = computed(() => isCompact.value && isPanelOpen.value)
+const directionRoot = ref<HTMLElement | null>(
+  typeof document === 'undefined' ? null : document.documentElement,
+)
+const {
+  isOverlayVisible: isImportSwipeVisible,
+  railStyle: importSwipeStyle,
+  backdropStyle: importSwipeBackdropStyle,
+  onClosePointerDown: onImportSwipePointerDown,
+  onRailClickCapture: onImportSwipeClickCapture,
+} = useUserRailSwipe({
+  shellRef: directionRoot,
+  railWidth: importSwipeWidth,
+  isEnabled: isCompact,
+  isOpen: isImportSwipeOpen,
+  onOpen: () => undefined,
+  onClose: () => {
+    bookshelf.closeImportPanel()
+  },
+})
+
+const isImportSwipeField = (target: EventTarget | null) => {
+  const el = target instanceof Element ? target : null
+  return !!el?.closest('input, textarea, select')
+}
+
+const onImportPointerDown = (event: PointerEvent) => {
+  if (!isCompact.value || isImportSwipeField(event.target)) {
+    return
+  }
+  onImportSwipePointerDown(event)
+}
+
+const onImportClickCapture = (event: MouseEvent) => {
+  if (!isCompact.value) {
+    return
+  }
+  onImportSwipeClickCapture(event)
+}
+
 const cloudBrowserId = ref<string | null>(null)
 const isUrlFormOpen = ref(false)
 const isDropActive = ref(false)
@@ -325,26 +367,30 @@ const onDrop = async (event: DragEvent) => {
 
 <template>
   <AppOverlay
-    :open="isPanelOpen"
+    :open="isCompact ? isImportSwipeVisible : isPanelOpen"
     overlay-id="bookshelf-import-overlay"
     :padded="!isCompact"
     :close-on-backdrop="!isCompact"
-    :backdrop-class="isCompact ? 'bg-black/40 slide-from-start-backdrop' : 'import-overlay-backdrop bg-black/40'"
+    :animated="!isCompact"
+    :backdrop-style="isCompact ? importSwipeBackdropStyle : undefined"
+    :backdrop-class="isCompact ? 'bg-black/40 touch-none' : 'import-overlay-backdrop bg-black/40'"
     :content-class="isCompact ? '' : 'items-center justify-center'"
-    animated
     @close="closePanel"
   >
     <div
       class="flex min-h-0 flex-col overflow-hidden text-popover-foreground"
       :class="
         isCompact
-          ? 'slide-from-start h-full w-full bg-background pt-[var(--safe-t)] pr-[var(--safe-r)] pb-[var(--safe-b)] pl-[var(--safe-l)]'
+          ? 'h-full w-full touch-pan-y bg-background pt-[var(--safe-t)] pr-[var(--safe-r)] pb-[var(--safe-b)] pl-[var(--safe-l)] will-change-transform'
           : 'import-panel h-[min(640px,100%)] w-[min(480px,100%)] rounded-xl border bg-popover shadow-lg'
       "
+      :style="isCompact ? importSwipeStyle : undefined"
       data-id="bookshelf-import-panel"
       role="dialog"
       aria-modal="true"
       :aria-label="panelTitle"
+      @pointerdown="onImportPointerDown"
+      @click.capture="onImportClickCapture"
     >
       <div class="flex min-h-0 flex-1 flex-col">
         <header

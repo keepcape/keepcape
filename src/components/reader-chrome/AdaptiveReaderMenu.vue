@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ArrowLeft,
   Bookmark,
   Highlighter,
   Languages,
@@ -715,10 +716,8 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
         :is-sidebar-open="isSidebarOpen"
         :is-caption-column="isCaptionColumn"
         :more-open="moreOpen"
-        :is-close-click-guarded="isCloseClickGuarded"
         @sidebar="emit('sidebar')"
         @more="toggleMore"
-        @close="onCloseTab"
       />
     </Transition>
       <Teleport
@@ -758,9 +757,27 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <slot v-if="showZoom" name="zoom" />
     </div>
     <div
-      v-if="showCompactRail || canTts"
       class="pointer-events-none absolute end-[max(0.75rem,var(--safe-r))] top-3/5 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rtl:end-[max(0.75rem,var(--safe-l))]"
+      data-id="reader-compact-side"
     >
+      <Transition name="reader-compact-rail">
+        <CompactRightRail v-if="visible" square>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            type="button"
+            data-id="reader-compact-back"
+            v-bind="noDragAttrs"
+            class="rounded-full"
+            :class="isCloseClickGuarded ? 'pointer-events-none' : ''"
+            :title="t('reader.back', 'Back')"
+            :aria-label="t('reader.back', 'Back')"
+            @click="onCloseTab"
+          >
+            <ArrowLeft class="size-4 rtl:-scale-x-100" />
+          </Button>
+        </CompactRightRail>
+      </Transition>
       <Transition name="reader-compact-rail">
         <CompactRightRail v-if="visible && showCompactRail">
           <div
