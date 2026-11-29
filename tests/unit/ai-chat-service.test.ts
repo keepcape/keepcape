@@ -110,6 +110,17 @@ class MemoryLlmChatStorage implements ILlmChatStorage {
       ),
       (item) => item.id,
     )
+  countAssistantReplies = async (ownerId: string, chatIds: string[]) => {
+    const counts: Record<string, number> = {}
+    const wanted = new Set(chatIds)
+    for (const message of await this.listMessagesByOwner(ownerId)) {
+      if (message.role !== 'assistant' || !wanted.has(message.chatId)) {
+        continue
+      }
+      counts[message.chatId] = (counts[message.chatId] ?? 0) + 1
+    }
+    return counts
+  }
   getLastChatId = async (ownerId: string, simpleId: string) => {
     for (const owner of ownerIdsForQuery(ownerId)) {
       const found = this.last.get(this.lastKey(owner, simpleId))

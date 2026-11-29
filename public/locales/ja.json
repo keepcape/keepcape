@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "右上のその他メニューからこの本を分析できます",
   "reader.newChat": "新しいチャット",
   "reader.aiChatHistory": "チャット履歴",
+  "reader.aiReplyCount": "{count}件の返信",
   "reader.aiChatFilterAll": "すべて",
   "reader.aiChatFilterCurrent": "この文書",
   "reader.aiChatListEmpty": "チャットはまだありません",

@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "คุณสามารถวิเคราะห์หนังสือเล่มนี้ได้จากเมนูเพิ่มเติมมุมขวาบน",
   "reader.newChat": "แชทใหม่",
   "reader.aiChatHistory": "ประวัติแชท",
+  "reader.aiReplyCount": "{count} การตอบกลับ",
   "reader.aiChatFilterAll": "ทั้งหมด",
   "reader.aiChatFilterCurrent": "เอกสารนี้",
   "reader.aiChatListEmpty": "ยังไม่มีแชท",

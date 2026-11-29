@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Bạn có thể phân tích sách này từ menu Thêm ở góc trên bên phải.",
   "reader.newChat": "Cuộc trò chuyện mới",
   "reader.aiChatHistory": "Lịch sử trò chuyện",
+  "reader.aiReplyCount": "{count} câu trả lời",
   "reader.aiChatFilterAll": "Tất cả",
   "reader.aiChatFilterCurrent": "Tài liệu này",
   "reader.aiChatListEmpty": "Chưa có cuộc trò chuyện nào",

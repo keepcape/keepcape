@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "يمكنك تحليل هذا الكتاب من قائمة المزيد في أعلى اليمين.",
   "reader.newChat": "محادثة جديدة",
   "reader.aiChatHistory": "سجل المحادثات",
+  "reader.aiReplyCount": "{count} ردود",
   "reader.aiChatFilterAll": "الكل",
   "reader.aiChatFilterCurrent": "هذا المستند",
   "reader.aiChatListEmpty": "لا توجد محادثات بعد",

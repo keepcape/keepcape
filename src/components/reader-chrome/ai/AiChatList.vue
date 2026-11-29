@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { LoaderCircle, Search, Trash2, X } from '@lucide/vue'
+import { Search, Trash2 } from '@lucide/vue'
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 import 'vue-virtual-scroller/index.css'
 import { resolveShelfBookTitle } from '@/ai/bookIdentity'
 import type { LlmChat } from '@/ai/chat'
 import { getChatService } from '@/ai/chat/getChatService'
 import { Button } from '@/components/ui/button'
-import { useHistoryLayer } from '@/composables'
+import AnnotationDeleteConfirm from '@/components/reader-chrome/panels/AnnotationDeleteConfirm.vue'
+import { useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { formatDisplayDate } from '@/lib/formatDisplayDate'
 import type { LlmMessageSearchHit } from '@/storage/ILlmChatStorage'
@@ -30,7 +31,6 @@ const emit = defineEmits<{
     hits: { chat: LlmChat; messageId: string; occurrence: number }[]
   }]
   deleted: [chatId: string]
-  close: []
 }>()
 
 type ChatFilter = 'all' | 'current'
@@ -39,7 +39,7 @@ type HistoryHeaderRow = { id: string; type: 'header'; chat: LlmChat; title: stri
 type HistoryHitRow = { id: string; type: 'hit'; chat: LlmChat; hit: LlmMessageSearchHit }
 type HistoryRow = HistoryChatRow | HistoryHeaderRow | HistoryHitRow
 
-const ITEM_MIN_SIZE = 56
+const ITEM_MIN_SIZE = 80
 const SCROLL_BUFFER = 400
 
 const { t, language } = useLocale()
@@ -53,6 +53,11 @@ const shelfTitles = ref<Record<string, string>>({})
 const requestSeq: Record<ChatFilter, number> = { all: 0, current: 0 }
 const pendingDelete = ref<LlmChat | null>(null)
 const isDeleting = ref(false)
+const listRoot = ref<HTMLElement | null>(null)
+const deleteTrigger = ref<HTMLElement | null>(null)
+const deleteMenuEl = ref<HTMLElement | null>(null)
+const deleteMenuStyle = ref<Record<string, string>>({})
+const replyCounts = ref<Record<string, number>>({})
 const scrollerRef = ref<{ $el?: Element } | null>(null)
 let savedScroll = 0
 
@@ -118,7 +123,7 @@ const orderedHitTargets = computed(() =>
 
 const rowSizeDependencies = (row: HistoryRow) => {
   if (row.type === 'chat') {
-    return [row.chat.title, row.chat.updatedAt, row.chat.scope.simpleIds.join('\n')]
+    return [row.chat.title, row.chat.updatedAt, row.chat.scope.simpleIds.join('\n'), replyCounts.value[row.chat.id] ?? 0]
   }
   if (row.type === 'header') {
     return [row.title]
@@ -239,6 +244,11 @@ const load = async (key: ChatFilter) => {
     }
     cache.value = { ...cache.value, [key]: result.chats }
     hitCache.value = { ...hitCache.value, [key]: result.hits ?? [] }
+    const counts = await service.countAssistantReplies(result.chats.map((chat) => chat.id))
+    if (!isCurrentRequest(key, seq, keywordSnapshot)) {
+      return
+    }
+    replyCounts.value = { ...replyCounts.value, ...counts }
   } catch {
     if (!isCurrentRequest(key, seq, keywordSnapshot) || cache.value[key] !== null) {
       return
@@ -272,8 +282,49 @@ const removeChat = async (chat: LlmChat) => {
   emit('deleted', chat.id)
 }
 
-const askRemove = (chat: LlmChat) => {
+const replyCount = (chatId: string) => replyCounts.value[chatId] ?? 0
+
+const searchResultCount = (key: ChatFilter) => {
+  if (!searching.value || cache.value[key] === null) {
+    return 0
+  }
+  return hitCache.value[key].length
+}
+
+const placeDeleteMenu = () => {
+  const trigger = deleteTrigger.value
+  const root = listRoot.value
+  if (!trigger || !root) {
+    return
+  }
+  const triggerRect = trigger.getBoundingClientRect()
+  const rootRect = root.getBoundingClientRect()
+  const menuHeight = deleteMenuEl.value?.offsetHeight ?? 88
+  const spaceBelow = rootRect.bottom - triggerRect.bottom
+  const openAbove = spaceBelow < menuHeight + 8 && triggerRect.top - rootRect.top > spaceBelow
+  const top = openAbove
+    ? triggerRect.top - rootRect.top - menuHeight - 4
+    : triggerRect.bottom - rootRect.top + 4
+  deleteMenuStyle.value = {
+    position: 'absolute',
+    top: `${Math.max(4, top)}px`,
+    insetInlineEnd: `${Math.max(4, rootRect.right - triggerRect.right)}px`,
+    zIndex: '30',
+  }
+}
+
+const syncDeleteMenu = async () => {
+  await nextTick()
+  placeDeleteMenu()
+  await nextTick()
+  placeDeleteMenu()
+}
+
+const askRemove = (chat: LlmChat, event: MouseEvent) => {
+  const target = event.currentTarget
+  deleteTrigger.value = target instanceof HTMLElement ? target : null
   pendingDelete.value = chat
+  void syncDeleteMenu()
 }
 
 const cancelRemove = () => {
@@ -281,7 +332,14 @@ const cancelRemove = () => {
     return
   }
   pendingDelete.value = null
+  deleteTrigger.value = null
 }
+
+useDismissOnOutside({
+  isOpen: () => pendingDelete.value !== null,
+  getRoots: () => [deleteTrigger.value, deleteMenuEl.value],
+  onDismiss: cancelRemove,
+})
 
 const confirmRemove = async () => {
   const chat = pendingDelete.value
@@ -325,7 +383,10 @@ watch(keyword, () => {
   requestSeq.current += 1
   cache.value = { all: null, current: null }
   hitCache.value = { all: [], current: [] }
-  void load(filter.value)
+  void load('all')
+  if (props.simpleId) {
+    void load('current')
+  }
 })
 
 watch(
@@ -373,38 +434,37 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="relative flex max-h-full min-h-0 flex-col bg-card" data-ai-chat-history>
-    <div class="flex shrink-0 items-center gap-1 border-b px-2 py-1.5">
-      <span class="min-w-0 flex-1 truncate px-1 text-sm">{{ t('reader.aiChatHistory', 'Chat history') }}</span>
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="ghost"
-        :title="t('reader.close', 'Close')"
-        :aria-label="t('reader.close', 'Close')"
-        @click="emit('close')"
-      >
-        <X class="size-4" />
-      </Button>
-    </div>
+  <div ref="listRoot" class="relative flex min-h-0 flex-1 flex-col bg-card" data-ai-chat-history>
     <div class="flex shrink-0 flex-col border-b">
-      <div class="flex items-center gap-1 px-2 py-2">
+      <div class="flex items-center gap-2 px-2 py-2">
         <button
           type="button"
-          class="h-7 rounded-md px-2 text-xs"
+          class="relative h-7 rounded-md px-2 text-xs"
           :class="filter === 'all' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted'"
           @click="showFilter('all')"
         >
           {{ t('reader.aiChatFilterAll', 'All') }}
+          <span
+            v-if="searchResultCount('all') > 0"
+            class="absolute -end-1.5 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 text-primary-foreground tabular-nums"
+          >
+            {{ searchResultCount('all') }}
+          </span>
         </button>
         <button
           v-if="simpleId"
           type="button"
-          class="h-7 rounded-md px-2 text-xs"
+          class="relative h-7 rounded-md px-2 text-xs"
           :class="filter === 'current' ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:bg-muted'"
           @click="showFilter('current')"
         >
           {{ t('reader.aiChatFilterCurrent', 'This document') }}
+          <span
+            v-if="searchResultCount('current') > 0"
+            class="absolute -end-1.5 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 text-primary-foreground tabular-nums"
+          >
+            {{ searchResultCount('current') }}
+          </span>
         </button>
         <Button
           type="button"
@@ -459,11 +519,13 @@ onMounted(() => {
           >
             <div
               v-if="item.type === 'chat'"
-              class="flex w-full items-start gap-2 px-3 py-2 text-start hover:bg-accent cursor-pointer"
-              :class="[index > 0 ? 'border-t' : '', item.chat.id === currentChatId ? 'bg-accent' : '']"
-              @click="emit('select', item.chat)"
+              class="w-full px-2 py-1.5 text-start"
             >
-              <div class="min-w-0 flex-1">
+              <div
+                class="cursor-pointer rounded-lg px-3 py-2.5"
+                :class="item.chat.id === currentChatId ? 'bg-brand-primary/10' : 'bg-brand-primary/5'"
+                @click="emit('select', item.chat)"
+              >
                 <div class="truncate text-sm">{{ chatTitle(item.chat) }}</div>
                 <div class="mt-0.5 flex flex-wrap gap-1">
                   <template v-for="simpleId in item.chat.scope.simpleIds.slice(0, 3)" :key="simpleId">
@@ -472,79 +534,68 @@ onMounted(() => {
                     </span>
                   </template>
                 </div>
-                <div class="mt-0.5 text-xs text-muted-foreground" :title="formatTime(item.chat.updatedAt).title">
-                  {{ formatTime(item.chat.updatedAt).label }}
+                <div class="mt-0.5 flex items-center gap-2">
+                  <div
+                    class="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+                    :title="formatTime(item.chat.updatedAt).title"
+                  >
+                    {{ formatTime(item.chat.updatedAt).label }}<template v-if="replyCount(item.chat.id) > 0"> / {{ t('reader.aiReplyCount', '{count} replies', { count: replyCount(item.chat.id) }) }}</template>
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    class="text-muted-foreground"
+                    :title="t('reader.delete', 'Delete')"
+                    @click.stop="askRemove(item.chat, $event)"
+                  >
+                    <Trash2 class="size-3.5" />
+                  </Button>
                 </div>
               </div>
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                class="text-muted-foreground"
-                :title="t('reader.delete', 'Delete')"
-                @click.stop="askRemove(item.chat)"
-              >
-                <Trash2 class="size-3.5" />
-              </Button>
             </div>
             <button
               v-else-if="item.type === 'header'"
               type="button"
-              class="w-full truncate bg-card px-3 py-1.5 text-start text-xs text-muted-foreground"
-              :class="[index > 0 ? 'border-t' : '', item.chat.id === currentChatId ? 'bg-accent' : '']"
+              class="w-full truncate px-5 py-1.5 text-start text-xs text-muted-foreground"
               @click="emit('select', item.chat)"
             >
               {{ item.title }}
             </button>
-            <button
-              v-else
-              type="button"
-              class="flex w-full flex-col gap-0.5 px-3 py-2 text-start hover:bg-accent"
-              :class="index > 0 ? 'border-t' : ''"
-              @click="selectHit(item)"
-            >
-              <span class="line-clamp-3 text-sm text-muted-foreground">
-                <template v-for="(part, partIndex) in snippetParts(item.hit.snippet)" :key="partIndex">
-                  <mark v-if="part.match" class="text-foreground" style="background-color: rgba(255,212,0,0.45);padding-inline: 2px;border-radius: 3px;">{{ part.text }}</mark>
-                  <template v-else>{{ part.text }}</template>
-                </template>
-              </span>
-            </button>
+            <div v-else class="w-full px-2 py-1.5 text-start">
+              <button
+                type="button"
+                class="flex w-full flex-col rounded-lg bg-brand-primary/4 px-3 py-2.5 text-start"
+                @click="selectHit(item)"
+              >
+                <span class="line-clamp-3 text-sm text-muted-foreground leading-[1.65]">
+                  <template v-for="(part, partIndex) in snippetParts(item.hit.snippet)" :key="partIndex">
+                    <mark v-if="part.match" class="text-foreground" style="background-color: rgba(255,212,0,0.45);padding-inline: 2px;border-radius: 3px;">{{ part.text }}</mark>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </span>
+              </button>
+            </div>
           </DynamicScrollerItem>
         </template>
       </DynamicScroller>
     </div>
-    <div
-      v-if="pendingDelete"
-      class="absolute inset-0 z-10 flex items-center justify-center bg-popover/80 p-6 backdrop-blur-[2px]"
-      @pointerdown.stop
-      @click.self="cancelRemove"
-    >
-      <div class="w-full max-w-sm rounded-xl border bg-popover p-5 shadow-lg">
-        <p class="text-sm font-medium leading-6">
-          {{
-            t('reader.deleteChatConfirm', 'Delete chat “{name}”?', {
-              name: pendingDelete.title?.trim() || t('reader.untitledChat', 'Untitled chat'),
-            })
-          }}
-        </p>
-        <p class="mt-2 text-sm leading-6 text-muted-foreground">
-          {{ t('reader.deleteChatConfirmHint', 'This cannot be undone.') }}
-        </p>
-        <div class="mt-5 flex justify-end gap-3">
-          <Button type="button" variant="ghost" :disabled="isDeleting" @click="cancelRemove">
-            {{ t('reader.cancel', 'Cancel') }}
-          </Button>
-          <Button type="button" variant="destructive" :disabled="isDeleting" @click="confirmRemove">
-            <LoaderCircle
-              v-if="isDeleting"
-              class="size-4 animate-spin"
-            />
-            {{ t('reader.delete', 'Delete') }}
-          </Button>
-        </div>
+    <Teleport v-if="listRoot" :to="listRoot">
+      <div
+        v-if="pendingDelete"
+        ref="deleteMenuEl"
+        class="flex min-w-56 flex-col rounded-md border bg-popover p-2.5 text-popover-foreground shadow-md"
+        role="dialog"
+        :style="deleteMenuStyle"
+        @pointerdown.stop
+      >
+        <AnnotationDeleteConfirm
+          :busy="isDeleting"
+          @cancel="cancelRemove"
+          @confirm="confirmRemove"
+        />
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 

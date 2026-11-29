@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "आप ऊपर दाईं ओर अधिक मेनू से इस किताब का विश्लेषण कर सकते हैं।",
   "reader.newChat": "नई चैट",
   "reader.aiChatHistory": "चैट इतिहास",
+  "reader.aiReplyCount": "{count} जवाब",
   "reader.aiChatFilterAll": "सभी",
   "reader.aiChatFilterCurrent": "यह दस्तावेज़",
   "reader.aiChatListEmpty": "अभी कोई चैट नहीं",

@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Je kunt dit boek analyseren via het menu Meer rechtsboven.",
   "reader.newChat": "Nieuwe chat",
   "reader.aiChatHistory": "Chatgeschiedenis",
+  "reader.aiReplyCount": "{count} antwoorden",
   "reader.aiChatFilterAll": "Alles",
   "reader.aiChatFilterCurrent": "Dit document",
   "reader.aiChatListEmpty": "Nog geen chats",

@@ -165,14 +165,17 @@ const deleteRecord = async () => {
       hideDivider ? 'after:hidden' : '',
     )"
   >
-    <ExpandableText
-      :persist-id="`translate-source:${mark.markId}`"
-      :text="displayText"
-      :clamp-lines="2"
-      class="m-0 w-fit max-w-full cursor-pointer text-start text-[13px] font-normal leading-normal text-muted-foreground"
-      @click="gotoMark"
-      @expanded-change="emit('resized')"
-    />
+    <div class="flex w-fit max-w-full items-stretch gap-2">
+      <span class="w-0.75 shrink-0 rounded-full bg-brand-primary" aria-hidden="true" />
+      <ExpandableText
+        :persist-id="`translate-source:${mark.markId}`"
+        :text="displayText"
+        :clamp-lines="2"
+        class="m-0 max-w-full cursor-pointer rounded-md bg-brand-primary/5 px-1.5 py-0.5 text-start text-[13px] font-normal leading-[1.65] text-muted-foreground"
+        @click="gotoMark"
+        @expanded-change="emit('resized')"
+      />
+    </div>
     <div v-if="records.length > 0" class="flex flex-col gap-2">
       <div
         v-for="record in records"

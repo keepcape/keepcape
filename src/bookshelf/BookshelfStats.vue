@@ -172,6 +172,7 @@ const onSelect = (status: BookshelfShelfFilter) => {
               <span
                 :key="currentItem.status"
                 class="col-start-1 row-start-1 flex h-full items-center whitespace-nowrap"
+                :class="currentItem.status === 'all' ? '' : 'font-semibold text-brand-primary'"
               >
                 {{ currentItem.label }}
               </span>

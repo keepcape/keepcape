@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Anda dapat menganalisis buku ini dari menu Lainnya di kanan atas.",
   "reader.newChat": "Obrolan baru",
   "reader.aiChatHistory": "Riwayat obrolan",
+  "reader.aiReplyCount": "{count} balasan",
   "reader.aiChatFilterAll": "Semua",
   "reader.aiChatFilterCurrent": "Dokumen ini",
   "reader.aiChatListEmpty": "Belum ada obrolan",

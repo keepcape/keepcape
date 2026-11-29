@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Podes analisar este livro no menu Mais, no canto superior direito.",
   "reader.newChat": "Nova conversa",
   "reader.aiChatHistory": "Histórico de conversas",
+  "reader.aiReplyCount": "{count} respostas",
   "reader.aiChatFilterAll": "Todas",
   "reader.aiChatFilterCurrent": "Este documento",
   "reader.aiChatListEmpty": "Ainda não há conversas",

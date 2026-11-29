@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Puedes analizar este libro desde el menú Más, arriba a la derecha.",
   "reader.newChat": "Nuevo chat",
   "reader.aiChatHistory": "Historial de chats",
+  "reader.aiReplyCount": "{count} respuestas",
   "reader.aiChatFilterAll": "Todos",
   "reader.aiChatFilterCurrent": "Este documento",
   "reader.aiChatListEmpty": "Aún no hay chats",

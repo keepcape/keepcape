@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Эту книгу можно проанализировать в меню «Ещё» в правом верхнем углу.",
   "reader.newChat": "Новый чат",
   "reader.aiChatHistory": "История чатов",
+  "reader.aiReplyCount": "{count} ответов",
   "reader.aiChatFilterAll": "Все",
   "reader.aiChatFilterCurrent": "Этот документ",
   "reader.aiChatListEmpty": "Чатов пока нет",

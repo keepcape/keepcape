@@ -100,6 +100,7 @@ export type ChatService = {
     options: Omit<DataSearchOptions, 'ownerId'> & { ownerId?: string },
     simpleId?: string,
   ) => Promise<PagingLlmChats>
+  countAssistantReplies: (chatIds: string[]) => Promise<Record<string, number>>
   listByResource: (simpleId: string) => Promise<LlmChat[]>
   getLastChatId: (simpleId: string) => Promise<string | undefined>
   saveLastChatId: (simpleId: string, chatId: string) => Promise<void>
@@ -302,6 +303,9 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     const ownerId = options.ownerId ?? (await owner())
     return deps.storage.search({ ...options, ownerId }, simpleId)
   }
+
+  const countAssistantReplies: ChatService['countAssistantReplies'] = async (chatIds) =>
+    deps.storage.countAssistantReplies(await owner(), chatIds)
 
   const listByResource: ChatService['listByResource'] = async (simpleId) =>
     deps.storage.listByResource(await owner(), simpleId)
@@ -778,6 +782,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     renameChat,
     deleteChat,
     search,
+    countAssistantReplies,
     listByResource,
     getLastChatId,
     saveLastChatId,

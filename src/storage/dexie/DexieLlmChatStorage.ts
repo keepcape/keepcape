@@ -292,6 +292,33 @@ export class DexieLlmChatStorage implements ILlmChatStorage {
     return orderChatMessages(mergeById(groups, (item) => item.id))
   }
 
+  countAssistantReplies = async (ownerId: string, chatIds: string[]): Promise<Record<string, number>> => {
+    const table = this.getMessages()
+    const counts: Record<string, number> = {}
+    if (!table || chatIds.length === 0) {
+      return counts
+    }
+    const ids = [...new Set(chatIds.map((chatId) => this.formatId(chatId)).filter(Boolean))] as string[]
+    await Promise.all(
+      ids.map(async (chatId) => {
+        const seen = new Set<string>()
+        let total = 0
+        for (const owner of ownerIdsForQuery(ownerId)) {
+          const rows = await table.where('[ownerId+chatId]').equals([owner, chatId]).toArray()
+          for (const row of rows) {
+            if (row.role !== 'assistant' || seen.has(row.id)) {
+              continue
+            }
+            seen.add(row.id)
+            total += 1
+          }
+        }
+        counts[chatId] = total
+      }),
+    )
+    return counts
+  }
+
   getLastChatId = async (ownerId: string, simpleId: string): Promise<string | undefined> => {
     const table = this.getLastChats()
     const id = this.formatId(simpleId)

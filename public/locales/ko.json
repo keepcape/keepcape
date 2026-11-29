@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "오른쪽 위 더보기 메뉴에서 이 책을 분석할 수 있습니다",
   "reader.newChat": "새 대화",
   "reader.aiChatHistory": "대화 기록",
+  "reader.aiReplyCount": "답변 {count}개",
   "reader.aiChatFilterAll": "전체",
   "reader.aiChatFilterCurrent": "이 문서",
   "reader.aiChatListEmpty": "아직 대화가 없습니다",

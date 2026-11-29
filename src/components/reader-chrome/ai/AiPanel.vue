@@ -2,7 +2,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import { ChevronLeft, ChevronRight, MoreHorizontal, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, MoreHorizontal, Search, X } from '@lucide/vue'
 import {
   loadAiReplyLanguage,
   orderChatMessages,
@@ -1138,6 +1138,25 @@ onMounted(() => {
     data-ai-type
   >
     <header
+      v-if="historyOpen"
+      class="relative z-40 flex h-11 shrink-0 items-center gap-0.5 border-b px-1"
+    >
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        :title="t('reader.back', 'Back')"
+        :aria-label="t('reader.back', 'Back')"
+        @click="closeHistory"
+      >
+        <ChevronLeft class="size-4 rtl:-scale-x-100" />
+      </Button>
+      <div class="absolute inset-x-16 truncate px-2 text-center text-sm">
+        {{ t('reader.aiChatHistory', 'Chat history') }}
+      </div>
+    </header>
+    <header
+      v-else
       class="relative z-40 flex h-11 shrink-0 items-center gap-0.5 px-1"
       :class="showBack || scrollHeader ? (isBodyScrolled ? 'shadow-[0_6px_8px_-6px_rgba(0,0,0,0.1)]' : '') : 'border-b'"
     >
@@ -1222,7 +1241,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="relative flex min-h-0 flex-1 flex-col">
+    <div v-show="!historyOpen" class="relative flex min-h-0 flex-1 flex-col">
       <AiMessageList
         v-if="contentReady"
         ref="messageListRef"
@@ -1250,7 +1269,17 @@ onMounted(() => {
         v-if="searchNav"
         class="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3"
       >
-        <div class="pointer-events-auto flex items-center gap-0.5 rounded-full border bg-popover/95 px-1.5 py-1 text-popover-foreground shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-sm">
+        <div class="pointer-events-auto flex items-center gap-0.5 rounded-full border bg-popover/95 px-2.5 py-1 text-popover-foreground shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-sm">
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            :title="t('reader.search', 'Search')"
+            :aria-label="t('reader.search', 'Search')"
+            @click="openHistory"
+          >
+            <Search class="size-4" />
+          </Button>
           <Button
             type="button"
             size="icon-sm"
@@ -1286,24 +1315,9 @@ onMounted(() => {
           </Button>
         </div>
       </div>
-      <div
-        v-if="historyAlive"
-        v-show="historyOpen"
-        class="pointer-events-none absolute inset-4 z-30 flex items-start justify-end"
-      >
-        <AiChatList
-          class="pointer-events-auto h-auto max-h-full w-full max-w-[300px] min-h-0 self-start overflow-hidden rounded-xl border shadow-xl"
-          :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
-          :current-chat-id="chat?.id"
-          :visible="historyOpen"
-          @select="onSelectChat"
-          @select-hit="onSelectHit"
-          @deleted="onDeletedChat"
-          @close="closeHistory"
-        />
-      </div>
     </div>
     <AiComposer
+      v-show="!historyOpen"
       v-model="inputText"
       :generating="isViewGenerating"
       :disabled="!panelResource"
@@ -1315,6 +1329,17 @@ onMounted(() => {
       @clear-quote="pendingQuote = undefined"
       @goto-quote="onCite"
       @book-image-cleared="pendingImageContext = ''"
+    />
+    <AiChatList
+      v-if="historyAlive"
+      v-show="historyOpen"
+      class="min-h-0 flex-1"
+      :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
+      :current-chat-id="chat?.id"
+      :visible="historyOpen"
+      @select="onSelectChat"
+      @select-hit="onSelectHit"
+      @deleted="onDeletedChat"
     />
     <AiPreprocessOverlay
       :state="viewPreprocess"

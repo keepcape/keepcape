@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "Bu kitabı sağ üstteki Diğer menüsünden analiz edebilirsin.",
   "reader.newChat": "Yeni sohbet",
   "reader.aiChatHistory": "Sohbet geçmişi",
+  "reader.aiReplyCount": "{count} yanıt",
   "reader.aiChatFilterAll": "Tümü",
   "reader.aiChatFilterCurrent": "Bu belge",
   "reader.aiChatListEmpty": "Henüz sohbet yok",

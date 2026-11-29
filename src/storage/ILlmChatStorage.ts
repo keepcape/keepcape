@@ -45,6 +45,7 @@ export type ILlmChatStorage = {
   deleteMessages: (ownerId: string, messageIds: string[], from?: StorageOrigin) => Promise<void>
   listMessages: (ownerId: string, chatId: string) => Promise<StoredLlmMessage[]>
   listMessagesByOwner: (ownerId: string) => Promise<StoredLlmMessage[]>
+  countAssistantReplies: (ownerId: string, chatIds: string[]) => Promise<Record<string, number>>
 
   getLastChatId: (ownerId: string, simpleId: string) => Promise<string | undefined>
   putLastChat: (ownerId: string, chat: StoredLlmLastChat, from?: StorageOrigin) => Promise<void>

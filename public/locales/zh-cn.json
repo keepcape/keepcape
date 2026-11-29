@@ -161,6 +161,7 @@
   "reader.analyzeBookInMenu": "可在右上角更多菜单中分析本书",
   "reader.newChat": "新对话",
   "reader.aiChatHistory": "对话历史",
+  "reader.aiReplyCount": "{count}条回复",
   "reader.aiChatFilterAll": "全部",
   "reader.aiChatFilterCurrent": "当前文档",
   "reader.aiChatListEmpty": "还没有对话",

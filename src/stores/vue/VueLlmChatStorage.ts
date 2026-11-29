@@ -85,6 +85,9 @@ export class VueLlmChatStorage implements ILlmChatStorage {
 
   listMessagesByOwner = (ownerId: string) => this.storage.listMessagesByOwner(ownerId)
 
+  countAssistantReplies = (ownerId: string, chatIds: string[]) =>
+    this.storage.countAssistantReplies(ownerId, chatIds)
+
   getLastChatId = (ownerId: string, simpleId: string) =>
     this.storage.getLastChatId(ownerId, simpleId)
 
