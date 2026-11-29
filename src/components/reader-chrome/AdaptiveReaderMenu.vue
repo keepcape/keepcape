@@ -757,7 +757,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <slot v-if="showZoom" name="zoom" />
     </div>
     <div
-      class="pointer-events-none absolute end-[max(0.75rem,var(--safe-r))] top-3.5/5 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rtl:end-[max(0.75rem,var(--safe-l))]"
+      class="pointer-events-none absolute end-[max(0.75rem,var(--safe-r))] top-7/10 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rtl:end-[max(0.75rem,var(--safe-l))]"
       data-id="reader-compact-side"
     >
       <Transition name="reader-compact-rail">
