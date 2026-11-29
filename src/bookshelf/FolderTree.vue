@@ -971,7 +971,10 @@ defineExpose({
           :data-id="`bookshelf-folder-${row.node.id}`"
           @click="onFolderNameClick($event, row.node)"
         >
-          <span class="min-w-0 flex-1 truncate">{{ folderName(row.node) }}</span>
+          <span
+            class="min-w-0 flex-1 truncate"
+            :class="row.node.count === 0 ? 'text-muted-foreground' : ''"
+          >{{ folderName(row.node) }}</span>
         </button>
         <div class="relative flex min-h-6 min-w-8 shrink-0 items-center justify-end gap-0.5 pe-2">
           <span
@@ -1088,7 +1091,10 @@ defineExpose({
             :data-id="`bookshelf-folder-${row.node.id}`"
             @click="onFolderNameClick($event, row.node)"
           >
-            <span class="min-w-0 flex-1 truncate">{{ folderName(row.node) }}</span>
+            <span
+              class="min-w-0 flex-1 truncate"
+              :class="row.node.count === 0 ? 'text-muted-foreground' : ''"
+            >{{ folderName(row.node) }}</span>
           </button>
           <div class="relative flex min-h-6 min-w-8 shrink-0 items-center justify-end pe-2">
             <span class="tabular-nums text-xs text-muted-foreground">{{ row.node.count }}</span>

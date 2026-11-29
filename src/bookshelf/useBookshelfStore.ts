@@ -468,17 +468,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     ),
   )
 
-  const shouldPruneEmptyFolders = computed(
-    () =>
-      shelfFilter.value !== 'all' ||
-      keyword.value.trim() !== '',
-  )
-
   const folderTree = computed(() =>
     buildFolderTree(
       folders.value,
       countMatchingBooksByFolder(preFolderMatchedResources.value),
-      shouldPruneEmptyFolders.value,
+      false,
     ),
   )
 

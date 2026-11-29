@@ -325,6 +325,13 @@ describe('bookshelf import', () => {
     expect(books?.parentId).toBe(parent?.id)
   })
 
+  it('keeps an empty folder visible while viewing recent imports', async () => {
+    const bookshelf = useBookshelfStore()
+    bookshelf.setShelfFilter('recent')
+    const created = await bookshelf.createFolder('新文件夹')
+    expect(bookshelf.folderTree.some((node) => node.id === created?.id)).toBe(true)
+  })
+
   it('moves an existing book into the newly created folder', async () => {
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['Books/a.epub'])

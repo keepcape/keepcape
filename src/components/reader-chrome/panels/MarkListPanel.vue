@@ -308,6 +308,8 @@ const closeFilter = () => {
   }
   filterOpen.value = false
   keyword.value = ''
+  selectedKinds.value = []
+  selectedColors.value = []
 }
 
 const toggleFilter = () => {
