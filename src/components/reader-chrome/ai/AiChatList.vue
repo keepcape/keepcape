@@ -21,7 +21,14 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [chat: LlmChat]
-  'select-hit': [payload: { chat: LlmChat; messageId: string; occurrence: number; keyword: string }]
+  'select-hit': [payload: {
+    chat: LlmChat
+    messageId: string
+    occurrence: number
+    keyword: string
+    index: number
+    hits: { chat: LlmChat; messageId: string; occurrence: number }[]
+  }]
   deleted: [chatId: string]
   close: []
 }>()
@@ -100,6 +107,14 @@ const rows = computed<HistoryRow[]>(() => {
   }
   return next
 })
+
+const orderedHitTargets = computed(() =>
+  rows.value.flatMap((row) =>
+    row.type === 'hit'
+      ? [{ chat: row.chat, messageId: row.hit.messageId, occurrence: row.hit.occurrence }]
+      : [],
+  ),
+)
 
 const rowSizeDependencies = (row: HistoryRow) => {
   if (row.type === 'chat') {
@@ -283,11 +298,20 @@ const confirmRemove = async () => {
 }
 
 const selectHit = (row: HistoryHitRow) => {
+  const hits = orderedHitTargets.value
+  const index = hits.findIndex(
+    (item) =>
+      item.chat.id === row.chat.id &&
+      item.messageId === row.hit.messageId &&
+      item.occurrence === row.hit.occurrence,
+  )
   emit('select-hit', {
     chat: row.chat,
     messageId: row.hit.messageId,
     occurrence: row.hit.occurrence,
     keyword: keyword.value.trim(),
+    index,
+    hits,
   })
 }
 
@@ -479,9 +503,9 @@ onMounted(() => {
               :class="index > 0 ? 'border-t' : ''"
               @click="selectHit(item)"
             >
-              <span class="line-clamp-3 text-sm">
+              <span class="line-clamp-3 text-sm text-muted-foreground">
                 <template v-for="(part, partIndex) in snippetParts(item.hit.snippet)" :key="partIndex">
-                  <mark v-if="part.match" class="text-foreground" style="background-color: rgba(255,212,0,0.45)">{{ part.text }}</mark>
+                  <mark v-if="part.match" class="text-foreground" style="background-color: rgba(255,212,0,0.45);padding-inline: 2px;border-radius: 3px;">{{ part.text }}</mark>
                   <template v-else>{{ part.text }}</template>
                 </template>
               </span>

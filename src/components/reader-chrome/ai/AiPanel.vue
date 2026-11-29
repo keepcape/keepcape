@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import { ChevronLeft, MoreHorizontal, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, MoreHorizontal, X } from '@lucide/vue'
 import {
   loadAiReplyLanguage,
   orderChatMessages,
@@ -36,6 +36,7 @@ import AiMessageList from './AiMessageList.vue'
 import AiMoreMenu from './AiMoreMenu.vue'
 import AiPreprocessOverlay from './AiPreprocessOverlay.vue'
 import AiLongTextConsent from './AiLongTextConsent.vue'
+import { clearSearchHighlight } from './scrollToSearchHit'
 
 const props = withDefaults(
   defineProps<{
@@ -458,7 +459,10 @@ const ensureChat = async (titleHint?: string) => {
   return created
 }
 
+let loadChatSeq = 0
+
 const loadChat = async (chatId: string, generation = followGeneration) => {
+  const loadSeq = ++loadChatSeq
   isLoading.value = true
   try {
     const service = await getChatService()
@@ -466,11 +470,12 @@ const loadChat = async (chatId: string, generation = followGeneration) => {
     if (generation !== followGeneration) {
       return
     }
-    chat.value = loaded
-    messages.value = loaded ? await service.loadMessages(loaded.id) : []
+    const nextMessages = loaded ? await service.loadMessages(loaded.id) : []
     if (generation !== followGeneration) {
       return
     }
+    chat.value = loaded
+    messages.value = nextMessages
     if (loaded) {
       await persistLast(loaded)
       await syncChatBooks(loaded)
@@ -478,18 +483,19 @@ const loadChat = async (chatId: string, generation = followGeneration) => {
       chatBooks.value = []
     }
   } finally {
-    if (generation === followGeneration) {
+    if (loadSeq === loadChatSeq) {
       isLoading.value = false
     }
   }
 }
 
 const followFocusedResource = async () => {
-  const generation = ++followGeneration
+  let generation = ++followGeneration
   const simpleId = focusedResource.value?.simpleId
   closeCitationPopup()
   clearQuoteIfNotFor(simpleId)
   if (!simpleId) {
+    dismissSearchNav()
     chat.value = undefined
     chatBooks.value = []
     messages.value = []
@@ -499,6 +505,8 @@ const followFocusedResource = async () => {
     await syncChatBooks(chat.value)
     return
   }
+  dismissSearchNav()
+  generation = followGeneration
   const service = await getChatService()
   const lastId = await service.getLastChatId(simpleId)
   if (generation !== followGeneration) {
@@ -782,6 +790,7 @@ const createNew = async () => {
   }
   isCreatingChat = true
   try {
+    dismissSearchNav()
     if (messages.value.length === 0 && chatMatchesResource(chat.value, simpleId)) {
       clearQuoteIfNotFor(simpleId)
       moreOpen.value = false
@@ -815,6 +824,37 @@ const messageListRef = ref<{
 const historyAlive = ref(false)
 const historyOpen = ref(false)
 
+type AiSearchNavHit = {
+  chat: LlmChat
+  messageId: string
+  occurrence: number
+}
+
+type AiSearchNav = {
+  keyword: string
+  index: number
+  hits: AiSearchNavHit[]
+}
+
+const searchNav = ref<AiSearchNav | null>(null)
+const searchNavOpen = computed(() => searchNav.value !== null)
+const searchNavLabel = computed(() => {
+  const nav = searchNav.value
+  if (!nav || nav.hits.length === 0) {
+    return ''
+  }
+  return `${nav.index + 1}/${nav.hits.length}`
+})
+let searchNavSeq = 0
+
+const dismissSearchNav = () => {
+  searchNavSeq += 1
+  followGeneration += 1
+  searchNav.value = null
+  clearSearchHighlight()
+  messageListRef.value?.releaseFollow()
+}
+
 const closeHistory = () => {
   historyOpen.value = false
 }
@@ -836,6 +876,11 @@ const toggleHistory = () => {
 }
 
 useHistoryLayer(historyOpen, closeHistory)
+useHistoryLayer(searchNavOpen, dismissSearchNav)
+
+onBeforeUnmount(() => {
+  clearSearchHighlight()
+})
 
 const keepQuoteForChat = (item: LlmChat) => {
   const quote = pendingQuote.value
@@ -869,6 +914,7 @@ const revealHistoryTarget = async (
 }
 
 const onSelectChat = async (item: LlmChat) => {
+  dismissSearchNav()
   moreOpen.value = false
   closeHistory()
   closeCitationPopup()
@@ -887,15 +933,35 @@ const onSelectHit = async (payload: {
   messageId: string
   occurrence: number
   keyword: string
+  index: number
+  hits: AiSearchNavHit[]
 }) => {
   moreOpen.value = false
   closeHistory()
   closeCitationPopup()
+  if (payload.index < 0 || payload.hits.length === 0 || !payload.keyword.trim()) {
+    dismissSearchNav()
+    return
+  }
+  const seq = ++searchNavSeq
+  const generation = ++followGeneration
+  searchNav.value = {
+    keyword: payload.keyword,
+    index: payload.index,
+    hits: payload.hits,
+  }
   keepQuoteForChat(payload.chat)
   messageListRef.value?.holdFollow()
   try {
     if (chat.value?.id !== payload.chat.id) {
-      await loadChat(payload.chat.id)
+      await loadChat(payload.chat.id, generation)
+    }
+    if (seq !== searchNavSeq || generation !== followGeneration || !searchNav.value) {
+      return
+    }
+    if (chat.value?.id !== payload.chat.id) {
+      dismissSearchNav()
+      return
     }
     await revealHistoryTarget({
       type: 'hit',
@@ -904,8 +970,30 @@ const onSelectHit = async (payload: {
       occurrence: payload.occurrence,
     })
   } finally {
-    messageListRef.value?.releaseFollow()
+    if (seq === searchNavSeq) {
+      messageListRef.value?.releaseFollow()
+    }
   }
+}
+
+const stepSearchNav = (delta: number) => {
+  const nav = searchNav.value
+  if (!nav) {
+    return
+  }
+  const index = nav.index + delta
+  const hit = nav.hits[index]
+  if (!hit) {
+    return
+  }
+  void onSelectHit({
+    chat: hit.chat,
+    messageId: hit.messageId,
+    occurrence: hit.occurrence,
+    keyword: nav.keyword,
+    index,
+    hits: nav.hits,
+  })
 }
 
 const onDeletedChat = (chatId: string) => {
@@ -915,6 +1003,27 @@ const onDeletedChat = (chatId: string) => {
     chat.value = undefined
     chatBooks.value = []
     messages.value = []
+  }
+  const nav = searchNav.value
+  if (!nav) {
+    return
+  }
+  const current = nav.hits[nav.index]
+  const hits = nav.hits.filter((item) => item.chat.id !== chatId)
+  if (!current || current.chat.id === chatId || hits.length === 0) {
+    dismissSearchNav()
+    return
+  }
+  let index = nav.index
+  for (let i = 0; i < nav.index; i += 1) {
+    if (nav.hits[i]?.chat.id === chatId) {
+      index -= 1
+    }
+  }
+  searchNav.value = {
+    ...nav,
+    hits,
+    index: Math.max(0, Math.min(index, hits.length - 1)),
   }
 }
 
@@ -1137,6 +1246,46 @@ onMounted(() => {
         v-else
         class="min-h-0 flex-1"
       />
+      <div
+        v-if="searchNav"
+        class="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3"
+      >
+        <div class="pointer-events-auto flex items-center gap-0.5 rounded-full border bg-popover/95 px-1.5 py-1 text-popover-foreground shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-sm">
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            :title="t('reader.searchPrevious', 'Previous result')"
+            :aria-label="t('reader.searchPrevious', 'Previous result')"
+            :disabled="searchNav.index <= 0"
+            @click="stepSearchNav(-1)"
+          >
+            <ChevronLeft class="size-4 rtl:-scale-x-100" />
+          </Button>
+          <span class="min-w-12 px-1 text-center text-xs tabular-nums text-muted-foreground">{{ searchNavLabel }}</span>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            :title="t('reader.searchNext', 'Next result')"
+            :aria-label="t('reader.searchNext', 'Next result')"
+            :disabled="searchNav.index >= searchNav.hits.length - 1"
+            @click="stepSearchNav(1)"
+          >
+            <ChevronRight class="size-4 rtl:-scale-x-100" />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            :title="t('reader.searchClose', 'Close')"
+            :aria-label="t('reader.searchClose', 'Close')"
+            @click="dismissSearchNav"
+          >
+            <X class="size-4" />
+          </Button>
+        </div>
+      </div>
       <div
         v-if="historyAlive"
         v-show="historyOpen"

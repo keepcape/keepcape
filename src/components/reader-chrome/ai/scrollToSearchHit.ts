@@ -1,12 +1,9 @@
 const HIGHLIGHT_NAME = 'ai-search-hit'
-const HIGHLIGHT_MS = 2500
 
 type TextSlice = {
   node: Text
   start: number
 }
-
-let clearTimer = 0
 
 const locate = (slices: TextSlice[], index: number) => {
   for (let i = 0; i < slices.length; i += 1) {
@@ -21,6 +18,13 @@ const locate = (slices: TextSlice[], index: number) => {
     }
   }
   return null
+}
+
+const highlightRegistry = () => {
+  if (typeof CSS === 'undefined' || !CSS.highlights) {
+    return null
+  }
+  return CSS.highlights
 }
 
 export const findKeywordRange = (
@@ -38,7 +42,7 @@ export const findKeywordRange = (
         return NodeFilter.FILTER_REJECT
       }
       const parent = node.parentElement
-      if (parent?.closest('script, style')) {
+      if (parent?.closest('script, style, .sr-only')) {
         return NodeFilter.FILTER_REJECT
       }
       return NodeFilter.FILTER_ACCEPT
@@ -74,16 +78,16 @@ export const findKeywordRange = (
   return range
 }
 
+export const clearSearchHighlight = () => {
+  highlightRegistry()?.delete(HIGHLIGHT_NAME)
+}
+
 export const highlightRange = (range: Range) => {
-  window.clearTimeout(clearTimer)
-  const registry = CSS.highlights
+  const registry = highlightRegistry()
   if (!registry || typeof Highlight === 'undefined') {
     return
   }
   registry.set(HIGHLIGHT_NAME, new Highlight(range))
-  clearTimer = window.setTimeout(() => {
-    registry.delete(HIGHLIGHT_NAME)
-  }, HIGHLIGHT_MS)
 }
 
 export const scrollRangeIntoView = (scroller: HTMLElement, range: Range) => {
