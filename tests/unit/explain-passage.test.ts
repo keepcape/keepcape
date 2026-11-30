@@ -36,6 +36,97 @@ describe('clipNearbyText', () => {
     expect(nearby).toContain('BBB')
     expect(nearby).not.toContain('selected')
   })
+
+  it('counts a CJK character as two bytes and an English letter as one', () => {
+    const han = '汉'.repeat(6)
+    const tail = '后'.repeat(6)
+    const chinese = clipNearbyText(`${han}选${tail}`, han.length, han.length + 1, 8)
+    expect(chinese).toBe('汉汉汉汉\n…\n后后后后')
+
+    const english = clipNearbyText(`${'abcdefghij'}X${'klmnopqrst'}`, 10, 11, 8)
+    expect(english).toBe('cdefghij\n…\nklmnopqr')
+  })
+
+  it('drops a leading fragment when the before window starts mid-sentence', () => {
+    const before = 'partial sentence here. Keep this sentence.'
+    const nearby = clipNearbyText(`${before}SEL`, before.length, before.length + 3, 30)
+    expect(nearby).toBe('Keep this sentence.')
+  })
+
+  it('keeps the first sentence when the before window starts after a sentence end', () => {
+    const before = 'Done. Keep this sentence.'
+    const nearby = clipNearbyText(`${before}SEL`, before.length, before.length + 3, 20)
+    expect(nearby).toBe('Keep this sentence.')
+  })
+
+  it('keeps every sentence when the before window starts at the document start', () => {
+    const before = 'Done. Keep this sentence.'
+    const nearby = clipNearbyText(`${before}SEL`, before.length, before.length + 3, 1000)
+    expect(nearby).toBe('Done. Keep this sentence.')
+  })
+
+  it('drops a trailing fragment after the last sentence end', () => {
+    const after = 'Complete sentence. Trailing fragment without end'
+    expect(clipNearbyText(`SEL${after}`, 0, 3, 1000)).toBe('Complete sentence.')
+  })
+
+  it('keeps a hard cut when the window has no sentence end', () => {
+    const nearby = clipNearbyText('abcdefghijSELklmnopqrst', 10, 13, 4)
+    expect(nearby).toBe('ghij\n…\nklmn')
+  })
+
+  it('does not split decimals, abbreviations, or a period before a lowercase letter', () => {
+    expect(clipNearbyText('SELpi is 3.1415926535', 0, 3, 12)).toBe('pi is 3.1415')
+    expect(clipNearbyText('SELAsk Dr. Smith about it now.', 0, 3, 1000)).toBe(
+      'Ask Dr. Smith about it now.',
+    )
+    expect(clipNearbyText('SELSee the end. then more. Tail fragment', 0, 3, 1000)).toBe(
+      'See the end. then more.',
+    )
+  })
+
+  it('splits after a year when the next sentence starts with a capital', () => {
+    const after = 'It ended in 1998. Next year came later and more words'
+    expect(clipNearbyText(`SEL${after}`, 0, 3, 1000)).toBe('It ended in 1998.')
+  })
+
+  it('does not let a run of newlines use up the byte budget', () => {
+    const newlines = '\n'.repeat(50)
+    const start = 'BEFORE'.length + newlines.length
+    const nearby = clipNearbyText(`BEFORE${newlines}SEL${newlines}AFTER`, start, start + 3, 10)
+    expect(nearby).toBe('BEFORE\n…\nAFTER')
+  })
+
+  it('falls back to the hard cut when sentence alignment leaves no visible text', () => {
+    const before = 'partial sentence here.'
+    const nearby = clipNearbyText(`${before}SEL`, before.length, before.length + 3, 10)
+    expect(nearby).toBe('ence here.')
+  })
+
+  it('keeps a closing quote on the sentence and leaves the next opening quote behind', () => {
+    expect(clipNearbyText('SELHe said yes.” Then the leftover fragment', 0, 3, 1000)).toBe(
+      'He said yes.”',
+    )
+    expect(clipNearbyText('SELEnd. “Next starts here and continues', 0, 3, 1000)).toBe('End.')
+  })
+
+  it('treats a run of sentence punctuation as one boundary', () => {
+    expect(clipNearbyText('SELReally?! More text without end', 0, 3, 1000)).toBe('Really?!')
+    expect(clipNearbyText('SELWait... More text without end', 0, 3, 1000)).toBe('Wait...')
+  })
+
+  it('does not treat a horizontal ellipsis as a sentence end', () => {
+    expect(clipNearbyText('SEL他说……后来还有半句没有结束', 0, 3, 1000)).toBe(
+      '他说……后来还有半句没有结束',
+    )
+  })
+
+  it('does not cut an emoji in half when the budget is short', () => {
+    const emoji = '😀'
+    const start = emoji.length
+    expect(clipNearbyText(`${emoji}SEL`, start, start + 3, 2)).toBe('')
+    expect(clipNearbyText(`${emoji}SEL`, start, start + 3, 4)).toBe(emoji)
+  })
 })
 
 describe('pickBookBlurb', () => {

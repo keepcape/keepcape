@@ -12,7 +12,7 @@ const slots = useSlots()
 
 <template>
   <button
-    class="flex w-full flex-col items-stretch gap-0.5 rounded px-3 py-1.5 text-start text-sm hover:bg-accent"
+    class="flex w-full flex-col items-stretch gap-0.5 rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
     type="button"
   >
     <span class="flex min-w-0 items-center gap-2">

@@ -689,11 +689,13 @@ onBeforeUnmount(() => {
       </div>
       <div class="my-1 h-px bg-border" />
       <StackedChoiceButton
+        class="px-3"
         :label="t('reader.modelConfig', 'Model configuration')"
         :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
         @click.stop="openModelSettings"
       />
       <StackedChoiceButton
+        class="px-3"
         :label="t('reader.replyLanguage', 'Reply language')"
         :value="replyLanguageTitle || t('reader.replyLanguage', 'Reply language')"
         @click.stop="openLanguageSettings"

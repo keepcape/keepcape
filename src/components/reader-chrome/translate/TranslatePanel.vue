@@ -450,6 +450,7 @@ const openTranslateList = () => {
         </div>
         <div class="my-1 h-px bg-border" />
         <StackedChoiceButton
+          class="px-3"
           :label="t('reader.modelConfig', 'Model configuration')"
           :value="inuseModelLabel || t('reader.modelConfig', 'Model configuration')"
           @click.stop="openModelSettings"
