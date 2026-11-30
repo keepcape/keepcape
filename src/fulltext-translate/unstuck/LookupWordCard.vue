@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Pause, Settings, Share2, Volume2 } from '@lucide/vue'
+import { ChevronDown, ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Pause, RefreshCw, Settings, Share2, Volume2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { DocumentCitation } from '@/ai/chat'
 import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
@@ -61,6 +61,7 @@ const emit = defineEmits<{
 const { t, language } = useLocale()
 const workspace = useWorkspaceStore()
 const text = ref('')
+const errorMessage = ref('')
 const isLoading = ref(true)
 const speakPhase = ref<'idle' | 'loading' | 'playing'>('idle')
 let speakSeq = 0
@@ -236,6 +237,7 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
     }
     if (cached) {
       text.value = cached
+      errorMessage.value = ''
       isLoading.value = false
       await requestLayout()
       return
@@ -258,7 +260,13 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
     if (seq !== requestSeq || abort.signal.aborted) {
       return
     }
-    text.value = result || lookupFailureText()
+    if (!result) {
+      text.value = ''
+      errorMessage.value = lookupFailureText()
+    } else {
+      text.value = result
+      errorMessage.value = ''
+    }
     if (result && simpleId && markId) {
       await upsertLookupWord({
         markId,
@@ -279,7 +287,8 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
       emit('quotaExhausted')
       return
     }
-    text.value = lookupFailureText(readErrorReason(error))
+    text.value = ''
+    errorMessage.value = lookupFailureText(readErrorReason(error))
   } finally {
     if (seq === requestSeq && !abort.signal.aborted) {
       isLoading.value = false
@@ -493,14 +502,14 @@ watch(
 )
 
 const visibleCardText = () => {
-  const value = text.value.trim()
-  if (isLoading.value || !value) {
+  if (isLoading.value || errorMessage.value) {
     return ''
   }
-  if (value.startsWith(t('reader.lookupWordFailed', 'Could not look this up.'))) {
-    return ''
-  }
-  return value
+  return text.value.trim()
+}
+
+const onRetry = () => {
+  void runLookup({ bypassCache: true })
 }
 
 const onDeeper = async () => {
@@ -759,13 +768,32 @@ onBeforeUnmount(() => {
         {{ t('reader.lookupWordLoading', 'Looking this up…') }}
       </p>
       <p
+        v-else-if="errorMessage"
+        class="m-0 max-h-[250px] overflow-auto whitespace-pre-wrap break-words rounded-md bg-destructive/10 px-2 py-1.5 text-sm leading-6 text-black dark:text-popover-foreground [overflow-wrap:anywhere]"
+        :class="[THIN_SCROLLBAR_CLASS]"
+      >
+        {{ errorMessage }}
+      </p>
+      <p
         v-else
         class="m-0 whitespace-pre-wrap break-words text-sm max-h-[250px] leading-6 text-foreground [overflow-wrap:anywhere] overflow-auto select-text"
         :class="[THIN_SCROLLBAR_CLASS]"
       >
         {{ text }}
       </p>
-      <div class="flex items-center justify-end gap-2">
+      <div class="flex items-center gap-2" :class="errorMessage ? 'justify-start' : 'justify-end'">
+        <Button
+          v-if="errorMessage"
+          type="button"
+          size="xs"
+          class="px-3 leading-none"
+          :disabled="isLoading"
+          @click.stop="onRetry"
+        >
+          <RefreshCw class="size-3" />
+          {{ t('reader.retry', 'Retry') }}
+        </Button>
+        <template v-else>
         <Button
           type="button"
           size="icon-sm"
@@ -785,7 +813,7 @@ onBeforeUnmount(() => {
           <Button
             type="button"
             size="xs"
-            class="rounded-none px-3 py-2"
+            class="rounded-none px-3 leading-none"
             :disabled="isLoading"
             @click.stop="onFurther"
           >
@@ -797,7 +825,7 @@ onBeforeUnmount(() => {
                 <Button
                   type="button"
                   size="xs"
-                  class="rounded-none border-s border-primary-foreground/30 px-1.5 py-2"
+                  class="rounded-none border-s border-primary-foreground/30 px-1.5"
                   :disabled="isLoading"
                   :aria-expanded="furtherOpen"
                   :aria-label="t('reader.lookupWordDeeper', 'Learn more')"
@@ -832,12 +860,13 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           size="xs"
-          class="px-3 py-2"
+          class="px-3 leading-none"
           :disabled="isLoading"
           @click.stop="onDeeper"
         >
           {{ t('reader.lookupWordDeeper', 'Learn more') }}
         </Button>
+        </template>
       </div>
     </div>
   </div>

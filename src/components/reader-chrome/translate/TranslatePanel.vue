@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EventNames, Language, type Reader } from '@foxycape/core/kernal'
-import { ChevronLeft, ChevronsUpDown, Copy, Languages, Settings, Share2 } from '@lucide/vue'
+import { ChevronLeft, ChevronsUpDown, Copy, Languages, RefreshCw, Settings, Share2 } from '@lucide/vue'
 import { resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { useLocale } from '@/i18n'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
@@ -557,7 +557,7 @@ const openTranslateList = () => {
       </div>
 
       <div class="relative min-h-16 max-h-40 overflow-auto px-3 pb-2 pt-2" :class="THIN_SCROLLBAR_CLASS">
-        <p v-if="errorMessage" class="m-0 text-[13px] text-destructive">
+        <p v-if="errorMessage" class="m-0 rounded-md bg-destructive/10 px-2 py-1.5 text-[13px] text-black dark:text-popover-foreground">
           {{ errorMessage }}
         </p>
         <p
@@ -570,28 +570,42 @@ const openTranslateList = () => {
           {{ t('reader.translateEmpty', 'No translation yet') }}
         </p>
       </div>
-      <div class="flex items-center justify-end gap-2 px-3 py-1.5">
+      <div class="flex items-center gap-2 px-3 py-1.5">
         <Button
+          v-if="errorMessage"
           type="button"
-          size="icon-sm"
-          variant="ghost"
-          class="size-7 text-muted-foreground"
-          :disabled="isLoading || !translatedText"
-          :aria-label="t('reader.share', 'Share')"
-          :title="t('reader.share', 'Share')"
-          @click.stop="emit('share', translatedText)"
+          size="xs"
+          class="px-3 leading-none"
+          :disabled="isLoading"
+          @click.stop="runTranslate"
         >
-          <Share2 class="size-3.5" />
+          <RefreshCw class="size-3" />
+          {{ t('reader.retry', 'Retry') }}
         </Button>
-        <button
-          v-if="translateCount > 0"
-          type="button"
-          class="text-xs text-muted-foreground hover:text-foreground"
-          :title="t('reader.openTranslateList', 'Open translation list')"
-          @click.stop="openTranslateList"
-        >
-          {{ t('reader.existingTranslateCount', 'Already have {count} translations', { count: translateCount }) }}
-        </button>
+        <div class="ms-auto flex items-center gap-2">
+          <Button
+            v-if="!errorMessage"
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="size-7 text-muted-foreground"
+            :disabled="isLoading || !translatedText"
+            :aria-label="t('reader.share', 'Share')"
+            :title="t('reader.share', 'Share')"
+            @click.stop="emit('share', translatedText)"
+          >
+            <Share2 class="size-3.5" />
+          </Button>
+          <button
+            v-if="translateCount > 0"
+            type="button"
+            class="text-xs text-muted-foreground hover:text-foreground"
+            :title="t('reader.openTranslateList', 'Open translation list')"
+            @click.stop="openTranslateList"
+          >
+            {{ t('reader.existingTranslateCount', 'Already have {count} translations', { count: translateCount }) }}
+          </button>
+        </div>
       </div>
     </template>
   </div>
