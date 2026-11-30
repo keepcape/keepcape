@@ -37,6 +37,7 @@ import AiMoreMenu from './AiMoreMenu.vue'
 import AiPreprocessOverlay from './AiPreprocessOverlay.vue'
 import AiLongTextConsent from './AiLongTextConsent.vue'
 import { clearSearchHighlight } from './scrollToSearchHit'
+import { useAiSheetSwipe, type AiSheetDrag } from './useAiSheetSwipe'
 
 const props = withDefaults(
   defineProps<{
@@ -52,6 +53,10 @@ const props = withDefaults(
     contentReady: true,
   },
 )
+
+const emit = defineEmits<{
+  sheetDrag: [payload: AiSheetDrag]
+}>()
 
 const { t } = useLocale()
 const workspace = useWorkspaceStore()
@@ -837,6 +842,7 @@ type AiSearchNav = {
 }
 
 const searchNav = ref<AiSearchNav | null>(null)
+const historyListRef = ref<{ resetSearch: () => void } | null>(null)
 const searchNavOpen = computed(() => searchNav.value !== null)
 const searchNavLabel = computed(() => {
   const nav = searchNav.value
@@ -846,13 +852,28 @@ const searchNavLabel = computed(() => {
   return `${nav.index + 1}/${nav.hits.length}`
 })
 let searchNavSeq = 0
+let dismissSearchNavProgrammatically = false
 
 const dismissSearchNav = () => {
-  searchNavSeq += 1
-  followGeneration += 1
-  searchNav.value = null
-  clearSearchHighlight()
-  messageListRef.value?.releaseFollow()
+  dismissSearchNavProgrammatically = true
+  try {
+    searchNavSeq += 1
+    followGeneration += 1
+    searchNav.value = null
+    clearSearchHighlight()
+    messageListRef.value?.releaseFollow()
+  } finally {
+    dismissSearchNavProgrammatically = false
+  }
+}
+
+const closeSearchEverywhere = () => {
+  if (!dismissSearchNavProgrammatically) {
+    historyListRef.value?.resetSearch()
+  }
+  if (searchNav.value) {
+    dismissSearchNav()
+  }
 }
 
 const closeHistory = () => {
@@ -875,8 +896,42 @@ const toggleHistory = () => {
   openHistory()
 }
 
+const sheetSwipeEnabled = computed(() => props.showBack)
+const sheetSwipeBlocked = computed(
+  () => moreOpen.value || !!citationPopup.value || !!viewConsent.value || menuConsentOpen.value,
+)
+const {
+  historyLayerVisible,
+  historyStyle,
+  onPointerDown: onSheetPointerDown,
+  onClickCapture: onSheetClickCapture,
+} = useAiSheetSwipe({
+  panelRef: panelEl,
+  enabled: sheetSwipeEnabled,
+  isBlocked: sheetSwipeBlocked,
+  isHistoryOpen: historyOpen,
+  onOpenHistory: () => {
+    openHistory()
+  },
+  onCloseHistory: () => {
+    closeHistory()
+  },
+  onDismissSheet: () => {
+    workspace.closeAi()
+  },
+  onSheetOffset: (offset, animating) => {
+    emit('sheetDrag', { offset, animating })
+  },
+})
+
+watch(historyLayerVisible, (visible) => {
+  if (visible) {
+    historyAlive.value = true
+  }
+})
+
 useHistoryLayer(historyOpen, closeHistory)
-useHistoryLayer(searchNavOpen, dismissSearchNav)
+useHistoryLayer(searchNavOpen, closeSearchEverywhere)
 
 onBeforeUnmount(() => {
   clearSearchHighlight()
@@ -1133,12 +1188,15 @@ onMounted(() => {
   <aside
     ref="panelEl"
     class="relative flex h-full min-h-0 flex-col bg-card"
+    :class="showBack ? 'ai-sheet-swipe overflow-hidden' : ''"
     :dir="panelDir"
     data-ai-panel
     data-ai-type
+    @pointerdown="onSheetPointerDown"
+    @click.capture="onSheetClickCapture"
   >
     <header
-      v-if="historyOpen"
+      v-if="historyOpen && !showBack"
       class="relative z-40 flex h-11 shrink-0 items-center gap-0.5 border-b px-1"
     >
       <Button
@@ -1167,7 +1225,7 @@ onMounted(() => {
         variant="ghost"
         :title="t('reader.back', 'Back')"
         :aria-label="t('reader.back', 'Back')"
-        @click="workspace.closeAi()"
+        @click="historyOpen ? closeHistory() : workspace.closeAi()"
       >
         <ChevronLeft class="size-4 rtl:-scale-x-100" />
       </Button>
@@ -1241,7 +1299,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-show="!historyOpen" class="relative flex min-h-0 flex-1 flex-col">
+    <div v-show="showBack || !historyOpen" class="relative flex min-h-0 flex-1 flex-col">
       <AiMessageList
         v-if="contentReady"
         ref="messageListRef"
@@ -1309,7 +1367,7 @@ onMounted(() => {
             variant="ghost"
             :title="t('reader.searchClose', 'Close')"
             :aria-label="t('reader.searchClose', 'Close')"
-            @click="dismissSearchNav"
+            @click="closeSearchEverywhere"
           >
             <X class="size-4" />
           </Button>
@@ -1317,7 +1375,7 @@ onMounted(() => {
       </div>
     </div>
     <AiComposer
-      v-show="!historyOpen"
+      v-show="showBack || !historyOpen"
       v-model="inputText"
       :generating="isViewGenerating"
       :disabled="!panelResource"
@@ -1331,7 +1389,8 @@ onMounted(() => {
       @book-image-cleared="pendingImageContext = ''"
     />
     <AiChatList
-      v-if="historyAlive"
+      v-if="historyAlive && !showBack"
+      ref="historyListRef"
       v-show="historyOpen"
       class="min-h-0 flex-1"
       :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
@@ -1340,7 +1399,43 @@ onMounted(() => {
       @select="onSelectChat"
       @select-hit="onSelectHit"
       @deleted="onDeletedChat"
+      @search-dismiss="dismissSearchNav"
     />
+    <div
+      v-if="showBack && historyAlive"
+      v-show="historyLayerVisible"
+      class="absolute inset-0 z-40 flex min-h-0 flex-col bg-card will-change-transform"
+      :style="historyStyle"
+      data-ai-chat-history-layer
+    >
+      <header class="relative flex h-11 shrink-0 items-center gap-0.5 border-b px-1">
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          :title="t('reader.back', 'Back')"
+          :aria-label="t('reader.back', 'Back')"
+          @click="closeHistory"
+        >
+          <ChevronLeft class="size-4 rtl:-scale-x-100" />
+        </Button>
+        <div class="absolute inset-x-16 truncate px-2 text-center text-sm">
+          {{ t('reader.aiChatHistory', 'Chat history') }}
+        </div>
+      </header>
+      <AiChatList
+        v-if="historyAlive"
+        ref="historyListRef"
+        class="min-h-0 flex-1"
+        :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
+        :current-chat-id="chat?.id"
+        :visible="historyOpen"
+        @select="onSelectChat"
+        @select-hit="onSelectHit"
+        @deleted="onDeletedChat"
+        @search-dismiss="dismissSearchNav"
+      />
+    </div>
     <AiPreprocessOverlay
       :state="viewPreprocess"
       @cancel="stop"
@@ -1361,3 +1456,11 @@ onMounted(() => {
     />
   </aside>
 </template>
+
+<style scoped>
+.ai-sheet-swipe,
+.ai-sheet-swipe :deep(*:not(input):not(textarea):not(select)) {
+  touch-action: pan-y;
+  overscroll-behavior-x: none;
+}
+</style>

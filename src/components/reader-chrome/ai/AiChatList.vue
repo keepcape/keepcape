@@ -31,6 +31,7 @@ const emit = defineEmits<{
     hits: { chat: LlmChat; messageId: string; occurrence: number }[]
   }]
   deleted: [chatId: string]
+  'search-dismiss': []
 }>()
 
 type ChatFilter = 'all' | 'current'
@@ -153,16 +154,26 @@ const restoreScroll = () => {
   })
 }
 
+const resetSearch = () => {
+  if (!isSearchOpen.value && keyword.value === '') {
+    return
+  }
+  isSearchOpen.value = false
+  keyword.value = ''
+}
+
 const toggleSearch = async () => {
   if (isSearchOpen.value) {
-    isSearchOpen.value = false
-    keyword.value = ''
+    resetSearch()
+    emit('search-dismiss')
     return
   }
   isSearchOpen.value = true
   await nextTick()
   searchInputEl.value?.focus()
 }
+
+defineExpose({ resetSearch })
 
 const documentLabel = (simpleId: string) => shelfTitles.value[simpleId]?.trim() ?? ''
 

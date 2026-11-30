@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 import AiSettingsOverlay from '@/components/reader-chrome/ai/AiSettingsOverlay.vue'
 import { AppDrawer } from '@/components/ui/overlay'
 import { COMPACT_LAYOUT_PX, EXPANDED_LAYOUT_PX } from '@/composables/adaptiveChrome'
+import { AI_SHEET_SWIPE_MS, type AiSheetDrag } from '@/components/reader-chrome/ai/useAiSheetSwipe'
 
 const AiPanel = defineAsyncComponent(() => import('@/components/reader-chrome/ai/AiPanel.vue'))
 const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
@@ -47,6 +48,28 @@ const readingColumnEl = ref<HTMLElement | null>(null)
 const isNarrow = ref(false)
 const isAiSheet = ref(false)
 const aiWidth = ref(readAiWidth())
+const aiSheetDrag = ref<AiSheetDrag>({ offset: 0, animating: false })
+
+const onAiSheetDrag = (payload: AiSheetDrag) => {
+  aiSheetDrag.value = payload
+}
+
+const aiSheetStyle = computed(() => {
+  const drag = aiSheetDrag.value
+  if (drag.offset === 0 && !drag.animating) {
+    return undefined
+  }
+  return {
+    transform: `translate3d(${drag.offset}px, 0, 0)`,
+    transition: drag.animating ? `transform ${AI_SHEET_SWIPE_MS}ms ease-out` : 'none',
+  }
+})
+
+watch(showAi, (open) => {
+  if (!open) {
+    aiSheetDrag.value = { offset: 0, animating: false }
+  }
+})
 
 type ResizeSession = {
   leftId: string
@@ -244,12 +267,15 @@ onBeforeUnmount(() => {
     <div
       v-if="showAi && isAiSheet"
       class="absolute inset-0 z-50 flex min-h-0 flex-col bg-card pt-safe-t pb-safe-b"
+      :class="aiSheetDrag.offset !== 0 || aiSheetDrag.animating ? 'will-change-transform' : ''"
+      :style="aiSheetStyle"
       data-id="workspace-ai-sheet"
     >
       <AiPanel
         class="min-h-0 flex-1"
         hide-close
         show-back
+        @sheet-drag="onAiSheetDrag"
       />
     </div>
     <template v-else-if="showAi">
