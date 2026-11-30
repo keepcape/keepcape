@@ -3,6 +3,7 @@ import { BrowserCapabilities } from '@foxycape/core/kernal'
 import { HtmlSettings } from '@foxycape/core/mediaTypes/html/HtmlSettings'
 import { HtmlGesturePageTurning } from '@/mediaTypes/html/flip/HtmlGesturePageTurning'
 import { HtmlTouchPageTurning } from '@/mediaTypes/html/flip/HtmlTouchPageTurning'
+import { rectsLieEntirelyInFlipZones } from '@/mediaTypes/html/flip/markInFlipZone'
 import { getLayoutGeometry } from '@foxycape/core/mediaTypes/html/renderer/layout/resolveLayoutRoute'
 import {
   canFlipPastNestedScroll,
@@ -462,5 +463,49 @@ describe('HtmlGesturePageTurning rtl start', () => {
     const end = createTouch('touchend', 40, shadow)
     void handlers.onTouchEnd(end)
     expect(end.stopImmediatePropagation).not.toHaveBeenCalled()
+  })
+})
+
+describe('rectsLieEntirelyInFlipZones', () => {
+  const width = 400
+  const distance = 100
+
+  it('accepts a span that sits entirely in the right zone', () => {
+    expect(rectsLieEntirelyInFlipZones([{ left: 320, right: 380 }], width, distance)).toBe(true)
+  })
+
+  it('accepts a span that sits entirely in the left zone', () => {
+    expect(rectsLieEntirelyInFlipZones([{ left: 12, right: 48 }], width, distance)).toBe(true)
+  })
+
+  it('accepts a wrapped mark whose spans sit on opposite edges', () => {
+    expect(
+      rectsLieEntirelyInFlipZones(
+        [
+          { left: 340, right: 392 },
+          { left: 8, right: 36 },
+        ],
+        width,
+        distance,
+      ),
+    ).toBe(true)
+  })
+
+  it('rejects a span that reaches into the middle', () => {
+    expect(rectsLieEntirelyInFlipZones([{ left: 80, right: 140 }], width, distance)).toBe(false)
+  })
+
+  it('ignores empty spans', () => {
+    expect(
+      rectsLieEntirelyInFlipZones(
+        [
+          { left: 20, right: 20 },
+          { left: 330, right: 370 },
+        ],
+        width,
+        distance,
+      ),
+    ).toBe(true)
+    expect(rectsLieEntirelyInFlipZones([{ left: 20, right: 20 }], width, distance)).toBe(false)
   })
 })

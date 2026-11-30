@@ -2,8 +2,12 @@ import type { IDocument, Reader } from '@foxycape/core/kernal'
 import { compareTagName } from '@foxycape/core/kernal/html/finder'
 import { HtmlSettings } from '@foxycape/core/mediaTypes/html/HtmlSettings'
 import { rendererHasPageLayout } from '@foxycape/core/mediaTypes/html/renderer/layout/applyLayoutClasses'
+import { findOverlayIdAtClientPoint } from '@/mark/overlay'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
 import { HtmlElementDetecter } from '@/mediaTypes/html/detecter'
 import { HtmlTouchPageTurning } from '@/mediaTypes/html/flip/HtmlTouchPageTurning'
+import { rectsLieEntirelyInFlipZones } from '@/mediaTypes/html/flip/markInFlipZone'
+import { HTML_MARK_MASK_CLASS } from '@/mediaTypes/html/marker/HtmlMarkConstants'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
 import { isTouchUi } from '@/components/reader-chrome/touchUi'
 import { ANCHOR_SELECTOR, FLIPPING_PAGE_ATTR } from '@/components/reader-chrome/constants'
@@ -30,6 +34,37 @@ type HtmlImageOpener = {
 
 const hasHtmlImageOpener = (value: unknown): value is HtmlImageOpener =>
   !!value && typeof (value as HtmlImageOpener).tryOpenImageFromTarget === 'function'
+
+const shortMarkPrefersMenu = (event: PointerEvent, container: HTMLElement, distance: number) => {
+  const root = (event.target as Element | null)?.ownerDocument
+  if (!root) {
+    return false
+  }
+  const id = findOverlayIdAtClientPoint(
+    root,
+    HTML_MARK_MASK_CLASS,
+    event.clientX,
+    event.clientY,
+    MARK_HIGHLIGHT_ID_ATTR,
+  )
+  if (!id) {
+    return false
+  }
+  const masks = root.querySelectorAll<HTMLElement>(
+    `.${HTML_MARK_MASK_CLASS}[${MARK_HIGHLIGHT_ID_ATTR}="${CSS.escape(id)}"]`,
+  )
+  const frame = event.view?.frameElement
+  const frameLeft = frame instanceof HTMLElement ? frame.getBoundingClientRect().left : 0
+  const containerLeft = container.getBoundingClientRect().left
+  const spans = Array.from(masks, (mask) => {
+    const box = mask.getBoundingClientRect()
+    return {
+      left: box.left + frameLeft - containerLeft,
+      right: box.right + frameLeft - containerLeft,
+    }
+  })
+  return rectsLieEntirelyInFlipZones(spans, container.clientWidth, distance)
+}
 
 export const createHtmlClickFormat = (reader: Reader): ReaderClickFormat => {
   const renderer = reader.getRenderer()
@@ -101,10 +136,18 @@ export const createHtmlClickFormat = (reader: Reader): ReaderClickFormat => {
         return true
       }
       const htmlFlip = touchPageTurning ? await touchPageTurning.detect(event, doc) : undefined
+      const preferShortMarkMenu =
+        !!htmlFlip?.canFlipPage &&
+        htmlFlip.distance != null &&
+        !!htmlRenderer &&
+        shortMarkPrefersMenu(event, htmlRenderer.getRendererContainer(), htmlFlip.distance)
       if (isImageTarget(element)) {
         const imageWidth = (element as HTMLElement).clientWidth
         const isSmallImage = !!htmlFlip?.distance && imageWidth < htmlFlip.distance
         if (htmlFlip?.canFlipPage && htmlFlip.direction && !isSmallImage) {
+          if (preferShortMarkMenu) {
+            return false
+          }
           markFlipping(element)
           hideFloatMenus()
           await touchPageTurning?.flipPage(htmlFlip.direction)
@@ -121,6 +164,9 @@ export const createHtmlClickFormat = (reader: Reader): ReaderClickFormat => {
         }
       }
       if (htmlFlip?.canFlipPage && htmlFlip.direction) {
+        if (preferShortMarkMenu) {
+          return false
+        }
         hideFloatMenus()
         await touchPageTurning?.flipPage(htmlFlip.direction)
         return true
