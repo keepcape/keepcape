@@ -16,6 +16,7 @@ const props = defineProps<{
   mountEl: HTMLElement
   active?: boolean
   moreOpen?: boolean
+  captureHistory?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -236,6 +237,7 @@ const styleDotClass = 'absolute bottom-[-1px] size-1 rounded-full'
       :mount-el="mountEl"
       :action-btn-class="actionBtnClass"
       :active="active"
+      :capture-history="captureHistory"
       @update:open="emit('update:moreOpen', $event)"
       @style-click="emit('styleClick', $event)"
       @open-notes="emit('openNotes')"

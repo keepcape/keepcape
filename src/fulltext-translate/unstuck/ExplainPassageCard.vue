@@ -9,7 +9,7 @@ import { CustomError, getLlm } from '@/ai/llm'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
-import { useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { useWorkspaceStore } from '@/stores'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -148,14 +148,6 @@ const onPickFurtherDeeper = () => {
   furtherOpen.value = false
   void onDeeper()
 }
-
-useHistoryLayer(settingsOpen, closeMenus)
-useHistoryLayer(detailOpen, () => {
-  detailOpen.value = false
-})
-useHistoryLayer(furtherOpen, () => {
-  furtherOpen.value = false
-})
 
 useDismissOnOutside({
   isOpen: furtherOpen,

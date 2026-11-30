@@ -39,6 +39,7 @@ const props = defineProps<{
   actionBtnClass: string
   active?: boolean
   open?: boolean
+  captureHistory?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -79,9 +80,12 @@ watch(
   },
 )
 
-useHistoryLayer(isMenuOpen, () => {
-  isMoreOpen.value = false
-})
+useHistoryLayer(
+  () => props.captureHistory !== false && isMenuOpen.value,
+  () => {
+    isMoreOpen.value = false
+  },
+)
 const moreItemClass =
   'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm outline-none hover:bg-accent focus:outline-none focus-visible:outline-none focus-visible:ring-0'
 

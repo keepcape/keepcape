@@ -268,7 +268,7 @@ const copyAsMarkdown = async () => {
     </div>
     <div
       v-if="relatedQuestions.length"
-      class="flex max-w-[100%] flex-col items-start gap-2 px-3 pt-1"
+      class="flex max-w-[100%] flex-col items-start gap-2 pt-1"
     >
       <button
         v-for="(question, index) in relatedQuestions"

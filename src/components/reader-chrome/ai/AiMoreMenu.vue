@@ -44,7 +44,7 @@ onMounted(() => {
 
 <template>
   <div
-    class="flex w-75 flex-col gap-1 rounded-md border bg-popover p-3 shadow-md"
+    class="flex w-55 flex-col gap-1 rounded-md border bg-popover p-3 shadow-md"
     data-id="ai-more-menu"
     @pointerdown.stop
   >

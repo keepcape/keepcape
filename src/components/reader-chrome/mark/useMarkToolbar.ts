@@ -471,22 +471,9 @@ export const useMarkToolbar = (options: {
 
   useHistoryLayer(
     () => state.visible,
-    () => hide(),
-  )
-  useHistoryLayer(
-    () => state.visible && state.panelMode !== 'toolbar',
     () => {
-      const shouldReposition = state.panelMode !== 'toolbar'
-      if (shouldReposition) {
-        options.motion?.capture()
-      }
-      state.panelMode = 'toolbar'
-      if (!shouldReposition) {
-        return
-      }
-      void nextTick(() => {
-        options.motion?.play(true)
-      })
+      const leavePanel = state.panelMode !== 'toolbar'
+      hide(leavePanel)
     },
   )
 

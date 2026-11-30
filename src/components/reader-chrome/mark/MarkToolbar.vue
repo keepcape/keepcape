@@ -673,6 +673,7 @@ watch(toolbarVisibilityKey, async () => {
         :stretch="isPanelMode"
         :mount-el="mountEl"
         :active="state.visible && showToolbarActions"
+        :capture-history="state.panelMode === 'toolbar'"
         @copy="copyText"
         @style-click="onStyleClick"
         @remove="removeMark"

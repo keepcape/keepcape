@@ -6,7 +6,7 @@ import { resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { useLocale } from '@/i18n'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
-import { useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { useDismissOnOutside } from '@/composables'
 import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
 import { copyToClipboard } from '@/lib/clipboard'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -167,28 +167,6 @@ const qualityHint = computed(() =>
         'Speed first already produces a fairly accurate, fluent translation, and suits most reading.',
       ),
 )
-
-useHistoryLayer(
-  () => view.value === 'language',
-  () => {
-    view.value = 'main'
-  },
-)
-
-useHistoryLayer(
-  () => view.value === 'settings',
-  () => {
-    view.value = 'main'
-    qualityOpen.value = false
-  },
-)
-
-useHistoryLayer(engineOpen, () => {
-  engineOpen.value = false
-})
-useHistoryLayer(qualityOpen, () => {
-  qualityOpen.value = false
-})
 
 useDismissOnOutside({
   isOpen: engineOpen,
