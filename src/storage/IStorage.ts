@@ -14,6 +14,8 @@ import type { ILookupStorage } from './ILookupStorage'
 import type { IFulltextTranslationStorage } from './IFulltextTranslationStorage'
 import type { ITranslateStorage } from './ITranslateStorage'
 import type { IExternalOpenOfferStorage } from './IExternalOpenOfferStorage'
+import type { IReadingBackgroundStorage } from './IReadingBackgroundStorage'
+import type { IBookGlossaryStorage } from './IBookGlossaryStorage'
 
 export type StorageOrigin = 'local' | 'server'
 
@@ -34,6 +36,8 @@ export interface IStorage extends IDisposable {
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
   readonly externalOpenOffer: IExternalOpenOfferStorage
+  readonly readingBackground: IReadingBackgroundStorage
+  readonly bookGlossary: IBookGlossaryStorage
 }
 
 export class DataStorageOptions {

@@ -91,7 +91,7 @@ export class SynchronizedDataConvert implements ISynchronizedDataConvert {
   }
 
   private readSimpleId = (value: unknown, key: string, tableName: string) => {
-    if (tableName === TableNames.ReadingProgressTableName) {
+    if (tableName === TableNames.ReadingProgressTableName || tableName === TableNames.ReadingContextsTableName) {
       return key
     }
     if (tableName === TableNames.BookGlossaryTableName || tableName === TableNames.TranslateHintsTableName) {

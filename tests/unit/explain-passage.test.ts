@@ -7,7 +7,7 @@ import {
   normalizeExplainPassage,
   UNSTUCK_MAX_SOURCE_CHARS,
 } from '@/fulltext-translate/unstuck/explainPassage'
-import { pickBookBlurb, resolveSelectionNav } from '@/fulltext-translate/unstuck/collectExplainContext'
+import { chooseExplainBlurb, pickBookBlurb, resolveSelectionNav } from '@/fulltext-translate/unstuck/collectExplainContext'
 import {
   applyExplainCitation,
   buildExplainMark,
@@ -141,6 +141,33 @@ describe('pickBookBlurb', () => {
 
   it('falls back to file description when the shelf has no abstract', () => {
     expect(pickBookBlurb(undefined, 'File description').abstract).toBe('File description')
+  })
+})
+
+describe('chooseExplainBlurb', () => {
+  it('uses a generated reading background before the file description', () => {
+    const blurb = chooseExplainBlurb(undefined, 'File description', {
+      abstract: 'Generated synopsis',
+      backgroundInfo: 'Generated background',
+    })
+    expect(blurb.abstract).toBe('Generated synopsis')
+    expect(blurb.backgroundInfo).toBe('Generated background')
+  })
+
+  it('keeps a shelf abstract ahead of the generated background', () => {
+    const blurb = chooseExplainBlurb(
+      { abstract: 'Shelf blurb' },
+      'File description',
+      { abstract: 'Generated synopsis', backgroundInfo: 'Qing dynasty' },
+    )
+    expect(blurb.abstract).toBe('Shelf blurb')
+    expect(blurb.backgroundInfo).toBe('')
+  })
+
+  it('uses the file description only when metadata and reading background are empty', () => {
+    expect(
+      chooseExplainBlurb(undefined, 'File description', { abstract: '', backgroundInfo: '' }).abstract,
+    ).toBe('File description')
   })
 })
 

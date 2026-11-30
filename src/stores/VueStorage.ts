@@ -14,6 +14,8 @@ import type { ILookupStorage } from '@/storage/ILookupStorage'
 import type { IFulltextTranslationStorage } from '@/storage/IFulltextTranslationStorage'
 import type { ITranslateStorage } from '@/storage/ITranslateStorage'
 import type { IExternalOpenOfferStorage } from '@/storage/IExternalOpenOfferStorage'
+import type { IReadingBackgroundStorage } from '@/storage/IReadingBackgroundStorage'
+import type { IBookGlossaryStorage } from '@/storage/IBookGlossaryStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import { VueKVStorage } from './vue/VueKVStorage'
 import { VueLlmChatStorage } from './vue/VueLlmChatStorage'
@@ -25,6 +27,8 @@ import { VueExplainStorage } from './vue/VueExplainStorage'
 import { VueLookupStorage } from './vue/VueLookupStorage'
 import { VueFulltextTranslationStorage } from './vue/VueFulltextTranslationStorage'
 import { VueReadingProgressStorage } from './vue/VueReadingProgressStorage'
+import { VueReadingBackgroundStorage } from './vue/VueReadingBackgroundStorage'
+import { VueBookGlossaryStorage } from './vue/VueBookGlossaryStorage'
 import { VueTranslateStorage } from './vue/VueTranslateStorage'
 import {
   toStorageValue,
@@ -59,6 +63,8 @@ export class VueStorage implements IStorage {
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
   readonly externalOpenOffer: IExternalOpenOfferStorage
+  readonly readingBackground: IReadingBackgroundStorage
+  readonly bookGlossary: IBookGlossaryStorage
 
   constructor(
     private readonly storage: IStorage,
@@ -83,6 +89,8 @@ export class VueStorage implements IStorage {
     this.folder = new VueFolderStorage(storage.folder, this.kv, options)
     this.deletedItem = storage.deletedItem
     this.externalOpenOffer = storage.externalOpenOffer
+    this.readingBackground = new VueReadingBackgroundStorage(storage.readingBackground, this.kv, options)
+    this.bookGlossary = new VueBookGlossaryStorage(storage.bookGlossary, storage.kv, this.kv, options)
   }
 
   get dbName() {

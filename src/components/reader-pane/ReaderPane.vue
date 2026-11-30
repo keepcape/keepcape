@@ -20,6 +20,7 @@ import { persistOpenedResourceCover } from '@/bookshelf/cover/extractResourceCov
 import { keepCoverCache } from '@/bookshelf/cover/coverOnlyCache'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { ensureReadingBackground } from '@/fulltext-translate/readingBackground/ensureReadingBackground'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { readTabCover, type TabContent, type TabCover } from '@/tabs'
@@ -226,7 +227,21 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
     const openedReader = reader.value
     const tabId = props.tab?.id
     if (openedReader && isProvisionalSimpleId(openedReader.context?.id)) {
-      void useBookshelfStore().settleOpenedProvisional(openedReader, tabId)
+      void useBookshelfStore().settleOpenedProvisional(openedReader, tabId).then(() => {
+        if (generation !== openGeneration) {
+          return
+        }
+        const settled = openedReader.context?.id?.trim() ?? ''
+        if (!settled || isProvisionalSimpleId(settled)) {
+          return
+        }
+        void ensureReadingBackground(settled)
+      })
+    } else {
+      const openedId = openedReader?.context?.id?.trim() ?? ''
+      if (openedId) {
+        void ensureReadingBackground(openedId)
+      }
     }
     readerThemeName.value = reader.value?.options.themeName || resolveHostReaderThemeName()
     openedLabel.value = resolveOpenedTabTitle({

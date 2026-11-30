@@ -1,5 +1,7 @@
 import Dexie from 'dexie'
+import { DexieBookGlossaryStorage } from './dexie/DexieBookGlossaryStorage'
 import { DexieCoverStorage } from './dexie/DexieCoverStorage'
+import { DexieReadingBackgroundStorage } from './dexie/DexieReadingBackgroundStorage'
 import { DexieDeletedItemStorage } from './dexie/DexieDeletedItemStorage'
 import { DexieExternalOpenOfferStorage } from './dexie/DexieExternalOpenOfferStorage'
 import { DexieReadingProgressStorage } from './dexie/DexieReadingProgressStorage'
@@ -16,7 +18,11 @@ import { DexieTranslateStorage } from './dexie/DexieTranslateStorage'
 import { KVStorage } from './dexie/KVStorage'
 import type { ICoverStorage } from './ICoverStorage'
 import type { IDeletedItemStorage } from './IDeletedItemStorage'
+import type { BookGlossaryRow } from './dexie/DexieBookGlossaryStorage'
+import type { ReadingBackgroundRow } from './dexie/DexieReadingBackgroundStorage'
 import type { ExternalOpenOffer, IExternalOpenOfferStorage } from './IExternalOpenOfferStorage'
+import type { IBookGlossaryStorage } from './IBookGlossaryStorage'
+import type { IReadingBackgroundStorage } from './IReadingBackgroundStorage'
 import type { IReadingProgressStore } from './IReadingProgressStore'
 import type { IFolderStorage } from './IFolderStorage'
 import type { IImageSizeStorage } from './IImageSizeStorage'
@@ -56,6 +62,8 @@ export class WebStorage implements IStorage {
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
   readonly externalOpenOffer: IExternalOpenOfferStorage
+  readonly readingBackground: IReadingBackgroundStorage
+  readonly bookGlossary: IBookGlossaryStorage
 
   constructor(options?: DataStorageOptions) {
     this.defaultDbName = options?.dbName ?? 'keepcape'
@@ -99,6 +107,16 @@ export class WebStorage implements IStorage {
       this.disposed
         ? undefined
         : this.db.table<ExternalOpenOffer, [string, string]>(TableNames.ExternalOpenOffersTableName),
+    )
+    this.readingBackground = new DexieReadingBackgroundStorage(() =>
+      this.disposed
+        ? undefined
+        : this.db.table<ReadingBackgroundRow, [string, string]>(TableNames.ReadingContextsTableName),
+    )
+    this.bookGlossary = new DexieBookGlossaryStorage(() =>
+      this.disposed
+        ? undefined
+        : this.db.table<BookGlossaryRow, [string, string, string]>(TableNames.BookGlossaryTableName),
     )
   }
 

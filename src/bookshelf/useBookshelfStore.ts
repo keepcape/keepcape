@@ -99,6 +99,7 @@ import {
   type AiMetadataJobPhase,
 } from './aiMetadata/aiMetadata'
 import { extractAiMetadata, resolveUsableAiModel } from './aiMetadata/extractAiMetadata'
+import { isReadingBackgroundBusy } from '@/fulltext-translate/readingBackground/flight'
 
 const PREFS_KEY = migratePrefKey('foxycape.bookshelf.prefs', 'keepcape.bookshelf.prefs')
 const SORT_FIELDS: readonly BookshelfSortField[] = [
@@ -2129,6 +2130,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       stoppedAiMetadataKeys.delete(key)
     }
     if (aiMetadataJob.value?.key === key && isAiMetadataRunning(aiMetadataJob.value.phase)) {
+      return
+    }
+    if (!force && isReadingBackgroundBusy(key)) {
       return
     }
     if (aiMetadataJob.value && aiMetadataJob.value.key !== key) {

@@ -6,6 +6,8 @@ import type { IExplainStorage } from '@/storage/IExplainStorage'
 import type { ILookupStorage } from '@/storage/ILookupStorage'
 import type { ILlmChatStorage } from '@/storage/ILlmChatStorage'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
+import type { IBookGlossaryStorage } from '@/storage/IBookGlossaryStorage'
+import type { IReadingBackgroundStorage } from '@/storage/IReadingBackgroundStorage'
 import type { ISegmentSummaryStorage } from '@/storage/ISegmentSummaryStorage'
 import type { ITranslateStorage } from '@/storage/ITranslateStorage'
 import { ownerIdsForQuery } from '@/storage/ownerQuery'
@@ -31,6 +33,8 @@ export type PurgeBookStorage = {
   segmentSummary: ISegmentSummaryStorage
   llmChat: ILlmChatStorage
   readingProgress: IReadingProgressStore
+  readingBackground: IReadingBackgroundStorage
+  bookGlossary: IBookGlossaryStorage
   kv: IKVStorage
 }
 
@@ -234,10 +238,11 @@ export const purgeBookData = async (resource: PurgeBookIdentity, deps: PurgeBook
   await ignore(() => purgeLookups(storage, deps.ownerId, owners, simpleId))
   await ignore(() => purgeSummaries(storage, deps.ownerId, owners, simpleId))
   await deleteForOwners(owners, (owner) => storage.readingProgress.delete(owner, simpleId))
+  await deleteForOwners(owners, (owner) => storage.readingBackground.delete(owner, simpleId))
+  await deleteForOwners(owners, (owner) => storage.bookGlossary.deleteByResource(owner, simpleId))
   await ignore(() => storage.kv.delete(READING_SESSION_TABLE, simpleId))
   await ignore(() => storage.kv.delete(RESUME_HOOK_TABLE, simpleId))
   await ignore(() => storage.kv.delete(TableNames.ResourceQuestionsTableName, simpleId))
-  await ignore(() => deletePrefixedKeys(storage.kv, TableNames.BookGlossaryTableName, simpleId))
   await ignore(() => deletePrefixedKeys(storage.kv, TableNames.TranslateHintsTableName, simpleId))
   await ignore(() =>
     purgeFulltext(storage.fulltextTranslation, deps.ownerId, owners, simpleId, deps.deleteFile),

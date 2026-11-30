@@ -30,6 +30,7 @@ import {
   saveTranslationHint,
 } from './cache'
 import { extractBookGlossary } from './extractBookGlossary'
+import { formatStoredReadingBackground } from './readingBackground/readingBackground'
 import {
   applyGlossaryToTextTranslateResult,
   applyLockedGlossary,
@@ -55,6 +56,12 @@ const AI_GROUPING_BATCH_BYTE_LIMIT = 160000
 const TRANSLATE_GROUP_CONCURRENCY = 10
 const TRANSLATE_BATCH_MAX_ATTEMPTS = 4
 const TRANSLATE_BATCH_RETRY_DELAY_MS = 600
+const appendReadingBackground = async (simpleId: string, hint?: string) => {
+  const background = await formatStoredReadingBackground(simpleId)
+  const combined = [hint?.trim(), background].filter(Boolean).join('\n\n')
+  return combined || undefined
+}
+
 const BOOK_SAMPLE_HEAD_TAIL = 40000
 
 const cutStringTail = (value: string, maxByteLength: number): string => {
@@ -500,6 +507,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
         currentOptions.model ?? inuse.model,
         abortController,
       )
+      translationHint = await appendReadingBackground(simpleId, translationHint)
     }
 
     throwIfTranslateAborted(abortController)
@@ -615,6 +623,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
         options.model ?? inuse.model,
         abortController,
       )
+      translationHint = await appendReadingBackground(simpleId, translationHint)
     }
 
     const blockParagraphs: BlockTranslateItem[] = titled.map((item) => ({

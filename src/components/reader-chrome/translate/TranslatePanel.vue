@@ -19,6 +19,7 @@ import {
   type TranslateQuality,
 } from '@/services/translator'
 import TranslateLanguagePanel from './TranslateLanguagePanel.vue'
+import { formatStoredReadingBackground } from '@/fulltext-translate/readingBackground/readingBackground'
 
 const props = defineProps<{
   reader: Reader
@@ -185,8 +186,13 @@ useDismissOnOutside({
 })
 
 const resolveTranslationHint = async () => {
-  const hint = await props.getTranslationHint?.()
-  return hint?.trim() || undefined
+  const hint = (await props.getTranslationHint?.())?.trim() ?? ''
+  if (type.value !== AiPlatformName) {
+    return hint || undefined
+  }
+  const background = await formatStoredReadingBackground(props.reader.context?.id)
+  const combined = [hint, background].filter(Boolean).join('\n\n')
+  return combined || undefined
 }
 
 const refreshTranslateCount = async () => {

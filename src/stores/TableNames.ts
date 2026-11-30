@@ -12,6 +12,7 @@ export const TableNames = {
   SegmentSummariesTableName: 'segment-summaries',
   ResourceQuestionsTableName: 'resource-questions',
   BookGlossaryTableName: 'book-glossary',
+  ReadingContextsTableName: 'reading-contexts',
   TranslateHintsTableName: 'translate-hints',
   FulltextTranslationsTableName: 'fulltext-translations',
   ResourceSettingsTableName: 'resource-settings',

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { purgeBookData, type PurgeBookStorage } from '@/bookshelf/purgeBookData'
-import { TableNames } from '@/stores/TableNames'
 import type { StoredLlmChat } from '@/storage/ILlmChatStorage'
 import type { StoredMark } from '@/storage/IMarkStorage'
 
@@ -51,9 +50,16 @@ const createStorage = () => {
     ['simple-b', { current: 0.4 }],
   ])
   const kv = new Map<string, Map<string, unknown>>([
-    [TableNames.BookGlossaryTableName, new Map([['simple-a:zh', { entries: [] }], ['simple-b:zh', { entries: [] }]])],
     ['readingsession', new Map([['simple-a', { lastSession: {} }]])],
     ['resumehook', new Map([['simple-a', { text: 'hook' }]])],
+  ])
+  const glossaries = [
+    { simpleId: 'simple-a', to: 'zh' },
+    { simpleId: 'simple-b', to: 'zh' },
+  ]
+  const backgrounds = new Map<string, unknown>([
+    ['simple-a', { synopsis: 'a' }],
+    ['simple-b', { synopsis: 'b' }],
   ])
   const deletedFiles: string[] = []
   const deletedImages: string[] = []
@@ -152,6 +158,20 @@ const createStorage = () => {
         progress.delete(simpleId)
       },
     },
+    readingBackground: {
+      delete: async (_ownerId: string, simpleId: string) => {
+        backgrounds.delete(simpleId)
+      },
+    },
+    bookGlossary: {
+      deleteByResource: async (_ownerId: string, simpleId: string) => {
+        for (let index = glossaries.length - 1; index >= 0; index -= 1) {
+          if (glossaries[index]?.simpleId === simpleId) {
+            glossaries.splice(index, 1)
+          }
+        }
+      },
+    },
     kv: {
       getAll: async <T>(tableName: string) =>
         (kv.get(tableName) ?? new Map()) as Map<string, T>,
@@ -171,6 +191,8 @@ const createStorage = () => {
     fulltext,
     chats,
     progress,
+    backgrounds,
+    glossaries,
     kv,
     deletedFiles,
     deletedImages,
@@ -207,8 +229,9 @@ describe('purgeBookData', () => {
     expect(state.fulltext.map((row) => row.cacheKey)).toEqual(['cache-b'])
     expect(state.progress.has('simple-a')).toBe(false)
     expect(state.progress.has('simple-b')).toBe(true)
-    expect(state.kv.get(TableNames.BookGlossaryTableName)?.has('simple-a:zh')).toBe(false)
-    expect(state.kv.get(TableNames.BookGlossaryTableName)?.has('simple-b:zh')).toBe(true)
+    expect(state.backgrounds.has('simple-a')).toBe(false)
+    expect(state.backgrounds.has('simple-b')).toBe(true)
+    expect(state.glossaries.map((row) => row.simpleId)).toEqual(['simple-b'])
     expect(state.kv.get('readingsession')?.has('simple-a')).toBe(false)
     expect(state.kv.get('resumehook')?.has('simple-a')).toBe(false)
     expect(state.deletedImages).toEqual(['collected-images/a.jpg'])

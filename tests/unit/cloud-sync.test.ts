@@ -198,6 +198,20 @@ const createStorage = (
       delete: async () => undefined,
       listByOwner: emptyList,
     },
+    readingBackground: {
+      get: async () => undefined,
+      save: async () => undefined,
+      delete: async () => undefined,
+      listByOwner: emptyList,
+    },
+    bookGlossary: {
+      get: async () => undefined,
+      save: async () => undefined,
+      delete: async () => undefined,
+      deleteByResource: async () => undefined,
+      listByOwner: emptyList,
+      listByResource: emptyList,
+    },
     deletedItem,
   }) as unknown as IStorage
 

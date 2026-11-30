@@ -12,8 +12,13 @@ import type { StoredSegmentSummary } from '@/storage/ISegmentSummaryStorage'
 import type { BookshelfFolder } from '@/bookshelf/types'
 import type { ResourceSettings } from '@/storage/resourceSettings'
 import type { StoredReadingProgress } from '@/storage/IReadingProgressStore'
+import type { StoredReadingBackground } from '@/storage/IReadingBackgroundStorage'
+import type { StoredBookGlossary } from '@/storage/IBookGlossaryStorage'
+import { glossaryStorageKey, parseGlossarySyncKey } from '@/fulltext-translate/glossary'
 import { resourceLocalKey } from './resourceSyncKey'
 import { parseSegmentSummarySyncKey, segmentSummarySyncKey } from './segmentSummarySyncKey'
+
+export { parseGlossarySyncKey }
 
 export type ISyncTable = {
   name: string
@@ -69,8 +74,55 @@ export class SyncTableRegistry {
       },
     })
     this.register(kvTable(storage, TableNames.TranslateHintsTableName))
-    this.register(kvTable(storage, TableNames.BookGlossaryTableName))
     this.register(kvTable(storage, TableNames.ResourceQuestionsTableName))
+    this.register({
+      name: TableNames.ReadingContextsTableName,
+      list: async (ownerId) =>
+        toMap(
+          await storage.readingBackground.listByOwner(ownerId),
+          (item: StoredReadingBackground) => item.simpleId,
+        ),
+      get: async (ownerId, key) => storage.readingBackground.get(ownerId, key),
+      set: async (ownerId, key, value, from) => {
+        const row = value as StoredReadingBackground
+        await storage.readingBackground.save(ownerId, { ...row, simpleId: row.simpleId || key }, from)
+      },
+      delete: async (ownerId, key, from) => {
+        await storage.readingBackground.delete(ownerId, key, from)
+      },
+    })
+    this.register({
+      name: TableNames.BookGlossaryTableName,
+      list: async (ownerId) =>
+        toMap(
+          await storage.bookGlossary.listByOwner(ownerId),
+          (item: StoredBookGlossary) => glossaryStorageKey(item.simpleId, item.to),
+        ),
+      get: async (ownerId, key) => {
+        const parsed = parseGlossarySyncKey(key)
+        if (!parsed) {
+          return undefined
+        }
+        return storage.bookGlossary.get(ownerId, parsed.simpleId, parsed.to)
+      },
+      set: async (ownerId, key, value, from) => {
+        const parsed = parseGlossarySyncKey(key)
+        const glossary = value as StoredBookGlossary
+        const simpleId = glossary.simpleId || parsed?.simpleId || ''
+        const to = glossary.to || parsed?.to || ''
+        if (!simpleId || !to) {
+          return
+        }
+        await storage.bookGlossary.save(ownerId, { ...glossary, simpleId, to }, from)
+      },
+      delete: async (ownerId, key, from) => {
+        const parsed = parseGlossarySyncKey(key)
+        if (!parsed) {
+          return
+        }
+        await storage.bookGlossary.delete(ownerId, parsed.simpleId, parsed.to, from)
+      },
+    })
     this.register({
       name: TableNames.ResourceSettingsTableName,
       list: async () => {

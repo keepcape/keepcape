@@ -30,6 +30,14 @@ export type BookGlossary = {
 
 export const glossaryStorageKey = (simpleId: string, to: string) => `${simpleId}:${to}`
 
+export const parseGlossarySyncKey = (key: string) => {
+  const index = key.indexOf(':')
+  if (index <= 0 || index >= key.length - 1) {
+    return undefined
+  }
+  return { simpleId: key.slice(0, index), to: key.slice(index + 1) }
+}
+
 export const createEmptyGlossary = (simpleId: string, to: string): BookGlossary => ({
   simpleId,
   to,
@@ -168,10 +176,8 @@ export const loadBookGlossary = async (simpleId: string, to: string): Promise<Bo
   if (!simpleId || !to || !hasHostContext()) {
     return createEmptyGlossary(simpleId, to)
   }
-  const stored = await getHostContext().storage.kv.get<BookGlossary>(
-    BOOK_GLOSSARY_TABLE,
-    glossaryStorageKey(simpleId, to),
-  )
+  const { storage, account } = getHostContext()
+  const stored = await storage.bookGlossary.get(await account.getOwnerId(), simpleId, to)
   return parseStoredGlossary(stored, simpleId, to)
 }
 
@@ -179,11 +185,8 @@ export const saveBookGlossary = async (glossary: BookGlossary): Promise<void> =>
   if (!glossary.simpleId || !glossary.to || !hasHostContext()) {
     return
   }
-  await getHostContext().storage.kv.set(
-    BOOK_GLOSSARY_TABLE,
-    glossaryStorageKey(glossary.simpleId, glossary.to),
-    glossary,
-  )
+  const { storage, account } = getHostContext()
+  await storage.bookGlossary.save(await account.getOwnerId(), glossary)
 }
 
 export const collectGlossarySample = (spines: Array<{ text?: string }>): string => {

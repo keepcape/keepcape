@@ -4,6 +4,7 @@ import { createSelectionCitation, type DocumentCitation } from '@/ai/chat'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import type { Resource } from '@/bookshelf/types'
+import { loadReadingOrientation } from '@/fulltext-translate/readingBackground/readingBackground'
 import { clipNearbyText, type ExplainPassageBookContext } from './explainPassage'
 
 const pickText = (...values: Array<string | undefined>) => {
@@ -20,6 +21,37 @@ export const pickBookBlurb = (resource?: Resource | null, fileDescription?: stri
   abstract: pickText(resource?.abstract, resource?.aiMetadata?.abstract, fileDescription),
   backgroundInfo: pickText(resource?.backgroundInfo, resource?.aiMetadata?.backgroundInfo),
 })
+
+/** Shelf metadata wins, then a generated reading background, then the file description. */
+export const chooseExplainBlurb = (
+  resource: Resource | null | undefined,
+  fileDescription: string | undefined,
+  stored: { abstract: string; backgroundInfo: string },
+) => {
+  const metadata = pickBookBlurb(resource)
+  if (metadata.abstract || metadata.backgroundInfo) {
+    return metadata
+  }
+  if (stored.abstract || stored.backgroundInfo) {
+    return stored
+  }
+  return {
+    abstract: fileDescription?.trim() ?? '',
+    backgroundInfo: '',
+  }
+}
+
+const withReadingOrientation = async (
+  simpleId: string | undefined,
+  resource: Resource | null | undefined,
+  fileDescription?: string,
+) => {
+  const metadata = pickBookBlurb(resource)
+  if (metadata.abstract || metadata.backgroundInfo) {
+    return metadata
+  }
+  return chooseExplainBlurb(resource, fileDescription, await loadReadingOrientation(simpleId))
+}
 
 const loadBookshelfResource = async (simpleId?: string): Promise<Resource | undefined> => {
   const id = simpleId?.trim()
@@ -213,7 +245,11 @@ export const restoreStoredBookContext = async (
   const context = reader?.context
   const sameBook = !!reader && getSimpleId(reader) === location.simpleId.trim()
   const resource = await loadBookshelfResource(location.simpleId)
-  const blurb = pickBookBlurb(resource, sameBook ? context?.metadata?.description : undefined)
+  const blurb = await withReadingOrientation(
+    location.simpleId,
+    resource,
+    sameBook ? context?.metadata?.description : undefined,
+  )
   const contextAuthor = sameBook
     ? (context?.metadata?.author ?? []).filter(Boolean).join(' / ')
     : ''
@@ -250,7 +286,11 @@ export const collectExplainContext = async (input: {
   const context = input.reader.context
   const { doc, contentRoot } = resolveContentDocument(input.reader, input.range)
   const resource = await loadBookshelfResource(context?.id)
-  const blurb = pickBookBlurb(resource, context?.metadata?.description)
+  const blurb = await withReadingOrientation(
+    context?.id,
+    resource,
+    context?.metadata?.description,
+  )
   const renderer = input.reader.getRenderer()
   const currentPage =
     renderer && 'currentPage' in renderer

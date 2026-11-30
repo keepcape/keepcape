@@ -483,6 +483,20 @@ class MemoryStorage implements IStorage {
     get: async () => undefined,
     save: async () => undefined,
   }
+  readonly readingBackground = {
+    get: async () => undefined,
+    save: async () => undefined,
+    delete: async () => undefined,
+    listByOwner: async () => [],
+  }
+  readonly bookGlossary = {
+    get: async () => undefined,
+    save: async () => undefined,
+    delete: async () => undefined,
+    deleteByResource: async () => undefined,
+    listByOwner: async () => [],
+    listByResource: async () => [],
+  }
   disposed = false
 
   get dbName() {

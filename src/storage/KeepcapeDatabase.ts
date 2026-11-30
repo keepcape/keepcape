@@ -90,5 +90,9 @@ export class KeepcapeDatabase extends Dexie {
       signKeys: null,
       deviceSignKeys: 'id',
     })
+    this.version(7).stores({
+      [TableNames.ReadingContextsTableName]: '[ownerId+simpleId]',
+      [TableNames.BookGlossaryTableName]: '[ownerId+simpleId+to], [ownerId+simpleId]',
+    })
   }
 }

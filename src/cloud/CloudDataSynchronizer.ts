@@ -64,6 +64,7 @@ const SYNC_TABLES = [
   TableNames.SegmentSummariesTableName,
   TableNames.ResourceQuestionsTableName,
   TableNames.BookGlossaryTableName,
+  TableNames.ReadingContextsTableName,
   TableNames.TranslateHintsTableName,
   TableNames.FulltextTranslationsTableName,
   TableNames.ResourceSettingsTableName,
