@@ -114,6 +114,7 @@ const beginSelect = () => {
 
 const exportOpen = exportActions.exportOpen
 const exportBusy = exportActions.busy
+const imageBusy = exportActions.imageBusy
 
 const shareSelected = () => {
   if (selection.selectedCount.value === 0) {
@@ -614,6 +615,7 @@ onBeforeUnmount(() => {
       v-if="selection.selecting.value"
       :count="selection.selectedCount.value"
       :busy="exportBusy || deleteBusy"
+      :image-busy="imageBusy"
       @share="shareSelected"
       @save-image="saveImageSelected"
       @copy-text="copyTextSelected"

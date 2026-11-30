@@ -27,6 +27,7 @@ import CompactTopBar from './compact/CompactTopBar.vue'
 import CompactBottomBar from './compact/CompactBottomBar.vue'
 import CompactMoreMenu from './compact/CompactMoreMenu.vue'
 import CompactRightRail from './compact/CompactRightRail.vue'
+import { useCompactSideAnchor } from './composables/useCompactSideAnchor'
 import { HEADER_BAR_PX } from './constants'
 import type { BookTextDirection } from './textDirection'
 import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
@@ -134,6 +135,13 @@ const showToolsGroup = computed(
 const showCompactRail = computed(
   () => canUseFulltext.value || !props.showAi || (!!props.canTts && !isTtsBusy.value),
 )
+const compactOverlayEl = ref<HTMLElement | null>(null)
+const compactSideEl = ref<HTMLElement | null>(null)
+const { top: compactSideTop } = useCompactSideAnchor({
+  overlayEl: compactOverlayEl,
+  sideEl: compactSideEl,
+  isActive: () => props.visible,
+})
 
 useHistoryLayer(
   moreOpen,
@@ -699,6 +707,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
 
   <template v-else>
     <div
+      ref="compactOverlayEl"
       class="pointer-events-none absolute inset-0 col-start-1 row-start-1 row-span-3"
       :class="isRevealed ? '' : 'invisible'"
       :aria-hidden="!isRevealed"
@@ -757,7 +766,9 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       <slot v-if="showZoom" name="zoom" />
     </div>
     <div
-      class="pointer-events-none absolute end-[max(0.75rem,var(--safe-r))] top-7/10 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rtl:end-[max(0.75rem,var(--safe-l))]"
+      ref="compactSideEl"
+      class="pointer-events-none absolute end-[max(0.75rem,var(--safe-r))] z-30 flex -translate-y-1/2 flex-col items-center gap-2 rtl:end-[max(0.75rem,var(--safe-l))]"
+      :style="{ top: compactSideTop }"
       data-id="reader-compact-side"
     >
       <Transition name="reader-compact-rail">

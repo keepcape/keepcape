@@ -29,6 +29,7 @@ const frameEl = ref<HTMLElement | null>(null)
 const trackEl = ref<HTMLElement | null>(null)
 const cardThemes = shareCardThemeIds
 const swipeThreshold = 48
+const resistanceRatio = 0.85
 const trackSlide = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
 let swipePointerId: number | null = null
 let swipeStartX = 0
@@ -53,11 +54,11 @@ const themeIndex = computed(() => {
   const index = cardThemes.indexOf(theme.value)
   return index < 0 ? 0 : index
 })
-const trackShift = (index: number) =>
-  `translateX(${-index * (100 / cardThemes.length)}%)`
+const trackShift = (index: number, offsetPx = 0) =>
+  `translate3d(calc(${-index * (100 / cardThemes.length)}% + ${offsetPx}px), 0, 0)`
 const trackStyle = computed(() => ({
   width: `${cardThemes.length * 100}%`,
-  transform: trackShift(themeIndex.value),
+  transform: trackShift(themeIndex.value, 0),
   transition: trackSlide,
 }))
 
@@ -106,7 +107,10 @@ const emitSettled = () => {
 const resistedDrag = (dx: number) => {
   const atStart = themeIndex.value <= 0 && dx > 0
   const atEnd = themeIndex.value >= cardThemes.length - 1 && dx < 0
-  return atStart || atEnd ? dx * 0.35 : dx
+  if (!atStart && !atEnd) {
+    return dx
+  }
+  return Math.sign(dx) * Math.max(0, Math.abs(dx) ** resistanceRatio - 1)
 }
 
 const settleTrackChange = (token: number) => {
@@ -183,7 +187,7 @@ const onSwipePointerMove = (event: PointerEvent) => {
     track.style.transition = 'none'
     void track.offsetWidth
   }
-  track.style.transform = `translateX(calc(${-themeIndex.value * (100 / cardThemes.length)}% + ${resistedDrag(dx)}px))`
+  track.style.transform = trackShift(themeIndex.value, resistedDrag(dx))
   const current = event.currentTarget
   if (current instanceof HTMLElement && !current.hasPointerCapture(event.pointerId)) {
     current.setPointerCapture(event.pointerId)
@@ -231,7 +235,7 @@ const finishSwipe = (event: PointerEvent, cancelled: boolean) => {
   track.style.transition = 'none'
   void track.offsetWidth
   track.style.transition = trackSlide
-  track.style.transform = trackShift(nextIndex)
+  track.style.transform = trackShift(nextIndex, 0)
 
   let settled = false
   const commitSlide = () => {

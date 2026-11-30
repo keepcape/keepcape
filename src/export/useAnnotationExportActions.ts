@@ -1,5 +1,5 @@
 import type { Reader } from '@foxycape/core/kernal'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { useLocale } from '@/i18n'
 import { copyToClipboard } from '@/lib/clipboard'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
@@ -24,6 +24,16 @@ export const useAnnotationExportActions = (input: {
   const settings = useSettingsStore()
   const exportOpen = ref(false)
   const busy = ref(false)
+  const imageBusy = ref(false)
+
+  const waitForPaint = async () => {
+    await nextTick()
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => resolve())
+      })
+    })
+  }
 
   const options = () => ({
     includeIcon: settings.reader.exportAnnotationIcon,
@@ -49,8 +59,12 @@ export const useAnnotationExportActions = (input: {
       return
     }
     busy.value = true
+    imageBusy.value = true
     try {
-      const outcome = await shareAnnotationImage(await capture())
+      await waitForPaint()
+      const blob = await capture()
+      imageBusy.value = false
+      const outcome = await shareAnnotationImage(blob)
       if (outcome === 'cancelled') {
         return
       }
@@ -61,6 +75,7 @@ export const useAnnotationExportActions = (input: {
     } catch {
       getAppNotifier().error(t('reader.shareFailed', 'Could not share this card'))
     } finally {
+      imageBusy.value = false
       busy.value = false
     }
   }
@@ -70,14 +85,19 @@ export const useAnnotationExportActions = (input: {
       return
     }
     busy.value = true
+    imageBusy.value = true
     try {
-      const saved = await saveAnnotationImage(await capture())
+      await waitForPaint()
+      const blob = await capture()
+      imageBusy.value = false
+      const saved = await saveAnnotationImage(blob)
       if (saved) {
         finish()
       }
     } catch {
       getAppNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
     } finally {
+      imageBusy.value = false
       busy.value = false
     }
   }
@@ -145,6 +165,7 @@ export const useAnnotationExportActions = (input: {
   return {
     exportOpen,
     busy,
+    imageBusy,
     share,
     saveImage,
     copyMarkdown: (ids: string[]) => copyText(ids, 'markdown'),

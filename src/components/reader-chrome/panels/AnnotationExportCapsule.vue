@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownToLine, Copy, Ellipsis, ImageDown, Share2, Trash2 } from '@lucide/vue'
+import { ArrowDownToLine, Copy, Ellipsis, ImageDown, LoaderCircle, Share2, Trash2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { useLocale } from '@/i18n'
 defineProps<{
   count: number
   busy?: boolean
+  imageBusy?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -86,8 +87,16 @@ const choose = (action: 'share' | 'saveImage' | 'export' | 'delete') => {
             :disabled="count === 0 || busy"
             :title="t('reader.annotationMore', 'More')"
             :aria-label="t('reader.annotationMore', 'More')"
+            :aria-busy="imageBusy || undefined"
           >
-            <Ellipsis class="size-4" />
+            <LoaderCircle
+              v-if="imageBusy"
+              class="size-4 animate-spin"
+            />
+            <Ellipsis
+              v-else
+              class="size-4"
+            />
           </Button>
         </PopoverTrigger>
         <PopoverPortal>
