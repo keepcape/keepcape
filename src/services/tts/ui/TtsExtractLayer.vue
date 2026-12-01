@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useLocale } from '@/i18n'
 
 const props = defineProps<{
@@ -9,6 +9,19 @@ const props = defineProps<{
 }>()
 
 const { t } = useLocale()
+const isShown = ref(false)
+const revealDelayMs = 500
+let revealTimer = 0
+
+onMounted(() => {
+  revealTimer = window.setTimeout(() => {
+    isShown.value = true
+  }, revealDelayMs)
+})
+
+onBeforeUnmount(() => {
+  window.clearTimeout(revealTimer)
+})
 
 const title = computed(() => {
   const total = props.total ?? 0
@@ -32,7 +45,8 @@ const preview = computed(() => {
 
 <template>
   <div
-    class="absolute inset-0 z-40 flex items-center justify-center"
+    class="absolute inset-0 z-40 flex items-center justify-center transition-opacity duration-500"
+    :class="isShown ? 'opacity-100' : 'opacity-0 pointer-events-none'"
     data-id="tts-extract-layer"
     data-reader-overlay
   >

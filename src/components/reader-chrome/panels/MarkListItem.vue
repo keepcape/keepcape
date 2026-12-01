@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { Baseline, Bookmark, Eraser, Heart, Highlighter, MoreHorizontal, Pencil, Share2, Sparkles, SpellCheck2, SquarePen } from '@lucide/vue'
-import { createSelectionCitation, type AiDraft } from '@/ai/chat'
+import type { AiDraft } from '@/ai/chat'
+import { createMarkAskAiDraft } from './createMarkAskAiDraft'
 import { getNotes, type Mark } from '@/mark/Mark'
 import { highlightShareRequest, type AnnotationShareRequest } from './annotationShare'
 import { getDisplayMarkColor } from '@/components/reader-chrome/mark/markToolbarColors'
@@ -154,22 +155,15 @@ const shareMark = async () => {
 const askAi = async () => {
   closeMenu()
   await nextTick()
-  const text = props.mark.text.trim()
-  if (!text) {
+  const draft = await createMarkAskAiDraft(
+    props.mark,
+    props.reader?.context?.getTitle?.()?.trim() || '',
+  )
+  if (!draft) {
     props.reader?.notifier?.info(t('reader.noTextToAskAi', 'There is no text to ask AI.'))
     return
   }
-  emit('askAi', {
-    citation: createSelectionCitation({
-      simpleId: props.mark.simpleId,
-      resourceTitle: props.reader?.context?.getTitle?.()?.trim() || '',
-      url: props.mark.url,
-      navPointTitle: props.mark.navTitle,
-      navUrl: props.mark.navUrl,
-      selectedText: text,
-      pageNumber: props.mark.pageNumber,
-    }),
-  })
+  emit('askAi', draft)
 }
 
 const deleteMark = async () => {

@@ -159,6 +159,12 @@ const removeImage = (key: string) => {
 const applySeedImages = () => {
   const urls = props.seedImages ?? []
   if (!urls.length) {
+    const hadBookImage = images.value.some((item) => item.fromBook)
+    if (!hadBookImage) {
+      return
+    }
+    images.value = images.value.filter((item) => !item.fromBook)
+    emit('book-image-cleared')
     return
   }
   const seeded = urls.map((dataUrl, index) => ({

@@ -523,13 +523,13 @@ ttsDispose() => Promise<void>
 ### addListener('ttsPlayerStateChanged', ...)
 
 ```typescript
-addListener(eventName: "ttsPlayerStateChanged", listenerFunc: (state: { state: "start" | "pause" | "end" | "stop" | "loading" | "timeupdate" | "error"; utterance: any; currentTime?: number | undefined; }) => void) => Promise<PluginListenerHandle>
+addListener(eventName: "ttsPlayerStateChanged", listenerFunc: (state: { state: "start" | "pause" | "end" | "stop" | "loading" | "timeupdate" | "error"; utterance: any; currentTime?: number | undefined; external?: boolean | undefined; }) => void) => Promise<PluginListenerHandle>
 ```
 
-| Param              | Type                                                                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`eventName`**    | <code>'ttsPlayerStateChanged'</code>                                                                                                                             |
-| **`listenerFunc`** | <code>(state: { state: 'error' \| 'pause' \| 'stop' \| 'start' \| 'end' \| 'loading' \| 'timeupdate'; utterance: any; currentTime?: number; }) =&gt; void</code> |
+| Param              | Type                                                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`eventName`**    | <code>'ttsPlayerStateChanged'</code>                                                                                                                                                 |
+| **`listenerFunc`** | <code>(state: { state: 'error' \| 'pause' \| 'stop' \| 'start' \| 'end' \| 'loading' \| 'timeupdate'; utterance: any; currentTime?: number; external?: boolean; }) =&gt; void</code> |
 
 **Returns:** <code>Promise&lt;<a href="#pluginlistenerhandle">PluginListenerHandle</a>&gt;</code>
 

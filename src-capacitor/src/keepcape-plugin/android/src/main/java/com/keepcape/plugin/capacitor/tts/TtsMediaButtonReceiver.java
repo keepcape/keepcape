@@ -23,15 +23,17 @@ public class TtsMediaButtonReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
-        TextToSpeech manager = TextToSpeech.getInstance(context.getApplicationContext());
+        TextToSpeech manager = TextToSpeech.peekInstance();
+        if (manager == null) {
+            return;
+        }
 
         if (TtsDefinitionsType.ACTION_PLAY.equals(action)) {
             manager.resume();
         } else if (TtsDefinitionsType.ACTION_PAUSE.equals(action)) {
             manager.pause();
         } else if (TtsDefinitionsType.ACTION_STOP.equals(action)) {
-//            manager.stop();
-            manager.pause();
+            manager.requestStopFromPlayer();
         } else if (TtsDefinitionsType.ACTION_PREVIOUS.equals(action)) {
             manager.Previous();
         } else if (TtsDefinitionsType.ACTION_NEXT.equals(action)) {
@@ -47,8 +49,7 @@ public class TtsMediaButtonReceiver extends BroadcastReceiver {
                         manager.pause();
                         break;
                     case KeyEvent.KEYCODE_MEDIA_STOP:
-//                        manager.stop();
-                        manager.pause();
+                        manager.requestStopFromPlayer();
                         break;
                     case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
                         manager.Previous();

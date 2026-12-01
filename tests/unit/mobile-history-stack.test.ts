@@ -60,6 +60,20 @@ const createHarness = (onBackToHome?: () => void) => {
 }
 
 describe('createMobileHistoryStack', () => {
+  it('does not push a second entry for a target that is still open', () => {
+    const harness = createHarness()
+    const target: HistoryTarget = {}
+    const close = vi.fn()
+
+    harness.history.pushHistoryState(target, close)
+    harness.history.pushHistoryState(target, close)
+
+    expect(harness.pushedCount()).toBe(1)
+    expect(harness.historyApi.state).toEqual({ lhxid: 'id-1', previousId: undefined })
+    expect(target.closed).toBe(false)
+    expect(close).not.toHaveBeenCalled()
+  })
+
   it('pushes once on open and does not call close', () => {
     const harness = createHarness()
     const target: HistoryTarget = {}

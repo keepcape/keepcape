@@ -690,6 +690,9 @@ const applyDraft = () => {
     imageSeedRevision.value += 1
   } else if (citation) {
     pendingQuote.value = citation
+    imageSeed.value = []
+    pendingImageContext.value = ''
+    imageSeedRevision.value += 1
     if (citation.simpleId && citation.simpleId !== focusedResource.value?.simpleId) {
       activateWorkspaceTabForResource(workspace, citation.simpleId)
     }
@@ -933,6 +936,7 @@ const {
   historyStyle,
   onPointerDown: onSheetPointerDown,
   onClickCapture: onSheetClickCapture,
+  resetGesture,
 } = useAiSheetSwipe({
   panelRef: panelEl,
   enabled: sheetSwipeEnabled,
@@ -1226,6 +1230,7 @@ watch(
     if (!props.showBack) {
       return
     }
+    resetGesture()
     if (!open) {
       rememberChatScroll()
       return

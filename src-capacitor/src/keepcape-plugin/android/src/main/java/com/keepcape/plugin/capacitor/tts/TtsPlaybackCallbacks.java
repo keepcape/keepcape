@@ -9,6 +9,9 @@ public interface TtsPlaybackCallbacks {
 
     void requestPlayNextFromPlayer();
 
+    /** 系统媒体会话或状态栏要求完全停止，而不是暂停。 */
+    void requestStopFromPlayer();
+
     void onNotifyState(String stateType);
 
     void onNotifyTimeUpdate(long currentPositionMs);

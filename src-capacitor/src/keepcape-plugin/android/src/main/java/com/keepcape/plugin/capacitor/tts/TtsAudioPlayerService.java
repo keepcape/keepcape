@@ -54,7 +54,6 @@ public class TtsAudioPlayerService extends Service {
     private static final String TAG = "AudioPlayerService";
     private static final String CHANNEL_ID = "tts_player_channel";
     private static final int NOTIFICATION_ID = 1001;
-    private static final long WAKE_LOCK_TIMEOUT = 20 * 60 * 1000L; // 20 minutes
     private static final int POSITION_UPDATE_INTERVAL_MS = 300; // 1 second
     private static final long MAIN_THREAD_TASK_TIMEOUT_MS = 10_000L;
     private static final int COVER_MAX_PX = 512;
@@ -84,6 +83,8 @@ public class TtsAudioPlayerService extends Service {
     private int positionSession = 0;
 
     private static volatile boolean isRunning = false;
+    /** 重复创建的实例提前退出，销毁时不能清掉仍在使用的那一个 isRunning。 */
+    private boolean abandonedDuplicate = false;
     private volatile TtsPlaybackCallbacks playbackCallbacks;
     private volatile boolean serviceInitialized = false;
     private float currentRate = 1.0f;
@@ -109,6 +110,8 @@ public class TtsAudioPlayerService extends Service {
      * 供 Binder/后台线程安全读取，避免跨线程访问 ExoPlayer。
      */
     private volatile boolean playbackIsPlaying;
+    /** 宿主正在停 ExoPlayer 时，会话的 stop() 不要再调回宿主。 */
+    private volatile boolean hostStopInProgress;
 
     public class LocalBinder extends Binder {
         TtsAudioPlayerService getService() {
@@ -123,6 +126,7 @@ public class TtsAudioPlayerService extends Service {
         Log.d(TAG, "Service onCreate");
         synchronized (LOCK) {
             if (isRunning) {
+                abandonedDuplicate = true;
                 Log.i(TAG, "Service already running, stopping duplicate instance");
                 stopSelf();
                 return;
@@ -278,7 +282,15 @@ public class TtsAudioPlayerService extends Service {
 
         @Override
         public void stop() {
-            pause();
+            if (hostStopInProgress) {
+                return;
+            }
+            TtsPlaybackCallbacks cb = playbackCallbacks;
+            if (cb != null) {
+                cb.requestStopFromPlayer();
+                return;
+            }
+            super.stop();
         }
     }
 
@@ -746,6 +758,7 @@ public class TtsAudioPlayerService extends Service {
 
     private void stopPlayingOnMainThread() {
         if (exoPlayer != null) {
+            hostStopInProgress = true;
             try {
                 if (exoPlayer.isPlaying()) {
                     exoPlayer.stop();
@@ -756,6 +769,8 @@ public class TtsAudioPlayerService extends Service {
                 abandonAudioFocus();
             } catch (IllegalStateException e) {
                 Log.e(TAG, "Error stopping ExoPlayer", e);
+            } finally {
+                hostStopInProgress = false;
             }
         }
     }
@@ -771,9 +786,22 @@ public class TtsAudioPlayerService extends Service {
     private void stopOnMainThread() {
         try {
             stopPlayingOnMainThread();
-            stopSelf();
+            refreshWakeLockForPlayback(false);
+            dismissMediaForegroundNotification();
         } catch (IllegalStateException e) {
             Log.e(TAG, "Error stopping ExoPlayer", e);
+        }
+    }
+
+    private void dismissMediaForegroundNotification() {
+        mediaForegroundNotificationShown = false;
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+        } catch (Exception e) {
+            Log.e(TAG, "stopForeground failed", e);
+        }
+        if (notificationManager != null) {
+            notificationManager.cancel(NOTIFICATION_ID);
         }
     }
 
@@ -855,6 +883,7 @@ public class TtsAudioPlayerService extends Service {
                     return;
                 }
                 if (isPlaying()) {
+                    refreshWakeLockForPlayback(true);
                     try {
                         long currentPosition = exoPlayer.getCurrentPosition();
                         long duration = exoPlayer.getDuration();
@@ -889,8 +918,22 @@ public class TtsAudioPlayerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // 返回 START_STICKY 确保服务被系统杀死后重启
-        return START_STICKY;
+        // 不使用 START_STICKY，进程被杀后系统不会再拉起。空 Intent 也不要 stopSelf，避免熄屏时把仍在播放的服务停掉。
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        playbackIsPlaying = false;
+        stopPlayingOnMainThread();
+        TtsPlaybackCallbacks cb = playbackCallbacks;
+        if (cb instanceof TextToSpeech) {
+            ((TextToSpeech) cb).unbindTtsAudioPlayerService();
+        }
+        refreshWakeLockForPlayback(false);
+        dismissMediaForegroundNotification();
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
@@ -949,16 +992,18 @@ public class TtsAudioPlayerService extends Service {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private void refreshWakeLockForPlayback(boolean shouldHold) {
         if (wakeLock == null) {
             return;
         }
         try {
             if (shouldHold) {
-                // 每次进入播放态都续期，避免长时间锁屏播放时超时释放
-                wakeLock.acquire(WAKE_LOCK_TIMEOUT);
+                if (!wakeLock.isHeld()) {
+                    wakeLock.acquire();
+                }
             } else if (wakeLock.isHeld()) {
-//                wakeLock.release();
+                wakeLock.release();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error refreshing WakeLock, shouldHold=" + shouldHold, e);
@@ -977,6 +1022,9 @@ public class TtsAudioPlayerService extends Service {
     public void onDestroy() {
         Log.d(TAG, "onDestroy");
         super.onDestroy();
+        if (abandonedDuplicate) {
+            return;
+        }
 
         detachCallbacks();
         serviceInitialized = false;

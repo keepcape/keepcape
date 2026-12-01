@@ -262,7 +262,11 @@ export const useAiSheetSwipe = (options: {
     }
     await nextTick()
     requestAnimationFrame(() => {
-      if (session || !options.isHistoryOpen.value) {
+      if (!options.isHistoryOpen.value) {
+        hideHistoryIfClosed()
+        return
+      }
+      if (session) {
         return
       }
       animateHistoryTo(1)
@@ -477,6 +481,7 @@ export const useAiSheetSwipe = (options: {
       flushHistoryFrame = true
       if (commitTravel(-travel, current)) {
         options.onOpenHistory()
+        animateHistoryTo(1)
         return
       }
       animateHistoryTo(0, hideHistoryIfClosed)
@@ -502,12 +507,48 @@ export const useAiSheetSwipe = (options: {
     finishGesture()
   }
 
+  const sheetIsHidden = () => {
+    const sheet = options.panelRef.value?.closest<HTMLElement>('[data-id="workspace-ai-sheet"]')
+    if (!sheet) {
+      return false
+    }
+    return getComputedStyle(sheet).display === 'none'
+  }
+
+  const resetGesture = () => {
+    animToken += 1
+    sheetAnimToken += 1
+    clearAnimTimer()
+    clearSheetTimer()
+    progressMove.cancel()
+    sheetMove.cancel()
+    flushHistoryFrame = false
+    flushSheetFrame = false
+    resetSession()
+    isDismissing = false
+    isAnimating.value = false
+    suppressClick.value = false
+    clearSuppressClickTimer()
+    publishSheet(0, false)
+    if (options.isHistoryOpen.value) {
+      historyVisible.value = true
+      progress.value = 1
+      return
+    }
+    historyVisible.value = false
+    progress.value = 0
+  }
+
   const onPointerCancel = (event: PointerEvent) => {
     if (!session || event.pointerId !== session.pointerId) {
       return
     }
-    // Touch browsers cancel the pointer once the gesture scrolls. touchend still arrives.
+    // Touch browsers cancel the pointer once the gesture scrolls. touchend still arrives,
+    // unless the sheet was hidden first and the touch never ends on this window.
     if (event.pointerType === 'touch' || event.pointerType === 'pen') {
+      if (sheetIsHidden()) {
+        resetSession()
+      }
       return
     }
     finishGesture()
@@ -593,5 +634,6 @@ export const useAiSheetSwipe = (options: {
     historyStyle,
     onPointerDown,
     onClickCapture,
+    resetGesture,
   }
 }

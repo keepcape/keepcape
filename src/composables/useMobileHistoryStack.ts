@@ -82,9 +82,15 @@ export const createMobileHistoryStack = (options: MobileHistoryStackOptions = {}
 
   const nextId = () => options.createId?.() ?? getRandomId(true)
 
+  const isSameTarget = (left: HistoryTarget, right: HistoryTarget) => toRaw(left) === toRaw(right)
+
+  const hasOpenTarget = (target: HistoryTarget) =>
+    historyRecords.some((record) => isSameTarget(record.target, target) && !record.target.closed) ||
+    hangObjects.some((item) => isSameTarget(item.target, target))
+
   const pushRecord = (target: HistoryTarget, close: () => void) => {
     const historyApi = resolveHistory()
-    if (!historyApi) {
+    if (!historyApi || hasOpenTarget(target)) {
       return
     }
     const id = nextId()
@@ -190,6 +196,9 @@ export const createMobileHistoryStack = (options: MobileHistoryStackOptions = {}
     ensurePopstateListener()
 
     try {
+      if (hasOpenTarget(target)) {
+        return
+      }
       if (isBacking) {
         hangObjects.push({ target, close })
         return
@@ -199,8 +208,6 @@ export const createMobileHistoryStack = (options: MobileHistoryStackOptions = {}
       console.error(err)
     }
   }
-
-  const isSameTarget = (left: HistoryTarget, right: HistoryTarget) => toRaw(left) === toRaw(right)
 
   const stateHasLayerId = (state: unknown) => {
     if (typeof state !== 'object' || state === null || !('lhxid' in state)) {
