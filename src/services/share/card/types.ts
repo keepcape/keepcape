@@ -12,6 +12,8 @@ export type ShareCardDraft = {
   bookTitle: string
   resultKind: ShareResultKind | null
   resultText: string
+  comment?: string
+  imageUrl?: string
 }
 
 export type ShareFontChoice = {

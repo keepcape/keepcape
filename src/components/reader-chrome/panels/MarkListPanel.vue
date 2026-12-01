@@ -31,6 +31,8 @@ import AnnotationListCapture from './AnnotationListCapture.vue'
 import AnnotationExportDialog from './AnnotationExportDialog.vue'
 import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
 import AnnotationSelectRow from './AnnotationSelectRow.vue'
+import type { AiDraft } from '@/ai/chat'
+import type { AnnotationShareRequest } from './annotationShare'
 import MarkListItem from './MarkListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import {
@@ -79,6 +81,8 @@ const emit = defineEmits<{
   close: []
   navigated: []
   openNotes: [mark: Mark, mode: 'add' | 'list' | 'edit']
+  share: [request: AnnotationShareRequest]
+  askAi: [draft: AiDraft]
 }>()
 
 const ITEM_MIN_SIZE = 28
@@ -652,7 +656,9 @@ onBeforeUnmount(() => {
                 @deleted="loadMarks"
                 @navigated="emit('navigated')"
                 @resized="bumpItemSize(item.mark.markId)"
-                @open-notes="(mode) => emit('openNotes', item.mark, mode)" />
+                @open-notes="(mode) => emit('openNotes', item.mark, mode)"
+                @share="(request) => emit('share', request)"
+                @ask-ai="(draft) => emit('askAi', draft)" />
             </AnnotationSelectRow>
           </DynamicScrollerItem>
         </template>

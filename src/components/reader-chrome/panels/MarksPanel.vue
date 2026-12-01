@@ -8,8 +8,10 @@ import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { isTouchUi } from '@/composables'
+import type { AiDraft } from '@/ai/chat'
 import { useLocale } from '@/i18n'
 import { BOOK_LAYOUT_DIR_KEY } from '../textDirection'
+import type { AnnotationShareRequest } from './annotationShare'
 import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
 import ExplainListPanel from './ExplainListPanel.vue'
 import LookupListPanel from './LookupListPanel.vue'
@@ -36,6 +38,8 @@ const emit = defineEmits<{
   navigated: []
   toggleFixed: []
   openNotes: [mark: Mark, mode: 'add' | 'list' | 'edit']
+  share: [request: AnnotationShareRequest]
+  askAi: [draft: AiDraft]
   'update:tab': [tab: MarksTab]
 }>()
 
@@ -397,6 +401,7 @@ watch(tabs, () => {
             :marker="props.marker"
             @close="emit('close')"
             @open-notes="(mark, mode) => emit('openNotes', mark, mode)"
+            @share="(request) => emit('share', request)"
           />
         </swiper-slide>
         -->
@@ -413,6 +418,8 @@ watch(tabs, () => {
             @close="emit('close')"
             @navigated="emit('navigated')"
             @open-notes="(mark, mode) => emit('openNotes', mark, mode)"
+            @share="(request) => emit('share', request)"
+            @ask-ai="(draft) => emit('askAi', draft)"
           />
         </swiper-slide>
         <swiper-slide
@@ -426,6 +433,7 @@ watch(tabs, () => {
             :translate-marker="props.translateMarker"
             :active="currentTab === 'translates'"
             @navigated="emit('navigated')"
+            @share="(request) => emit('share', request)"
           />
         </swiper-slide>
         <swiper-slide
@@ -438,6 +446,7 @@ watch(tabs, () => {
             :reader="props.reader"
             :active="currentTab === 'explains'"
             @navigated="emit('navigated')"
+            @share="(request) => emit('share', request)"
           />
         </swiper-slide>
         <swiper-slide
@@ -450,6 +459,7 @@ watch(tabs, () => {
             :reader="props.reader"
             :active="currentTab === 'lookups'"
             @navigated="emit('navigated')"
+            @share="(request) => emit('share', request)"
           />
         </swiper-slide>
       </swiper>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { Baseline, Bookmark, Eraser, Heart, Highlighter, MoreHorizontal, Pencil, SpellCheck2, SquarePen } from '@lucide/vue'
+import { computed, nextTick, ref } from 'vue'
+import { Baseline, Bookmark, Eraser, Heart, Highlighter, MoreHorizontal, Pencil, Share2, Sparkles, SpellCheck2, SquarePen } from '@lucide/vue'
+import { createSelectionCitation, type AiDraft } from '@/ai/chat'
 import { getNotes, type Mark } from '@/mark/Mark'
+import { highlightShareRequest, type AnnotationShareRequest } from './annotationShare'
 import { getDisplayMarkColor } from '@/components/reader-chrome/mark/markToolbarColors'
 import { resolveMarkListColor } from './markListFilter'
 import type { IMarker } from '@/mark/IMarker'
@@ -27,6 +29,8 @@ const emit = defineEmits<{
   navigated: []
   openNotes: [mode: NotesOpenMode]
   resized: []
+  share: [request: AnnotationShareRequest]
+  askAi: [draft: AiDraft]
 }>()
 
 const { t } = useLocale()
@@ -58,7 +62,7 @@ const toggleMenu = async () => {
   confirmingDelete.value = false
   menuOpen.value = true
   await syncMenuPosition({
-    maxHeight: 120,
+    maxHeight: 216,
   })
 }
 
@@ -139,6 +143,33 @@ const gotoMark = async () => {
 const openNote = () => {
   closeMenu()
   emit('openNotes', displayNotes.value.length ? 'edit' : 'add')
+}
+
+const shareMark = async () => {
+  closeMenu()
+  await nextTick()
+  emit('share', highlightShareRequest(props.mark))
+}
+
+const askAi = async () => {
+  closeMenu()
+  await nextTick()
+  const text = props.mark.text.trim()
+  if (!text) {
+    props.reader?.notifier?.info(t('reader.noTextToAskAi', 'There is no text to ask AI.'))
+    return
+  }
+  emit('askAi', {
+    citation: createSelectionCitation({
+      simpleId: props.mark.simpleId,
+      resourceTitle: props.reader?.context?.getTitle?.()?.trim() || '',
+      url: props.mark.url,
+      navPointTitle: props.mark.navTitle,
+      navUrl: props.mark.navUrl,
+      selectedText: text,
+      pageNumber: props.mark.pageNumber,
+    }),
+  })
 }
 
 const deleteMark = async () => {
@@ -269,6 +300,24 @@ const deleteMark = async () => {
                   {{ displayNotes.length
                     ? t('reader.editExistingNote', 'Edit note')
                     : t('reader.addNote', 'Add note') }}
+                </button>
+                <button
+                  type="button"
+                  class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                  role="menuitem"
+                  @click.stop="shareMark"
+                >
+                  <Share2 class="size-3.5 shrink-0" />
+                  {{ t('reader.share', 'Share') }}
+                </button>
+                <button
+                  type="button"
+                  class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                  role="menuitem"
+                  @click.stop="askAi"
+                >
+                  <Sparkles class="size-3.5 shrink-0" :stroke-width="1.75" />
+                  {{ t('reader.askAi', 'Ask AI') }}
                 </button>
                 <button
                   type="button"

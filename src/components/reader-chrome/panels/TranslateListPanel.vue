@@ -23,6 +23,7 @@ import AnnotationListCapture from './AnnotationListCapture.vue'
 import AnnotationExportDialog from './AnnotationExportDialog.vue'
 import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
 import AnnotationSelectRow from './AnnotationSelectRow.vue'
+import type { AnnotationShareRequest } from './annotationShare'
 import TranslateListItem from './TranslateListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import {
@@ -62,6 +63,7 @@ const {
 
 const emit = defineEmits<{
   navigated: []
+  share: [request: AnnotationShareRequest]
 }>()
 
 const ITEM_MIN_SIZE = 72
@@ -581,6 +583,7 @@ onBeforeUnmount(() => {
                 @deleted="loadMarks"
                 @navigated="emit('navigated')"
                 @resized="bumpItemSize(asTranslateMark(item.mark).markId)"
+                @share="(request) => emit('share', request)"
               />
             </AnnotationSelectRow>
           </DynamicScrollerItem>

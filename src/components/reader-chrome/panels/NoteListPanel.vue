@@ -16,6 +16,7 @@ import {
   type MarkListRow,
   type MarkSortMode,
 } from './markListGroup'
+import type { AnnotationShareRequest } from './annotationShare'
 import NoteListItem from './NoteListItem.vue'
 
 type SortOption = {
@@ -41,6 +42,7 @@ const sortMenuRoot = ref<HTMLElement | null>(null)
 const emit = defineEmits<{
   close: []
   openNotes: [mark: Mark, mode: 'add' | 'list' | 'edit']
+  share: [request: AnnotationShareRequest]
 }>()
 
 const ITEM_MIN_SIZE = 72
@@ -423,6 +425,7 @@ onBeforeUnmount(() => {
               @deleted="loadMarks"
               @resized="bumpItemSize(item.mark.markId)"
               @open-notes="(mode) => emit('openNotes', item.mark, mode)"
+              @share="(request) => emit('share', request)"
             />
           </DynamicScrollerItem>
         </template>

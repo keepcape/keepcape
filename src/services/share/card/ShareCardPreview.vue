@@ -11,6 +11,7 @@ const props = defineProps<{
   resultKind?: ShareResultKind | null
   resultText?: string
   comment?: string
+  imageUrl?: string
   showQr?: boolean
   qrDataUrl?: string
   fontFamily: string
@@ -21,10 +22,11 @@ const theme = defineModel<ShareCardTheme>('theme', { required: true })
 const emit = defineEmits<{
   dismiss: []
   settled: []
+  layout: []
 }>()
 
-const frameWidth = ref(320)
-const cardHeight = ref(1440)
+const frameWidth = ref(0)
+const cardHeight = ref(480)
 const frameEl = ref<HTMLElement | null>(null)
 const trackEl = ref<HTMLElement | null>(null)
 const cardThemes = shareCardThemeIds
@@ -40,14 +42,8 @@ let applyingSwipeTheme = false
 let slideToken = 0
 let measureObserver: ResizeObserver | undefined
 
-const scale = computed(() => Math.min(1, frameWidth.value / 1080))
-const previewStyle = computed(() => ({
-  width: '1080px',
-  transform: `scale(${scale.value})`,
-  transformOrigin: 'top left',
-}))
 const frameStyle = computed(() => ({
-  height: `${Math.max(1, Math.ceil(cardHeight.value * scale.value))}px`,
+  height: `${Math.max(1, cardHeight.value)}px`,
   touchAction: 'pan-y',
 }))
 const themeIndex = computed(() => {
@@ -68,6 +64,7 @@ const cardProps = computed(() => ({
   resultKind: props.resultKind,
   resultText: props.resultText,
   comment: props.comment,
+  imageUrl: props.imageUrl,
   showQr: props.showQr,
   qrDataUrl: props.qrDataUrl,
   fontFamily: props.fontFamily,
@@ -89,15 +86,21 @@ const observePreviewCards = () => {
   })
 }
 
+const layoutWidth = () => frameEl.value?.clientWidth ?? 0
+
 const measure = () => {
-  if (frameEl.value) {
-    frameWidth.value = frameEl.value.clientWidth
+  const nextWidth = layoutWidth()
+  if (nextWidth > 0 && nextWidth !== frameWidth.value) {
+    frameWidth.value = nextWidth
+    emit('layout')
   }
   const card = activePreviewCard()
   if (card && card.scrollHeight > 0) {
     cardHeight.value = card.scrollHeight
   }
 }
+
+defineExpose({ layoutWidth })
 
 const emitSettled = () => {
   measure()
@@ -305,6 +308,7 @@ watch(
     props.resultKind,
     props.resultText,
     props.comment,
+    props.imageUrl,
     props.showQr,
     props.qrDataUrl,
     props.fontFamily,
@@ -357,18 +361,19 @@ watch(
         <div
           v-for="item in cardThemes"
           :key="item"
-          class="relative h-full shrink-0 overflow-hidden"
+          class="share-card-slot relative shrink-0 self-start"
           :style="{ width: `${100 / cardThemes.length}%` }"
           :data-share-theme="item"
         >
-          <div
-            class="absolute top-0 left-0"
-            :style="previewStyle"
-          >
-            <ShareCard v-bind="cardProps" :theme="item" />
-          </div>
+          <ShareCard v-bind="cardProps" :theme="item" />
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.share-card-slot {
+  container-type: inline-size;
+}
+</style>

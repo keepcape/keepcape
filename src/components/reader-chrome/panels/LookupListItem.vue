@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, ref } from 'vue'
-import { Sparkles, MoreHorizontal, Trash2 } from '@lucide/vue'
+import { Sparkles, MoreHorizontal, Share2, Trash2 } from '@lucide/vue'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { gotoDocumentCitation, getReaderRelatedId } from '@/ai/chat/gotoCitation'
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ import {
   type LookupMark,
   type LookupRecord,
 } from '@/fulltext-translate/unstuck/lookupMark'
+import { lookupShareRequest, type AnnotationShareRequest } from './annotationShare'
 import AnnotationDeleteConfirm from './AnnotationDeleteConfirm.vue'
 import ExpandableText from './ExpandableText.vue'
 
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   deleted: []
   navigated: []
   resized: []
+  share: [request: AnnotationShareRequest]
 }>()
 
 const { t, language } = useLocale()
@@ -74,7 +76,7 @@ const toggleMenu = async () => {
   closeRecordConfirm()
   confirmingDelete.value = false
   menuOpen.value = true
-  await syncMenuPosition({ maxHeight: 128 })
+  await syncMenuPosition({ maxHeight: 176 })
 }
 
 const askDelete = async () => {
@@ -141,6 +143,12 @@ const onDeeper = async () => {
     autoSend: true,
     deeperKind: 'lookup',
   })
+}
+
+const shareMark = async () => {
+  closeMenu()
+  await nextTick()
+  emit('share', lookupShareRequest(props.mark))
 }
 
 const onDeleteMark = async () => {
@@ -305,6 +313,15 @@ const onDeleteRecord = async () => {
               >
                 <Sparkles class="size-3.5 shrink-0" :stroke-width="1.75" />
                 {{ t('reader.lookupWordDeeper', 'Learn more') }}
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="shareMark"
+              >
+                <Share2 class="size-3.5 shrink-0" />
+                {{ t('reader.share', 'Share') }}
               </button>
               <button
                 type="button"

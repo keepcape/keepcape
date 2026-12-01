@@ -75,6 +75,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const activeColumnId = ref<string | null>(initialColumn.id)
   const sidebarOpenByColumn = ref<Record<string, boolean>>({})
   const showAi = ref(false)
+  const aiCitationReturn = ref(false)
+  const aiSheetDiscardNonce = ref(0)
   const aiDraft = ref<AiDraft | null>(null)
   const aiDraftRevision = ref(0)
   const showAiModelSettings = ref(false)
@@ -320,6 +322,21 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     showAi.value = false
   }
 
+  const beginAiCitationReturn = () => {
+    aiCitationReturn.value = true
+    showAi.value = false
+  }
+
+  const clearAiCitationReturn = () => {
+    aiCitationReturn.value = false
+  }
+
+  const discardAiCitationReturn = () => {
+    aiCitationReturn.value = false
+    showAi.value = false
+    aiSheetDiscardNonce.value += 1
+  }
+
   const toggleAi = () => {
     showAi.value = !showAi.value
   }
@@ -428,6 +445,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     columns.value = [column]
     activeColumnId.value = column.id
     sidebarOpenByColumn.value = {}
+    showAi.value = false
+    aiCitationReturn.value = false
+    aiSheetDiscardNonce.value += 1
   }
 
   const disposeOpenReaders = () => {
@@ -461,6 +481,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     activeColumnId,
     activeColumn,
     showAi,
+    aiCitationReturn,
+    aiSheetDiscardNonce,
     aiDraft,
     aiDraftRevision,
     showAiModelSettings,
@@ -486,6 +508,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     closeSidebar,
     openAi,
     closeAi,
+    beginAiCitationReturn,
+    clearAiCitationReturn,
+    discardAiCitationReturn,
     toggleAi,
     openAiModelSettings,
     closeAiModelSettings,

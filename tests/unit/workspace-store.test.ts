@@ -362,6 +362,31 @@ describe('useWorkspaceStore', () => {
     expect(workspace.showAi).toBe(false)
   })
 
+  it('keeps a citation return until it is resumed or discarded', () => {
+    const workspace = useWorkspaceStore()
+    workspace.openAi()
+    expect(workspace.aiCitationReturn).toBe(false)
+    expect(workspace.aiSheetDiscardNonce).toBe(0)
+
+    workspace.beginAiCitationReturn()
+    expect(workspace.showAi).toBe(false)
+    expect(workspace.aiCitationReturn).toBe(true)
+    expect(workspace.aiSheetDiscardNonce).toBe(0)
+
+    workspace.openAi()
+    expect(workspace.showAi).toBe(true)
+    expect(workspace.aiCitationReturn).toBe(true)
+    workspace.clearAiCitationReturn()
+    expect(workspace.aiCitationReturn).toBe(false)
+    expect(workspace.showAi).toBe(true)
+
+    workspace.beginAiCitationReturn()
+    workspace.discardAiCitationReturn()
+    expect(workspace.showAi).toBe(false)
+    expect(workspace.aiCitationReturn).toBe(false)
+    expect(workspace.aiSheetDiscardNonce).toBe(1)
+  })
+
   it('toggles AI model settings independently of the panel', () => {
     const workspace = useWorkspaceStore()
     expect(workspace.showAiModelSettings).toBe(false)

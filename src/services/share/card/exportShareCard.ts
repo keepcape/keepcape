@@ -10,6 +10,8 @@ type ShareNavigator = {
   }
 }
 
+export const SHARE_CARD_EXPORT_WIDTH = 1080
+
 export const captureShareCard = async (node: HTMLElement, scale = 1): Promise<Blob> => {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready

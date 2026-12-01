@@ -3,9 +3,10 @@ const expandedQuoteIds = new Set<string>()
 </script>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { MoreHorizontal, Pencil, Trash2 } from '@lucide/vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { MoreHorizontal, Pencil, Share2, Trash2 } from '@lucide/vue'
 import { getNotes, type Mark } from '@/mark/Mark'
+import { highlightShareRequest, type AnnotationShareRequest } from './annotationShare'
 import type { IMarker } from '@/mark/IMarker'
 import type { Reader } from '@foxycape/core/kernal'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   navigated: []
   openNotes: [mode: NotesOpenMode]
   resized: []
+  share: [request: AnnotationShareRequest]
 }>()
 
 const { t } = useLocale()
@@ -63,7 +65,7 @@ const toggleMenu = async () => {
   }
   menuOpen.value = true
   await syncMenuPosition({
-    maxHeight: 120,
+    maxHeight: 168,
   })
 }
 
@@ -109,6 +111,12 @@ const gotoMark = async () => {
 const editNote = () => {
   closeMenu()
   emit('openNotes', 'edit')
+}
+
+const shareMark = async () => {
+  closeMenu()
+  await nextTick()
+  emit('share', highlightShareRequest(props.mark))
 }
 
 const deleteMark = async () => {
@@ -204,6 +212,15 @@ const deleteMark = async () => {
               >
                 <Pencil class="size-3.5 shrink-0" />
                 {{ t('reader.editExistingNote', 'Edit note') }}
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="shareMark"
+              >
+                <Share2 class="size-3.5 shrink-0" />
+                {{ t('reader.share', 'Share') }}
               </button>
               <button
                 type="button"

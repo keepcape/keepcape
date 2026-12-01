@@ -21,6 +21,7 @@ import AnnotationListCapture from './AnnotationListCapture.vue'
 import AnnotationExportDialog from './AnnotationExportDialog.vue'
 import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
 import AnnotationSelectRow from './AnnotationSelectRow.vue'
+import type { AnnotationShareRequest } from './annotationShare'
 import ExplainListItem from './ExplainListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import { hasNavInfo, navGroupKey, navGroupTitle, type MarkSortMode } from './markListGroup'
@@ -60,6 +61,7 @@ const {
 
 const emit = defineEmits<{
   navigated: []
+  share: [request: AnnotationShareRequest]
 }>()
 
 const listRoot = ref<HTMLElement | null>(null)
@@ -526,6 +528,7 @@ onBeforeUnmount(() => {
               :hide-divider="index === group.items.length - 1"
               @deleted="loadMarks"
               @navigated="emit('navigated')"
+              @share="(request) => emit('share', request)"
             />
           </AnnotationSelectRow>
         </template>

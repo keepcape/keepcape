@@ -150,6 +150,15 @@ useHistoryLayer(
   },
 )
 
+watch(
+  () => props.visible,
+  (visible) => {
+    if (!visible) {
+      moreOpen.value = false
+    }
+  },
+)
+
 useDismissOnOutside({
   isOpen: moreOpen,
   getRoots: () => [
@@ -769,6 +778,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
       ref="compactSideEl"
       class="pointer-events-none absolute end-[max(0.75rem,var(--safe-r))] z-30 flex -translate-y-1/2 flex-col items-center gap-2 rtl:end-[max(0.75rem,var(--safe-l))]"
       :style="{ top: compactSideTop }"
+      :dir="chromeTextDir"
       data-id="reader-compact-side"
     >
       <Transition name="reader-compact-rail">

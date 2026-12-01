@@ -83,6 +83,9 @@ const moreMenuEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 const citationPopup = ref<{ citation: DocumentCitation; anchor: HTMLElement } | undefined>()
 let followGeneration = 0
+let citationJumpDepth = 0
+let suppressHistoryReset = false
+let savedScrollTop = 0
 let isCreatingChat = false
 
 const isViewGenerating = computed(() => {
@@ -495,6 +498,9 @@ const loadChat = async (chatId: string, generation = followGeneration) => {
 }
 
 const followFocusedResource = async () => {
+  if (citationJumpDepth > 0 || (props.showBack && !workspace.showAi)) {
+    return
+  }
   let generation = ++followGeneration
   const simpleId = focusedResource.value?.simpleId
   closeCitationPopup()
@@ -825,7 +831,23 @@ const messageListRef = ref<{
   releaseFollow: () => void
   scrollToStart: () => Promise<void>
   scrollToHit: (messageId: string, keyword: string, occurrence: number) => Promise<boolean>
+  readScrollTop: () => number
+  writeScrollTop: (top: number) => void
 } | null>(null)
+
+const rememberChatScroll = () => {
+  savedScrollTop = messageListRef.value?.readScrollTop() ?? savedScrollTop
+}
+
+const restoreChatScroll = async () => {
+  await nextTick()
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolve())
+    })
+  })
+  messageListRef.value?.writeScrollTop(savedScrollTop)
+}
 const historyAlive = ref(false)
 const historyOpen = ref(false)
 
@@ -868,6 +890,9 @@ const dismissSearchNav = () => {
 }
 
 const closeSearchEverywhere = () => {
+  if (suppressHistoryReset) {
+    return
+  }
   if (!dismissSearchNavProgrammatically) {
     historyListRef.value?.resetSearch()
   }
@@ -877,6 +902,9 @@ const closeSearchEverywhere = () => {
 }
 
 const closeHistory = () => {
+  if (suppressHistoryReset) {
+    return
+  }
   historyOpen.value = false
 }
 
@@ -930,8 +958,8 @@ watch(historyLayerVisible, (visible) => {
   }
 })
 
-useHistoryLayer(historyOpen, closeHistory)
-useHistoryLayer(searchNavOpen, closeSearchEverywhere)
+const historyLayer = useHistoryLayer(historyOpen, closeHistory)
+const searchLayer = useHistoryLayer(searchNavOpen, closeSearchEverywhere)
 
 onBeforeUnmount(() => {
   clearSearchHighlight()
@@ -1086,30 +1114,54 @@ const closeCitationPopup = () => {
   citationPopup.value = undefined
 }
 
+const resumeCitationSession = () => {
+  workspace.clearAiCitationReturn()
+  if (historyOpen.value) {
+    historyLayer.reopen()
+  }
+  if (searchNavOpen.value) {
+    searchLayer.reopen()
+  }
+  void restoreChatScroll()
+}
+
 const jumpToCitation = async (citation: DocumentCitation) => {
-  if (props.showBack) {
-    // Full-screen sheet: closeAi pops the history stack through the citation layer.
-    workspace.closeAi()
-  } else {
-    closeCitationPopup()
-  }
-  let result = await gotoDocumentCitation(citation, workspace)
-  if ((result === 'other-document' || result === 'no-reader') && citation.simpleId) {
-    const opened = await openBookById(citation.simpleId)
-    if (opened && (await waitForReader(citation.simpleId))) {
-      result = await gotoDocumentCitation(citation, workspace)
+  citationJumpDepth += 1
+  try {
+    if (props.showBack) {
+      followGeneration += 1
+      rememberChatScroll()
+      closeCitationPopup()
+      suppressHistoryReset = true
+      try {
+        workspace.beginAiCitationReturn()
+      } finally {
+        suppressHistoryReset = false
+      }
+    } else {
+      closeCitationPopup()
     }
-  }
-  if (result === 'other-document' || result === 'no-reader') {
-    const notifier =
-      ReaderHub.getFocusReader()?.notifier ??
-      ReaderHub.getActiveReader()?.notifier ??
-      ReaderHub.readers[0]?.notifier
-    notifier?.info(
-      t('reader.openDocumentToJump', 'Open “{title}” first to jump to this location', {
-        title: citation.resourceTitle || citation.simpleId,
-      }),
-    )
+    let result = await gotoDocumentCitation(citation, workspace)
+    if ((result === 'other-document' || result === 'no-reader') && citation.simpleId) {
+      const opened = await openBookById(citation.simpleId)
+      if (opened && (await waitForReader(citation.simpleId))) {
+        result = await gotoDocumentCitation(citation, workspace)
+      }
+    }
+    if (result === 'other-document' || result === 'no-reader') {
+      const notifier =
+        ReaderHub.getFocusReader()?.notifier ??
+        ReaderHub.getActiveReader()?.notifier ??
+        ReaderHub.readers[0]?.notifier
+      notifier?.info(
+        t('reader.openDocumentToJump', 'Open “{title}” first to jump to this location', {
+          title: citation.resourceTitle || citation.simpleId,
+        }),
+      )
+    }
+    await nextTick()
+  } finally {
+    citationJumpDepth -= 1
   }
 }
 
@@ -1161,7 +1213,25 @@ watch(
     if (simpleId) {
       void loadShelfTitle(simpleId)
     }
-    if (!props.contentReady) {
+    if (!props.contentReady || citationJumpDepth > 0 || (props.showBack && !workspace.showAi)) {
+      return
+    }
+    void followFocusedResource()
+  },
+)
+
+watch(
+  () => workspace.showAi,
+  (open) => {
+    if (!props.showBack) {
+      return
+    }
+    if (!open) {
+      rememberChatScroll()
+      return
+    }
+    if (workspace.aiCitationReturn) {
+      resumeCitationSession()
       return
     }
     void followFocusedResource()

@@ -9,7 +9,7 @@ import {
 import type { IMarker } from '@/mark/IMarker'
 import type { Mark } from '@/mark/Mark'
 import { ChevronLeft, X } from '@lucide/vue'
-import { computed, defineAsyncComponent, inject, markRaw, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Button } from '@/components/ui/button'
 import { PanelResizer } from '@/components/ui/panel-resizer'
@@ -50,6 +50,7 @@ import { provideReaderDismissMask, useAppWindowControls, useSafeArea } from '@/c
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 import AdaptiveReaderMenu from './AdaptiveReaderMenu.vue'
+import AiCitationReturnCapsule from './ai/AiCitationReturnCapsule.vue'
 import BottomBar from './BottomBar.vue'
 import { FOOTER_BAR_PX } from './constants'
 import EmptyTabView from './EmptyTabView.vue'
@@ -64,6 +65,10 @@ import { isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { useFlipPageButtons } from './composables/useFlipPageButtons'
 import { usePanelResize } from './composables/usePanelResize'
 import type { AiDraft } from '@/ai/chat/types'
+import type { AnnotationShareRequest } from './panels/annotationShare'
+import { generateShareComment } from '@/services/share/card/generateShareComment'
+import { resolveShareImage } from '@/services/share/card/resolveShareImage'
+import type { ShareCardDraft } from '@/services/share/card/types'
 import { ASK_AI_IMAGE_EVENT } from '@/image/askAi/askAiImage'
 import { getReaderRelatedId } from '@/ai/chat/gotoCitation'
 import { getSimpleId } from '@/mediaTypes/relatedId'
@@ -83,6 +88,7 @@ const FulltextTranslateSettings = defineAsyncComponent(
 )
 const TtsExtractLayer = defineAsyncComponent(() => import('@/services/tts/ui/TtsExtractLayer.vue'))
 const TtsSettingsPanel = defineAsyncComponent(() => import('@/services/tts/ui/TtsSettingsPanel.vue'))
+const ShareCardEditor = defineAsyncComponent(() => import('@/services/share/card/ShareCardEditor.vue'))
 
 const loadTts = async () => {
   const { getTts } = await import('@/services/tts/createTts')
@@ -1437,6 +1443,50 @@ const openAi = (draft?: AiDraft) => {
   workspace.openAi(draft)
 }
 
+const shareOpen = ref(false)
+const shareDraft = ref<ShareCardDraft | null>(null)
+
+const openListShare = async (request: AnnotationShareRequest) => {
+  const sourceText = request.sourceText.trim()
+  const imageUrl = await resolveShareImage(request.image)
+  if (!sourceText && !imageUrl) {
+    props.reader?.notifier?.info(t('reader.noTextToShare', 'There is no text to share.'))
+    return
+  }
+  if (chrome.isCompact.value) {
+    closeExclusiveCompactPanels()
+    closeFloatMenus()
+  }
+  await nextTick()
+  const resultText = request.resultText.trim()
+  shareDraft.value = {
+    sourceText,
+    bookTitle: props.reader?.context?.getTitle?.()?.trim() || '',
+    resultKind: resultText ? request.resultKind : null,
+    resultText,
+    comment: request.comment?.trim() ?? '',
+    imageUrl,
+  }
+  shareOpen.value = true
+}
+
+const onShareNotify = (payload: { level: 'success' | 'error'; message: string }) => {
+  props.reader?.notifier?.[payload.level](payload.message)
+}
+
+const showAiCitationReturn = computed(
+  () => workspace.aiCitationReturn && !workspace.showAi && isActiveSurface.value && !isEmpty.value,
+)
+const aiReturnCapsuleLifted = computed(
+  () => chrome.isCompact.value && chrome.showFloatMenus.value,
+)
+const resumeAiCitation = () => {
+  workspace.openAi()
+}
+const discardAiCitation = () => {
+  workspace.discardAiCitationReturn()
+}
+
 const toggleAi = () => {
   if (workspace.showAi) {
     workspace.closeAi()
@@ -2023,6 +2073,12 @@ onBeforeUnmount(async () => {
           @pointercancel="onDismissMaskPointerCancel"
           @click="onDismissMaskClick"
         />
+        <AiCitationReturnCapsule
+          v-if="showAiCitationReturn"
+          :lifted="aiReturnCapsuleLifted"
+          @return="resumeAiCitation"
+          @discard="discardAiCitation"
+        />
         </div>
         <BottomBar
           v-if="!isEmpty && showBottomBar"
@@ -2119,6 +2175,8 @@ onBeforeUnmount(async () => {
             @navigated="onMarksNavigate"
             @open-notes="openNotesOverlay"
             @update:tab="marksTab = $event"
+          @share="openListShare"
+          @ask-ai="openAi"
           />
         </BottomSheet>
         <BottomSheet
@@ -2298,6 +2356,8 @@ onBeforeUnmount(async () => {
               @toggle-fixed="toggleRightFixed"
               @open-notes="openNotesOverlay"
               @update:tab="marksTab = $event"
+          @share="openListShare"
+          @ask-ai="openAi"
             />
           </div>
           <div
@@ -2452,8 +2512,25 @@ onBeforeUnmount(async () => {
           @toggle-fixed="toggleRightFixed"
           @open-notes="openNotesOverlay"
           @update:tab="marksTab = $event"
+          @share="openListShare"
+          @ask-ai="openAi"
         />
       </div>
     </div>
+    <ShareCardEditor
+      v-if="shareDraft"
+      :open="shareOpen"
+      :source-text="shareDraft.sourceText"
+      :book-title="shareDraft.bookTitle"
+      :result-kind="shareDraft.resultKind"
+      :result-text="shareDraft.resultText"
+      :initial-comment="shareDraft.comment"
+      :image-url="shareDraft.imageUrl"
+      :generate-comment="generateShareComment"
+      @close="shareOpen = false"
+      @open-model-settings="workspace.openAiModelSettings()"
+      @open-language-settings="workspace.openAiLanguageSettings()"
+      @notify="onShareNotify"
+    />
   </div>
 </template>

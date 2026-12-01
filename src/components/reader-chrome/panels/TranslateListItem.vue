@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { MoreHorizontal, Trash2 } from '@lucide/vue'
+import { MoreHorizontal, Share2, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { placeMenuAtTriggerStart, popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/i18n'
 import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
 import type { TranslateMark, TranslateRecord } from '@/services/translator'
+import { translateShareRequest, type AnnotationShareRequest } from './annotationShare'
 import AnnotationDeleteConfirm from './AnnotationDeleteConfirm.vue'
 import ExpandableText from './ExpandableText.vue'
 
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   deleted: []
   navigated: []
   resized: []
+  share: [request: AnnotationShareRequest]
 }>()
 
 const { t } = useLocale()
@@ -58,7 +60,7 @@ const toggleMenu = async () => {
   closeRecordConfirm()
   confirmingDelete.value = false
   menuOpen.value = true
-  await syncMenuPosition({ maxHeight: 80 })
+  await syncMenuPosition({ maxHeight: 128 })
 }
 
 const askDelete = async () => {
@@ -98,6 +100,12 @@ const hasMultipleRecords = computed(() => records.value.length > 1)
 const gotoMark = async () => {
   emit('navigated')
   await props.getTranslateMarker()?.goto(props.mark)
+}
+
+const shareMark = async () => {
+  closeMenu()
+  await nextTick()
+  emit('share', translateShareRequest(props.mark))
 }
 
 const deleteMark = async () => {
@@ -253,16 +261,26 @@ const deleteRecord = async () => {
               @cancel="closeMenu"
               @confirm="deleteMark"
             />
-            <button
-              v-else
-              type="button"
-              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
-              role="menuitem"
-              @click.stop="askDelete"
-            >
-              <Trash2 class="size-3.5 shrink-0" />
-              {{ t('reader.delete', 'Delete') }}
-            </button>
+            <template v-else>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="shareMark"
+              >
+                <Share2 class="size-3.5 shrink-0" />
+                {{ t('reader.share', 'Share') }}
+              </button>
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm font-normal hover:bg-accent whitespace-nowrap"
+                role="menuitem"
+                @click.stop="askDelete"
+              >
+                <Trash2 class="size-3.5 shrink-0" />
+                {{ t('reader.delete', 'Delete') }}
+              </button>
+            </template>
           </div>
           </Transition>
         </Teleport>

@@ -14,7 +14,7 @@ import { copyExportedImage } from '@/image/saveImage'
 import { useWorkspaceStore } from '@/stores'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { currentUser } from '@/user/userQueries'
-import { captureShareCard, type ShareImageOutcome } from './exportShareCard'
+import { captureShareCard, SHARE_CARD_EXPORT_WIDTH, type ShareImageOutcome } from './exportShareCard'
 import type { ShareCommentRequest } from './generateShareComment'
 import {
   fallbackShareFont,
@@ -34,6 +34,8 @@ const props = defineProps<{
   bookTitle?: string
   resultKind?: ShareResultKind | null
   resultText?: string
+  initialComment?: string
+  imageUrl?: string
   initialFont?: ShareFontChoice
   generateComment?: (input: ShareCommentRequest) => Promise<string>
 }>()
@@ -64,6 +66,8 @@ const isExporting = ref(false)
 const readyBlob = ref<Blob | null>(null)
 let captureToken = 0
 const exportHostEl = ref<HTMLElement | null>(null)
+const exportWidth = ref(0)
+const previewRef = ref<{ layoutWidth: () => number } | null>(null)
 const dockRef = ref<InstanceType<typeof ShareCardDock> | null>(null)
 let prefsReady = false
 
@@ -76,6 +80,7 @@ const cardProps = computed(() => ({
   resultKind: props.resultKind,
   resultText: props.resultText,
   comment: comment.value,
+  imageUrl: props.imageUrl,
   theme: theme.value,
   showQr: showQr.value,
   qrDataUrl: qrDataUrl.value,
@@ -88,10 +93,11 @@ watch(
   () => props.open,
   (open, wasOpen) => {
     editorOpen.value = open
-    if (open && wasOpen === false) {
-      comment.value = ''
+    if (open && wasOpen !== true) {
+      comment.value = props.initialComment?.trim() ?? ''
     }
   },
+  { immediate: true },
 )
 
 const toChoice = (font: { name: string; title?: string; family: string }): ShareFontChoice => ({
@@ -138,6 +144,11 @@ const persist = async () => {
   }
 }
 
+const exportHostStyle = computed(() => ({
+  width: exportWidth.value > 0 ? `${exportWidth.value}px` : undefined,
+  containerType: 'inline-size',
+}))
+
 const refreshShareImage = async () => {
   const token = ++captureToken
   readyBlob.value = null
@@ -145,12 +156,32 @@ const refreshShareImage = async () => {
   if (token !== captureToken) {
     return
   }
-  const node = exportHostEl.value?.querySelector('.share-card')
-  if (!(node instanceof HTMLElement)) {
+  const width = previewRef.value?.layoutWidth() ?? 0
+  if (width <= 0) {
     return
   }
+  exportWidth.value = width
+  await nextTick()
+  if (token !== captureToken) {
+    return
+  }
+  const node = exportHostEl.value?.querySelector('.share-card')
+  if (!(node instanceof HTMLElement) || node.offsetWidth <= 0) {
+    return
+  }
+  const image = node.querySelector('.share-image')
+  if (image instanceof HTMLImageElement) {
+    try {
+      await image.decode()
+    } catch {
+      // A broken image still leaves the rest of the card shareable.
+    }
+    if (token !== captureToken) {
+      return
+    }
+  }
   try {
-    const blob = await captureShareCard(node)
+    const blob = await captureShareCard(node, SHARE_CARD_EXPORT_WIDTH / node.offsetWidth)
     if (token !== captureToken) {
       return
     }
@@ -293,6 +324,7 @@ watch(
     props.bookTitle,
     props.resultKind,
     props.resultText,
+    props.imageUrl,
     comment.value,
     showQr.value,
     qrDataUrl.value,
@@ -351,6 +383,7 @@ watch(overlayOpen, async (visible) => {
         :class="THIN_SCROLLBAR_CLASS"
       >
         <ShareCardPreview
+          ref="previewRef"
           v-model:theme="theme"
           :active="overlayOpen"
           :source-text="sourceText"
@@ -358,11 +391,13 @@ watch(overlayOpen, async (visible) => {
           :result-kind="resultKind"
           :result-text="resultText"
           :comment="comment"
+          :image-url="imageUrl"
           :show-qr="showQr"
           :qr-data-url="qrDataUrl"
           :font-family="selectedFont.family"
           @dismiss="onPreviewDismiss"
           @settled="refreshShareImage"
+          @layout="refreshShareImage"
         />
       </div>
 
@@ -390,7 +425,8 @@ watch(overlayOpen, async (visible) => {
 
       <div
         ref="exportHostEl"
-        class="pointer-events-none fixed top-0 -left-[12000px] w-[1080px]"
+        class="pointer-events-none fixed top-0 -left-[12000px]"
+        :style="exportHostStyle"
         aria-hidden="true"
       >
         <ShareCard v-bind="cardProps" />

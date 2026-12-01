@@ -42,11 +42,12 @@ const writeAiWidth = (value: number) => {
 }
 
 const workspace = useWorkspaceStore()
-const { columns, showAi, showLogin } = storeToRefs(workspace)
+const { columns, showAi, showLogin, aiSheetDiscardNonce } = storeToRefs(workspace)
 const root = ref<HTMLElement | null>(null)
 const readingColumnEl = ref<HTMLElement | null>(null)
 const isNarrow = ref(false)
 const isAiSheet = ref(false)
+const sheetAlive = ref(false)
 const aiWidth = ref(readAiWidth())
 const aiSheetDrag = ref<AiSheetDrag>({ offset: 0, animating: false })
 
@@ -69,6 +70,28 @@ watch(showAi, (open) => {
   if (!open) {
     aiSheetDrag.value = { offset: 0, animating: false }
   }
+})
+
+watch(
+  [showAi, isAiSheet],
+  ([open, sheet]) => {
+    if (open && sheet) {
+      sheetAlive.value = true
+    }
+  },
+  { immediate: true },
+)
+
+watch(aiSheetDiscardNonce, () => {
+  sheetAlive.value = false
+})
+
+watch(isAiSheet, (sheet) => {
+  if (sheet) {
+    return
+  }
+  sheetAlive.value = false
+  workspace.clearAiCitationReturn()
 })
 
 type ResizeSession = {
@@ -265,7 +288,8 @@ onBeforeUnmount(() => {
     </div>
 
     <div
-      v-if="showAi && isAiSheet"
+      v-if="sheetAlive && isAiSheet"
+      v-show="showAi"
       class="absolute inset-0 z-50 flex min-h-0 flex-col bg-card pt-safe-t pb-safe-b"
       :class="aiSheetDrag.offset !== 0 || aiSheetDrag.animating ? 'will-change-transform' : ''"
       :style="aiSheetStyle"

@@ -180,12 +180,25 @@ const scrollToHit = async (messageId: string, keyword: string, occurrence: numbe
   return scrolled
 }
 
+const readScrollTop = () => scrollerEl.value?.scrollTop ?? 0
+
+const writeScrollTop = (top: number) => {
+  const el = scrollerEl.value
+  if (!el) {
+    return
+  }
+  el.scrollTop = top
+  reportScrolled()
+}
+
 defineExpose({
   holdFollow,
   releaseFollow,
   scrollToStart,
   scrollToHit,
   clearSearchHighlight,
+  readScrollTop,
+  writeScrollTop,
 })
 
 onMounted(() => {
