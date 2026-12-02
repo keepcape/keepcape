@@ -145,7 +145,6 @@ export class NativeTtsPlayer implements ITtsPlayer {
         state: 'start' | 'pause' | 'end' | 'stop' | 'loading' | 'timeupdate' | 'error'
         utterance: Utterance
         currentTime?: number
-        external?: boolean
       }) => {
         if (state.state === 'start') {
           this.resetSpeakState(true, false)
@@ -158,9 +157,7 @@ export class NativeTtsPlayer implements ITtsPlayer {
           this.emitEvent('end', { utterance: state.utterance })
         } else if (state.state === 'stop') {
           this.resetSpeakState(false, false)
-          if (state.external) {
-            this.emitEvent('cancel', { utterance: state.utterance })
-          }
+          this.emitEvent('end', { utterance: state.utterance })
         } else if (state.state === 'loading') {
           this.emitEvent('loading', { utterance: state.utterance })
         } else if (state.state === 'error') {

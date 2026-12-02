@@ -24,7 +24,7 @@
       "redirectUrl": "https://gw-test.keepcape.com/signin-apple"
     },
     "weixin": {
-      "appId": "wxf0472fe8743fd2a3",
+      "appId": "wx682be974c05ec4ea",
       "universalLink": "https://www.keepcape.com/reader/"
     },
     "dropbox": {
@@ -34,6 +34,7 @@
   },
   "payment": {
     "platforms": [
+      "wechatpay",
       "alipay",
       "paypal"
     ],

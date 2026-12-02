@@ -108,16 +108,6 @@ export class TextToSpeech implements ITextToSpeech {
       this.events.emit(TtsEventNames.SpeechEnd, { pendingLength: 0 })
       this.syncMediaSession()
     }
-    this.playerEventListeners.cancel = async () => {
-      this.playSession += 1
-      this.acceptNativeLoading = false
-      this.awaitingOutput = false
-      this.currentIsVisible = false
-      this.setLoading(false)
-      await this.clearTexts()
-      this.events.emit(TtsEventNames.SpeechCanceled, this)
-      this.syncMediaSession()
-    }
     this.playerEventListeners.error = async (e) => {
       if (!this.canUpdateSpeech()) {
         this.acceptNativeLoading = false
@@ -176,7 +166,6 @@ export class TextToSpeech implements ITextToSpeech {
     ttsPlayer.addEventListener('start', this.playerEventListeners.start)
     ttsPlayer.addEventListener('pause', this.playerEventListeners.pause)
     ttsPlayer.addEventListener('end', this.playerEventListeners.end)
-    ttsPlayer.addEventListener('cancel', this.playerEventListeners.cancel!)
     ttsPlayer.addEventListener('error', this.playerEventListeners.error)
     ttsPlayer.addEventListener('timeupdate', this.playerEventListeners.timeupdate)
     const onLoading = this.playerEventListeners.loading
@@ -186,7 +175,7 @@ export class TextToSpeech implements ITextToSpeech {
   }
 
   private unbindPlayerEvents = (ttsPlayer: ITtsPlayer) => {
-    const keys: Array<keyof TtsPlayerEventMap> = ['start', 'pause', 'end', 'cancel', 'error', 'timeupdate', 'loading']
+    const keys: Array<keyof TtsPlayerEventMap> = ['start', 'pause', 'end', 'error', 'timeupdate', 'loading']
     for (const key of keys) {
       const listener = this.playerEventListeners[key]
       if (listener) {

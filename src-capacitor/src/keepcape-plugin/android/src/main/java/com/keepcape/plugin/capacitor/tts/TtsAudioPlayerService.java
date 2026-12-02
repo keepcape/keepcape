@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.util.Log;
 
@@ -54,6 +55,9 @@ public class TtsAudioPlayerService extends Service {
     private static final String TAG = "AudioPlayerService";
     private static final String CHANNEL_ID = "tts_player_channel";
     private static final int NOTIFICATION_ID = 1001;
+    private static final long WAKE_LOCK_TIMEOUT = 30 * 60 * 1000L;
+    /** 到期前 10 分钟先放开再重新申请，避免第一次排好的释放到点把锁放开。 */
+    private static final long WAKE_LOCK_RENEW_AFTER_MS = 20 * 60 * 1000L;
     private static final int POSITION_UPDATE_INTERVAL_MS = 300; // 1 second
     private static final long MAIN_THREAD_TASK_TIMEOUT_MS = 10_000L;
     private static final int COVER_MAX_PX = 512;
@@ -69,6 +73,8 @@ public class TtsAudioPlayerService extends Service {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private PowerManager.WakeLock wakeLock;
+    /** {@link SystemClock#elapsedRealtime()}，本次 {@link #acquireWakeLockForPlayback()} 的时刻。 */
+    private long wakeLockAcquiredElapsedMs;
     private WifiManager.WifiLock wifiLock;
 
     private final IBinder binder = new LocalBinder();
@@ -83,8 +89,6 @@ public class TtsAudioPlayerService extends Service {
     private int positionSession = 0;
 
     private static volatile boolean isRunning = false;
-    /** 重复创建的实例提前退出，销毁时不能清掉仍在使用的那一个 isRunning。 */
-    private boolean abandonedDuplicate = false;
     private volatile TtsPlaybackCallbacks playbackCallbacks;
     private volatile boolean serviceInitialized = false;
     private float currentRate = 1.0f;
@@ -110,8 +114,6 @@ public class TtsAudioPlayerService extends Service {
      * 供 Binder/后台线程安全读取，避免跨线程访问 ExoPlayer。
      */
     private volatile boolean playbackIsPlaying;
-    /** 宿主正在停 ExoPlayer 时，会话的 stop() 不要再调回宿主。 */
-    private volatile boolean hostStopInProgress;
 
     public class LocalBinder extends Binder {
         TtsAudioPlayerService getService() {
@@ -126,7 +128,6 @@ public class TtsAudioPlayerService extends Service {
         Log.d(TAG, "Service onCreate");
         synchronized (LOCK) {
             if (isRunning) {
-                abandonedDuplicate = true;
                 Log.i(TAG, "Service already running, stopping duplicate instance");
                 stopSelf();
                 return;
@@ -282,15 +283,7 @@ public class TtsAudioPlayerService extends Service {
 
         @Override
         public void stop() {
-            if (hostStopInProgress) {
-                return;
-            }
-            TtsPlaybackCallbacks cb = playbackCallbacks;
-            if (cb != null) {
-                cb.requestStopFromPlayer();
-                return;
-            }
-            super.stop();
+            pause();
         }
     }
 
@@ -750,6 +743,7 @@ public class TtsAudioPlayerService extends Service {
         if (cb != null) {
             cb.requestPlayPreviousFromPlayer();
         }
+        refreshWakeLockForPlayback(true);
     }
 
     void stopPlaying() {
@@ -758,7 +752,6 @@ public class TtsAudioPlayerService extends Service {
 
     private void stopPlayingOnMainThread() {
         if (exoPlayer != null) {
-            hostStopInProgress = true;
             try {
                 if (exoPlayer.isPlaying()) {
                     exoPlayer.stop();
@@ -769,8 +762,6 @@ public class TtsAudioPlayerService extends Service {
                 abandonAudioFocus();
             } catch (IllegalStateException e) {
                 Log.e(TAG, "Error stopping ExoPlayer", e);
-            } finally {
-                hostStopInProgress = false;
             }
         }
     }
@@ -786,22 +777,9 @@ public class TtsAudioPlayerService extends Service {
     private void stopOnMainThread() {
         try {
             stopPlayingOnMainThread();
-            refreshWakeLockForPlayback(false);
-            dismissMediaForegroundNotification();
+            stopSelf();
         } catch (IllegalStateException e) {
             Log.e(TAG, "Error stopping ExoPlayer", e);
-        }
-    }
-
-    private void dismissMediaForegroundNotification() {
-        mediaForegroundNotificationShown = false;
-        try {
-            stopForeground(STOP_FOREGROUND_REMOVE);
-        } catch (Exception e) {
-            Log.e(TAG, "stopForeground failed", e);
-        }
-        if (notificationManager != null) {
-            notificationManager.cancel(NOTIFICATION_ID);
         }
     }
 
@@ -883,7 +861,7 @@ public class TtsAudioPlayerService extends Service {
                     return;
                 }
                 if (isPlaying()) {
-                    refreshWakeLockForPlayback(true);
+                    renewWakeLockForOngoingPlayback();
                     try {
                         long currentPosition = exoPlayer.getCurrentPosition();
                         long duration = exoPlayer.getDuration();
@@ -918,22 +896,8 @@ public class TtsAudioPlayerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // 不使用 START_STICKY，进程被杀后系统不会再拉起。空 Intent 也不要 stopSelf，避免熄屏时把仍在播放的服务停掉。
-        return START_NOT_STICKY;
-    }
-
-    @Override
-    public void onTaskRemoved(Intent rootIntent) {
-        playbackIsPlaying = false;
-        stopPlayingOnMainThread();
-        TtsPlaybackCallbacks cb = playbackCallbacks;
-        if (cb instanceof TextToSpeech) {
-            ((TextToSpeech) cb).unbindTtsAudioPlayerService();
-        }
-        refreshWakeLockForPlayback(false);
-        dismissMediaForegroundNotification();
-        stopSelf();
-        super.onTaskRemoved(rootIntent);
+        // 返回 START_STICKY 确保服务被系统杀死后重启
+        return START_STICKY;
     }
 
     @Override
@@ -989,10 +953,43 @@ public class TtsAudioPlayerService extends Service {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error releasing WakeLock", e);
+        } finally {
+            wakeLockAcquiredElapsedMs = 0L;
         }
     }
 
-    @SuppressWarnings("deprecation")
+    private void acquireWakeLockForPlayback() {
+        wakeLock.acquire(WAKE_LOCK_TIMEOUT);
+        wakeLockAcquiredElapsedMs = SystemClock.elapsedRealtime();
+    }
+
+    /**
+     * 播放过程中由进度循环调用。锁已掉，或距离本次申请已超过 {@link #WAKE_LOCK_RENEW_AFTER_MS} 时，
+     * 先放开再 {@link #acquireWakeLockForPlayback()}，让 30 分钟窗口重新计算。
+     */
+    private void renewWakeLockForOngoingPlayback() {
+        if (wakeLock == null || !playbackIsPlaying) {
+            return;
+        }
+        try {
+            boolean dropped = !wakeLock.isHeld();
+            long heldForMs = wakeLockAcquiredElapsedMs > 0L
+                    ? SystemClock.elapsedRealtime() - wakeLockAcquiredElapsedMs
+                    : 0L;
+            boolean aged = wakeLock.isHeld() && heldForMs >= WAKE_LOCK_RENEW_AFTER_MS;
+            if (!dropped && !aged) {
+                return;
+            }
+            if (wakeLock.isHeld()) {
+                wakeLock.release();
+            }
+            acquireWakeLockForPlayback();
+            Log.d(TAG, dropped ? "WakeLock reacquired after drop" : "WakeLock renewed");
+        } catch (Exception e) {
+            Log.e(TAG, "Error renewing WakeLock", e);
+        }
+    }
+
     private void refreshWakeLockForPlayback(boolean shouldHold) {
         if (wakeLock == null) {
             return;
@@ -1000,10 +997,10 @@ public class TtsAudioPlayerService extends Service {
         try {
             if (shouldHold) {
                 if (!wakeLock.isHeld()) {
-                    wakeLock.acquire();
+                    acquireWakeLockForPlayback();
                 }
-            } else if (wakeLock.isHeld()) {
-                wakeLock.release();
+            } else {
+                releaseWakeLock();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error refreshing WakeLock, shouldHold=" + shouldHold, e);
@@ -1022,9 +1019,6 @@ public class TtsAudioPlayerService extends Service {
     public void onDestroy() {
         Log.d(TAG, "onDestroy");
         super.onDestroy();
-        if (abandonedDuplicate) {
-            return;
-        }
 
         detachCallbacks();
         serviceInitialized = false;

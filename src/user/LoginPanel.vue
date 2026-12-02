@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ChevronLeft, LoaderCircle, Mail, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { /* getHostContext, */ hasHostContext } from '@/hostContext'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import EmailLoginPanel from './EmailLoginPanel.vue'
@@ -28,7 +28,7 @@ const {
   loginByEmailCode,
   loginWithOauth,
 } = useLogin()
-const isWXAppInstalled = ref(false)
+// const isWXAppInstalled = ref(false)
 const canRestorePurchases = ref(false)
 const isRestoringPurchases = ref(false)
 const view = ref<LoginView>('oauth')
@@ -89,7 +89,7 @@ onMounted(async () => {
     return
   }
   canRestorePurchases.value = canRestoreApplePurchases()
-  isWXAppInstalled.value = await getHostContext().isWXAppInstalled()
+  // isWXAppInstalled.value = await getHostContext().isWXAppInstalled()
 })
 </script>
 
@@ -175,7 +175,8 @@ onMounted(async () => {
             </span>
             <span>{{ t('reader.signInApple', 'Sign in with Apple') }}</span>
           </Button>
-          <!-- <Button
+          <!-- 微信登录暂不开放
+          <Button
             v-if="isWXAppInstalled"
             type="button"
             variant="outline"
@@ -183,7 +184,7 @@ onMounted(async () => {
             @click="submitOauth('Weixin')"
           >
             <span class="inline-flex size-4 shrink-0 items-center justify-center">
-              <svg class="size-[20px]" viewBox="0 0 24 24" aria-hidden="true">
+              <svg class="size-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fill="#22AC38"
                   d="M9.5 4C5.36 4 2 6.8 2 10.24c0 1.92 1.04 3.64 2.66 4.8l-.66 2.32 2.54-1.36c.9.26 1.86.4 2.86.4.3 0 .6-.02.9-.06A4.9 4.9 0 0 1 10 15.2c0-3.2 3.02-5.8 6.74-5.8.14 0 .28 0 .42.02C16.5 6.36 13.3 4 9.5 4m-2.1 3.1c.5 0 .9.4.9.9s-.4.9-.9.9-.9-.4-.9-.9.4-.9.9-.9m4.2 0c.5 0 .9.4.9.9s-.4.9-.9.9-.9-.4-.9-.9.4-.9.9-.9M16.74 10.6c-3.2 0-5.8 2.2-5.8 4.92 0 2.72 2.6 4.92 5.8 4.92.76 0 1.48-.12 2.16-.34l1.94 1.04-.5-1.78c1.24-.9 2.04-2.26 2.04-3.84 0-2.72-2.6-4.92-5.64-4.92m-2.04 2.4c.38 0 .7.32.7.7s-.32.7-.7.7-.7-.32-.7-.7.32-.7.7-.7m4.08 0c.38 0 .7.32.7.7s-.32.7-.7.7-.7-.32-.7-.7.32-.7.7-.7"
@@ -191,7 +192,8 @@ onMounted(async () => {
               </svg>
             </span>
             <span>{{ t('reader.signInWeixin', 'Sign in with WeChat') }}</span>
-          </Button> -->
+          </Button>
+          -->
         </div>
         <div class="flex items-center gap-3 py-1 text-xs text-muted-foreground">
           <span class="h-px flex-1 bg-border" />

@@ -67,8 +67,8 @@ const updateChannelPlugin = (): Plugin => ({
     } else if (channel === 'ios_store') {
       payment.platforms = ['applepay']
     } else if (channel === 'general') {
-      // payment.platforms = ['alipay', 'wechatpay','paypal']
-      payment.platforms = ['alipay','paypal']
+      payment.platforms = ['alipay', 'wechatpay','paypal']
+      // payment.platforms = ['alipay','paypal']
     }
     appConfig.apiSettings = apiSettings
     appConfig.payment = payment

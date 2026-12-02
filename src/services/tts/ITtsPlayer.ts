@@ -52,11 +52,6 @@ export interface TtsPlayerEndEvent {
   utterance?: Utterance
 }
 
-/** 系统状态栏或媒体会话要求完全停止。应用自己调用 stop() 时不会发出。 */
-export interface TtsPlayerCancelEvent {
-  utterance?: Utterance
-}
-
 export interface TtsPlayerErrorEvent {
   error?: unknown
   utterance?: Utterance
@@ -75,7 +70,6 @@ export interface TtsPlayerEventMap {
   start: TtsPlayerStartEvent
   pause: TtsPlayerPauseEvent
   end: TtsPlayerEndEvent
-  cancel: TtsPlayerCancelEvent
   error: TtsPlayerErrorEvent
   timeupdate: TtsPlayerTimeUpdateEvent
   loading: TtsPlayerLoadingEvent

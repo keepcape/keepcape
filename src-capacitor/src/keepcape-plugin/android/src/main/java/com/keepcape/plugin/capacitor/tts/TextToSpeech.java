@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 @UnstableApi
 public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlaybackCallbacks {
@@ -53,26 +52,15 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     private volatile long playingIndex = -1;
 
     // 添加服务连接相关变量
-    private volatile boolean serviceBound = false;
-    private volatile boolean bindRequested = false;
-    private Float pendingPlaybackRate;
-    private Float pendingPlaybackVolume;
+    private boolean serviceBound = false;
     private TtsAudioPlayerService ttsAudioPlayerService;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             TtsAudioPlayerService.LocalBinder binder = (TtsAudioPlayerService.LocalBinder) service;
-            TtsAudioPlayerService connected = binder.getService();
-            if (connected == null || !connected.isServiceReady()) {
-                ttsAudioPlayerService = connected;
-                serviceBound = true;
-                unbindTtsAudioPlayerService();
-                return;
-            }
-            ttsAudioPlayerService = connected;
+            ttsAudioPlayerService = binder.getService();
             serviceBound = true;
             ttsAudioPlayerService.attachCallbacks(TextToSpeech.this);
-            applyPendingPlaybackSettings();
         }
 
         @Override
@@ -81,7 +69,6 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
                 ttsAudioPlayerService.detachCallbacks();
             }
             serviceBound = false;
-            bindRequested = false;
             ttsAudioPlayerService = null;
         }
     };
@@ -98,21 +85,18 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     private static final int LOADING_RETRY_MAX_TIMES = 6;
     private static final long LOADING_RETRY_INTERVAL_MS = 350L;
     private volatile long loadingRetryToken = 0L;
-    private final AtomicBoolean stopInProgress = new AtomicBoolean(false);
 
     private static final class PendingNotifyEvent {
         private final String type;
         private final long currentTime;
         private final long eventAtMs;
         private final JSObject utteranceSnapshot;
-        private final boolean external;
 
-        private PendingNotifyEvent(String type, long currentTime, long eventAtMs, JSObject utteranceSnapshot, boolean external) {
+        private PendingNotifyEvent(String type, long currentTime, long eventAtMs, JSObject utteranceSnapshot) {
             this.type = type;
             this.currentTime = currentTime;
             this.eventAtMs = eventAtMs;
             this.utteranceSnapshot = utteranceSnapshot;
-            this.external = external;
         }
     }
 
@@ -123,31 +107,17 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
         return instance;
     }
 
-    /** 不创建实例。通知栏广播在进程已退出时不得借此拉起播放服务。 */
-    public static synchronized TextToSpeech peekInstance() {
-        return instance;
-    }
-
     private TextToSpeech(Context context) {
         this.context = context;
         this.ttsFileHandler = new TtsFileHandler(context, this);
+        bindTtsAudioPlayerService();
     }
 
     private void bindTtsAudioPlayerService() {
-        if (context == null) {
-            return;
-        }
-        synchronized (this) {
-            if (serviceBound || bindRequested) {
-                return;
-            }
-            bindRequested = true;
-        }
         Intent serviceIntent = new Intent(context, TtsAudioPlayerService.class);
         try {
             context.bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
         } catch (Exception e) {
-            bindRequested = false;
             // 如果绑定失败，记录错误但不影响正常功能
             e.printStackTrace();
         }
@@ -175,51 +145,34 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     /**
-     * 确保服务已绑定且准备就绪。只在真正需要播放时调用。
-     * 连接回调在主线程，主线程上不能空等，否则会卡住 onServiceConnected。
+     * 确保服务已绑定且准备就绪，如果未绑定则尝试绑定
      */
     private boolean ensureServiceBound() {
         if (isServiceRunning()) {
             return true;
         }
-        if (context == null) {
-            return false;
-        }
-        if (serviceBound || ttsAudioPlayerService != null) {
-            unbindTtsAudioPlayerService();
-        }
-        bindTtsAudioPlayerService();
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            return isServiceRunning();
+
+        // 如果服务未绑定，尝试绑定
+        if (!serviceBound && context != null) {
+            bindTtsAudioPlayerService();
         }
 
-        int maxWaitTime = 1000;
-        int waitedTime = 0;
-        while (!serviceBound && waitedTime < maxWaitTime) {
-            try {
-                Thread.sleep(100);
-                waitedTime += 100;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
+        // 等待一段时间让服务连接
+        if (!serviceBound && ttsAudioPlayerService != null) {
+            // 尝试等待服务连接完成
+            int maxWaitTime = 1000; // 最多等待1秒
+            int waitedTime = 0;
+            while (!serviceBound && waitedTime < maxWaitTime) {
+                try {
+                    Thread.sleep(100);
+                    waitedTime += 100;
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
             }
         }
-        if (serviceBound && !isServiceRunning()) {
-            unbindTtsAudioPlayerService();
-        }
         return isServiceRunning();
-    }
-
-    private void applyPendingPlaybackSettings() {
-        if (!isServiceRunning()) {
-            return;
-        }
-        if (pendingPlaybackRate != null) {
-            ttsAudioPlayerService.setPlaybackSpeed(pendingPlaybackRate);
-        }
-        if (pendingPlaybackVolume != null) {
-            ttsAudioPlayerService.setVolume(pendingPlaybackVolume);
-        }
     }
 
     public void ttsPlay(String filePath, String textId) {
@@ -292,34 +245,33 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
         }
         this.playingIndex = utterance.index;
 
-        executorService.execute(() -> {
+        mainHandler.post(() -> {
+            // 确保服务已绑定并存在
             boolean isReady = ensureServiceBound();
-            mainHandler.post(() -> {
-                Log.d(TAG, "checkPlay mainThread index=" + utterance.index
-                        + ", textId=" + utterance.textId
-                        + ", serviceReady=" + isReady
-                        + ", hasAudioUrl=" + (utterance.audioUrl != null));
-                if (isReady) {
-                    ttsAudioPlayerService.updateMetadata(title, coverUrl);
-                    ttsAudioPlayerService.setCurrentText(utterance.text);
-                    if (utterance.audioUrl != null) {
-                        loadingRetryToken++;
-                        try {
-                            this.playingUtteranceObj = new JSObject(GsonUtils.toJson(utterance));
-                        } catch (JSONException e) {
-                            throw new RuntimeException(e);
-                        }
-                        Log.d(TAG, "checkPlay -> playUrl index=" + utterance.index + ", textId=" + utterance.textId);
-                        ttsAudioPlayerService.playUrl(utterance.audioUrl);
-                    } else {
-                        Log.d(TAG, "checkPlay -> notify loading index=" + utterance.index + ", textId=" + utterance.textId);
-                        notify(TtsDefinitionsType.notify_state_loading);
-                        scheduleLoadingRetry(utterance, 1, loadingRetryToken + 1);
+            Log.d(TAG, "checkPlay mainThread index=" + utterance.index
+                    + ", textId=" + utterance.textId
+                    + ", serviceReady=" + isReady
+                    + ", hasAudioUrl=" + (utterance.audioUrl != null));
+            if (isReady) {
+                ttsAudioPlayerService.updateMetadata(title, coverUrl);
+                ttsAudioPlayerService.setCurrentText(utterance.text);
+                if (utterance.audioUrl != null) {
+                    loadingRetryToken++;
+                    try {
+                        this.playingUtteranceObj = new JSObject(GsonUtils.toJson(utterance));
+                    } catch (JSONException e) {
+                        throw new RuntimeException(e);
                     }
+                    Log.d(TAG, "checkPlay -> playUrl index=" + utterance.index + ", textId=" + utterance.textId);
+                    ttsAudioPlayerService.playUrl(utterance.audioUrl);
                 } else {
-                    Log.w(TAG, "checkPlay skipped play: service not ready, index=" + utterance.index + ", textId=" + utterance.textId);
+                    Log.d(TAG, "checkPlay -> notify loading index=" + utterance.index + ", textId=" + utterance.textId);
+                    notify(TtsDefinitionsType.notify_state_loading);
+                    scheduleLoadingRetry(utterance, 1, loadingRetryToken + 1);
                 }
-            });
+            } else {
+                Log.w(TAG, "checkPlay skipped play: service not ready, index=" + utterance.index + ", textId=" + utterance.textId);
+            }
         });
     }
 
@@ -359,7 +311,7 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void notify(String type) {
-        notify(type, -1, false);
+        notify(type, -1);
     }
 
     /**
@@ -378,10 +330,6 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
      * @param currentTime 当前播放时间 (毫秒), -1 表示不传
      */
     public void notify(String type, long currentTime) {
-        notify(type, currentTime, false);
-    }
-
-    private void notify(String type, long currentTime, boolean external) {
         try {
             if (this.notifyListeners == null) {
                 return;
@@ -394,17 +342,17 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
                 }
             }
             if (!isAppInForeground) {
-                enqueuePendingNotify(type, currentTime, external);
+                enqueuePendingNotify(type, currentTime);
                 return;
             }
-            emitNotifyNow(type, this.playingUtteranceObj, external);
+            emitNotifyNow(type, this.playingUtteranceObj);
         } catch (Exception e) {
         }
     }
 
-    private void enqueuePendingNotify(String type, long currentTime, boolean external) {
+    private void enqueuePendingNotify(String type, long currentTime) {
         JSObject utteranceSnapshot = cloneJsObject(this.playingUtteranceObj);
-        PendingNotifyEvent event = new PendingNotifyEvent(type, currentTime, SystemClock.elapsedRealtime(), utteranceSnapshot, external);
+        PendingNotifyEvent event = new PendingNotifyEvent(type, currentTime, SystemClock.elapsedRealtime(), utteranceSnapshot);
         synchronized (pendingNotifyLock) {
             pendingNotifyByType.put(type, event);
         }
@@ -424,20 +372,17 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
             if (Objects.equals(event.type, TtsDefinitionsType.notify_state_timeupdate) && event.currentTime >= 0) {
                 this.lastTimeUpdateMs = event.currentTime;
             }
-            emitNotifyNow(event.type, event.utteranceSnapshot, event.external);
+            emitNotifyNow(event.type, event.utteranceSnapshot);
         }
     }
 
-    private void emitNotifyNow(String type, JSObject utterance, boolean external) {
+    private void emitNotifyNow(String type, JSObject utterance) {
         if (this.notifyListeners == null) {
             return;
         }
         JSObject jsObject = new JSObject();
         jsObject.put("state", type);
         jsObject.put("utterance", utterance);
-        if (external) {
-            jsObject.put("external", true);
-        }
         this.notifyListeners.notifyListeners(TtsDefinitionsType.notify_event_name, jsObject);
     }
 
@@ -501,11 +446,6 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     @Override
-    public void requestStopFromPlayer() {
-        stopInternal(true);
-    }
-
-    @Override
     public void onNotifyState(String stateType) {
         notify(stateType);
     }
@@ -526,47 +466,30 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void stop() {
-        stopInternal(false);
-    }
-
-    /**
-     * 停声音并收掉通知，服务保持绑定，方便马上再次播放。
-     * {@code external} 为 true 时表示系统状态栏或媒体会话发起，JS 需要据此收起朗读胶囊。
-     */
-    private void stopInternal(boolean external) {
-        if (!stopInProgress.compareAndSet(false, true)) {
-            return;
+        if (isServiceRunning()) {
+            // 必须等主线程停完 ExoPlayer，否则 onIsPlayingChanged(false) 会在 notify(stop) 之后才到 JS，顺序变成 stop→pause，TS 层会把 paused 又设为 true
+            ttsAudioPlayerService.stopAndAwaitMainThread();
         }
-        try {
-            if (ttsAudioPlayerService != null) {
-                try {
-                    // 必须等主线程停完 ExoPlayer，否则 onIsPlayingChanged(false) 会在 notify(stop) 之后才到 JS，顺序变成 stop→pause，TS 层会把 paused 又设为 true
-                    ttsAudioPlayerService.stopAndAwaitMainThread();
-                } catch (Exception e) {
-                    Log.e(TAG, "stop service failed", e);
-                }
-            }
-            if (ttsFileHandler != null) {
-                ttsFileHandler.resetTextAudios();
-            }
-            notify(TtsDefinitionsType.notify_state_stop, -1, external);
-            synchronized (playbackLock) {
-                this.playingUtterance = null;
-                this.playingUtteranceObj = null;
-            }
-        } finally {
-            stopInProgress.set(false);
+
+        if (ttsFileHandler != null) {
+            ttsFileHandler.resetTextAudios();
+        }
+        notify(TtsDefinitionsType.notify_state_stop);
+        synchronized (playbackLock) {
+            this.playingUtterance = null;
+            this.playingUtteranceObj = null;
         }
     }
 
     public void dispose() {
-        stop();
         unbindTtsAudioPlayerService();
         executorService.execute(() -> {
+            stop();
             if (ttsFileHandler != null) {
                 ttsFileHandler.dispose();
             }
         });
+
     }
 
     public void unbindTtsAudioPlayerService() {
@@ -576,13 +499,12 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
                     ttsAudioPlayerService.detachCallbacks();
                 }
                 context.unbindService(serviceConnection);
+                serviceBound = false;
+                ttsAudioPlayerService = null;
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
-        serviceBound = false;
-        bindRequested = false;
-        ttsAudioPlayerService = null;
     }
 
     @Override
@@ -626,10 +548,11 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     public void ttsSetSettings(PluginCall call) {
         Float rate = call.getFloat("rate");
         Float volume = call.getFloat("volume");
-        pendingPlaybackRate = rate != null ? rate : 1.0f;
-        pendingPlaybackVolume = volume != null ? volume : 1.0f;
-        // 仅在已经因为朗读绑定了服务时应用，避免一改语速就把播放服务拉起来
-        applyPendingPlaybackSettings();
+
+        if (ensureServiceBound()) {
+            ttsAudioPlayerService.setPlaybackSpeed(rate != null ? rate : 1.0f);
+            ttsAudioPlayerService.setVolume(volume != null ? volume : 1.0f);
+        }
         call.resolve();
     }
 

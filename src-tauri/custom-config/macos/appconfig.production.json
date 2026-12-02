@@ -21,9 +21,6 @@
       "clientId": "com.keepcape.webreader",
       "redirectUrl": "https://gw.keepcape.com/signin-apple"
     },
-    "weixin": {
-      "appId": "wxf0472fe8743fd2a3"
-    },
     "dropbox": {
       "enabled": true,
       "appId": "i0na0m4fwulat78"

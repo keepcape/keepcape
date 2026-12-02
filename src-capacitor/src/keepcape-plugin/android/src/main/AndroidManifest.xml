@@ -1,12 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <receiver android:name="com.keepcape.plugin.capacitor.tts.TtsMediaButtonReceiver" android:exported="false">
+        <receiver android:name="com.keepcape.plugin.capacitor.tts.TtsMediaButtonReceiver" android:exported="true">
             <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
                 <action android:name="com.keepcape.plugin.PLAY" />
                 <action android:name="com.keepcape.plugin.PAUSE" />
                 <action android:name="com.keepcape.plugin.STOP" />
             </intent-filter>
         </receiver>
-        <service android:name="com.keepcape.plugin.capacitor.tts.TtsAudioPlayerService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="true" />
+        <service android:name="com.keepcape.plugin.capacitor.tts.TtsAudioPlayerService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

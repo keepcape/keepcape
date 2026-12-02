@@ -44,6 +44,6 @@ export interface KeepcapeCapacitorPlugin {
   resetTextAudios(): Promise<void>;
   ttsPlayerDispose(): Promise<void>;
   ttsDispose(): Promise<void>;
-  addListener(eventName: "ttsPlayerStateChanged", listenerFunc: (state: { state: "start" | "pause" | "end" | "stop" | "loading" | "timeupdate" | "error", utterance: any, currentTime?: number, external?: boolean }) => void): Promise<PluginListenerHandle>;
+  addListener(eventName: "ttsPlayerStateChanged", listenerFunc: (state: { state: "start" | "pause" | "end" | "stop" | "loading" | "timeupdate" | "error", utterance: any, currentTime?: number }) => void): Promise<PluginListenerHandle>;
   addListener(eventName: "openFile", listenerFunc: (state: { uri: string, name: string, mimeType: string }) => void): Promise<PluginListenerHandle>;
 }

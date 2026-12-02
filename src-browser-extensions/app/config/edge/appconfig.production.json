@@ -20,10 +20,6 @@
     "apple": {
       "clientId": "com.keepcape.webreader",
       "redirectUrl": "https://gw.keepcape.com/signin-apple"
-    },
-    "weixin": {
-      "appId": "wxf0472fe8743fd2a3",
-      "universalLink": "https://www.keepcape.com/reader/"
     }
   },
   "payment": {
