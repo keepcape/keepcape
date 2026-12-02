@@ -16,6 +16,18 @@
   "targets": [
     {
       "name": "default"
+    },
+    {
+      "name": "emulator",
+      "config": {
+        "buildOption": {
+          "nativeLib": {
+            "filter": {
+              "excludes": ["**/libblueshield.so"]
+            }
+          }
+        }
+      }
     }
   ]
 }

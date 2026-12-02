@@ -30,6 +30,7 @@
     }
   },
   "payment": {
+    "platforms": ["alipay", "wechatpay"],
     "paypal": {
       "clientId": "BAAhue3xVFhFY-Ou58mbdy7UhfBbhEW9iV819GklYguaUFFwB0tfnp5hkIbJWox5_JrahWaaOlmV0EDCmQ",
       "environment": "https://www.paypal.com"

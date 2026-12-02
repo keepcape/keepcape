@@ -24,6 +24,7 @@ import {
 } from './HarmonyBridge'
 import { HarmonyDevice } from './HarmonyDevice'
 import { HarmonyOauthAuthorize } from './HarmonyOauthAuthorize'
+import { HarmonyPay } from './HarmonyPay'
 import { HarmonyUrlOpener } from './HarmonyUrlOpener'
 import { runHarmonyBack } from './harmonyBack'
 
@@ -52,6 +53,8 @@ export class HarmonyAppHost extends AppHost {
   private systemBarsContentDark: boolean | null = null
   private applySystemBars?: () => void
   private incomingFileOpens = new Map<string, number>()
+  private wechatAppId = ''
+  private harmonyPay?: HarmonyPay
 
   protected override async getHttpClient() {
     if (!isHarmonyShell()) {
@@ -112,7 +115,14 @@ export class HarmonyAppHost extends AppHost {
   }
 
   protected override async isWXAppInstalled() {
-    return false
+    if (!isHarmonyShell() || !this.wechatAppId) {
+      return false
+    }
+    try {
+      return await callHarmony<boolean>('canWeChatPay', { appId: this.wechatAppId })
+    } catch {
+      return false
+    }
   }
 
   protected override usesEmbeddedOauth() {
@@ -121,6 +131,35 @@ export class HarmonyAppHost extends AppHost {
 
   protected override createUrlOpener(): IUrlOpener {
     return new HarmonyUrlOpener()
+  }
+
+  private ensureHarmonyPay = (services: HostServices) => {
+    if (!this.harmonyPay) {
+      this.harmonyPay = new HarmonyPay({
+        apiClient: services.apiClient,
+        account: services.account,
+        appConfig: services.appConfig,
+      })
+    }
+    return this.harmonyPay
+  }
+
+  protected override createPayment(services: HostServices): HostContext['payment'] {
+    if (!isHarmonyShell()) {
+      return super.createPayment(services)
+    }
+    this.wechatAppId = services.appConfig.oauth?.weixin?.appId?.trim() ?? ''
+    if (this.wechatAppId) {
+      void callHarmony('registerWeChat', { appId: this.wechatAppId }).catch(() => undefined)
+    }
+    const pay = this.ensureHarmonyPay(services)
+    return {
+      purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
+      cancel: () => pay.cancel(),
+      restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+      canNative: (platform) => pay.canNative(platform),
+      embedAlipayPage: true,
+    }
   }
 
   protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {

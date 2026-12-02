@@ -13,6 +13,23 @@
             "useNormalizedOHMUrl": true
           }
         }
+      },
+      {
+        "name": "emulator",
+        "compatibleSdkVersion": "6.1.0(23)",
+        "targetSdkVersion": "6.1.1(24)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          },
+          "nativeLib": {
+            "filter": {
+              "excludes": ["**/libblueshield.so"]
+            }
+          }
+        }
       }
     ],
     "buildModeSet": [
@@ -33,6 +50,12 @@
           "name": "default",
           "applyToProducts": [
             "default"
+          ]
+        },
+        {
+          "name": "emulator",
+          "applyToProducts": [
+            "emulator"
           ]
         }
       ]

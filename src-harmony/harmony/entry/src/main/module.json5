@@ -13,7 +13,11 @@
     "installationFree": false,
     "pages": "$profile:main_pages",
     "querySchemes": [
-      "mailto"
+      "mailto",
+      "alipays",
+      "https",
+      "weixin",
+      "wxopensdk"
     ],
     "abilities": [
       {

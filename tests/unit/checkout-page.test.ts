@@ -441,4 +441,67 @@ describe('CheckoutPage', () => {
     )
     vi.unstubAllGlobals()
   })
+
+  it('skips the Alipay popup when the host can launch native checkout', async () => {
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    const canNative = vi.fn(async () => true)
+    purchase.mockResolvedValue({ status: 'pending', from: 'native', orderId: '16' })
+    setHostContext({
+      payment: { purchase, canNative, embedAlipayPage: true },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['alipay', 'wechatpay', 'paypal'] } },
+      settings: { appearance: { language: 'zh-CN' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(canNative).toHaveBeenCalledWith('alipay')
+    expect(open).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
+  it('opens the WeChat QR page only when native checkout is unavailable', async () => {
+    const canNative = vi.fn(async (platform: string) => platform !== 'wechatpay')
+    purchase.mockResolvedValue({
+      status: 'pending',
+      from: 'web',
+      type: 'qrcode',
+      qrcodeUrl: 'weixin://pay/example',
+    })
+    setHostContext({
+      payment: { purchase, canNative },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['wechatpay'] } },
+      settings: { appearance: { language: 'zh-CN' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-wechatpay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-id="user-center-checkout-wechat-qr"]').isVisible()).toBe(true)
+  })
+
+  it('keeps installed WeChat on the waiting state instead of the QR page', async () => {
+    const canNative = vi.fn(async () => true)
+    purchase.mockResolvedValue({ status: 'pending', from: 'native', orderId: '91' })
+    setHostContext({
+      payment: { purchase, canNative },
+      account: { refreshUser: vi.fn() },
+      appConfig: { payment: { platforms: ['wechatpay'] } },
+      settings: { appearance: { language: 'zh-CN' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    await wrapper.get('[data-id="user-center-checkout-wechatpay"]').trigger('click')
+    await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-checkout-methods"]').isVisible()).toBe(true)
+  })
 })

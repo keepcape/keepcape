@@ -85,6 +85,22 @@ const isPaypal = computed(() => selectedPlatform.value === 'paypal')
 const isNativePay = computed(
   () => hasHostContext() && getHostContext().payment?.isNative === true,
 )
+const embedsAlipayPage = () =>
+  hasHostContext() && getHostContext().payment?.embedAlipayPage === true
+const usesNativeCheckout = async (platform: CheckoutPlatform) => {
+  if (!hasHostContext()) {
+    return false
+  }
+  const payment = getHostContext().payment
+  if (payment?.canNative) {
+    try {
+      return await payment.canNative(platform)
+    } catch {
+      return false
+    }
+  }
+  return payment?.isNative === true
+}
 const isStorePlatform = (platform: CheckoutPlatform | null) =>
   platform === 'applepay' || platform === 'googlepay'
 const usesStoreCatalog = computed(() => mustUseApplePay() || mustUseGooglePay())
@@ -436,7 +452,7 @@ const checkoutOriginalPriceText = computed(() => {
   return formatSkuPrice(current)
 })
 
-const startPay = async (platform: CheckoutPlatform, current: PlanSku) => {
+const startPay = async (platform: CheckoutPlatform, current: PlanSku, nativeCheckout = false) => {
   if (!current.id || !current.goodsId || isPaying.value) {
     return
   }
@@ -454,7 +470,7 @@ const startPay = async (platform: CheckoutPlatform, current: PlanSku) => {
   payStatus.value = 'waiting'
   payError.value = ''
   let payWindow: Window | null = null
-  if (!isNativePay.value && platform === 'alipay') {
+  if (!nativeCheckout && platform === 'alipay' && !embedsAlipayPage()) {
     payWindow = window.open('about:blank')
     if (!payWindow) {
       onPayFailed(t('userCenter.plansPayWindowBlocked', 'Please allow pop-ups to continue with Alipay.'))
@@ -506,6 +522,10 @@ const startPay = async (platform: CheckoutPlatform, current: PlanSku) => {
       return
     }
     if (result?.type === 'qrcode' && result.qrcodeUrl) {
+      if (!isPayView.value) {
+        isPayView.value = true
+        await nextTick()
+      }
       qrcodeUrl.value = result.qrcodeUrl
       await drawQr(result.qrcodeUrl)
     }
@@ -533,11 +553,12 @@ const confirmPay = async () => {
   if (!current || !platform) {
     return
   }
-  if (shouldDrillIn.value) {
+  const nativeCheckout = await usesNativeCheckout(platform)
+  if (shouldDrillIn.value && !nativeCheckout) {
     isPayView.value = true
     await nextTick()
   }
-  await startPay(platform, current)
+  await startPay(platform, current, nativeCheckout)
 }
 
 const backToPlatforms = () => {

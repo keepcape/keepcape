@@ -239,7 +239,9 @@ struct Index {
     this.hideOauth()
     if (notifyOauth) {
       AppWindowHost.emit('oauthClosed', null)
+      return
     }
+    AppWindowHost.emit('browserClosed', null)
   }
 
   publishOauthUrl(url: string): void {

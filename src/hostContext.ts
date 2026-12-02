@@ -124,6 +124,10 @@ export interface HostContext extends HostServices {
     ) => Promise<StoreDisplayPrice[]>
     quoteStoreOfferPrice?: (quote: StoreOfferQuote) => Promise<StoreDisplayPrice | null>
     isNative?: boolean
+    /** True when this device can launch the platform's native checkout. */
+    canNative?: (platform: string) => Promise<boolean>
+    /** Alipay website checkout is opened by the host, so the page must not call window.open. */
+    embedAlipayPage?: boolean
   }
 }
 

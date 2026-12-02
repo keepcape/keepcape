@@ -231,11 +231,12 @@ export class WebPayment {
       .render(container)
   }
 
-  protected async buildExecuteUrl(orderId: string) {
+  protected async buildExecuteUrl(orderId: string, extra?: Record<string, string>) {
     const user = await this.deps.account.getUser()
     const parameters = await this.deps.apiClient.sign({
       orderId,
       [ApiAccessTokenKey]: user?.accessToken ?? '',
+      ...(extra ?? {}),
     })
     return `${combineUrlSegments(
       this.deps.apiClient.apiSettings.endPoint,
