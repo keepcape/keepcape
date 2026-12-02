@@ -100,7 +100,7 @@ export const applyReadingTranslationStart = (
   ...prefs,
   enabled: true,
   offerDismissed: false,
-  translationDisplayMode: 'only-translation',
+  translationDisplayMode: 'internal-comparison',
   targetLanguage,
 })
 

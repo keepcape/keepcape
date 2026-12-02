@@ -102,7 +102,7 @@ onMounted(async () => {
     ...props.controller.prefs,
     translationDisplayMode: props.controller.enabled
       ? props.controller.prefs.translationDisplayMode
-      : 'only-translation',
+      : 'internal-comparison',
   }
   languages.value = await loadFulltextTranslateLanguages(createFulltextPrefsHostDeps())
 })

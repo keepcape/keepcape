@@ -1,4 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue'
+import { isShelfClaimingNext } from '@/bookshelf/shelfSwipeClaim'
 import { createRafMove } from '@/components/ui/panel-resizer/rafPointerMove'
 import {
   isRailSwipeBlockedTarget,
@@ -262,8 +263,13 @@ export const useUserRailSwipe = (options: {
       return false
     }
 
-    const inlineDelta = deltaX * railSwipeOpenSign(session.isRtl)
     const isOpening = session.mode === 'open'
+    if (isOpening && !session.isFollowing && isShelfClaimingNext()) {
+      resetSession()
+      return false
+    }
+
+    const inlineDelta = deltaX * railSwipeOpenSign(session.isRtl)
     if (!session.isFollowing) {
       const shouldFollow = isOpening ? inlineDelta > 0 : inlineDelta < 0
       if (!shouldFollow) {

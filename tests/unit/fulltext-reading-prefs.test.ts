@@ -8,11 +8,11 @@ import {
 } from '@/fulltext-translate/prefs'
 
 describe('applyReadingTranslationStart', () => {
-  it('starts as translation-only in the UI language', () => {
+  it('starts as in-text comparison in the UI language', () => {
     const current = createDefaultFulltextPrefs('en')
     const next = applyReadingTranslationStart(current, 'zh-cn')
     expect(next.enabled).toBe(true)
-    expect(next.translationDisplayMode).toBe('only-translation')
+    expect(next.translationDisplayMode).toBe('internal-comparison')
     expect(next.targetLanguage).toBe('zh-cn')
     expect(next.offerDismissed).toBe(false)
     expect(next.type).toBe(current.type)

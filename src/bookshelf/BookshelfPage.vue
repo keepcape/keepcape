@@ -9,6 +9,7 @@ import { useHistoryLayer } from '@/composables'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
 import { PanelResizer } from '@/components/ui/panel-resizer'
+import { resolveUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useLocale } from '@/i18n'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { DomNotifier } from '@/notifier/DomNotifier'
@@ -35,12 +36,13 @@ import { pickContinueReading } from './continueReading'
 import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } from './types'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, resourceKey } from './types'
 import { collectOfficialCloudTargets } from './syncStatus'
+import { clearShelfSwipeClaim, markShelfSwipeClaim } from './shelfSwipeClaim'
 import { useBookshelfPageLayout } from './useBookshelfPageLayout'
 import { useBookshelfStore } from './useBookshelfStore'
 import { useFolderTreeResize } from './useFolderTreeResize'
 import { useResourceDetailResize } from './useResourceDetailResize'
 
-const { t } = useLocale()
+const { t, language } = useLocale()
 const notifier = new DomNotifier()
 const bookshelf = useBookshelfStore()
 const workspace = useWorkspaceStore()
@@ -126,9 +128,10 @@ const mobileFolderBrowseName = computed(() => {
 const hookSpotlightId = computed(
   () => pickContinueReading(bookshelf.resources)?.latest.simpleId ?? '',
 )
-const shelfDir = ref<'ltr' | 'rtl'>(
-  typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
-)
+const shelfDir = computed(() => {
+  void language.value
+  return resolveUiTextDirection()
+})
 const swiperInstance = ref<SwiperInstance | null>(null)
 const shelfSlideIndex = computed(() => (bookshelf.shelfFilter === 'recent' ? 1 : 0))
 const slideToShelf = (index: number, speed?: number) => {
@@ -140,8 +143,20 @@ const slideToShelf = (index: number, speed?: number) => {
 }
 const onSwiper = (swiper: SwiperInstance) => {
   swiperInstance.value = swiper
+  swiper.changeLanguageDirection(shelfDir.value)
   swiper.allowSlidePrev = shelfSlideIndex.value > 0
   slideToShelf(shelfSlideIndex.value, 0)
+}
+const onShelfSliderMove = () => {
+  const swiper = swiperInstance.value
+  if (!swiper) {
+    clearShelfSwipeClaim()
+    return
+  }
+  markShelfSwipeClaim(swiper.swipeDirection, swiper.isEnd)
+}
+const onShelfTouchEnd = () => {
+  clearShelfSwipeClaim()
 }
 const onShelfSlideChange = (swiper: SwiperInstance) => {
   swiper.allowSlidePrev = swiper.activeIndex > 0
@@ -161,6 +176,7 @@ watch(
   (open) => {
     if (open) {
       swiperInstance.value = null
+      clearShelfSwipeClaim()
     }
   },
 )
@@ -574,7 +590,6 @@ const onBatchDelete = () => {
 }
 
 onMounted(() => {
-  shelfDir.value = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr'
   bookshelf.bindShelfEvents()
   void (async () => {
     let opened = false
@@ -594,6 +609,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearContinueReadingDismissHint()
+  clearShelfSwipeClaim()
 })
 
 watch(
@@ -771,6 +787,8 @@ watch(
             :observe-parents="true"
             @swiper="onSwiper"
             @slide-change="onShelfSlideChange"
+            @slider-move="onShelfSliderMove"
+            @touch-end="onShelfTouchEnd"
           >
             <swiper-slide
               class="bookshelf-page__slide"

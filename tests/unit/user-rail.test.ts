@@ -1,8 +1,9 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { useUserRailSwipe } from '@/app-shell/useUserRailSwipe'
+import { clearShelfSwipeClaim, markShelfSwipeClaim, shelfClaimsNextSwipe } from '@/bookshelf/shelfSwipeClaim'
 import {
   clampUserRailWidth,
   USER_RAIL_MAX_WIDTH,
@@ -80,6 +81,75 @@ describe('user rail swipe', () => {
     expect(isRailSwipeBlockedTarget(input)).toBe(true)
     expect(isRailSwipeBlockedTarget(folderRow)).toBe(true)
     expect(isRailSwipeBlockedTarget(card)).toBe(false)
+  })
+
+  it('yields an opening swipe while the shelf can still slide next', () => {
+    expect(shelfClaimsNextSwipe('next', false)).toBe(true)
+    expect(shelfClaimsNextSwipe('prev', false)).toBe(false)
+    expect(shelfClaimsNextSwipe('next', true)).toBe(false)
+    expect(shelfClaimsNextSwipe(undefined, false)).toBe(false)
+  })
+
+  it('does not open the rail when the shelf is sliding to the next page', async () => {
+    const Harness = defineComponent({
+      setup() {
+        const shellRef = ref<HTMLElement | null>(null)
+        const isOpen = ref(false)
+        const swipe = useUserRailSwipe({
+          shellRef,
+          railWidth: computed(() => 320),
+          isEnabled: computed(() => true),
+          isOpen: computed(() => isOpen.value),
+          onOpen: () => {
+            isOpen.value = true
+          },
+          onClose: () => {
+            isOpen.value = false
+          },
+        })
+        return { shellRef, ...swipe }
+      },
+      template: `
+        <div ref="shellRef">
+          <button type="button" data-id="main" @pointerdown="onOpenPointerDown">main</button>
+          <div v-if="isOverlayVisible" data-id="overlay" />
+        </div>
+      `,
+    })
+    const wrapper = mount(Harness)
+    const main = wrapper.get('[data-id="main"]').element
+    const point = (type: string, x: number) => {
+      const event = new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: x,
+        clientY: 40,
+      })
+      if (type === 'pointerdown') {
+        main.dispatchEvent(event)
+        return
+      }
+      window.dispatchEvent(event)
+    }
+
+    try {
+      markShelfSwipeClaim('next', false)
+      point('pointerdown', 80)
+      point('pointermove', 160)
+      await nextTick()
+      expect(wrapper.find('[data-id="overlay"]').exists()).toBe(false)
+
+      clearShelfSwipeClaim()
+      point('pointerdown', 80)
+      point('pointermove', 160)
+      await nextTick()
+      expect(wrapper.find('[data-id="overlay"]').exists()).toBe(true)
+    } finally {
+      clearShelfSwipeClaim()
+      wrapper.unmount()
+    }
   })
 
   it('maps a right swipe to opening in LTR and a left swipe in RTL', () => {

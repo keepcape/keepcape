@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ChevronLeft, LoaderCircle, Mail, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { /* getHostContext, */ hasHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import EmailLoginPanel from './EmailLoginPanel.vue'
@@ -28,7 +28,7 @@ const {
   loginByEmailCode,
   loginWithOauth,
 } = useLogin()
-// const isWXAppInstalled = ref(false)
+const isWXAppInstalled = ref(false)
 const canRestorePurchases = ref(false)
 const isRestoringPurchases = ref(false)
 const view = ref<LoginView>('oauth')
@@ -89,7 +89,7 @@ onMounted(async () => {
     return
   }
   canRestorePurchases.value = canRestoreApplePurchases()
-  // isWXAppInstalled.value = await getHostContext().isWXAppInstalled()
+  isWXAppInstalled.value = await getHostContext().isWXAppInstalled()
 })
 </script>
 
@@ -175,7 +175,6 @@ onMounted(async () => {
             </span>
             <span>{{ t('reader.signInApple', 'Sign in with Apple') }}</span>
           </Button>
-          <!-- 微信登录暂不开放
           <Button
             v-if="isWXAppInstalled"
             type="button"
@@ -193,7 +192,6 @@ onMounted(async () => {
             </span>
             <span>{{ t('reader.signInWeixin', 'Sign in with WeChat') }}</span>
           </Button>
-          -->
         </div>
         <div class="flex items-center gap-3 py-1 text-xs text-muted-foreground">
           <span class="h-px flex-1 bg-border" />
