@@ -1,6 +1,6 @@
 {
   "name": "@keepcape/reader-harmony",
-  "version": "2.3.2",
+  "version": "2.3.6",
   "private": true,
   "type": "module",
   "productName": "Keepcape",
@@ -9,7 +9,7 @@
   "scripts": {
     "vite:dev": "node --max_old_space_size=4096 ../node_modules/vite/bin/vite.js",
     "vite:build": "node --max_old_space_size=4096 ../node_modules/vite/bin/vite.js build --mode harmony && node scripts/sync-rawfile.mjs",
-    "build": "npm run vite:build && node scripts/assemble-hap.mjs",
+    "build": "node scripts/sync-version.mjs && npm run vite:build && node scripts/assemble-app.mjs",
     "sync": "npm run vite:build"
   }
 }

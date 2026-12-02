@@ -1,7 +1,8 @@
+import BuildProfile from 'BuildProfile'
 import { webview } from '@kit.ArkWeb'
 import { display, window } from '@kit.ArkUI'
 import { NativeBridge } from '../bridge/NativeBridge'
-import { DEV_SERVER_URL, WEB_DEBUG } from '../host/DebugConfig'
+import { DEV_SERVER_URL } from '../host/DebugConfig'
 import { AppWindowHost, OauthUrlPayload } from '../host/AppWindowHost'
 import { flushOpenFiles } from '../host/IncomingFile'
 import { isExternalWebUrl } from '../host/BrowserUrl'
@@ -104,7 +105,7 @@ struct Index {
     page.consumeBack = (): boolean => {
       return this.consumeOauthBack()
     }
-    if (WEB_DEBUG) {
+    if (BuildProfile.DEBUG) {
       webview.WebviewController.setWebDebuggingAccess(true)
     }
   }

@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { inflateRawSync } from 'node:zlib'
+import { syncHarmonyVersion } from './sync-version.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const projectDir = resolve(root, 'harmony')
@@ -31,6 +33,63 @@ const fail = (message) => {
 }
 
 const resolveSigningFile = (baseDir, value) => resolve(baseDir, value)
+
+const readZipEntry = (data, entryName) => {
+  const eocd = data.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+  if (eocd < 0) {
+    fail('ZIP end record not found')
+  }
+  const entryCount = data.readUInt16LE(eocd + 10)
+  let offset = data.readUInt32LE(eocd + 16)
+  for (let index = 0; index < entryCount; index += 1) {
+    if (data.readUInt32LE(offset) !== 0x02014b50) {
+      fail('ZIP central directory is invalid')
+    }
+    const method = data.readUInt16LE(offset + 10)
+    const compressedSize = data.readUInt32LE(offset + 20)
+    const nameLength = data.readUInt16LE(offset + 28)
+    const extraLength = data.readUInt16LE(offset + 30)
+    const commentLength = data.readUInt16LE(offset + 32)
+    const localOffset = data.readUInt32LE(offset + 42)
+    const name = data.subarray(offset + 46, offset + 46 + nameLength).toString('utf8')
+    if (name === entryName) {
+      const localNameLength = data.readUInt16LE(localOffset + 26)
+      const localExtraLength = data.readUInt16LE(localOffset + 28)
+      const start = localOffset + 30 + localNameLength + localExtraLength
+      const compressed = data.subarray(start, start + compressedSize)
+      if (method === 0) {
+        return compressed
+      }
+      if (method === 8) {
+        return inflateRawSync(compressed)
+      }
+      fail(`Unsupported ZIP method ${method} for ${entryName}`)
+    }
+    offset += 46 + nameLength + extraLength + commentLength
+  }
+  return undefined
+}
+
+const listZipEntries = (data) => {
+  const eocd = data.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+  if (eocd < 0) {
+    fail('ZIP end record not found')
+  }
+  const entryCount = data.readUInt16LE(eocd + 10)
+  let offset = data.readUInt32LE(eocd + 16)
+  const names = []
+  for (let index = 0; index < entryCount; index += 1) {
+    if (data.readUInt32LE(offset) !== 0x02014b50) {
+      fail('ZIP central directory is invalid')
+    }
+    const nameLength = data.readUInt16LE(offset + 28)
+    const extraLength = data.readUInt16LE(offset + 30)
+    const commentLength = data.readUInt16LE(offset + 32)
+    names.push(data.subarray(offset + 46, offset + 46 + nameLength).toString('utf8'))
+    offset += 46 + nameLength + extraLength + commentLength
+  }
+  return names
+}
 
 const loadSigning = () => {
   const pointerPath = resolve(root, 'signing.properties')
@@ -69,6 +128,11 @@ const loadSigning = () => {
     if (!existsSync(file)) {
       fail(`Harmony signing file not found: ${file}`)
     }
+  }
+
+  const profileText = readFileSync(profile).toString('latin1').replace(/\s+/g, '')
+  if (!profileText.includes('"type":"release"') || !profileText.includes('"app-distribution-type":"app_gallery"')) {
+    fail(`Harmony profile is not an AppGallery release profile: ${profile}`)
   }
 
   return {
@@ -132,14 +196,46 @@ const run = (executable, args) => {
   }
 }
 
+const synced = syncHarmonyVersion()
 run(node, [ohpm, 'install'])
-run(node, [hvigor, 'assembleHap', '-p', 'product=default', '-p', 'buildMode=release', '--no-daemon'])
+run(node, [hvigor, 'assembleApp', '-p', 'product=default', '-p', 'buildMode=release', '--no-daemon'])
 
-const outputDir = resolve(projectDir, 'entry/build/default/outputs/default')
-const unsigned = resolve(outputDir, 'entry-default-unsigned.hap')
-const signed = resolve(outputDir, 'entry-default-signed.hap')
-if (!existsSync(unsigned)) {
-  fail(`Unsigned HAP not found: ${unsigned}`)
+const outputDir = resolve(projectDir, 'build/outputs/default')
+if (!existsSync(outputDir)) {
+  fail(`App output directory not found: ${outputDir}`)
+}
+const unsignedApps = readdirSync(outputDir).filter((name) => name.endsWith('-unsigned.app'))
+if (unsignedApps.length !== 1) {
+  fail(`Expected one unsigned APP in ${outputDir}, found: ${unsignedApps.join(', ') || '(none)'}`)
+}
+
+const unsigned = resolve(outputDir, unsignedApps[0])
+const signed = resolve(outputDir, unsignedApps[0].replace(/-unsigned\.app$/, '-signed.app'))
+const appBytes = readFileSync(unsigned)
+const hapName = listZipEntries(appBytes).find((name) => name.endsWith('.hap'))
+if (!hapName) {
+  fail(`Unsigned APP does not contain a HAP: ${unsigned}`)
+}
+const hapBytes = readZipEntry(appBytes, hapName)
+if (!hapBytes) {
+  fail(`Unable to read ${hapName} from ${unsigned}`)
+}
+const manifestBytes = readZipEntry(hapBytes, 'module.json')
+if (!manifestBytes) {
+  fail(`module.json not found in ${hapName}`)
+}
+const manifest = JSON.parse(manifestBytes.toString('utf8'))
+const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
+if (manifest.app?.bundleName !== pkg.packageName) {
+  fail(`APP bundle name is ${manifest.app?.bundleName}, expected ${pkg.packageName}`)
+}
+if (manifest.app?.buildMode !== 'release' || manifest.app?.debug !== false) {
+  fail(`APP is not a release build (buildMode=${manifest.app?.buildMode}, debug=${manifest.app?.debug})`)
+}
+if (manifest.app?.versionName !== synced.version || manifest.app?.versionCode !== synced.versionCode) {
+  fail(
+    `APP version is ${manifest.app?.versionName} (${manifest.app?.versionCode}), expected ${synced.version} (${synced.versionCode})`,
+  )
 }
 
 run(java, [
@@ -169,17 +265,11 @@ run(java, [
 ])
 
 if (!existsSync(signed)) {
-  fail(`Signed HAP not found: ${signed}`)
-}
-
-const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
-const version = typeof pkg.version === 'string' ? pkg.version.trim() : ''
-if (!version) {
-  fail('package.json version is missing')
+  fail(`Signed APP not found: ${signed}`)
 }
 
 const outDir = resolve(root, 'out')
 mkdirSync(outDir, { recursive: true })
-const target = resolve(outDir, `Keepcape-${version}.hap`)
+const target = resolve(outDir, `Keepcape-${synced.version}.app`)
 copyFileSync(signed, target)
 console.log(`Wrote ${target}`)

@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.keepcape.reader",
     "vendor": "keepcape",
-    "versionCode": 2030002,
-    "versionName": "2.3.2",
+    "versionCode": 2030006,
+    "versionName": "2.3.6",
     "icon": "$media:startIcon",
     "label": "$string:app_name"
   }
