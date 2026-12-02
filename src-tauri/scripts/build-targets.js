@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { resetBundleBuilt } from './bundle-built.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -139,6 +140,7 @@ fs.mkdirSync(path.dirname(skipFrontendPath), { recursive: true })
 fs.writeFileSync(skipFrontendPath, `${JSON.stringify({ build: { beforeBuildCommand: '' } })}\n`)
 
 const devtools = process.env.KEEPAPE_DEVTOOLS === '1'
+resetBundleBuilt()
 
 const useMicrosoftStore = (triple) =>
   process.platform === 'win32' && (!triple || triple.endsWith('pc-windows-msvc'))

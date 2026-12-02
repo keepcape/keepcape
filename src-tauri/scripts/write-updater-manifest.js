@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { recordBundleBuilt } from './bundle-built.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const bundleDir = path.join(root, 'target', 'release', 'bundle')
@@ -191,6 +192,7 @@ const manifest = {
 
 const body = `${JSON.stringify(manifest, null, 2)}\n`
 fs.writeFileSync(outputPath, body)
+recordBundleBuilt(['latest.json'])
 console.log(`updater manifest: ${path.relative(root, outputPath)}`)
 console.log(`platforms: ${Object.keys(platforms).join(', ')}`)
 const missing = expectedPlatforms.filter((platform) => !platforms[platform])

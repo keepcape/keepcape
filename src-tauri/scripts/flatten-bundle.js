@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { recordBundleBuilt } from './bundle-built.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const targetDir = path.join(root, 'target')
@@ -49,12 +50,15 @@ const removeEntry = (target) => {
   console.log(`removed ${path.relative(root, target)}`)
 }
 
+const movedFiles = []
+
 const moveToOutput = (from, name) => {
   const to = path.join(outputDir, name)
   if (path.resolve(from) === path.resolve(to)) return
   removeEntry(to)
   fs.renameSync(from, to)
   console.log(`moved ${path.relative(root, to)}`)
+  if (fs.statSync(to).isFile()) movedFiles.push(name)
 }
 
 for (const bundleDir of bundleDirs) {
@@ -81,3 +85,5 @@ for (const bundleDir of bundleDirs) {
   }
   if (bundleDir !== outputDir) fs.rmSync(bundleDir, { recursive: true, force: true })
 }
+
+recordBundleBuilt(movedFiles)

@@ -1,23 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isBundlePackage, readBundleBuilt } from './bundle-built.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const bundleDir = path.join(root, 'target', 'release', 'bundle')
 const propertiesPath = path.join(root, 'bundle-dest.properties')
-
-const finalSuffixes = [
-  '.app.tar.gz.sig',
-  '.app.tar.gz',
-  '.deb.sig',
-  '.rpm.sig',
-  '.deb',
-  '.rpm',
-  '.dmg',
-  '.msix',
-]
-
-const isFinalFile = (name) => name === 'latest.json' || finalSuffixes.some((suffix) => name.endsWith(suffix))
 
 const fail = (message) => {
   console.error(message)
@@ -64,16 +52,27 @@ if (!fs.existsSync(bundleDir)) {
   process.exit(0)
 }
 
+const built = readBundleBuilt()
+if (built === null) {
+  console.log('skip copy: no bundles recorded for this build')
+  process.exit(0)
+}
+
 const destDir = toLocalPath(dest)
 fs.mkdirSync(destDir, { recursive: true })
 
 let copied = 0
-for (const entry of fs.readdirSync(bundleDir, { withFileTypes: true })) {
-  if (!entry.isFile() || !isFinalFile(entry.name)) continue
-  const to = path.join(destDir, entry.name)
-  fs.copyFileSync(path.join(bundleDir, entry.name), to)
+for (const name of built) {
+  if (!isBundlePackage(name)) continue
+  const from = path.join(bundleDir, name)
+  if (!fs.existsSync(from) || !fs.statSync(from).isFile()) {
+    console.log(`skip missing bundle ${name}`)
+    continue
+  }
+  const to = path.join(destDir, name)
+  fs.copyFileSync(from, to)
   console.log(`copied ${to}`)
   copied += 1
 }
 
-if (copied === 0) console.log(`No final bundle files in ${bundleDir}`)
+if (copied === 0) console.log('No bundles from this build to copy')

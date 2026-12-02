@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { recordBundleBuilt } from './bundle-built.js'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const storePublisher = 'CN=D80A48F8-B6CC-4888-B854-15E57F32316A'
@@ -381,6 +382,7 @@ for (const arch of archs) {
   run(makeappx, ['pack', '/o', '/d', staging, '/p', msixPath])
   signPackage(signtool, certificate, password, msixPath)
   console.log(`Signed ${msixPath}`)
+  recordBundleBuilt([path.basename(msixPath)])
 }
 
 const stagingRoot = path.join(root, 'target', 'msix-staging')
