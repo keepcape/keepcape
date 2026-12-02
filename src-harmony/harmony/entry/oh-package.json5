@@ -5,8 +5,5 @@
   "main": "",
   "author": "",
   "license": "AGPL-3.0-or-later",
-  "dependencies": {
-    "@cashier_alipay/cashiersdk": "15.8.32",
-    "@tencent/wechat_open_sdk": "1.0.19"
-  }
+  "dependencies": {}
 }

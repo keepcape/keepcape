@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { StoreDisplayPrice } from '@/payment/types'
-import { mustUseApplePay, mustUseGooglePay } from './checkout'
+import { mustUseApplePay, mustUseGooglePay, mustUseHuaweiPay } from './checkout'
 import { resolveSkuPeriodMonths, type PlanSku } from './planTypes'
 import { toIapProducts } from './toIapProducts'
 
@@ -33,7 +33,7 @@ export const formatStoreMonthlyAverage = (
 }
 
 export const loadStoreDisplayPrices = async (skus: PlanSku[]) => {
-  if (!hasHostContext() || (!mustUseApplePay() && !mustUseGooglePay())) {
+  if (!hasHostContext() || (!mustUseApplePay() && !mustUseGooglePay() && !mustUseHuaweiPay())) {
     return
   }
   const listStorePrices = getHostContext().payment?.listStorePrices
@@ -47,7 +47,8 @@ export const loadStoreDisplayPrices = async (skus: PlanSku[]) => {
   const requested = new Set(products.map((item) => item.productId))
   let listed: StoreDisplayPrice[] = []
   try {
-    listed = await listStorePrices(products, mustUseGooglePay() ? 'googlepay' : 'applepay')
+    const platform = mustUseGooglePay() ? 'googlepay' : mustUseHuaweiPay() ? 'huaweipay' : 'applepay'
+    listed = await listStorePrices(products, platform)
   } catch {
     listed = []
   }

@@ -14,10 +14,13 @@
     "pages": "$profile:main_pages",
     "querySchemes": [
       "mailto",
-      "alipays",
-      "https",
-      "weixin",
-      "wxopensdk"
+      "https"
+    ],
+    "metadata": [
+      {
+        "name": "client_id",
+        "value": "6917622642767703012"
+      }
     ],
     "abilities": [
       {

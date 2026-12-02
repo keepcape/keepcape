@@ -408,6 +408,12 @@ describe('plan catalog and checkout helpers', () => {
     expect(listCheckoutPlatforms('zh-CN')).toEqual(['googlepay'])
     setHostContext({
       payment: { purchase: vi.fn(), isNative: true },
+      device: { getOS: () => 'harmonyos', getHostType: () => 'native' },
+      appConfig: { payment: { platforms: ['alipay', 'wechatpay'] } },
+    } as never)
+    expect(listCheckoutPlatforms('zh-CN')).toEqual(['huaweipay'])
+    setHostContext({
+      payment: { purchase: vi.fn(), isNative: true },
       device: { getOS: () => 'android' },
       appConfig: {
         apiSettings: { appId: 2 },

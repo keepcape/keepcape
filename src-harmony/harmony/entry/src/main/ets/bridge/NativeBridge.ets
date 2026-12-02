@@ -12,14 +12,7 @@ import { AppWindowHost } from '../host/AppWindowHost'
 import { markOpenFileReady, pickAndCopyFiles } from '../host/IncomingFile'
 import { abortHarmonyHttp, HttpCallArgs, requestHarmonyHttp } from '../host/HarmonyHttp'
 import { openSystemMail } from '../host/SystemMail'
-import {
-  canAliPay,
-  canWeChatPay,
-  ensureWeChatApi,
-  startAliPay,
-  startWeChatPay,
-  WechatPayRequest,
-} from '../host/HarmonyCheckout'
+import { createIapPurchase, finishIapPurchase, queryIapProducts, queryIapPurchases } from '../host/HarmonyIap'
 import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
 
 const DEVICE_STORE = 'keepcape'
@@ -63,14 +56,12 @@ class CallArgs {
   oauth: boolean = false
   suffixes: string = ''
   multiple: boolean = false
-  orderInfo: string = ''
-  appId: string = ''
-  partnerId: string = ''
-  prepayId: string = ''
-  packageValue: string = ''
-  nonceStr: string = ''
-  timeStamp: string = ''
-  sign: string = ''
+  productId: string = ''
+  buyType: string = ''
+  developerPayload: string = ''
+  productsJson: string = ''
+  purchaseToken: string = ''
+  purchaseOrderId: string = ''
 }
 
 class FsStat {
@@ -1123,29 +1114,28 @@ export class NativeBridge {
     if (method === 'fsDirectorySize') {
       return fsDirectorySize(args)
     }
-    if (method === 'canAliPay') {
-      return canAliPay()
+    if (method === 'queryIapProducts') {
+      return queryIapProducts(requireContext(), args.productsJson ?? '')
     }
-    if (method === 'aliPay') {
-      return startAliPay(args.orderInfo ?? '')
+    if (method === 'createIapPurchase') {
+      return createIapPurchase(
+        requireContext(),
+        args.productId ?? '',
+        args.buyType ?? '',
+        args.developerPayload ?? '',
+      )
     }
-    if (method === 'registerWeChat') {
-      ensureWeChatApi(args.appId ?? '')
+    if (method === 'finishIapPurchase') {
+      await finishIapPurchase(
+        requireContext(),
+        args.buyType ?? '',
+        args.purchaseToken ?? '',
+        args.purchaseOrderId ?? '',
+      )
       return null
     }
-    if (method === 'canWeChatPay') {
-      return canWeChatPay(args.appId ?? '')
-    }
-    if (method === 'weChatPay') {
-      const request = new WechatPayRequest()
-      request.appId = args.appId ?? ''
-      request.partnerId = args.partnerId ?? ''
-      request.prepayId = args.prepayId ?? ''
-      request.packageValue = args.packageValue ?? ''
-      request.nonceStr = args.nonceStr ?? ''
-      request.timeStamp = args.timeStamp ?? ''
-      request.sign = args.sign ?? ''
-      return startWeChatPay(request)
+    if (method === 'queryIapPurchases') {
+      return queryIapPurchases(requireContext())
     }
     if (method === 'openOauth') {
       openOauth(args)

@@ -15,6 +15,7 @@ import {
   listCheckoutPlatforms,
   mustUseApplePay,
   mustUseGooglePay,
+  mustUseHuaweiPay,
   type CheckoutPlatform,
 } from './checkout'
 import {
@@ -40,6 +41,7 @@ const platformLogos: Record<CheckoutPlatform, string> = {
   paypal: paypalLogo,
   applepay: '',
   googlepay: googlePayLogo,
+  huaweipay: '',
 }
 
 const { t, language } = useLocale()
@@ -87,6 +89,12 @@ const isNativePay = computed(
 )
 const embedsAlipayPage = () =>
   hasHostContext() && getHostContext().payment?.embedAlipayPage === true
+const showsPromotionCode = computed(() => {
+  if (!hasHostContext()) {
+    return true
+  }
+  return getHostContext().supportsPromotionCode?.() !== false
+})
 const usesNativeCheckout = async (platform: CheckoutPlatform) => {
   if (!hasHostContext()) {
     return false
@@ -102,8 +110,8 @@ const usesNativeCheckout = async (platform: CheckoutPlatform) => {
   return payment?.isNative === true
 }
 const isStorePlatform = (platform: CheckoutPlatform | null) =>
-  platform === 'applepay' || platform === 'googlepay'
-const usesStoreCatalog = computed(() => mustUseApplePay() || mustUseGooglePay())
+  platform === 'applepay' || platform === 'googlepay' || platform === 'huaweipay'
+const usesStoreCatalog = computed(() => mustUseApplePay() || mustUseGooglePay() || mustUseHuaweiPay())
 const storeListPrice = computed(() => {
   const planId = sku.value?.planId?.trim()
   if (!planId) {
@@ -112,7 +120,9 @@ const storeListPrice = computed(() => {
   return storeDisplayPrices.value[planId]
 })
 const isAppleIapOnly = computed(
-  () => platforms.value.length === 1 && platforms.value[0] === 'applepay',
+  () =>
+    platforms.value.length === 1 &&
+    (platforms.value[0] === 'applepay' || platforms.value[0] === 'huaweipay'),
 )
 const shouldDrillIn = computed(
   () =>
@@ -157,6 +167,9 @@ const platformLabel = (platform: CheckoutPlatform) => {
   if (platform === 'applepay') {
     return t('userCenter.orderPayApple', 'Apple Pay')
   }
+  if (platform === 'huaweipay') {
+    return t('userCenter.orderPayHuawei', 'Huawei Pay')
+  }
   if (platform === 'googlepay') {
     return t('userCenter.orderPayGoogle', 'Google Pay')
   }
@@ -174,7 +187,7 @@ const confirmLabel = computed(() => {
   if (platform === 'wechatpay') {
     return t('userCenter.plansWechatGo', 'Pay with WeChat')
   }
-  if (platform === 'applepay') {
+  if (platform === 'applepay' || platform === 'huaweipay') {
     if (sku.value?.type === SKU_TYPE.subscription) {
       return t('userCenter.plansSubscribe', 'Subscribe')
     }
@@ -657,7 +670,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div
-          v-if="!isPayView && !showCheckoutProgress"
+          v-if="showsPromotionCode && !isPayView && !showCheckoutProgress"
           class="mt-2"
           :class="isCodeOpen && !appliedCode ? '' : 'flex justify-end'"
           data-id="user-center-checkout-code"

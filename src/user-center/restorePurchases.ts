@@ -9,7 +9,7 @@ const isAppleIapDevice = () => {
     return false
   }
   const os = getHostContext().device.getOS(true)?.toLowerCase() ?? ''
-  return os === 'ios' || os === 'macos' || os === 'mac' || os === 'osx' || os === 'ipados'
+  return os === 'ios' || os === 'macos' || os === 'mac' || os === 'osx' || os === 'ipados' || os === 'harmonyos'
 }
 
 export const canRestoreApplePurchases = () =>

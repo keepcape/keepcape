@@ -154,6 +154,14 @@ export abstract class AppHost {
     }
 
     /**
+     * Whether checkout can apply a referral code.
+     * Store shells without offer pricing override this to `false`.
+     */
+    protected supportsPromotionCode() {
+        return true;
+    }
+
+    /**
      * Font catalog for the whole app.
      * Browser-extension hosts override this to use `chrome.fontSettings`.
      */
@@ -412,6 +420,7 @@ export abstract class AppHost {
             cloudSyncSettings,
             cloudSynchronizer,
             supportChooseDirectories: () => this.supportChooseDirectories(),
+            supportsPromotionCode: () => this.supportsPromotionCode(),
             fontLoader,
             appWindow: this.createAppWindow(),
             setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),

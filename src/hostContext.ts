@@ -61,6 +61,8 @@ export interface HostContext extends HostServices {
   fileUrlParser: IFileUrlParser
   /** Whether the host can pick local directories (web: File System Access API). */
   supportChooseDirectories: () => boolean
+  /** Whether checkout can apply a referral code. False on stores without offer pricing. */
+  supportsPromotionCode: () => boolean
   /** Shared font catalog. Usage scenarios keep their own current font. */
   fontLoader: IFontLoader
   /** Native window chrome. Present only in desktop hosts such as Electron. */

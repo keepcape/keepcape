@@ -1,52 +1,69 @@
 import { asApiResult } from '@/account'
 import { WebPayment } from '@/payment/WebPayment'
-import type { PaymentPlatformName, PaymentPurchaseOptions, PayResult } from '@/payment/types'
-import { callHarmony, onHarmonyEvent } from './HarmonyBridge'
+import type { PaymentCatalogProduct, PaymentPurchaseOptions, PayResult, StoreDisplayPrice } from '@/payment/types'
+import { callHarmony } from './HarmonyBridge'
 
-type HarmonySdkPayResult = {
-  result?: string
-  resultStatus?: string
-  memo?: string
-  payResult?: number
+type HarmonyStorePrice = {
+  productId?: string
+  formattedPrice?: string
+  amount?: number
+  currencyCode?: string
 }
 
-type WechatExecuteData = {
-  prepayid?: string
-  prepayId?: string
-  partnerid?: string
-  partnerId?: string
-  noncestr?: string
-  nonceStr?: string
-  timestamp?: string | number
-  timeStamp?: string | number
-  sign?: string
-  appid?: string
-  appId?: string
-  codeUrl?: string
+type HarmonyPurchaseOutcome = {
+  cancelled?: boolean
+  purchaseOrderId?: string
+  purchaseToken?: string
+  jwsPurchaseOrder?: string
+  productId?: string
+  productType?: number
+  developerPayload?: string
 }
 
-const textOf = (value: unknown) => (value == null ? '' : String(value))
+const harmonyBundleId = () => {
+  const defined = globalThis as { __LHX_READER_BUNDLE_ID__?: string }
+  const value = defined.__LHX_READER_BUNDLE_ID__?.trim()
+  return value || 'com.keepcape.reader'
+}
+
+const purchaseTypeOf = (buyType: string | undefined, productType: number | undefined) => {
+  if (buyType === 'subscription' || productType === 2) {
+    return 2
+  }
+  return 1
+}
+
+const buyTypeOf = (product: PaymentCatalogProduct | undefined, productType: number | undefined) => {
+  if (product?.buyType === 'subscription' || productType === 2) {
+    return 'subscription'
+  }
+  return 'onetime-purchase'
+}
 
 export class HarmonyPay extends WebPayment {
-  private stopPayPageWatch: (() => void) | undefined
-  private payPageClosed = false
+  override async listStorePrices(products: PaymentCatalogProduct[] = []): Promise<StoreDisplayPrice[]> {
+    const listed = await callHarmony<HarmonyStorePrice[]>('queryIapProducts', {
+      productsJson: JSON.stringify(products),
+    })
+    return (listed ?? []).flatMap((item) => {
+      const productId = item.productId?.trim() ?? ''
+      const formattedPrice = item.formattedPrice?.trim() ?? ''
+      if (!productId || !formattedPrice) {
+        return []
+      }
+      const amount = item.amount
+      const currencyCode = item.currencyCode?.trim()
+      return [{
+        productId,
+        formattedPrice,
+        ...(typeof amount === 'number' && Number.isFinite(amount) ? { amount } : {}),
+        ...(currencyCode ? { currencyCode } : {}),
+      }]
+    })
+  }
 
   async canNative(platform: string): Promise<boolean> {
-    if (platform !== 'alipay' && platform !== 'wechatpay') {
-      return false
-    }
-    try {
-      if (platform === 'alipay') {
-        return await callHarmony<boolean>('canAliPay')
-      }
-      const appId = this.deps.appConfig.oauth?.weixin?.appId?.trim() ?? ''
-      if (!appId) {
-        return false
-      }
-      return await callHarmony<boolean>('canWeChatPay', { appId })
-    } catch {
-      return false
-    }
+    return platform === 'huaweipay'
   }
 
   override async purchase(
@@ -55,130 +72,84 @@ export class HarmonyPay extends WebPayment {
     skuId: string,
     options?: PaymentPurchaseOptions,
   ): Promise<PayResult> {
-    const paymentPlatform = platform as PaymentPlatformName
-    if (paymentPlatform !== 'alipay' && paymentPlatform !== 'wechatpay') {
-      return super.purchase(platform, goodsId, skuId, options)
+    if (platform !== 'huaweipay') {
+      throw new Error(`Unsupported platform ${platform}`)
+    }
+    const productId = options?.productId?.trim()
+    if (!productId) {
+      throw new Error('缺少华为商品号')
     }
     this.cancel()
     this.cancelCheck = false
-    const native = await this.canNative(paymentPlatform)
-    const orderId = await this.prepareOrder(paymentPlatform, goodsId, skuId, options?.promotionCode)
-    if (paymentPlatform === 'alipay') {
-      if (native) {
-        await this.loadAliPay(orderId, options)
-        return { from: 'native', status: 'pending', orderId }
+    const orderId = await this.prepareOrder('huaweipay', goodsId, skuId)
+    const buyType = options?.buyType === 'subscription' ? 'subscription' : 'onetime-purchase'
+    const outcome = await callHarmony<HarmonyPurchaseOutcome>('createIapPurchase', {
+      productId,
+      buyType,
+      developerPayload: orderId,
+    })
+    if (outcome?.cancelled) {
+      await options.onCancel?.()
+      return { status: 'pending', orderId }
+    }
+    await this.confirmPurchase(orderId, buyType, outcome, options)
+    return { from: 'native', status: 'success', orderId }
+  }
+
+  override async restoreCompletedTransactions(products: PaymentCatalogProduct[] = []) {
+    const tickets = await callHarmony<HarmonyPurchaseOutcome[]>('queryIapPurchases')
+    let restored = 0
+    for (const ticket of tickets ?? []) {
+      const productId = ticket.productId?.trim()
+      const product = products.find((item) => item.productId === productId)
+      const buyType = buyTypeOf(product, ticket.productType)
+      const orderId = ticket.developerPayload?.trim() || ''
+      try {
+        await this.confirmPurchase(orderId, buyType, ticket)
+        restored += 1
+      } catch {
+        continue
       }
-      await this.loadAliPayPage(orderId, options)
-      return { from: 'web', status: 'pending', type: 'redirect', orderId }
     }
-    if (native) {
-      await this.loadWechatPay(orderId, options)
-      return { from: 'native', status: 'pending', orderId }
-    }
-    const qrcodeUrl = await this.loadWechatQr(orderId, options)
-    return { from: 'web', status: 'pending', type: 'qrcode', qrcodeUrl, orderId }
+    return restored > 0
   }
 
-  private loadAliPay = async (orderId: string, options?: PaymentPurchaseOptions) => {
-    const payUrl = await this.buildExecuteUrl(orderId, { payMode: 'app' })
-    const result = asApiResult<string>(await this.deps.apiClient.httpClient.get(payUrl))
-    if (!result?.success || result.data == null || result.data === '') {
-      throw new Error(result?.description || result?.message || '支付宝支付失败')
+  private confirmPurchase = async (
+    orderId: string,
+    buyType: string,
+    outcome: HarmonyPurchaseOutcome | undefined,
+    options?: PaymentPurchaseOptions,
+  ) => {
+    const purchaseOrderId = outcome?.purchaseOrderId?.trim() ?? ''
+    const purchaseToken = outcome?.purchaseToken?.trim() ?? ''
+    const jwsPurchaseOrder = outcome?.jwsPurchaseOrder?.trim() ?? ''
+    if (!purchaseOrderId || !purchaseToken || !jwsPurchaseOrder) {
+      throw new Error('华为购买票据无效')
     }
-    const payResult = await callHarmony<HarmonySdkPayResult>('aliPay', {
-      orderInfo: String(result.data),
-    })
-    await this.checkOrder(orderId, options)
-    if (payResult?.payResult !== -1) {
-      return
-    }
-    this.cancel()
-    if (payResult.resultStatus === '6001') {
-      await options?.onCancel?.()
-      return
-    }
-    await options?.onError?.('支付宝支付失败')
-  }
-
-  private loadAliPayPage = async (orderId: string, options?: PaymentPurchaseOptions) => {
-    const payUrl = await this.buildExecuteUrl(orderId, { payMode: 'web' })
-    await callHarmony('openOauth', { url: payUrl })
-    this.payPageClosed = false
-    this.stopPayPageWatch?.()
-    this.stopPayPageWatch = onHarmonyEvent((event) => {
-      if (event !== 'browserClosed' || this.payPageClosed) {
-        return
-      }
-      this.finishPayPage()
-      this.cancel()
-      void options?.onCancel?.()
-    })
-    const payWindow = {
-      close: () => {
-        this.finishPayPage()
-        void callHarmony('closeOauth').catch(() => undefined)
-      },
-    } as Window
-    void this.checkOrder(orderId, {
-      ...options,
-      payWindow,
-      onCancel: async () => {
-        if (this.payPageClosed) {
-          return
-        }
-        this.finishPayPage()
-        await options?.onCancel?.()
-      },
-    })
-  }
-
-  private finishPayPage = () => {
-    this.payPageClosed = true
-    this.stopPayPageWatch?.()
-    this.stopPayPageWatch = undefined
-  }
-
-  private loadWechatPay = async (orderId: string, options?: PaymentPurchaseOptions) => {
-    const result = asApiResult<WechatExecuteData>(
-      await this.deps.apiClient.post('/reader/pay/execute', { orderId, payMode: 'app' }, true),
+    await options?.onChecking?.(orderId)
+    const numericOrderId = /^\d+$/.test(orderId) ? orderId : '0'
+    const verified = asApiResult(
+      await this.deps.apiClient.post(
+        '/reader/pay/VerifyReceipt/huaweipay',
+        {
+          transactionId: purchaseOrderId,
+          orderId: numericOrderId,
+          bundleId: harmonyBundleId(),
+          purchaseType: purchaseTypeOf(buyType, outcome?.productType),
+          jwsPurchaseOrder,
+          purchaseToken,
+        },
+        true,
+      ),
     )
-    const data = result?.data
-    const prepayId = textOf(data?.prepayid ?? data?.prepayId)
-    if (!result?.success || !prepayId) {
-      throw new Error(result?.description || result?.message || '获取微信预支付订单失败')
+    if (!verified?.success) {
+      throw new Error(verified?.description || verified?.message || '华为支付校验失败')
     }
-    const configuredAppId = this.deps.appConfig.oauth?.weixin?.appId?.trim() ?? ''
-    const appId = textOf(data?.appid ?? data?.appId) || configuredAppId
-    const payResult = await callHarmony<HarmonySdkPayResult>('weChatPay', {
-      appId,
-      partnerId: textOf(data?.partnerid ?? data?.partnerId),
-      prepayId,
-      packageValue: 'Sign=WXPay',
-      nonceStr: textOf(data?.noncestr ?? data?.nonceStr),
-      timeStamp: textOf(data?.timestamp ?? data?.timeStamp),
-      sign: textOf(data?.sign),
-    })
-    await this.checkOrder(orderId, options)
-    if (payResult?.payResult !== -1) {
-      return
-    }
-    this.cancel()
-    if (payResult.resultStatus === '-2') {
-      await options?.onCancel?.()
-      return
-    }
-    await options?.onError?.('微信支付失败')
-  }
-
-  private loadWechatQr = async (orderId: string, options?: PaymentPurchaseOptions) => {
-    const result = asApiResult<WechatExecuteData>(
-      await this.deps.apiClient.post('/reader/pay/execute', { orderId, payMode: 'web' }, true),
-    )
-    const qrcodeUrl = result?.data?.codeUrl
-    if (!result?.success || !qrcodeUrl) {
-      throw new Error(result?.description || result?.message || 'Failed to get WeChat pay QR code')
-    }
-    void this.checkOrder(orderId, options)
-    return qrcodeUrl
+    await callHarmony('finishIapPurchase', {
+      buyType,
+      purchaseToken,
+      purchaseOrderId,
+    }).catch(() => undefined)
+    await options?.onApprove?.(orderId)
   }
 }

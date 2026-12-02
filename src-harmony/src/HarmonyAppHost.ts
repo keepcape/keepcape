@@ -53,7 +53,6 @@ export class HarmonyAppHost extends AppHost {
   private systemBarsContentDark: boolean | null = null
   private applySystemBars?: () => void
   private incomingFileOpens = new Map<string, number>()
-  private wechatAppId = ''
   private harmonyPay?: HarmonyPay
 
   protected override async getHttpClient() {
@@ -115,18 +114,15 @@ export class HarmonyAppHost extends AppHost {
   }
 
   protected override async isWXAppInstalled() {
-    if (!isHarmonyShell() || !this.wechatAppId) {
-      return false
-    }
-    try {
-      return await callHarmony<boolean>('canWeChatPay', { appId: this.wechatAppId })
-    } catch {
-      return false
-    }
+    return false
   }
 
   protected override usesEmbeddedOauth() {
     return isHarmonyShell()
+  }
+
+  protected override supportsPromotionCode() {
+    return !isHarmonyShell()
   }
 
   protected override createUrlOpener(): IUrlOpener {
@@ -148,17 +144,14 @@ export class HarmonyAppHost extends AppHost {
     if (!isHarmonyShell()) {
       return super.createPayment(services)
     }
-    this.wechatAppId = services.appConfig.oauth?.weixin?.appId?.trim() ?? ''
-    if (this.wechatAppId) {
-      void callHarmony('registerWeChat', { appId: this.wechatAppId }).catch(() => undefined)
-    }
     const pay = this.ensureHarmonyPay(services)
     return {
       purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
       cancel: () => pay.cancel(),
       restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+      listStorePrices: (products) => pay.listStorePrices(products),
       canNative: (platform) => pay.canNative(platform),
-      embedAlipayPage: true,
+      isNative: true,
     }
   }
 

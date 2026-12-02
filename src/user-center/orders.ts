@@ -42,6 +42,7 @@ const paymentPlatformText: Record<string, TranslateText> = {
   paypal: { key: 'userCenter.orderPayPaypal', fallback: 'PayPal' },
   googlepay: { key: 'userCenter.orderPayGoogle', fallback: 'Google Pay' },
   applepay: { key: 'userCenter.orderPayApple', fallback: 'Apple Pay' },
+  huaweipay: { key: 'userCenter.orderPayHuawei', fallback: 'Huawei Pay' },
 }
 
 const goodsTypeText: Record<number, TranslateText> = {

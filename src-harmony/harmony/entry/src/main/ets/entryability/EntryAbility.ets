@@ -2,7 +2,6 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit'
 import { window } from '@kit.ArkUI'
 import { AppWindowHost } from '../host/AppWindowHost'
-import { handleWeChatWant } from '../host/HarmonyCheckout'
 import { acceptIncomingWant } from '../host/IncomingFile'
 import { publishCurrentInsets, watchWindow } from '../bridge/NativeBridge'
 import { setTtsAppForeground } from '../tts/HarmonyTextToSpeech'
@@ -18,13 +17,11 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     void launchParam
     AppWindowHost.abilityContext = this.context
-    handleWeChatWant(want)
     acceptIncomingWant(want)
   }
 
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     void launchParam
-    handleWeChatWant(want)
     acceptIncomingWant(want)
   }
 

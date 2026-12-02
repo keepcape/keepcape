@@ -464,6 +464,19 @@ describe('CheckoutPage', () => {
     vi.unstubAllGlobals()
   })
 
+  it('hides the referral code when the host does not support it', async () => {
+    setHostContext({
+      payment: { purchase },
+      supportsPromotionCode: () => false,
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper } = mountCheckout()
+    await flushPromises()
+    expect(wrapper.find('[data-id="user-center-checkout-have-code"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-code"]').exists()).toBe(false)
+  })
+
   it('opens the WeChat QR page only when native checkout is unavailable', async () => {
     const canNative = vi.fn(async (platform: string) => platform !== 'wechatpay')
     purchase.mockResolvedValue({

@@ -1,4 +1,4 @@
-export type PaymentPlatformName = 'alipay' | 'wechatpay' | 'applepay' | 'googlepay' | 'paypal'
+export type PaymentPlatformName = 'alipay' | 'wechatpay' | 'applepay' | 'googlepay' | 'paypal' | 'huaweipay'
 
 export type PaymentBuyType = 'onetime-purchase' | 'subscription'
 

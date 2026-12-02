@@ -1,9 +1,9 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { PaymentPurchaseOptions } from '@/payment/types'
 
-export type CheckoutPlatform = 'alipay' | 'wechatpay' | 'applepay' | 'googlepay' | 'paypal'
+export type CheckoutPlatform = 'alipay' | 'wechatpay' | 'applepay' | 'googlepay' | 'paypal' | 'huaweipay'
 
-const KNOWN_PLATFORMS: CheckoutPlatform[] = ['alipay', 'wechatpay', 'applepay', 'googlepay', 'paypal']
+const KNOWN_PLATFORMS: CheckoutPlatform[] = ['alipay', 'wechatpay', 'applepay', 'googlepay', 'paypal', 'huaweipay']
 
 const APPLE_HOST_OS = new Set(['ios', 'ipados', 'macos', 'mac', 'osx'])
 const GOOGLE_PLAY_APP_ID = '15'
@@ -37,6 +37,13 @@ export const mustUseApplePay = () => {
   }
   if (!isMacHost()) {
     return true
+  }
+  return hasHostContext() && getHostContext().payment?.isNative === true
+}
+
+export const mustUseHuaweiPay = () => {
+  if (!isNativeHost() || readHostOs() !== 'harmonyos') {
+    return false
   }
   return hasHostContext() && getHostContext().payment?.isNative === true
 }
@@ -78,6 +85,9 @@ export const listCheckoutPlatforms = (language: string): CheckoutPlatform[] => {
   }
   if (mustUseGooglePay()) {
     return ['googlepay']
+  }
+  if (mustUseHuaweiPay()) {
+    return ['huaweipay']
   }
   const preferred = defaultCheckoutPlatforms(language)
   const configured = readConfiguredPlatforms()
