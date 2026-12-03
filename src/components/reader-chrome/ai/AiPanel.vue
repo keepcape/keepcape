@@ -29,6 +29,7 @@ import { useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { BOOK_TEXT_DIR_KEY } from '../textDirection'
 import { useWorkspaceStore } from '@/stores'
+import { beginAiQuotaNoticeCycle } from '@/user'
 import AiChatList from './AiChatList.vue'
 import AiCitationPopup from './AiCitationPopup.vue'
 import AiComposer from './AiComposer.vue'
@@ -643,6 +644,7 @@ const sendMessage = async (
   if ((!text && images.length === 0) || isViewGenerating.value || !boundSimpleId()) {
     return
   }
+  beginAiQuotaNoticeCycle()
   const current = await ensureChat(displayInput)
   markInflight(current.id)
   try {
@@ -746,6 +748,7 @@ const regenerate = async (message: LlmMessage) => {
   if (!chat.value || isViewGenerating.value) {
     return
   }
+  beginAiQuotaNoticeCycle()
   const chatId = chat.value.id
   markInflight(chatId)
   try {
