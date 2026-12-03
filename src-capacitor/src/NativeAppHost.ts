@@ -35,7 +35,10 @@ import {
 
 const incomingFileOpenWindowMs = 3000
 
-const isIncomingFileUrl = (url: string) => url.trim().toLowerCase().startsWith('file:')
+const isIncomingFileUrl = (url: string) => {
+  const value = url.trim().toLowerCase()
+  return value.startsWith('file:') || value.startsWith('content:')
+}
 
 export class NativeAppHost extends AppHost {
   private httpProxy?: HttpClientProxy
@@ -44,6 +47,11 @@ export class NativeAppHost extends AppHost {
   private oauthSettings: NativeOauthSettings = {}
   private driveOauth?: NativeOauthAuthorize
   private incomingFileOpens = new Map<string, number>()
+  /** False until the bookshelf mounts and can open a book without racing cold-start resume. */
+  private shellReady = false
+  private launchConsumed = false
+  private openedIncoming = false
+  private pendingIncoming: { uri: string; name?: string } | null = null
   /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
   private systemBarsContentDark: boolean | null = null
   private applySystemBars?: () => void
@@ -254,6 +262,10 @@ export class NativeAppHost extends AppHost {
     }
   }
 
+  protected override createOpenLaunchFile(): HostContext['openLaunchFile'] {
+    return () => this.consumeLaunchFile()
+  }
+
   protected override createPayment(services: HostServices): HostContext['payment'] {
     const pay = new NativePay({
       apiClient: services.apiClient,
@@ -276,7 +288,6 @@ export class NativeAppHost extends AppHost {
       await this.bindNativeListeners(_context)
       this.nativeListenersBound = true
     }
-    await this.openLaunchFile()
   }
 
   private bindNativeListeners = async (context: HostContext) => {
@@ -308,7 +319,7 @@ export class NativeAppHost extends AppHost {
     await KeepcapeCapacitor.addListener(
       'openFile',
       async (state: { uri: string; name: string; mimeType: string }) => {
-        await this.openNativeFile(state.uri, state.name)
+        await this.deliverIncomingFile(state.uri, state.name)
       },
     )
     await CapacitorApp.addListener('appUrlOpen', async (event) => {
@@ -336,31 +347,61 @@ export class NativeAppHost extends AppHost {
     })
   }
 
-  private openLaunchFile = async () => {
-    const launchUrl = await CapacitorApp.getLaunchUrl().catch(() => undefined)
-    if (!launchUrl?.url) {
-      return
+  private consumeLaunchFile = async () => {
+    if (this.launchConsumed) {
+      return false
     }
-    await this.openIncomingFileUrl(launchUrl.url)
+    this.launchConsumed = true
+    const pending = this.pendingIncoming
+    this.pendingIncoming = null
+    let opened = false
+    if (pending) {
+      this.shellReady = true
+      opened = await this.deliverIncomingFile(pending.uri, pending.name)
+    } else {
+      const launchUrl = await CapacitorApp.getLaunchUrl().catch(() => undefined)
+      const arrived = this.pendingIncoming
+      this.pendingIncoming = null
+      this.shellReady = true
+      if (arrived) {
+        opened = await this.deliverIncomingFile(arrived.uri, arrived.name)
+      } else if (launchUrl?.url) {
+        opened = await this.openIncomingFileUrl(launchUrl.url)
+      }
+    }
+    return opened || this.openedIncoming
   }
 
   private openIncomingFileUrl = async (url: string) => {
     const incoming = url.trim()
     if (!isIncomingFileUrl(incoming)) {
-      return
+      return false
+    }
+    const result = await KeepcapeCapacitor.openFile({ url: incoming }).catch(() => null)
+    if (!result?.uri) {
+      return false
+    }
+    return this.deliverIncomingFile(result.uri, result.name)
+  }
+
+  private deliverIncomingFile = async (uri: string, fileName?: string) => {
+    const incoming = uri.trim()
+    if (!incoming) {
+      return false
+    }
+    if (!this.shellReady) {
+      this.pendingIncoming = { uri: incoming, name: fileName }
+      return false
     }
     const now = Date.now()
     const openedAt = this.incomingFileOpens.get(incoming) ?? 0
     if (now - openedAt < incomingFileOpenWindowMs) {
-      return
+      return false
     }
     this.incomingFileOpens.set(incoming, now)
-    const result = await KeepcapeCapacitor.openFile({ url: incoming }).catch(() => null)
-    if (!result?.uri) {
-      this.incomingFileOpens.delete(incoming)
-      return
-    }
-    await this.openNativeFile(result.uri, result.name)
+    this.openedIncoming = true
+    await this.openNativeFile(incoming, fileName)
+    return true
   }
 
   private openNativeFile = async (uri: string, fileName?: string) => {

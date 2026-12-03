@@ -197,6 +197,11 @@ export abstract class AppHost {
         return undefined;
     }
 
+    /** Native hosts open a book that arrived with the process launch. */
+    protected createOpenLaunchFile(): HostContext["openLaunchFile"] {
+        return undefined;
+    }
+
     protected createGoogleDrivePicker(): HostContext["pickGoogleDriveFiles"] {
         return undefined;
     }
@@ -429,6 +434,7 @@ export abstract class AppHost {
             copyImageToClipboard: this.createCopyImageToClipboard(),
             createTts: this.createTtsFactory(),
             requestReview: this.createRequestReview(),
+            openLaunchFile: this.createOpenLaunchFile(),
             usesEmbeddedOauth: this.usesEmbeddedOauth(),
             pickGoogleDriveFiles: this.createGoogleDrivePicker(),
             payment: this.createPayment(services),

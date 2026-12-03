@@ -37,6 +37,7 @@ import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } fr
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, resourceKey } from './types'
 import { collectOfficialCloudTargets } from './syncStatus'
 import { clearShelfSwipeClaim, markShelfSwipeClaim } from './shelfSwipeClaim'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useBookshelfPageLayout } from './useBookshelfPageLayout'
 import { useBookshelfStore } from './useBookshelfStore'
 import { useFolderTreeResize } from './useFolderTreeResize'
@@ -594,7 +595,10 @@ onMounted(() => {
   void (async () => {
     let opened = false
     try {
-      opened = await maybeResumeColdStart()
+      const launched = hasHostContext()
+        ? (await getHostContext().openLaunchFile?.()) === true
+        : false
+      opened = launched || (await maybeResumeColdStart())
     } catch {
       opened = false
     } finally {

@@ -106,6 +106,11 @@ export interface HostContext extends HostServices {
    */
   resolveAppPackageHref?: () => Promise<string | undefined>
   /**
+   * Opens the file that launched the native app, once the bookshelf is mounted.
+   * Returns true when that file was opened. Web hosts leave this unset.
+   */
+  openLaunchFile?: () => Promise<boolean>
+  /**
    * Set only while Android must show the privacy consent dialog.
    * Bookshelf, cold start, device id, account, and cloud sync wait on `agree`.
    */
