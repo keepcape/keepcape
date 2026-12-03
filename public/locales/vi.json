@@ -185,6 +185,7 @@
   "reader.aiThinking": "Đang suy nghĩ…",
   "reader.aiThoughtsCompleted": "Đã suy nghĩ xong.",
   "reader.aiReplyFailed": "Không tạo được câu trả lời",
+  "reader.aiContentFiltered": "Yêu cầu bị từ chối vì bị coi là có rủi ro cao",
   "reader.openDocumentToJump": "Hãy mở “{title}” trước để nhảy tới vị trí này",
   "reader.askLongTextWhenUseAi": "Tài liệu này dài hơn {charCount} ký tự và sẽ dùng nhiều token. Tiếp tục phân tích bằng AI? Có dùng sách; Không trả lời từ kiến thức chung.",
   "reader.yes": "Có",

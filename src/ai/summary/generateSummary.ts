@@ -2,6 +2,7 @@ import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { formatText } from '@foxycape/core/kernal/common/text'
 import type { IAccount } from '@/account'
 import { notifyOfficialQuotaExhausted } from '@/user/officialAiAccess'
+import { isBlockedFinishReason } from '../llm/contentFilter'
 import { CustomError } from '../llm/error'
 import { isSummaryAbortError, throwIfAborted } from './abort'
 import type { ILlmClient } from '../llm/ILlmClient'
@@ -79,6 +80,10 @@ export const generateSummary = async (
         },
       })
       if (response?.success) {
+        if (isBlockedFinishReason(response.finishReason)) {
+          lastError = new Error(response.content || 'Content filtered')
+          break
+        }
         const usage = response.usage
         const completion = usage?.completion_tokens ?? 0
         const prompt = usage?.prompt_tokens

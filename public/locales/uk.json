@@ -185,6 +185,7 @@
   "reader.aiThinking": "Думаю…",
   "reader.aiThoughtsCompleted": "Міркування завершено.",
   "reader.aiReplyFailed": "Не вдалося створити відповідь",
+  "reader.aiContentFiltered": "Запит відхилено, оскільки його визнано високоризиковим",
   "reader.openDocumentToJump": "Спочатку відкрийте «{title}», щоб перейти до цього місця",
   "reader.askLongTextWhenUseAi": "У цьому документі понад {charCount} символів, аналіз використає багато токенів. Продовжити аналіз зі ШІ? Так — за книжкою; Ні — із загальних знань.",
   "reader.yes": "Так",

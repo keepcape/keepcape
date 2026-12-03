@@ -185,6 +185,7 @@
   "reader.aiThinking": "思考中…",
   "reader.aiThoughtsCompleted": "思考完成",
   "reader.aiReplyFailed": "回覆產生失敗",
+  "reader.aiContentFiltered": "此請求因風險較高已被拒絕",
   "reader.openDocumentToJump": "請先開啟「{title}」再跳到該位置",
   "reader.askLongTextWhenUseAi": "本文超過 {charCount} 字，分析會用掉較多額度。要繼續用 AI 分析嗎？選「是」會結合本書回答；選「否」則依通用知識回答。",
   "reader.yes": "是",

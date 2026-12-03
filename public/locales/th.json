@@ -185,6 +185,7 @@
   "reader.aiThinking": "กำลังคิด…",
   "reader.aiThoughtsCompleted": "คิดเสร็จแล้ว",
   "reader.aiReplyFailed": "สร้างคำตอบไม่สำเร็จ",
+  "reader.aiContentFiltered": "คำขอถูกปฏิเสธเนื่องจากถูกพิจารณาว่ามีความเสี่ยงสูง",
   "reader.openDocumentToJump": "เปิด “{title}” ก่อนเพื่อข้ามไปยังตำแหน่งนี้",
   "reader.askLongTextWhenUseAi": "เอกสารนี้ยาวเกิน {charCount} อักขระ และจะใช้โทเคนจำนวนมาก วิเคราะห์ด้วย AI ต่อหรือไม่ ใช่จะใช้เนื้อหาหนังสือ ไม่จะตอบจากความรู้ทั่วไป",
   "reader.yes": "ใช่",

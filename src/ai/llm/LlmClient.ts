@@ -5,6 +5,7 @@ import { parseNumber } from '@foxycape/core/kernal/common/number'
 import type { ILlmClient } from './ILlmClient'
 import { detectModelCapability } from './ILlmClient'
 import type { ContentPart, LlmToolCall } from './contentParts'
+import { blockedContentMessage, isBlockedFinishReason } from './contentFilter'
 import { CustomError, extractErrorPayload, throwError } from './error'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -252,9 +253,11 @@ export class LlmClient implements ILlmClient {
         const onChunk =
           callbacks?.onChunk != null
             ? async (event: LlmChunkEvent) => {
+              const blocked = isBlockedFinishReason(event.finishReason)
               const rawContent = event.content
-              const content =
-                answering && rawContent != null
+              const content = blocked
+                ? rawContent
+                : answering && rawContent != null
                   ? visibleAnswerText(rawContent).length === 0
                     ? ''
                     : displayAnswerText(rawContent)
@@ -262,7 +265,7 @@ export class LlmClient implements ILlmClient {
               await callbacks.onChunk?.({
                 ...event,
                 content,
-                reasoningContent: streamReasoningPrefix + (event.reasoningContent ?? ''),
+                reasoningContent: blocked ? '' : streamReasoningPrefix + (event.reasoningContent ?? ''),
               })
             }
             : undefined
@@ -273,6 +276,16 @@ export class LlmClient implements ILlmClient {
         }
         aggregatedUsage = this.mergeTokenUsage(aggregatedUsage, result.usage)
         lastRequestId = result.requestId ?? lastRequestId
+
+        if (isBlockedFinishReason(result.finishReason)) {
+          return finishWithContent(
+            result.content ?? '',
+            '',
+            result.finishReason,
+            undefined,
+            result.usage,
+          )
+        }
 
         const tailReasoning = result.reasoningContent ?? ''
         const mergedRoundReasoning = streamReasoningPrefix + tailReasoning
@@ -443,6 +456,12 @@ export class LlmClient implements ILlmClient {
         throw error
       }
       await this.throwIfOfficialRequestFailed(error, request, isOfficial)
+    }
+    if (isBlockedFinishReason(result?.finishReason)) {
+      if (platformId === DefaultOfficialPlatformId) {
+        await this.deps.aiQuota.updateAvailableAITokenCount()
+      }
+      return result
     }
     if (!result?.success || !result?.usage?.prompt_tokens) {
       if (
@@ -625,11 +644,17 @@ export class LlmClient implements ILlmClient {
       const tokenUsage = this.parseCompletionTokenUsage(record)
       const msg = record.choices?.[0]?.message as Record<string, unknown> | undefined
       const contentRaw = msg?.content
-      const content =
+      let content =
         typeof contentRaw === 'string' ? contentRaw : contentRaw == null ? '' : JSON.stringify(contentRaw)
       const reasoningRaw = msg?.reasoning_content ?? msg?.reasoning
-      const reasoningContent = typeof reasoningRaw === 'string' ? reasoningRaw : undefined
-      const tool_calls = this.normalizeToolCallsFromApi(msg?.tool_calls)
+      let reasoningContent = typeof reasoningRaw === 'string' ? reasoningRaw : undefined
+      let tool_calls = this.normalizeToolCallsFromApi(msg?.tool_calls)
+      const blocked = isBlockedFinishReason(finishReason)
+      if (blocked) {
+        content = content.trim() || blockedContentMessage()
+        reasoningContent = ''
+        tool_calls = undefined
+      }
       if (onChunk) {
         await onChunk({
           chunk: completion,
@@ -657,6 +682,8 @@ export class LlmClient implements ILlmClient {
     let tokenUsage: TokenUsage | null = null
     let requestId = ''
     let finishReason: string | undefined
+    let blocked = false
+    let blockedReason = ''
     const toolCallAcc = new Map<number, StreamToolCallSlot>()
     for await (const chunk of record) {
       const ch0 = (chunk.choices as Array<Record<string, unknown>> | undefined)?.[0]
@@ -667,17 +694,29 @@ export class LlmClient implements ILlmClient {
         throwError((chunk as { error?: { message?: string } }).error?.message ?? 'Unknown error')
       }
       if (Array.isArray(chunk.choices) && chunk.choices.length > 0) {
-        if (ch0?.finish_reason) {
-          finishReason = String(ch0.finish_reason)
-        }
-        const delta = ch0?.delta as
-          | { content?: string; reasoning_content?: string; reasoning?: string; tool_calls?: unknown[] }
-          | undefined
-        if (delta) {
-          content += delta.content ?? ''
-          reasoningContent += delta.reasoning_content ?? delta.reasoning ?? ''
-          if (delta.tool_calls) {
-            this.mergeStreamToolCallDeltas(toolCallAcc, delta.tool_calls)
+        if (isBlockedFinishReason(chunkFinish)) {
+          blocked = true
+          finishReason = String(chunkFinish)
+          const reasonText = readChoiceText(ch0)?.trim()
+          if (reasonText) {
+            blockedReason = reasonText
+          }
+          content = blockedReason || blockedContentMessage()
+          reasoningContent = ''
+          toolCallAcc.clear()
+        } else if (!blocked) {
+          if (ch0?.finish_reason) {
+            finishReason = String(ch0.finish_reason)
+          }
+          const delta = ch0?.delta as
+            | { content?: string; reasoning_content?: string; reasoning?: string; tool_calls?: unknown[] }
+            | undefined
+          if (delta) {
+            content += delta.content ?? ''
+            reasoningContent += delta.reasoning_content ?? delta.reasoning ?? ''
+            if (delta.tool_calls) {
+              this.mergeStreamToolCallDeltas(toolCallAcc, delta.tool_calls)
+            }
           }
         }
         if (onChunk) {
@@ -686,6 +725,7 @@ export class LlmClient implements ILlmClient {
             content,
             reasoningContent,
             taskId,
+            ...(blocked ? { finishReason } : {}),
           })
         }
       }
@@ -695,7 +735,11 @@ export class LlmClient implements ILlmClient {
         requestId = typeof chunk.id === 'string' ? chunk.id : requestId
       }
     }
-    const tool_calls = this.streamToolCallAccToLlmCalls(toolCallAcc)
+    const tool_calls = blocked ? undefined : this.streamToolCallAccToLlmCalls(toolCallAcc)
+    if (blocked) {
+      content = blockedReason || blockedContentMessage()
+      reasoningContent = ''
+    }
     if (onChunk) {
       await onChunk({
         chunk: completion,
@@ -713,7 +757,7 @@ export class LlmClient implements ILlmClient {
     return {
       success: true,
       content,
-      reasoningContent: reasoningContent || undefined,
+      reasoningContent: blocked ? '' : reasoningContent || undefined,
       usage: tokenUsage ?? undefined,
       requestId,
       finishReason,

@@ -185,6 +185,7 @@
   "reader.aiThinking": "Düşünüyor…",
   "reader.aiThoughtsCompleted": "Düşünme tamamlandı.",
   "reader.aiReplyFailed": "Yanıt oluşturulamadı",
+  "reader.aiContentFiltered": "İstek, yüksek riskli kabul edildiği için reddedildi",
   "reader.openDocumentToJump": "Bu konuma gitmek için önce “{title}” öğesini aç",
   "reader.askLongTextWhenUseAi": "Bu belge {charCount} karakterden uzun ve çok sayıda jeton kullanır. Yapay zekâ ile analize devam edilsin mi? Evet kitabı kullanır; Hayır genel bilgiden yanıtlar.",
   "reader.yes": "Evet",

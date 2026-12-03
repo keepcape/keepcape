@@ -185,6 +185,7 @@
   "reader.aiThinking": "सोच रहा है…",
   "reader.aiThoughtsCompleted": "सोच पूरी हुई।",
   "reader.aiReplyFailed": "जवाब नहीं बन सका",
+  "reader.aiContentFiltered": "अनुरोध अस्वीकार कर दिया गया क्योंकि इसे उच्च जोखिम वाला माना गया",
   "reader.openDocumentToJump": "इस स्थान पर जाने के लिए पहले “{title}” खोलें",
   "reader.askLongTextWhenUseAi": "यह दस्तावेज़ {charCount} वर्णों से लंबा है और कई टोकन इस्तेमाल करेगा। AI से विश्लेषण जारी रखें? हाँ किताब का उपयोग करता है; नहीं सामान्य ज्ञान से जवाब देता है।",
   "reader.yes": "हाँ",

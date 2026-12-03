@@ -1,6 +1,7 @@
 import type { ChatCompletionContentPart, ChatCompletionMessageParam, ChatCompletionTool } from 'openai/resources'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { DeeperKind, LlmToolCall } from '../llm/contentParts'
+import { isBlockedFinishReason } from '../llm/contentFilter'
 import type { Llm } from '../llm/createLlm'
 import type { ILlmChatStorage, PagingLlmChats, StoredLlmChat, StoredLlmMessage } from '@/storage/ILlmChatStorage'
 import type { DataSearchOptions } from '@/storage/IStorage'
@@ -414,6 +415,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     let resolvedModel:
       | { platformId: string; model: string }
       | undefined
+    let replyBlocked = false
     try {
       if (deps.prepareBookTools && searchResources.length > 0) {
         try {
@@ -484,6 +486,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
           },
         },
       )
+      replyBlocked = isBlockedFinishReason(result.finishReason)
       assistantMessage.content = result.content || assistantMessage.content
       assistantMessage.reasoningContent = result.reasoningContent ?? assistantMessage.reasoningContent
       assistantMessage.usage = result.usage
@@ -522,7 +525,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     const savedChat = await persistChat(chat)
     publishAssistant(true)
     callbacks?.onChat?.(savedChat)
-    if (assistantMessage.state === 'done' && resolvedModel && assistantMessage.content.trim()) {
+    if (assistantMessage.state === 'done' && resolvedModel && assistantMessage.content.trim() && !replyBlocked) {
       void applyRelatedQuestions({
         epoch,
         chat: savedChat,

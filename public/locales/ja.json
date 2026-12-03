@@ -185,6 +185,7 @@
   "reader.aiThinking": "思考中…",
   "reader.aiThoughtsCompleted": "思考が完了しました。",
   "reader.aiReplyFailed": "返信を生成できませんでした",
+  "reader.aiContentFiltered": "リスクが高いと判断されたため、リクエストは拒否されました",
   "reader.openDocumentToJump": "この位置に移動するには、先に『{title}』を開いてください",
   "reader.askLongTextWhenUseAi": "この文書は {charCount} 文字を超えており、多くのトークンを使います。AI で分析を続けますか？「はい」は本書に基づいて回答し、「いいえ」は一般知識から回答します。",
   "reader.yes": "はい",

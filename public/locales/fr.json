@@ -185,6 +185,7 @@
   "reader.aiThinking": "Réflexion…",
   "reader.aiThoughtsCompleted": "Réflexion terminée.",
   "reader.aiReplyFailed": "Impossible de générer une réponse",
+  "reader.aiContentFiltered": "La demande a été refusée, car elle a été jugée à haut risque",
   "reader.openDocumentToJump": "Ouvrez d’abord « {title} » pour accéder à cet emplacement",
   "reader.askLongTextWhenUseAi": "Ce document dépasse {charCount} caractères et consommera beaucoup de jetons. Continuer l’analyse avec l’IA ? Oui s’appuie sur le livre ; Non répond à partir de connaissances générales.",
   "reader.yes": "Oui",

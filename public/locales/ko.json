@@ -185,6 +185,7 @@
   "reader.aiThinking": "생각 중…",
   "reader.aiThoughtsCompleted": "생각을 마쳤습니다.",
   "reader.aiReplyFailed": "답변을 생성하지 못했습니다",
+  "reader.aiContentFiltered": "위험이 높다고 판단되어 요청이 거부되었습니다",
   "reader.openDocumentToJump": "이 위치로 이동하려면 먼저 『{title}』을(를) 여세요",
   "reader.askLongTextWhenUseAi": "이 문서는 {charCount}자를 넘어 토큰을 많이 사용합니다. AI로 계속 분석할까요? 예는 이 책을 사용하고, 아니요는 일반 지식으로 답합니다.",
   "reader.yes": "예",

@@ -185,6 +185,7 @@
   "reader.aiThinking": "Denkt nach …",
   "reader.aiThoughtsCompleted": "Nachdenken abgeschlossen.",
   "reader.aiReplyFailed": "Antwort konnte nicht erzeugt werden",
+  "reader.aiContentFiltered": "Die Anfrage wurde abgelehnt, weil sie als hohes Risiko eingestuft wurde",
   "reader.openDocumentToJump": "Öffne zuerst „{title}“, um zu dieser Stelle zu springen",
   "reader.askLongTextWhenUseAi": "Dieses Dokument hat mehr als {charCount} Zeichen und verbraucht viele Tokens. Mit KI weiter analysieren? Ja nutzt das Buch; Nein antwortet aus allgemeinem Wissen.",
   "reader.yes": "Ja",

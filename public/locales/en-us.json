@@ -185,6 +185,7 @@
   "reader.aiThinking": "Thinking…",
   "reader.aiThoughtsCompleted": "Thoughts completed.",
   "reader.aiReplyFailed": "Failed to generate a reply",
+  "reader.aiContentFiltered": "The request was rejected because it was considered high risk",
   "reader.openDocumentToJump": "Open “{title}” first to jump to this location",
   "reader.askLongTextWhenUseAi": "This document is over {charCount} characters and will use many tokens. Continue analyzing with AI? Yes uses the book; No answers from general knowledge.",
   "reader.yes": "Yes",

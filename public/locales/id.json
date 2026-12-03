@@ -185,6 +185,7 @@
   "reader.aiThinking": "Sedang berpikir…",
   "reader.aiThoughtsCompleted": "Pemikiran selesai.",
   "reader.aiReplyFailed": "Gagal membuat balasan",
+  "reader.aiContentFiltered": "Permintaan ditolak karena dianggap berisiko tinggi",
   "reader.openDocumentToJump": "Buka “{title}” terlebih dahulu untuk loncat ke lokasi ini",
   "reader.askLongTextWhenUseAi": "Dokumen ini lebih dari {charCount} karakter dan akan memakai banyak token. Lanjutkan analisis dengan AI? Ya memakai buku; Tidak menjawab dari pengetahuan umum.",
   "reader.yes": "Ya",

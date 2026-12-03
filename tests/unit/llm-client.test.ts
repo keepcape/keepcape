@@ -9,6 +9,7 @@ import { DefaultOfficialModelName, DefaultOfficialPlatformId } from '@/ai/llm/mo
 import { createLlm } from '@/ai/llm/createLlm'
 import { contentPartsToChatParams } from '@/ai/llm/contentPartsToChatParams'
 import { detectModelCapability } from '@/ai/llm/ILlmClient'
+import { isBlockedFinishReason } from '@/ai/llm/contentFilter'
 import { CustomError } from '@/ai/llm/error'
 import { beginAiQuotaNoticeCycle, consumePendingAiQuotaNotice, consumePendingLoginRequest } from '@/user'
 import type { LlmDeps } from '@/ai/llm/types'
@@ -227,6 +228,20 @@ describe('detectModelCapability', () => {
   })
 })
 
+describe('isBlockedFinishReason', () => {
+  it('matches provider spellings and ignores ordinary stop reasons', () => {
+    expect(isBlockedFinishReason('content-filter')).toBe(true)
+    expect(isBlockedFinishReason(' Content Filter ')).toBe(true)
+    expect(isBlockedFinishReason('sensitive')).toBe(true)
+    expect(isBlockedFinishReason('SAFETY')).toBe(true)
+    expect(isBlockedFinishReason('guardrail-intervened')).toBe(true)
+    expect(isBlockedFinishReason('stop')).toBe(false)
+    expect(isBlockedFinishReason('length')).toBe(false)
+    expect(isBlockedFinishReason('error')).toBe(false)
+    expect(isBlockedFinishReason(undefined)).toBe(false)
+  })
+})
+
 describe('LlmClient.complete', () => {
   beforeEach(() => {
     createMock.mockReset()
@@ -263,6 +278,140 @@ describe('LlmClient.complete', () => {
     expect(result.usage?.prompt_tokens).toBe(12)
     expect(chunks.at(-1)).toBe('Hello world')
     expect(createMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('replaces streamed content when finish_reason is content_filter', async () => {
+    const reason = 'The request was rejected because it was considered high risk'
+    createMock.mockResolvedValue(
+      createStream([
+        {
+          id: 'req-1',
+          choices: [{
+            delta: {
+              content: 'partial answer',
+              reasoning_content: 'thinking',
+              tool_calls: [{ index: 0, id: 'call_1', function: { name: 'search', arguments: '{}' } }],
+            },
+          }],
+        },
+        {
+          id: 'req-1',
+          choices: [{ delta: { content: reason }, finish_reason: 'content_filter' }],
+        },
+        { id: 'req-1', choices: [{ delta: { content: ' more' } }] },
+        { id: 'req-1', usage },
+      ]),
+    )
+    const { client } = await createLlm(createDeps())
+    const chunks: string[] = []
+    const result = await client.complete(
+      {
+        taskId: 't-filter',
+        platformId: DefaultOfficialPlatformId,
+        model: DefaultOfficialModelName,
+        messages: [{ role: 'user', content: 'hi' }],
+      },
+      {
+        onChunk: async (event) => {
+          if (event.content) {
+            chunks.push(event.content)
+          }
+        },
+      },
+    )
+    expect(result.success).toBe(true)
+    expect(result.content).toBe(reason)
+    expect(result.reasoningContent).toBe('')
+    expect(result.tool_calls).toBeUndefined()
+    expect(result.finishReason).toBe('content_filter')
+    expect(chunks).toContain('partial answer')
+    expect(chunks.at(-1)).toBe(reason)
+    expect(result.content).not.toContain('partial')
+    expect(result.content).not.toContain('more')
+  })
+
+  it('uses a fallback when a blocked finish reason has no explanation', async () => {
+    createMock.mockResolvedValue(
+      createStream([
+        { id: 'req-1', choices: [{ delta: { content: 'partial', reasoning_content: 'hidden' } }] },
+        { id: 'req-1', choices: [{ delta: {}, finish_reason: 'content_filter' }] },
+        { id: 'req-1', usage },
+      ]),
+    )
+    const { client } = await createLlm(createDeps())
+    const result = await client.complete({
+      taskId: 't-filter-empty',
+      platformId: DefaultOfficialPlatformId,
+      model: DefaultOfficialModelName,
+      messages: [{ role: 'user', content: 'hi' }],
+    })
+    expect(result.content).toBe('The request was rejected because it was considered high risk')
+    expect(result.reasoningContent).toBe('')
+    expect(result.finishReason).toBe('content_filter')
+  })
+
+  it.each(['sensitive', 'SAFETY'])('clears the reply for blocked finish reason %s', async (finishReason) => {
+    createMock.mockResolvedValue(
+      createStream([
+        { id: 'req-1', choices: [{ delta: { content: 'partial' } }] },
+        { id: 'req-1', choices: [{ delta: { content: 'blocked by provider' }, finish_reason: finishReason }] },
+        { id: 'req-1', usage },
+      ]),
+    )
+    const { client } = await createLlm(createDeps())
+    const result = await client.complete({
+      taskId: `t-filter-${finishReason}`,
+      platformId: DefaultOfficialPlatformId,
+      model: DefaultOfficialModelName,
+      messages: [{ role: 'user', content: 'hi' }],
+    })
+    expect(result.content).toBe('blocked by provider')
+    expect(result.finishReason).toBe(finishReason)
+    expect(result.reasoningContent).toBe('')
+  })
+
+  it('does not retry when a blocked reply has no usage', async () => {
+    createMock.mockResolvedValue(
+      createStream([
+        { id: 'req-1', choices: [{ delta: { content: 'nope' }, finish_reason: 'content_filter' }] },
+      ]),
+    )
+    const { client } = await createLlm(createDeps())
+    const result = await client.complete({
+      taskId: 't-filter-no-usage',
+      platformId: DefaultOfficialPlatformId,
+      model: DefaultOfficialModelName,
+      messages: [{ role: 'user', content: 'hi' }],
+    })
+    expect(result.success).toBe(true)
+    expect(result.content).toBe('nope')
+    expect(createMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the provider message for a non-stream content filter', async () => {
+    createMock.mockResolvedValue({
+      id: 'req-1',
+      choices: [{
+        finish_reason: 'content_filter',
+        message: {
+          content: 'The request was rejected because it was considered high risk',
+          reasoning_content: 'hidden',
+          tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'search', arguments: '{}' } }],
+        },
+      }],
+      usage,
+    })
+    const { client } = await createLlm(createDeps())
+    const result = await client.complete({
+      taskId: 't-filter-json',
+      platformId: DefaultOfficialPlatformId,
+      model: DefaultOfficialModelName,
+      messages: [{ role: 'user', content: 'hi' }],
+      body: { stream: false },
+    })
+    expect(result.content).toBe('The request was rejected because it was considered high risk')
+    expect(result.reasoningContent).toBe('')
+    expect(result.tool_calls).toBeUndefined()
   })
 
   it('sends purpose=vision when the chat messages contain an image', async () => {

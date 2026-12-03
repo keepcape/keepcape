@@ -185,6 +185,7 @@
   "reader.aiThinking": "يفكر…",
   "reader.aiThoughtsCompleted": "اكتمل التفكير.",
   "reader.aiReplyFailed": "تعذر إنشاء رد",
+  "reader.aiContentFiltered": "تم رفض الطلب لأنه اعتُبر عالي المخاطر",
   "reader.openDocumentToJump": "افتح «{title}» أولًا للانتقال إلى هذا الموضع",
   "reader.askLongTextWhenUseAi": "يتجاوز هذا المستند {charCount} حرفًا وسيستهلك الكثير من الرموز. المتابعة بالتحليل بالذكاء الاصطناعي؟ نعم يستخدم الكتاب؛ لا يجيب من المعرفة العامة.",
   "reader.yes": "نعم",

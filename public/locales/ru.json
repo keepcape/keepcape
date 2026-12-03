@@ -185,6 +185,7 @@
   "reader.aiThinking": "Думаю…",
   "reader.aiThoughtsCompleted": "Размышление завершено.",
   "reader.aiReplyFailed": "Не удалось создать ответ",
+  "reader.aiContentFiltered": "Запрос отклонён, так как он был признан высокорисковым",
   "reader.openDocumentToJump": "Сначала откройте «{title}», чтобы перейти к этому месту",
   "reader.askLongTextWhenUseAi": "В этом документе больше {charCount} символов, анализ потребует много токенов. Продолжить анализ с ИИ? Да — по книге; Нет — по общим знаниям.",
   "reader.yes": "Да",

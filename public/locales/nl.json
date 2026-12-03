@@ -185,6 +185,7 @@
   "reader.aiThinking": "Aan het nadenken…",
   "reader.aiThoughtsCompleted": "Nadenken voltooid.",
   "reader.aiReplyFailed": "Antwoord genereren is mislukt",
+  "reader.aiContentFiltered": "Het verzoek is geweigerd omdat het als hoog risico werd beschouwd",
   "reader.openDocumentToJump": "Open eerst “{title}” om naar deze plek te gaan",
   "reader.askLongTextWhenUseAi": "Dit document heeft meer dan {charCount} tekens en gebruikt veel tokens. Doorgaan met AI-analyse? Ja gebruikt het boek; Nee antwoordt vanuit algemene kennis.",
   "reader.yes": "Ja",
