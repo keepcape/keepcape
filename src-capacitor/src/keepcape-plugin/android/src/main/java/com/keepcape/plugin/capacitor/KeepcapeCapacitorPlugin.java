@@ -1,6 +1,5 @@
 package com.keepcape.plugin.capacitor;
 
-import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipDescription;
@@ -13,7 +12,6 @@ import android.content.UriPermission;
 import android.content.pm.ResolveInfo;
 import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
-import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,14 +32,11 @@ import androidx.media3.common.util.UnstableApi;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Logger;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback;
 import com.google.android.play.core.review.ReviewInfo;
 import com.google.android.play.core.review.ReviewManager;
 import com.google.android.play.core.review.ReviewManagerFactory;
@@ -65,15 +60,9 @@ import java.util.Locale;
 import java.util.UUID;
 
 @UnstableApi
-@CapacitorPlugin(
-    name = "KeepcapeCapacitor",
-    permissions = {
-        @Permission(strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE }, alias = "galleryWrite")
-    }
-)
+@CapacitorPlugin(name = "KeepcapeCapacitor")
 public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners {
     private static final String GALLERY_ALBUM = "Keepcape";
-    private static final String GALLERY_WRITE = "galleryWrite";
     private static final String TAG = "KeepcapeOpenFile";
 
     private KeepcapeCapacitor implementation;
@@ -851,18 +840,8 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
 
     @PluginMethod
     public void saveImageToGallery(PluginCall call) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-            && getPermissionState(GALLERY_WRITE) != PermissionState.GRANTED) {
-            requestPermissionForAlias(GALLERY_WRITE, call, "galleryWriteCallback");
-            return;
-        }
-        writeImageToPublicGallery(call);
-    }
-
-    @PermissionCallback
-    private void galleryWriteCallback(PluginCall call) {
-        if (getPermissionState(GALLERY_WRITE) != PermissionState.GRANTED) {
-            call.reject("Storage permission is required to save images on this Android version");
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            call.reject("Saving images to the gallery is not supported on this Android version");
             return;
         }
         writeImageToPublicGallery(call);
@@ -886,9 +865,7 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
         String displayName = galleryDisplayName(fileName, mimeType);
         try {
             byte[] bytes = Base64.decode(data, Base64.DEFAULT);
-            Uri uri = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                ? insertGalleryImage(bytes, displayName, mimeType)
-                : insertLegacyGalleryImage(bytes, displayName, mimeType);
+            Uri uri = insertGalleryImage(bytes, displayName, mimeType);
             JSObject result = new JSObject();
             result.put("uri", uri.toString());
             call.resolve(result);
@@ -925,24 +902,6 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
         values.put(MediaStore.Images.Media.IS_PENDING, 0);
         resolver.update(uri, values, null, null);
         return uri;
-    }
-
-    private Uri insertLegacyGalleryImage(byte[] bytes, String displayName, String mimeType) throws IOException {
-        File album = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), GALLERY_ALBUM);
-        if (!album.exists() && !album.mkdirs()) {
-            throw new IOException("Unable to create gallery album");
-        }
-        File image = new File(album, displayName);
-        try (FileOutputStream out = new FileOutputStream(image)) {
-            out.write(bytes);
-        }
-        MediaScannerConnection.scanFile(
-            getContext(),
-            new String[] { image.getAbsolutePath() },
-            new String[] { mimeType },
-            null
-        );
-        return Uri.fromFile(image);
     }
 
     private String galleryDisplayName(String fileName, String mimeType) {
