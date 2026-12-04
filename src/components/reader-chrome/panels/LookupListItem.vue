@@ -134,6 +134,7 @@ const onDeeper = async () => {
     text: buildDeeperLookupPrompt({
       passage: props.mark.text,
       language: await resolveReplyLanguage(),
+      uiLanguage: language.value,
       briefLookup: findLookupRecord(props.mark, 'brief')?.lookup,
       detailedLookup: findLookupRecord(props.mark, 'detailed')?.lookup,
       ...book,

@@ -244,6 +244,7 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
     const result = await lookupWord({
       passage: props.sourceText,
       responseLanguage,
+      uiLanguage: language.value,
       detail: detail.value,
       signal: abort.signal,
       ...bookContext(),
@@ -517,6 +518,7 @@ const onDeeper = async () => {
     buildDeeperLookupPrompt({
       passage: props.sourceText,
       language: await resolveReplyLanguage(),
+      uiLanguage: language.value,
       briefLookup: detail.value === 'brief' ? visible || cachedBrief : cachedBrief,
       detailedLookup: detail.value === 'detailed' ? visible || cachedDetailed : cachedDetailed,
       ...bookContext(),
