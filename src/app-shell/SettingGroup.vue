@@ -13,7 +13,7 @@ defineProps<{
       {{ title }}
     </div>
     <div
-      class="divide-y divide-border/80 overflow-hidden rounded-md bg-card shadow-[0_0_2px_rgb(0_0_0_/_0.08)]"
+      class="divide-y divide-border/60 overflow-hidden rounded-md bg-card shadow-[0_0_2px_rgb(0_0_0_/_0.08)]"
     >
       <slot />
     </div>
