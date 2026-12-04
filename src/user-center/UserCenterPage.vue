@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
-import { ArrowLeft, Sparkles, Camera, ChevronRight, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
+import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
+import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { currentUser, isLoggedIn as checkIsLoggedIn } from '@/user'
+import { useCloudSyncHealth } from '@/cloud'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores'
 import type { UserCenterSection } from '@/app-shell/types'
@@ -40,6 +42,7 @@ const TokenPacksPurchase = defineAsyncComponent(() => import('./plans/TokenPacks
 import { getAppNotifier } from '../notifier/getAppNotifier.ts'
 import { prepareAvatarImage } from './prepareAvatarImage'
 import { formatTokenAmount } from './aiUsage'
+import { isPaidPlanTier, resolveUserPlanTier } from './plans/planTypes'
 import { legalDocHrefs } from './legalDocHrefs'
 import { canRestoreApplePurchases, restoreApplePurchases } from './restorePurchases'
 
@@ -148,7 +151,53 @@ const aiUsageRemainingLabel = computed(() => {
   })
 })
 
+const officialUsageLabel = computed(() => {
+  const user = currentUser.value
+  if (!isLoggedIn.value || !user) {
+    return ''
+  }
+  const used = user.currentFileLength
+  const total = user.maxFileLength
+  if (!Number.isFinite(used) || !Number.isFinite(total) || total <= 0) {
+    return ''
+  }
+  return `${formatFileSize(used)} / ${formatFileSize(total)}`
+})
+
+const isOfficialStorageFull = computed(() => {
+  const user = currentUser.value
+  if (!user) {
+    return false
+  }
+  return user.currentFileLength > user.maxFileLength
+})
+
+const isCloudSyncEnabled = computed(
+  () =>
+    currentUser.value?.enableCloudDataSync === true &&
+    isPaidPlanTier(resolveUserPlanTier(currentUser.value)),
+)
+const { health, iconClass } = useCloudSyncHealth()
+
+const syncButtonTitle = computed(() => {
+  if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
+    return t('userCenter.sync', 'Data sync')
+  }
+  return t('userCenter.officialStorage', 'Official storage')
+})
+
+const syncButtonDetail = computed(() => {
+  if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
+    return ''
+  }
+  if (health.value === 'error') {
+    return t('userCenter.syncFailedShort', 'Sync failed')
+  }
+  return officialUsageLabel.value
+})
+
 const contentClass = 'mx-auto w-full max-w-xl flex flex-col gap-1'
+const actionGroupClass = 'mt-5 py-2 gap-1 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02]'
 
 const canRestorePurchases = computed(() => canRestoreApplePurchases())
 const isRestoringPurchases = ref(false)
@@ -452,7 +501,7 @@ const onAvatarCropped = async (blob: Blob) => {
           @buy-tokens="onBuyTokens"
         />
       </div>
-      <div class="mt-8 flex w-full flex-col gap-1">
+      <div :class="actionGroupClass">
         <button
           :class="rowClass"
           type="button"
@@ -508,7 +557,33 @@ const onAvatarCropped = async (blob: Blob) => {
           >{{ aiUsageRemainingLabel }}</span>
         </button>
       </div>
-      <div class="mt-8 flex w-full flex-col gap-1">
+      <div :class="actionGroupClass">
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-sync"
+          @click="onOpenChild('syncSettings')"
+        >
+          <Cloud
+            class="size-4 shrink-0"
+            :class="iconClass"
+            data-id="user-center-sync-health"
+            :data-health="health"
+          />
+          <span class="min-w-0 flex-1 truncate">{{ syncButtonTitle }}</span>
+          <span
+            v-if="syncButtonDetail"
+            class="max-w-[40%] shrink-0 truncate text-xs"
+            :class="isOfficialStorageFull ? 'text-destructive' : 'text-muted-foreground'"
+            dir="ltr"
+            data-id="user-center-sync-detail"
+          >{{ syncButtonDetail }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          />
+        </button>
+      </div>
+      <div :class="actionGroupClass">
         <button
           :class="rowClass"
           type="button"

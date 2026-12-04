@@ -68,9 +68,9 @@ const onOpenSample = async () => {
           {{ t('bookshelf.import', 'Import') }}
         </button>
         <div class="flex w-full items-center gap-3" role="separator" data-id="bookshelf-empty-or">
-          <span class="h-px flex-1 bg-border" />
+          <span class="h-px flex-1 bg-border/30" />
           <span class="text-xs font-medium tracking-wide text-muted-foreground">OR</span>
-          <span class="h-px flex-1 bg-border" />
+          <span class="h-px flex-1 bg-border/30" />
         </div>
         <button
           class="flex w-full items-center justify-center rounded-xl border border-dashed px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"

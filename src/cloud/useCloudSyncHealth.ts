@@ -13,7 +13,7 @@ import {
 const TICK_MS = 30_000
 
 /**
- * Live health for the rail cloud icon and the sync settings header.
+ * Live health for the account sync icon and the sync settings header.
  * In-flight sync is ignored so the icon and copy do not flicker every poll.
  */
 export const useCloudSyncHealth = () => {

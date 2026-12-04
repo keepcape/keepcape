@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Swiper as SwiperInstance } from 'swiper'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import 'swiper/css'
@@ -134,18 +134,30 @@ const shelfDir = computed(() => {
   return resolveUiTextDirection()
 })
 const swiperInstance = ref<SwiperInstance | null>(null)
-const shelfSlideIndex = computed(() => (bookshelf.shelfFilter === 'recent' ? 1 : 0))
+const showImportedSlide = computed(() => !isShelfEmpty.value)
+const shelfSlideIndex = computed(() =>
+  showImportedSlide.value && bookshelf.shelfFilter === 'recent' ? 1 : 0,
+)
+const syncSwiperLocks = (swiper: SwiperInstance) => {
+  swiper.allowSlideNext = showImportedSlide.value
+  swiper.allowSlidePrev = swiper.activeIndex > 0
+}
 const slideToShelf = (index: number, speed?: number) => {
   const swiper = swiperInstance.value
-  if (!swiper || swiper.activeIndex === index) {
+  if (!swiper) {
     return
   }
-  swiper.slideTo(index, speed)
+  const target = showImportedSlide.value ? index : 0
+  syncSwiperLocks(swiper)
+  if (swiper.activeIndex === target) {
+    return
+  }
+  swiper.slideTo(target, speed)
 }
 const onSwiper = (swiper: SwiperInstance) => {
   swiperInstance.value = swiper
   swiper.changeLanguageDirection(shelfDir.value)
-  swiper.allowSlidePrev = shelfSlideIndex.value > 0
+  syncSwiperLocks(swiper)
   slideToShelf(shelfSlideIndex.value, 0)
 }
 const onShelfSliderMove = () => {
@@ -160,7 +172,10 @@ const onShelfTouchEnd = () => {
   clearShelfSwipeClaim()
 }
 const onShelfSlideChange = (swiper: SwiperInstance) => {
-  swiper.allowSlidePrev = swiper.activeIndex > 0
+  syncSwiperLocks(swiper)
+  if (!showImportedSlide.value) {
+    return
+  }
   const index = swiper.activeIndex === 1 ? 1 : 0
   const currentIndex = bookshelf.shelfFilter === 'recent' ? 1 : 0
   if (index === currentIndex) {
@@ -183,13 +198,37 @@ watch(
 )
 watch(
   () => bookshelf.shelfFilter,
-  () => {
+  async () => {
     if (bookshelf.isShelfSearchOpen) {
       return
     }
+    await nextTick()
+    swiperInstance.value?.update()
     slideToShelf(shelfSlideIndex.value)
   },
 )
+watch(
+  isShelfEmpty,
+  (empty) => {
+    if (!empty || bookshelf.shelfFilter !== 'recent') {
+      return
+    }
+    bookshelf.setShelfFilter(bookshelf.libraryShelfFilter)
+  },
+  { immediate: true },
+)
+watch(showImportedSlide, async () => {
+  if (bookshelf.isShelfSearchOpen) {
+    return
+  }
+  await nextTick()
+  const swiper = swiperInstance.value
+  if (!swiper) {
+    return
+  }
+  swiper.update()
+  slideToShelf(shelfSlideIndex.value, 0)
+})
 const showContinueReadingDismissHint = ref(false)
 const CONTINUE_READING_DISMISS_HINT_MS = 3500
 let continueReadingDismissHintTimer: ReturnType<typeof setTimeout> | undefined
@@ -796,8 +835,8 @@ watch(
           >
             <swiper-slide
               class="bookshelf-page__slide"
-              :aria-hidden="bookshelf.shelfFilter === 'recent'"
-              :inert="bookshelf.shelfFilter === 'recent'"
+              :aria-hidden="showImportedSlide && bookshelf.shelfFilter === 'recent'"
+              :inert="showImportedSlide && bookshelf.shelfFilter === 'recent'"
             >
               <BookshelfResourceList
                 source="library"
@@ -812,6 +851,7 @@ watch(
               />
             </swiper-slide>
             <swiper-slide
+              v-if="showImportedSlide"
               class="bookshelf-page__slide"
               :aria-hidden="bookshelf.shelfFilter !== 'recent'"
               :inert="bookshelf.shelfFilter !== 'recent'"

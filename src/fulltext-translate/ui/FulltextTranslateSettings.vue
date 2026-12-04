@@ -271,11 +271,11 @@ const closeTranslate = () => {
             @update:model-value="setEngine"
           />
           <SettingSelect
+            v-if="draft.type === AiPlatformName"
             :model-value="draft.quality"
             :label="t('reader.translateQuality', 'Translation quality')"
             :description="qualityHint"
             :options="qualityOptions"
-            :disabled="draft.type !== AiPlatformName"
             @update:model-value="setQuality"
           />
         </SettingGroup>

@@ -513,7 +513,7 @@ onBeforeUnmount(() => {
     >
       <h3
         v-if="stickyTitle"
-        class="pointer-events-none absolute inset-x-0 top-0 z-[2] bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground me-4"
+        class="pointer-events-none absolute inset-x-0 top-0 z-[2] bg-card px-3 py-1.5 text-xs font-normal text-muted-foreground me-[var(--scrollbar-size,10px)]"
       >
         {{ stickyTitle }}
       </h3>

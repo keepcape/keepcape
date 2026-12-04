@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   CircleHelp,
   CircleUserRound,
-  Cloud,
   FileText,
   ChevronRight,
   Languages,
@@ -16,7 +15,6 @@ import {
   X,
   Info,
 } from '@lucide/vue'
-import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
@@ -25,8 +23,6 @@ import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { useCloudSyncHealth } from '@/cloud'
-import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
 import { currentUser, isLoggedIn as checkIsLoggedIn } from '@/user/userQueries'
 import { useLoginSession } from '@/user/useLogin'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
@@ -46,7 +42,7 @@ import logoSrc from '@/assets/logo.svg?url'
 
 type RailNavItem = {
   id: UserCenterSection
-  icon: typeof Cloud
+  icon: typeof CircleHelp
   label: string
   requiresLogin?: boolean
 }
@@ -89,51 +85,6 @@ const displayName = computed(() => {
 const avatarLetter = computed(() => {
   const name = displayName.value.trim()
   return name ? name.slice(0, 1).toUpperCase() : '?'
-})
-
-const officialUsageLabel = computed(() => {
-  const user = currentUser.value
-  if (!isLoggedIn.value || !user) {
-    return ''
-  }
-  const used = user.currentFileLength
-  const total = user.maxFileLength
-  if (!Number.isFinite(used) || !Number.isFinite(total) || total <= 0) {
-    return ''
-  }
-  return `${formatFileSize(used)} / ${formatFileSize(total)}`
-})
-
-const isOfficialStorageFull = computed(() => {
-  const user = currentUser.value
-  if (!user) {
-    return false
-  }
-  return user.currentFileLength > user.maxFileLength
-})
-
-const isCloudSyncEnabled = computed(
-  () =>
-    currentUser.value?.enableCloudDataSync === true &&
-    isPaidPlanTier(resolveUserPlanTier(currentUser.value)),
-)
-const { health, iconClass } = useCloudSyncHealth()
-
-const syncButtonTitle = computed(() => {
-  if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
-    return t('userCenter.sync', 'Data sync')
-  }
-  return t('userCenter.officialStorage', 'Official storage')
-})
-
-const syncButtonDetail = computed(() => {
-  if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
-    return ''
-  }
-  if (health.value === 'error') {
-    return t('userCenter.syncFailedShort', 'Sync failed')
-  }
-  return officialUsageLabel.value
 })
 
 const menuItemClass = (isSelected: boolean) =>
@@ -410,30 +361,6 @@ const backLabel = computed(() =>
               >
                 <Star class="size-4 shrink-0 text-muted-foreground" />
                 <span class="min-w-0 flex-1 truncate">{{ t('app.rateApp', 'Rate the app') }}</span>
-              </button>
-            </SettingGroup>
-            <SettingGroup :title="t('userCenter.sync', 'Data sync')">
-              <button
-                :class="menuItemClass(isSectionSelected('syncSettings'))"
-                type="button"
-                data-id="user-rail-sync"
-                @click="onToggleSection('syncSettings')"
-              >
-                <Cloud
-                  class="size-4 shrink-0"
-                  :class="iconClass"
-                  data-id="user-rail-sync-health"
-                  :data-health="health"
-                />
-                <span class="min-w-0 flex-1 truncate text-start">{{ syncButtonTitle }}</span>
-                <span
-                  v-if="syncButtonDetail"
-                  class="max-w-[46%] shrink-0 truncate text-xs"
-                  :class="isOfficialStorageFull ? 'text-destructive' : 'text-muted-foreground'"
-                  dir="ltr"
-                  data-id="user-rail-sync-detail"
-                >{{ syncButtonDetail }}</span>
-                <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
               </button>
             </SettingGroup>
             <WebDownloadList

@@ -411,7 +411,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-rail-group-sync"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-group-ai"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-cloudStorage"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-rail-sync"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-rail-sync"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-aiUsage"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-aiModels"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-orders"]').exists()).toBe(false)
@@ -532,7 +532,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
     expect(wrapper.get('[data-id="user-rail-panel"]').classes()).toContain('w-full')
     expect(wrapper.get('[data-id="user-rail-login"]').text()).toContain('My account')
-    expect(wrapper.find('[data-id="user-rail-sync"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-rail-sync"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-cloudStorage"]').exists()).toBe(false)
 
     await wrapper.get('[data-id="user-rail-login"]').trigger('click')
@@ -540,6 +540,13 @@ describe('HomePage shell', () => {
     expect(homeShell.isLoginOpen).toBe(false)
     expect(homeShell.userSection).toBe('account')
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-sync"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="user-center-sync"]').text()).toContain('Data sync')
+    const aiUsage = wrapper.get('[data-id="user-center-ai-usage"]').element
+    const sync = wrapper.get('[data-id="user-center-sync"]').element
+    const promotion = wrapper.get('[data-id="user-center-join-promotion"]').element
+    expect(aiUsage.compareDocumentPosition(sync) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(sync.compareDocumentPosition(promotion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(wrapper.find('[data-id="user-center-display-name"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-center-login"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-avatar-guest"]').exists()).toBe(true)
@@ -589,7 +596,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(true)
   })
 
-  it('returns the rail sync button to data-sync when cloud sync is turned off', async () => {
+  it('returns the account sync button to data sync when cloud sync is turned off', async () => {
     const { wrapper } = mountHome()
     await openUserRail(wrapper)
     const future = new Date(Date.now() + 60_000)
@@ -608,36 +615,44 @@ describe('HomePage shell', () => {
       vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
     })
     await nextTick()
-    expect(wrapper.get('[data-id="user-rail-sync"]').text()).toContain('Official storage')
-    expect(wrapper.find('[data-id="user-rail-sync-detail"]').exists()).toBe(true)
+    await wrapper.get('[data-id="user-rail-profile"]').trigger('click')
+    await settleAsyncViews()
+    expect(wrapper.get('[data-id="user-center-sync"]').text()).toContain('Official storage')
+    expect(wrapper.find('[data-id="user-center-sync-detail"]').exists()).toBe(true)
     setCurrentUser({
       ...signedIn,
       enableCloudDataSync: false,
     })
     await nextTick()
-    expect(wrapper.get('[data-id="user-rail-sync"]').text()).toContain('Data sync')
-    expect(wrapper.find('[data-id="user-rail-sync-detail"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-sync"]').text()).toContain('Data sync')
+    expect(wrapper.find('[data-id="user-center-sync-detail"]').exists()).toBe(false)
     setCurrentUser(undefined)
   })
 
-  it('opens sync settings from the sync button when signed out', async () => {
+  it('opens sync settings from the account sync button when signed out', async () => {
     const { wrapper, homeShell } = mountHome()
     await openUserRail(wrapper)
-    await wrapper.get('[data-id="user-rail-sync"]').trigger('click')
+    await wrapper.get('[data-id="user-rail-login"]').trigger('click')
+    await settleAsyncViews()
+    await wrapper.get('[data-id="user-center-sync"]').trigger('click')
     expect(homeShell.isLoginOpen).toBe(false)
     expect(homeShell.userSection).toBe('syncSettings')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-sync-settings"]').exists()).toBe(true)
+    await wrapper.get('[data-id="user-center-back"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.userSection).toBe('account')
+    expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
   })
 
   it('closes the user center on history back', async () => {
     resetMobileHistoryStack()
     const { wrapper, homeShell } = mountHome()
     const base = history.state as { lhxid?: string } | null
-    homeShell.openUserSection('syncSettings')
+    homeShell.openUserSection('help')
     await settleAsyncViews()
     await nextTick()
-    expect(homeShell.userSection).toBe('syncSettings')
+    expect(homeShell.userSection).toBe('help')
     expect(homeShell.isRailOverlayOpen).toBe(true)
     expect(wrapper.find('[data-id="user-center-page"]').exists()).toBe(true)
     const current = history.state as { lhxid?: string; previousId?: string } | null

@@ -28,7 +28,8 @@ export const isAccountChildSection = (current: UserCenterSection | null) =>
   current === 'orders' ||
   current === 'plans' ||
   current === 'aiUsage' ||
-  current === 'checkout'
+  current === 'checkout' ||
+  current === 'syncSettings'
 
 export const isPromotionChildSection = (current: UserCenterSection | null) =>
   current === 'promotionOrders' || current === 'promotionRules' || current === 'promotionSettlement'
