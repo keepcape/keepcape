@@ -509,14 +509,19 @@ describe('HomePage shell', () => {
     }
   })
 
-  it('opens a centered panel on a wide screen without a resizer', async () => {
+  it('opens a full-height panel from the end on a wide screen without a resizer', async () => {
     const { wrapper, homeShell } = mountHome()
     homeShell.isWide = true
     homeShell.openRailOverlay()
     await nextTick()
     expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="panel-resizer"]').exists()).toBe(false)
-    expect(wrapper.get('[data-id="user-rail-panel"]').classes()).toContain('rounded-2xl')
+    const panelClass = wrapper.get('[data-id="user-rail-panel"]').classes()
+    expect(panelClass).toContain('user-rail-drawer')
+    expect(panelClass).toContain('h-full')
+    expect(panelClass).toContain('end-0')
+    expect(panelClass).toContain('w-[min(48rem,90%)]')
+    expect(panelClass).not.toContain('rounded-2xl')
     expect(wrapper.find('[data-id="menu-panel-detail"]').exists()).toBe(true)
     expect(homeShell.userSection).toBe('about')
     expect(wrapper.find('[data-id="app-about-panel"]').exists()).toBe(true)

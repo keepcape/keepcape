@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
         data-id="user-rail-overlay"
       >
         <div
-          class="import-overlay-backdrop absolute inset-0 bg-black/40 touch-none"
+          class="user-rail-backdrop absolute inset-0 bg-black/40 touch-none"
           role="button"
           tabindex="-1"
           data-id="user-rail-backdrop"
@@ -181,15 +181,13 @@ onBeforeUnmount(() => {
           @keydown.space.prevent="onBackdropClick"
           @pointerdown="onClosePointerDown"
         />
-        <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-          <div
-            class="import-panel pointer-events-auto flex h-[min(40rem,80%)] w-[min(56rem,100%)] overflow-hidden rounded-2xl border bg-background shadow-xl"
-            data-id="user-rail-panel"
-            @pointerdown="onClosePointerDown"
-            @click.capture="onRailClickCapture"
-          >
-            <AppSidebar class="max-h-full min-h-0 w-full flex-auto touch-pan-y" />
-          </div>
+        <div
+          class="user-rail-drawer pointer-events-auto absolute inset-y-0 end-0 z-10 flex h-full w-[min(48rem,90%)] min-h-0 flex-col overflow-hidden border-s bg-background pt-safe-t pb-safe-b pe-safe-r shadow-xl rtl:pe-safe-l"
+          data-id="user-rail-panel"
+          @pointerdown="onClosePointerDown"
+          @click.capture="onRailClickCapture"
+        >
+          <AppSidebar class="max-h-full min-h-0 w-full flex-auto touch-pan-y" />
         </div>
       </div>
     </Transition>
@@ -238,3 +236,100 @@ onBeforeUnmount(() => {
     <UpdateReadyDialog />
   </div>
 </template>
+
+<style>
+.user-rail-backdrop {
+  animation: user-rail-backdrop-in 280ms ease-out both;
+}
+
+.user-rail-drawer {
+  animation: user-rail-drawer-in 280ms ease-out both;
+}
+
+[dir='rtl'] .user-rail-drawer {
+  animation-name: user-rail-drawer-in-rtl;
+}
+
+.pop-overlay-leave-active:has(.user-rail-drawer) {
+  animation-duration: 280ms;
+}
+
+.pop-overlay-leave-active .user-rail-backdrop {
+  animation: user-rail-backdrop-out 280ms ease-out both;
+}
+
+.pop-overlay-leave-active .user-rail-drawer {
+  animation: user-rail-drawer-out 280ms ease-out both;
+  pointer-events: none;
+}
+
+[dir='rtl'] .pop-overlay-leave-active .user-rail-drawer {
+  animation-name: user-rail-drawer-out-rtl;
+}
+
+@keyframes user-rail-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes user-rail-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes user-rail-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes user-rail-drawer-in-rtl {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes user-rail-drawer-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes user-rail-drawer-out-rtl {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-rail-backdrop,
+  .user-rail-drawer,
+  [dir='rtl'] .user-rail-drawer,
+  .pop-overlay-leave-active:has(.user-rail-drawer),
+  .pop-overlay-leave-active .user-rail-backdrop,
+  .pop-overlay-leave-active .user-rail-drawer,
+  [dir='rtl'] .pop-overlay-leave-active .user-rail-drawer {
+    animation: none;
+  }
+}
+</style>
