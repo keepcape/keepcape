@@ -56,7 +56,7 @@ const onOpenSample = async () => {
       </div>
       <div class="flex w-full flex-col gap-6">
         <button
-          class="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-4 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+          class="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-4 text-base font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
           type="button"
           data-id="bookshelf-empty-import"
           :disabled="bookshelf.isImporting"
@@ -73,7 +73,7 @@ const onOpenSample = async () => {
           <span class="h-px flex-1 bg-border/30" />
         </div>
         <button
-          class="flex w-full items-center justify-center rounded-xl border border-dashed px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+          class="flex w-full items-center justify-center rounded-full border border-dashed px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
           type="button"
           data-id="bookshelf-empty-sample"
           :disabled="isOpeningSample"

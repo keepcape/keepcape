@@ -4,7 +4,7 @@ import AiSettingsOverlay from '@/components/reader-chrome/ai/AiSettingsOverlay.v
 import { useAdaptiveChrome } from '@/composables/useAdaptiveChrome'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
-import BookshelfEmptyMotion from '@/bookshelf/BookshelfEmptyMotion.vue'
+import BookshelfEmptyBackdrop from '@/bookshelf/BookshelfEmptyBackdrop.vue'
 import BookshelfPage from '@/bookshelf/BookshelfPage.vue'
 import { useBookshelfStore } from '@/bookshelf'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
@@ -152,7 +152,7 @@ onBeforeUnmount(() => {
     data-id="app-shell"
     @click.capture="onRailClickCapture"
   >
-    <BookshelfEmptyMotion v-if="isShelfEmpty" />
+    <BookshelfEmptyBackdrop v-if="isShelfEmpty" />
     <div
       class="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden pt-safe-t"
       data-id="app-main"
