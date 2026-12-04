@@ -233,10 +233,6 @@ onMounted(() => {
 })
 
 const onBuyTokens = () => {
-  if (!checkIsLoggedIn()) {
-    homeShell.openLogin()
-    return
-  }
   isTokenPacksOpen.value = true
 }
 

@@ -8,6 +8,7 @@ import { useLocale } from '@/i18n'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import { useHomeShellStore } from '@/stores'
 import { currentUser, isLoggedIn } from '@/user'
+import { formatTokenAmount } from '../aiUsage'
 import { redeemCoupon } from './redeemCoupon'
 import { getPlanTitleText, resolveVisibleServiceKind } from './planTypes'
 import { formatPlanExpiry, readPlanStatus } from './planStatus'
@@ -65,8 +66,18 @@ const expiryLabel = computed(() => {
   return t('userCenter.plansExpiresOn', 'Valid until {date}', { date })
 })
 
+const tokenAmountLabel = computed(() => {
+  if (status.value.tokenLabel) {
+    return status.value.tokenLabel
+  }
+  if (!isSignedIn.value) {
+    return formatTokenAmount(0)
+  }
+  return ''
+})
+const isBuyHighlighted = computed(() => !isSignedIn.value || status.value.isBuyHighlighted)
 const buyButtonClass = computed(() =>
-  status.value.isBuyHighlighted
+  isBuyHighlighted.value
     ? 'border-0 bg-brand-primary text-brand-primary-foreground shadow-none hover:bg-brand-primary/90 hover:text-brand-primary-foreground'
     : 'border-0 bg-muted text-muted-foreground shadow-none hover:bg-brand-primary/15 hover:text-brand-primary',
 )
@@ -159,10 +170,7 @@ const onRedeem = async () => {
         {{ expiryLabel }}
       </p>
     </div>
-    <dl
-      v-if="isSignedIn"
-      class="mt-3 flex flex-col gap-2 text-xs"
-    >
+    <dl class="mt-3 flex flex-col gap-2 text-xs">
       <div
         v-if="status.storageLabel"
         class="flex items-center justify-between gap-3"
@@ -184,13 +192,13 @@ const onRedeem = async () => {
         </dt>
         <dd class="flex min-w-0 items-center justify-end gap-2">
           <span
-            v-if="status.tokenLabel"
+            v-if="tokenAmountLabel"
             class="min-w-0 truncate text-end tabular-nums"
             dir="ltr"
           >
             {{
               t('userCenter.aiUsageRemainingAmount', '{amount} left', {
-                amount: status.tokenLabel,
+                amount: tokenAmountLabel,
               })
             }}
           </span>

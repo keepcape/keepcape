@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ExternalLink, Plus } from '@lucide/vue'
+import { Plus } from '@lucide/vue'
 import logoSrc from '@/assets/logo.svg?url'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { loadSampleEpubFile, SAMPLE_EPUB_FILE_NAME } from '@/reader/openSource'
 import { getBookExtension } from './chooseBookFiles'
 import { openWorkspaceSource } from './openBookshelfResource'
 import { useBookshelfStore } from './useBookshelfStore'
-
-const OFFICIAL_SITE_URL = 'https://www.keepcape.com/'
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
@@ -34,14 +31,6 @@ const onOpenSample = async () => {
     isOpeningSample.value = false
   }
 }
-
-const onOpenWebsite = () => {
-  if (!hasHostContext()) {
-    window.open(OFFICIAL_SITE_URL, '_blank', 'noopener,noreferrer')
-    return
-  }
-  void getHostContext().urlOpener.openUrl(OFFICIAL_SITE_URL)
-}
 </script>
 
 <template>
@@ -64,20 +53,6 @@ const onOpenWebsite = () => {
         <p class="mt-1 text-sm text-muted-foreground">
           {{ t('app.slogan', 'Make clear what you don\'t understand.') }}
         </p>
-        <button
-          class="group mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground"
-          type="button"
-          data-id="bookshelf-empty-website"
-          @click="onOpenWebsite"
-        >
-          <span class="underline-offset-4 group-hover:underline">
-            {{ t('bookshelf.emptyWebsite', 'See the full introduction') }}
-          </span>
-          <ExternalLink
-            class="size-3.5 shrink-0"
-            aria-hidden="true"
-          />
-        </button>
       </div>
       <div class="flex w-full flex-col gap-6">
         <button

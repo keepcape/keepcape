@@ -277,7 +277,7 @@ onMounted(() => {
         <Plus :class="shelfIconClass" />
       </Button>
       <BookshelfMoreMenu
-        v-if="showShelfActions && (isNarrowViewport || showShelfTools)"
+        v-if="showShelfActions && showShelfTools"
         :is-narrow-toolbar="isNarrowShell"
         :shell-width="props.shellWidth"
         :show-system-settings="isNarrowViewport"
@@ -289,7 +289,7 @@ onMounted(() => {
         data-id="bookshelf-top-divider"
       />
       <Button
-        v-if="showShelfActions && !isNarrowViewport"
+        v-if="showShelfActions && (!isNarrowViewport || isShelfEmpty)"
         type="button"
         :size="shelfActionSize"
         variant="ghost"

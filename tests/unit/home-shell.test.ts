@@ -150,6 +150,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="bookshelf-empty-open"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-empty-or"]').text()).toContain('OR')
     expect(wrapper.find('[data-id="bookshelf-empty-sample"]').text()).toContain('Try a sample')
+    expect(wrapper.find('[data-id="bookshelf-empty-website"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Keepcape')
     expect(wrapper.text()).toContain('Make clear what you don\'t understand.')
     expect(wrapper.find('[data-id="bookshelf-stats"]').exists()).toBe(false)
@@ -544,9 +545,16 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-center-avatar-guest"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-change-avatar"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-center-plan-storage"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-center-plan-tokens"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-center-plan-buy-tokens"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-plan-storage"]').text()).toContain('0 B / 0 B')
+    expect(wrapper.get('[data-id="user-center-plan-tokens"]').text()).toContain('0 left')
+    expect(wrapper.find('[data-id="user-center-plan-buy-tokens"]').exists()).toBe(true)
+
+    await wrapper.get('[data-id="user-center-plan-buy-tokens"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.isLoginOpen).toBe(false)
+    expect(document.querySelector('[data-id="user-center-plans-tokens"]')).toBeTruthy()
+    ;(document.querySelector('[data-id="user-center-plans-tokens-close"]') as HTMLButtonElement | null)?.click()
+    await settleAsyncViews()
 
     await wrapper.get('[data-id="user-center-orders"]').trigger('click')
     expect(homeShell.isLoginOpen).toBe(true)
@@ -864,6 +872,29 @@ describe('HomePage shell', () => {
     expect(document.querySelector('[data-id="bookshelf-more-menu"] [data-id="toggle-user-rail"]')).toBeTruthy()
     wrapper.unmount()
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+  })
+
+  it('opens system settings directly from an empty phone shelf', async () => {
+    const previousWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    try {
+      const { wrapper, homeShell } = mountHome()
+      await flushPromises()
+      await nextTick()
+      expect(wrapper.find('[data-id="bookshelf-empty"]').exists()).toBe(true)
+      expect(wrapper.find('[data-id="app-top-bar"] [data-id="toggle-user-rail"]').exists()).toBe(true)
+      expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(false)
+      expect(homeShell.isRailVisible).toBe(false)
+      await wrapper.get('[data-id="app-top-bar"] [data-id="toggle-user-rail"]').trigger('click')
+      await flushPromises()
+      await nextTick()
+      expect(homeShell.isRailVisible).toBe(true)
+      expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
+      expect(document.querySelector('[data-id="bookshelf-more-menu"]')).toBeNull()
+      wrapper.unmount()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
+    }
   })
 
   it('places settings and fullscreen to the right of more on a wide shelf', async () => {
