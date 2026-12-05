@@ -86,8 +86,8 @@ const onConfirmRevoke = () => {
             <slot name="icon" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-medium">{{ title }}</span>
-            <span class="mt-0.5 line-clamp-2 text-sm leading-5 text-muted-foreground">{{
+            <span class="block truncate text-[0.9375rem] font-medium">{{ title }}</span>
+            <span class="mt-0.5 line-clamp-2 text-[0.8125rem] leading-5 text-muted-foreground">{{
               description
             }}</span>
             <span

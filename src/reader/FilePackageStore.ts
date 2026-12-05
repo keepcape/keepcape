@@ -4,12 +4,9 @@ import { CustomError } from '@/ai/llm/error'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { ResponseCode } from '@/network/ApiConstants'
 import type { IApiClient } from '@/network/IApiClient'
-import type { IKVStorage } from '@/storage/IKVStorage'
-import { TableNames } from '@/stores/TableNames'
 
 export type FilePackageStoreDeps = {
   apiClient: IApiClient
-  kv: IKVStorage
 }
 
 const AUTH_CODES = new Set<number>([
@@ -35,18 +32,14 @@ const toFilePackage = (value: unknown): FilePackage | undefined => {
 export class FilePackageStore {
   constructor(private readonly deps: FilePackageStoreDeps) {}
 
-  get = async (resourceId: string, force?: boolean): Promise<FilePackage | undefined> => {
+  /**
+   * A download address expires, so every read asks the server.
+   * `force` remains for callers that used to bypass the package cache.
+   */
+  get = async (resourceId: string, _force?: boolean): Promise<FilePackage | undefined> => {
     const id = resourceId.trim()
     if (!id) {
       throw new Error('resourceId is Required')
-    }
-    if (!force) {
-      const cached = toFilePackage(
-        await this.deps.kv.get<unknown>(TableNames.FilePackageTableName, id),
-      )
-      if (cached) {
-        return cached
-      }
     }
     const result = asApiResult<unknown>(
       await this.deps.apiClient.get('/reader/datafile/getfilepackage', { resourceId: id }),
@@ -64,7 +57,6 @@ export class FilePackageStore {
     if (!filePackage) {
       throw new CustomError('Not found file', 'file-not-found')
     }
-    await this.deps.kv.set(TableNames.FilePackageTableName, id, result.data)
     return filePackage
   }
 }
@@ -79,6 +71,5 @@ export const getFilePackage = async (
   const host = getHostContext()
   return new FilePackageStore({
     apiClient: host.apiClient,
-    kv: host.storage.kv,
   }).get(resourceId, force)
 }
