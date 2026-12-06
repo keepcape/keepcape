@@ -1,7 +1,7 @@
 {
   "name": "keepcape-tauri",
   "private": true,
-  "version": "2.3.6",
+  "version": "2.3.7",
   "type": "module",
   "scripts": {
     "vite:dev": "vite --config vite.config.ts",
