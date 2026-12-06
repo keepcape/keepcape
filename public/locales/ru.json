@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Не загружены",
   "reader.localFontsUnsupported": "Не поддерживается",
   "reader.searchFonts": "Фильтр шрифтов",
+  "reader.fontPreview": "Предпросмотр",
+  "reader.fontPreviewPlaceholder": "Сделай понятным то, чего не понимаешь.",
   "reader.fontsEmpty": "Нет шрифтов",
   "reader.fontsNoMatch": "Нет подходящих шрифтов",
   "reader.back": "Назад",

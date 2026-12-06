@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Nie wczytano",
   "reader.localFontsUnsupported": "Nieobsługiwane",
   "reader.searchFonts": "Filtruj czcionki",
+  "reader.fontPreview": "Podgląd",
+  "reader.fontPreviewPlaceholder": "Wyjaśnij to, czego nie rozumiesz.",
   "reader.fontsEmpty": "Brak czcionek",
   "reader.fontsNoMatch": "Brak pasujących czcionek",
   "reader.back": "Wstecz",

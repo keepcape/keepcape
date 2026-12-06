@@ -6,6 +6,7 @@ export const IMPORTED_FONTS_TABLE = 'importedFonts'
 export const FONTS_TABLE = 'fonts'
 export const GOOGLE_FONTS_TABLE = 'googleFonts'
 export const CURRENT_FONT_KEY = 'current'
+export const FONT_PREVIEW_TEXT_KEY = 'previewText'
 export const GOOGLE_FONT_SUBSETS_KEY = 'selectedSubsets'
 export const GOOGLE_FONTS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -75,6 +76,15 @@ export const loadCurrentFontRecord = async (storage: IKVStorage) => {
 
 export const saveCurrentFontRecord = async (storage: IKVStorage, font: Font) => {
   await storage.set(FONTS_TABLE, CURRENT_FONT_KEY, toStoredFontRecord(font))
+}
+
+export const loadFontPreviewText = async (storage: IKVStorage) => {
+  const value = await storage.get<unknown>(FONTS_TABLE, FONT_PREVIEW_TEXT_KEY)
+  return typeof value === 'string' ? value : ''
+}
+
+export const saveFontPreviewText = async (storage: IKVStorage, text: string) => {
+  await storage.set(FONTS_TABLE, FONT_PREVIEW_TEXT_KEY, text)
 }
 
 export type GoogleFontListItem = {

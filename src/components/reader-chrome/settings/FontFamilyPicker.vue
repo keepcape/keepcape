@@ -18,6 +18,21 @@ import {
 import { resolveElementTextDirection } from '../textDirection'
 import SettingGroup from './SettingGroup.vue'
 import FontSizeControl from './FontSizeControl.vue'
+import {
+  FONT_PREVIEW_DEFAULT,
+  FONT_PREVIEW_MAX_LENGTH,
+  applyLocaleFontPreviewText,
+  changeFontPreviewText,
+  clampFontPreviewText,
+  clearStoredFontPreviewText,
+  fontPreviewState,
+  hideFontPreview,
+  invalidateFontPreviews,
+  loadSavedFontPreviewText,
+  releaseFontPreviews,
+  showFontPreview,
+  syncFontPreview,
+} from '@/services/font/fontPreview'
 
 type PickerPage = 'sources' | 'list'
 
@@ -39,7 +54,7 @@ const emit = defineEmits<{
   'update:fontSize': [value: number]
 }>()
 
-const { t } = useLocale()
+const { t, language } = useLocale()
 
 const page = ref<PickerPage>('sources')
 const activeSource = ref<FontSource>('default')
@@ -62,6 +77,9 @@ const isScriptMenuOpen = ref(false)
 const scriptTriggerEl = ref<HTMLElement | null>(null)
 const scriptMenuEl = ref<HTMLElement | null>(null)
 const scriptMenuStyle = ref<Record<string, string>>({})
+const isScriptMaskHolding = ref(false)
+const isScriptMaskShown = computed(() => isScriptMenuOpen.value || isScriptMaskHolding.value)
+let scriptMaskReleaseTimer = 0
 const readerRootEl = computed(() => findReaderRoot(scriptTriggerEl.value))
 const scriptTriggerDir = computed(() => resolveElementTextDirection(scriptTriggerEl.value))
 let googleLoadSeq = 0
@@ -180,6 +198,19 @@ const googleStatus = computed(() => {
     return ''
   }
   return String(googleFonts.value.length)
+})
+
+const sourceCountLabel = computed(() => {
+  if (page.value !== 'list') {
+    return ''
+  }
+  if (activeSource.value === 'google') {
+    return googleStatus.value
+  }
+  if (activeSource.value === 'system' && !hasLoadedLocalFonts.value) {
+    return ''
+  }
+  return String(listFonts.value.length)
 })
 
 const canImportFonts = computed(() => {
@@ -334,6 +365,32 @@ const toggleScriptMenu = async () => {
   }
 }
 
+const releaseScriptMask = () => {
+  window.clearTimeout(scriptMaskReleaseTimer)
+  scriptMaskReleaseTimer = window.setTimeout(() => {
+    scriptMaskReleaseTimer = 0
+    isScriptMaskHolding.value = false
+  }, 0)
+}
+
+const onScriptMaskPointerDown = (event: PointerEvent) => {
+  event.preventDefault()
+  event.stopPropagation()
+  isScriptMaskHolding.value = true
+  isScriptMenuOpen.value = false
+}
+
+const onScriptMaskPointerUp = (event: PointerEvent) => {
+  event.preventDefault()
+  event.stopPropagation()
+  releaseScriptMask()
+}
+
+const onScriptMaskClick = (event: MouseEvent) => {
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 const isSubsetSelected = (id: string) => resolvedSubsets.value.includes(id)
 
 const toggleSubset = (id: string) => {
@@ -383,6 +440,7 @@ const unloadLocalFonts = async () => {
   }
   isLoadingLocal.value = true
   try {
+    invalidateFontPreviews()
     await catalog.value?.removeLocalFonts()
     setLocalFontsEnabled(false)
     notifySuccess(t('reader.localFontsUnloaded', 'Local fonts unloaded'))
@@ -482,14 +540,163 @@ const onCatalogChange = () => {
   void refreshRegistered()
 }
 
+const fontListEl = ref<HTMLElement | null>(null)
+const localizedPreviewText = () => t('reader.fontPreviewPlaceholder', FONT_PREVIEW_DEFAULT)
+const previewDraft = ref(localizedPreviewText())
+let previewCustom = false
+let previewDirty = false
+let previewCommitTimer: ReturnType<typeof setTimeout> | undefined
+let previewObserver: IntersectionObserver | undefined
+
+const previewFamily = (name: string) => fontPreviewState.families[name]
+
+const isPreviewPending = (name: string) => fontPreviewState.pending[name] === true
+
+const showLocalePreview = () => {
+  const text = localizedPreviewText()
+  previewDraft.value = text
+  applyLocaleFontPreviewText(text)
+}
+
+showLocalePreview()
+
+const schedulePreviewCommit = () => {
+  if (previewCommitTimer) {
+    clearTimeout(previewCommitTimer)
+  }
+  previewCommitTimer = setTimeout(() => {
+    previewCommitTimer = undefined
+    void changeFontPreviewText(previewDraft.value)
+  }, 400)
+}
+
+const onPreviewInput = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const next = clampFontPreviewText(input.value)
+  if (input.value !== next) {
+    input.value = next
+  }
+  previewDraft.value = next
+  previewDirty = true
+  if (!next.trim()) {
+    if (previewCommitTimer) {
+      clearTimeout(previewCommitTimer)
+      previewCommitTimer = undefined
+    }
+    return
+  }
+  previewCustom = true
+  schedulePreviewCommit()
+}
+
+const onPreviewBlur = () => {
+  if (previewCommitTimer) {
+    clearTimeout(previewCommitTimer)
+    previewCommitTimer = undefined
+  }
+  if (!previewDraft.value.trim()) {
+    previewDirty = false
+    previewCustom = false
+    showLocalePreview()
+    void clearStoredFontPreviewText()
+    return
+  }
+  if (!previewDirty) {
+    return
+  }
+  previewCustom = true
+  const next = previewDraft.value.trim()
+  previewDraft.value = next
+  void changeFontPreviewText(next)
+}
+
+const bindPreviewObserver = () => {
+  previewObserver?.disconnect()
+  const root = fontListEl.value
+  if (!root || typeof IntersectionObserver === 'undefined') {
+    return
+  }
+  previewObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const name = (entry.target as HTMLElement).dataset.fontName
+      if (!name) {
+        continue
+      }
+      if (!entry.isIntersecting) {
+        hideFontPreview(name)
+        continue
+      }
+      const font = filteredFonts.value.find((item) => item.name === name)
+      if (font) {
+        showFontPreview(font)
+      }
+    }
+  }, { root, rootMargin: '500px 0px' })
+  for (const node of root.querySelectorAll<HTMLElement>('[data-font-name]')) {
+    previewObserver.observe(node)
+  }
+}
+
+watch(page, (value) => {
+  if (value !== 'list') {
+    releaseFontPreviews()
+    previewObserver?.disconnect()
+  }
+})
+
+watch(filteredFonts, async () => {
+  if (page.value !== 'list') {
+    return
+  }
+  syncFontPreview(filteredFonts.value)
+  await nextTick()
+  bindPreviewObserver()
+})
+
+watch(fontListEl, async (element) => {
+  if (!element) {
+    previewObserver?.disconnect()
+    releaseFontPreviews()
+    return
+  }
+  await nextTick()
+  bindPreviewObserver()
+})
+
+watch(language, () => {
+  if (previewCustom || previewDirty) {
+    return
+  }
+  showLocalePreview()
+})
+
 onMounted(() => {
   catalog.value?.addChangeListener(onCatalogChange)
   void refreshRegistered()
   void loadGoogleFonts()
+  showLocalePreview()
+  void loadSavedFontPreviewText().then((text) => {
+    if (previewDirty) {
+      return
+    }
+    if (!text) {
+      previewCustom = false
+      showLocalePreview()
+      return
+    }
+    previewCustom = true
+    previewDraft.value = text
+  })
 })
 
 onBeforeUnmount(() => {
   catalog.value?.removeChangeListener(onCatalogChange)
+  if (previewCommitTimer) {
+    clearTimeout(previewCommitTimer)
+  }
+  previewObserver?.disconnect()
+  releaseFontPreviews()
+  window.clearTimeout(scriptMaskReleaseTimer)
 })
 </script>
 
@@ -504,8 +711,14 @@ onBeforeUnmount(() => {
       >
         <ChevronLeft class="size-4 rtl:-scale-x-100" />
       </button>
-      <div class="min-w-0 flex-1 truncate text-sm font-medium">
-        {{ page === 'sources' ? t('reader.fontFamily', 'Font family') : sourceTitle }}
+      <div class="flex min-w-0 flex-1 items-baseline gap-1.5">
+        <span class="truncate text-sm font-medium">
+          {{ page === 'sources' ? t('reader.fontFamily', 'Font family') : sourceTitle }}
+        </span>
+        <span
+          v-if="sourceCountLabel"
+          class="shrink-0 text-xs font-normal text-muted-foreground"
+        >{{ sourceCountLabel }}</span>
       </div>
       <button
         v-if="page === 'sources'"
@@ -639,6 +852,18 @@ onBeforeUnmount(() => {
             />
           </button>
         </div>
+        <label class="mx-1 block">
+          <span class="mb-1 block text-xs text-muted-foreground">{{ t('reader.fontPreview', 'Preview') }}</span>
+          <input
+            class="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+            type="text"
+            :maxlength="FONT_PREVIEW_MAX_LENGTH"
+            :value="previewDraft"
+            :placeholder="t('reader.fontPreviewPlaceholder', FONT_PREVIEW_DEFAULT)"
+            @input="onPreviewInput"
+            @blur="onPreviewBlur"
+          >
+        </label>
         <div
           v-if="activeSource === 'google' && isLoadingGoogle && googleFonts.length === 0"
           class="flex min-h-64 items-center justify-center gap-2 px-3 py-6 text-sm text-muted-foreground"
@@ -661,22 +886,38 @@ onBeforeUnmount(() => {
         </div>
         <div
           v-else
-          class="relative max-h-64 overflow-y-auto rounded-xl bg-card"
+          ref="fontListEl"
+          class="relative max-h-80 overflow-y-auto rounded-xl bg-card"
           :class="THIN_SCROLLBAR_CLASS"
         >
           <div
             v-for="font in filteredFonts"
             :key="font.name"
+            :data-font-name="font.name"
             class="flex items-center gap-1 hover:bg-accent"
             :class="currentName === font.name ? 'bg-accent' : ''"
           >
             <button
-              class="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2.5 text-start text-sm"
+              class="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-start text-sm"
               type="button"
               :disabled="isChanging"
               @click="selectFont(font)"
             >
-              <span class="min-w-0 truncate">{{ font.title }}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate">{{ font.title }}</span>
+                <span
+                  v-if="isPreviewPending(font.name)"
+                  class="font-preview-shimmer mt-0.5 block h-6 truncate text-base leading-6"
+                  aria-hidden="true"
+                  aria-busy="true"
+                >{{ fontPreviewState.text }}</span>
+                <span
+                  v-else-if="previewFamily(font.name)"
+                  class="mt-0.5 block h-6 truncate text-base leading-6"
+                  aria-hidden="true"
+                  :style="{ fontFamily: previewFamily(font.name) }"
+                >{{ fontPreviewState.text }}</span>
+              </span>
               <LoaderCircle
                 v-if="changingName === font.name"
                 class="size-3.5 shrink-0 animate-spin text-muted-foreground"
@@ -723,6 +964,18 @@ onBeforeUnmount(() => {
       v-if="readerRootEl"
       :to="readerRootEl"
     >
+      <div class="contents">
+      <button
+        v-if="isScriptMaskShown"
+        class="absolute inset-0 z-[70] cursor-default border-0 bg-black/20 p-0"
+        type="button"
+        data-reader-overlay
+        :aria-label="t('reader.close', 'Close')"
+        @pointerdown="onScriptMaskPointerDown"
+        @pointerup="onScriptMaskPointerUp"
+        @pointercancel="onScriptMaskPointerUp"
+        @click="onScriptMaskClick"
+      />
       <Transition name="pop-scale">
       <div
         v-if="isScriptMenuOpen"
@@ -754,6 +1007,40 @@ onBeforeUnmount(() => {
         </button>
       </div>
       </Transition>
+      </div>
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.font-preview-shimmer {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    var(--muted-foreground) 20%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 80%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: font-preview-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes font-preview-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .font-preview-shimmer {
+    animation: none;
+  }
+}
+</style>

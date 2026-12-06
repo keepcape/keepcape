@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Non chargées",
   "reader.localFontsUnsupported": "Non pris en charge",
   "reader.searchFonts": "Filtrer les polices",
+  "reader.fontPreview": "Aperçu",
+  "reader.fontPreviewPlaceholder": "Rends clair ce que tu ne comprends pas.",
   "reader.fontsEmpty": "Aucune police",
   "reader.fontsNoMatch": "Aucune police correspondante",
   "reader.back": "Retour",

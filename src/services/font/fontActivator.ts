@@ -131,6 +131,22 @@ const buildFontFaceCss = async (
   return fontCss
 }
 
+export const releaseImportedFont = (name: string) => {
+  const blobUrl = importedBlobUrls.get(name)
+  if (!blobUrl) {
+    return
+  }
+  URL.revokeObjectURL(blobUrl)
+  importedBlobUrls.delete(name)
+}
+
+export const fetchFontStylesheet = async (font: Font, options?: FontLoadOptions) => {
+  if (!font.cssApiUrl) {
+    return ''
+  }
+  return fetchCssApi(font.cssApiUrl, font, options)
+}
+
 const resolveImportedResource = async (font: Font) => {
   if (font.source !== 'imported' || !font.opfsPath || !hasHostContext()) {
     return undefined

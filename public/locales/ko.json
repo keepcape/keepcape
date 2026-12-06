@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "불러오지 않음",
   "reader.localFontsUnsupported": "지원하지 않음",
   "reader.searchFonts": "글꼴 필터",
+  "reader.fontPreview": "미리보기",
+  "reader.fontPreviewPlaceholder": "모르는 곳을 분명하게.",
   "reader.fontsEmpty": "글꼴이 없습니다",
   "reader.fontsNoMatch": "일치하는 글꼴이 없습니다",
   "reader.back": "뒤로",

@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "غير محمَّل",
   "reader.localFontsUnsupported": "غير مدعوم",
   "reader.searchFonts": "تصفية الخطوط",
+  "reader.fontPreview": "معاينة",
+  "reader.fontPreviewPlaceholder": "وضّح ما لا تفهمه.",
   "reader.fontsEmpty": "لا توجد خطوط",
   "reader.fontsNoMatch": "لا توجد خطوط مطابقة",
   "reader.back": "رجوع",

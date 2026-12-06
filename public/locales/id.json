@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Belum dimuat",
   "reader.localFontsUnsupported": "Tidak didukung",
   "reader.searchFonts": "Saring font",
+  "reader.fontPreview": "Pratinjau",
+  "reader.fontPreviewPlaceholder": "Jelaskan yang belum dipahami.",
   "reader.fontsEmpty": "Tidak ada font",
   "reader.fontsNoMatch": "Tidak ada font yang cocok",
   "reader.back": "Kembali",

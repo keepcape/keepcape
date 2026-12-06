@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Not loaded",
   "reader.localFontsUnsupported": "Not supported",
   "reader.searchFonts": "Filter fonts",
+  "reader.fontPreview": "Preview",
+  "reader.fontPreviewPlaceholder": "Make clear what you don't understand.",
   "reader.fontsEmpty": "No fonts",
   "reader.fontsNoMatch": "No matching fonts",
   "reader.back": "Back",

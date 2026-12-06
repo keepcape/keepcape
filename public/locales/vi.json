@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Chưa tải",
   "reader.localFontsUnsupported": "Không hỗ trợ",
   "reader.searchFonts": "Lọc phông",
+  "reader.fontPreview": "Xem trước",
+  "reader.fontPreviewPlaceholder": "Làm rõ chỗ chưa hiểu.",
   "reader.fontsEmpty": "Không có phông",
   "reader.fontsNoMatch": "Không có phông khớp",
   "reader.back": "Quay lại",

@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "लोड नहीं हुए",
   "reader.localFontsUnsupported": "समर्थित नहीं",
   "reader.searchFonts": "फ़ॉन्ट छानें",
+  "reader.fontPreview": "पूर्वावलोकन",
+  "reader.fontPreviewPlaceholder": "जो समझ न आए, उसे स्पष्ट करें।",
   "reader.fontsEmpty": "कोई फ़ॉन्ट नहीं",
   "reader.fontsNoMatch": "कोई मेल खाता फ़ॉन्ट नहीं",
   "reader.back": "वापस",

@@ -11,6 +11,7 @@ import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import type { IFileVisitor } from '@/fileVisitor'
 import { COLLECTED_IMAGES_DIR } from '@/image/collectedImage'
 import { abortRemoteDownloads } from '@/reader/remoteDownloadSession'
+import { FONT_PREVIEW_DIR } from '@/services/font/fontPreview'
 
 export const IMPORTED_FONT_DIR = 'fonts/imported'
 
@@ -107,9 +108,13 @@ const loadAppCacheItems = async (token: number): Promise<AppCacheItem[]> => {
   const { fileVisitor } = getHostContext()
   const items: AppCacheItem[] = []
   for (const feature of cacheFeatures) {
+    let size = await safeDirectorySize(fileVisitor, await resolveCachePath(feature.relative))
+    if (feature.id === 'fonts') {
+      size += await safeDirectorySize(fileVisitor, await resolveCachePath(FONT_PREVIEW_DIR))
+    }
     items.push({
       id: feature.id,
-      size: await safeDirectorySize(fileVisitor, await resolveCachePath(feature.relative)),
+      size,
       isSafe: feature.isSafe,
     })
   }
@@ -143,6 +148,7 @@ export const getAppCacheTotalSize = async (refresh = false): Promise<number> => 
 
 const clearImportedFonts = async (fileVisitor: IFileVisitor): Promise<void> => {
   await safeDeleteDirectory(fileVisitor, await resolveCachePath(IMPORTED_FONT_DIR))
+  await safeDeleteDirectory(fileVisitor, await resolveCachePath(FONT_PREVIEW_DIR))
   const { storage } = getHostContext()
   await storage.kv.dropTable(IMPORTED_FONTS_TABLE)
   const current = await loadCurrentFontRecord(storage.kv)

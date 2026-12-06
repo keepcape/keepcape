@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Niet geladen",
   "reader.localFontsUnsupported": "Niet ondersteund",
   "reader.searchFonts": "Lettertypen filteren",
+  "reader.fontPreview": "Voorbeeld",
+  "reader.fontPreviewPlaceholder": "Maak duidelijk wat je niet begrijpt.",
   "reader.fontsEmpty": "Geen lettertypen",
   "reader.fontsNoMatch": "Geen passende lettertypen",
   "reader.back": "Terug",

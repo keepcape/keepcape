@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "未読み込み",
   "reader.localFontsUnsupported": "非対応",
   "reader.searchFonts": "フォントを絞り込み",
+  "reader.fontPreview": "プレビュー",
+  "reader.fontPreviewPlaceholder": "わからないところを、わかるように。",
   "reader.fontsEmpty": "フォントがありません",
   "reader.fontsNoMatch": "一致するフォントがありません",
   "reader.back": "戻る",

@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "ยังไม่โหลด",
   "reader.localFontsUnsupported": "ไม่รองรับ",
   "reader.searchFonts": "กรองแบบอักษร",
+  "reader.fontPreview": "ตัวอย่าง",
+  "reader.fontPreviewPlaceholder": "อธิบายจุดที่ยังไม่เข้าใจให้ชัด",
   "reader.fontsEmpty": "ไม่มีแบบอักษร",
   "reader.fontsNoMatch": "ไม่มีแบบอักษรที่ตรงกัน",
   "reader.back": "กลับ",

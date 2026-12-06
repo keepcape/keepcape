@@ -13,6 +13,7 @@ import {
   saveImportedFontRecord,
 } from '@/mediaTypes/html/font/fontStorage'
 import { parseFontFamilyName } from '@/mediaTypes/html/font/parseFontFamilyName'
+import { releaseImportedFont } from './fontActivator'
 import { formatFontFamily } from './fontFamily'
 
 type LocalFontData = {
@@ -20,6 +21,7 @@ type LocalFontData = {
   fullName: string
   style: string
   postscriptName?: string
+  blob?: () => Promise<Blob>
 }
 
 type QueryLocalFontsWindow = Window & {
@@ -48,6 +50,7 @@ export class FontLoader implements IFontLoader {
   private initFonts = false
   protected hasLoadedLocalFontsFlag = false
   private readonly fonts = new Map<string, Font>()
+  private readonly localFontBlobs = new Map<string, LocalFontData>()
   private readonly listeners = new Set<() => void>()
 
   constructor(protected readonly dependencies: FontLoaderDependencies) {}
@@ -71,10 +74,23 @@ export class FontLoader implements IFontLoader {
 
   async reload(): Promise<void> {
     this.fonts.clear()
+    this.clearLocalFontBlobs()
     this.initFonts = false
     this.hasLoadedLocalFontsFlag = false
     await this.initialize()
     this.notifyChange()
+  }
+
+  hasLocalFontBlob(name: string): boolean {
+    return this.localFontBlobs.has(name)
+  }
+
+  async readLocalFontBlob(name: string): Promise<Blob | undefined> {
+    const source = this.localFontBlobs.get(name)
+    if (!source?.blob) {
+      return undefined
+    }
+    return source.blob()
   }
 
   async loadLocalFonts(showMessageWhenFail: boolean): Promise<boolean> {
@@ -116,6 +132,9 @@ export class FontLoader implements IFontLoader {
           font.source = 'system'
           font.postscriptName = localFont.postscriptName
           regularFonts.push(font)
+          if (typeof localFont.blob === 'function') {
+            this.localFontBlobs.set(font.name, localFont)
+          }
         }
       }
       this.addFonts(regularFonts)
@@ -133,6 +152,7 @@ export class FontLoader implements IFontLoader {
   async removeLocalFonts(): Promise<void> {
     const fonts = await this.getFonts()
     this.removeFonts(fonts.filter((font) => font.source === 'system' || font.isSystemFont), false)
+    this.clearLocalFontBlobs()
     this.hasLoadedLocalFontsFlag = false
     this.notifyChange()
   }
@@ -278,11 +298,13 @@ export class FontLoader implements IFontLoader {
       await fileVisitor.deleteFile(font.opfsPath)
     }
     await deleteImportedFontRecord(storage, font.name)
+    releaseImportedFont(font.name)
     this.removeFont(font)
   }
 
   clear(): void {
     this.fonts.clear()
+    this.clearLocalFontBlobs()
     this.initFonts = false
     this.hasLoadedLocalFontsFlag = false
     this.notifyChange()
@@ -299,8 +321,13 @@ export class FontLoader implements IFontLoader {
   async dispose(): Promise<void> {
     this.listeners.clear()
     this.fonts.clear()
+    this.clearLocalFontBlobs()
     this.initFonts = false
     this.hasLoadedLocalFontsFlag = false
+  }
+
+  private clearLocalFontBlobs() {
+    this.localFontBlobs.clear()
   }
 
   protected formatFontFamily(fontFamily: string) {

@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "未載入",
   "reader.localFontsUnsupported": "不支援",
   "reader.searchFonts": "篩選字型",
+  "reader.fontPreview": "預覽",
+  "reader.fontPreviewPlaceholder": "把不懂的地方講明白。",
   "reader.fontsEmpty": "沒有字型",
   "reader.fontsNoMatch": "沒有符合的字型",
   "reader.back": "返回",

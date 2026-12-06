@@ -20,6 +20,7 @@ import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import { setHostContext } from '@/hostContext'
 import * as remoteDownloadSession from '@/reader/remoteDownloadSession'
 import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
+import { FONT_PREVIEW_DIR } from '@/services/font/fontPreview'
 
 const createHost = (overrides?: {
   sizes?: Record<string, number>
@@ -179,11 +180,26 @@ describe('appCache', () => {
 
     expect(canUseAppCache()).toBe(true)
     await clearAppCacheItems(['fulltext', 'fonts'])
-    expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR, IMPORTED_FONT_DIR])
+    expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR, IMPORTED_FONT_DIR, FONT_PREVIEW_DIR])
     expect(host.deletedDirs.includes('')).toBe(false)
     expect(host.deletedFiles).toEqual([])
     expect(host.droppedTables).toEqual([IMPORTED_FONTS_TABLE])
     expect(host.deletedKeys).toEqual([{ table: FONTS_TABLE, key: CURRENT_FONT_KEY }])
+  })
+
+  it('adds preview images to the font cache size', async () => {
+    setHostContext(
+      createHost({
+        sizes: {
+          [IMPORTED_FONT_DIR]: 8,
+          [FONT_PREVIEW_DIR]: 3,
+        },
+        cacheFolder: '',
+      }) as never,
+    )
+
+    const items = await listAppCacheItems(true)
+    expect(items.find((item) => item.id === 'fonts')?.size).toBe(11)
   })
 
   it('measures each feature directory under the cache root', async () => {

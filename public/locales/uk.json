@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Не завантажено",
   "reader.localFontsUnsupported": "Не підтримується",
   "reader.searchFonts": "Відсіяти шрифти",
+  "reader.fontPreview": "Попередній перегляд",
+  "reader.fontPreviewPlaceholder": "Зроби зрозумілим те, чого не розумієш.",
   "reader.fontsEmpty": "Немає шрифтів",
   "reader.fontsNoMatch": "Немає відповідних шрифтів",
   "reader.back": "Назад",

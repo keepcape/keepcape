@@ -394,6 +394,8 @@
   "reader.localFontsNotLoaded": "Yüklenmedi",
   "reader.localFontsUnsupported": "Desteklenmiyor",
   "reader.searchFonts": "Yazı tiplerini süz",
+  "reader.fontPreview": "Önizleme",
+  "reader.fontPreviewPlaceholder": "Anlamadığın yeri açık et.",
   "reader.fontsEmpty": "Yazı tipi yok",
   "reader.fontsNoMatch": "Eşleşen yazı tipi yok",
   "reader.back": "Geri",
