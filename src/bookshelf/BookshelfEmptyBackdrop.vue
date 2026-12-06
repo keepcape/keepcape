@@ -53,7 +53,7 @@ import emptyBg from '@/assets/images/bookshelf-empty.jpg?url'
 }
 
 .bookshelf-empty-glass {
-  background: color-mix(in oklch, var(--background) 80%, transparent);
+  background: color-mix(in oklch, var(--background) 85%, transparent);
   -webkit-backdrop-filter: blur(128px);
   backdrop-filter: blur(128px);
 }

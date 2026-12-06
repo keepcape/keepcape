@@ -124,16 +124,59 @@ watch(
   },
 )
 
+const questionKey = (questions: readonly string[] | undefined) => (questions ?? []).join('\u0000')
+
 watch(
   () => {
     const last = lastAssistantMessage(orderedMessages.value)
-    return [last?.content, last?.reasoningContent, last?.state, last?.relatedQuestions]
+    return {
+      id: last?.id ?? '',
+      content: last?.content ?? '',
+      reasoning: last?.reasoningContent ?? '',
+      state: last?.state ?? '',
+    }
   },
-  () => {
-    if (followHeld) {
+  (current, previous) => {
+    if (followHeld || !previous) {
+      return
+    }
+    if (
+      current.id === previous.id &&
+      current.content === previous.content &&
+      current.reasoning === previous.reasoning &&
+      current.state === previous.state
+    ) {
       return
     }
     void followThrottled()
+  },
+)
+
+let relatedScrollEpoch = 0
+
+watch(
+  () => {
+    const last = lastAssistantMessage(orderedMessages.value)
+    return {
+      id: last?.id ?? '',
+      questions: last?.relatedQuestions ?? [],
+    }
+  },
+  async (current, previous) => {
+    if (followHeld || !previous || current.id !== previous.id) {
+      return
+    }
+    const nextKey = questionKey(current.questions)
+    if (!nextKey || nextKey === questionKey(previous.questions)) {
+      return
+    }
+    const epoch = ++relatedScrollEpoch
+    const savedTop = readScrollTop()
+    await nextTick()
+    if (epoch !== relatedScrollEpoch) {
+      return
+    }
+    writeScrollTop(savedTop)
   },
 )
 
@@ -209,7 +252,7 @@ onMounted(() => {
 <template>
   <div
     ref="scrollerEl"
-    :class="[SMALL_SCROLLBAR_CLASS, 'flex min-h-0 flex-1 flex-col overflow-y-auto py-3']"
+    :class="[SMALL_SCROLLBAR_CLASS, 'ai-message-scroller flex min-h-0 flex-1 flex-col overflow-y-auto py-3']"
     @scroll.passive="reportScrolled"
   >
     <div
@@ -260,6 +303,11 @@ onMounted(() => {
 </template>
 
 <style>
+.ai-message-scroller,
+.ai-message-scroller * {
+  overflow-anchor: none;
+}
+
 ::highlight(ai-search-hit) {
   background-color: rgba(255,140,0,0.65);
   color: inherit;
