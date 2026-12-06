@@ -98,7 +98,6 @@ import {
   type AiMetadataJob,
   type AiMetadataJobPhase,
 } from './aiMetadata/aiMetadata'
-import { extractAiMetadata, resolveUsableAiModel } from './aiMetadata/extractAiMetadata'
 import { isReadingBackgroundBusy } from '@/fulltext-translate/readingBackground/flight'
 
 const PREFS_KEY = migratePrefKey('foxycape.bookshelf.prefs', 'keepcape.bookshelf.prefs')
@@ -2167,6 +2166,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     aiMetadataAbort = abort
     aiMetadataJob.value = { key, phase: 'reading', percent: 4, reportError }
 
+    const { extractAiMetadata, resolveUsableAiModel } = await import('./aiMetadata/extractAiMetadata')
     const availability = await resolveUsableAiModel()
     if (!ownsAiMetadataAbort(abort)) {
       return

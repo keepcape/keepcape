@@ -6,10 +6,11 @@ import type { StoredFulltextTranslation } from '@/storage/IFulltextTranslationSt
 import { serializeTranslateOptionsForCacheKey, type TranslateOptions } from '@/services/translator/ITranslator'
 import { validateTextTranslateResult } from './validator'
 import type { TextTranslateResult, TextTranslateSegment } from './types'
+import { FULLTEXT_TRANSLATE_DIR } from './paths'
 
 export type { StoredFulltextTranslation }
 
-export const FULLTEXT_TRANSLATE_DIR = 'fulltext-translate'
+export { FULLTEXT_TRANSLATE_DIR }
 export const TRANSLATE_HINTS_TABLE = TableNames.TranslateHintsTableName
 
 const toFilePath = (name: string) => `${FULLTEXT_TRANSLATE_DIR}/${sanitizeFileName(name)}`

@@ -1,5 +1,4 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { getTts } from '@/services/tts/createTts'
 import { VoiceSettings } from '@/services/tts/TtsSettings'
 import {
   patchResourceSettings,
@@ -125,6 +124,7 @@ export const createLookupSpeaker = (hooks?: { onEnded?: () => void }): LookupSpe
     const controller = new AbortController()
     abort = controller
     try {
+      const { getTts } = await import('@/services/tts/createTts')
       const tts = await getTts()
       if (seq !== playSeq || controller.signal.aborted) {
         return 'aborted'

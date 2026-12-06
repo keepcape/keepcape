@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { useWorkspaceStore } from '@/stores'
-import { getTts } from '@/services/tts/createTts'
 import TtsVoices from '@/services/tts/ui/TtsVoices.vue'
 import type { TtsVoice } from '@/services/tts/TtsSettings'
 import { formatVoiceTitle } from '@/services/tts/ui/voiceDisplay'
@@ -399,6 +398,7 @@ const refreshSpeakVoice = async () => {
     loadLookupSpeakVoice(simpleId),
     (async (): Promise<{ voices: TtsVoice[]; voice?: LookupVoice }> => {
       try {
+        const { getTts } = await import('@/services/tts/createTts')
         const tts = await getTts()
         const listed = await tts.getVoices()
         return {

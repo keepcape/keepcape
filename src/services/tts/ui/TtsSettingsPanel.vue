@@ -11,8 +11,8 @@ import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue
 import {
   canChooseFulltextTranslationText,
   resolveFulltextTextSource,
-  type TranslationDisplayMode,
-} from '@/fulltext-translate'
+} from '@/fulltext-translate/compat/types'
+import type { TranslationDisplayMode } from '@/fulltext-translate/types'
 import type { ITextToSpeech } from '../ITextToSpeech'
 import type { TtsVoice } from '../TtsSettings'
 import TtsVoices from './TtsVoices.vue'

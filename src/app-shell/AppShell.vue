@@ -14,14 +14,12 @@ import UpdateReadyDialog from './UpdateReadyDialog.vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { UserEventNames } from '@/user/UserEventNames'
 import { useUserRailSwipe } from './useUserRailSwipe'
+import DeleteAccountDialog from '@/user-center/DeleteAccountDialog.vue'
+import ChangelogDialog from '@/updater/ChangelogDialog.vue'
+import AppReviewDialog from '@/app-review/AppReviewDialog.vue'
+import ClearCacheDialog from './ClearCacheDialog.vue'
 
 const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
-const DeleteAccountDialog = defineAsyncComponent(
-  () => import('@/user-center/DeleteAccountDialog.vue'),
-)
-const ChangelogDialog = defineAsyncComponent(() => import('@/updater/ChangelogDialog.vue'))
-const AppReviewDialog = defineAsyncComponent(() => import('@/app-review/AppReviewDialog.vue'))
-const ClearCacheDialog = defineAsyncComponent(() => import('./ClearCacheDialog.vue'))
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()

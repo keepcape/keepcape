@@ -10,7 +10,7 @@ import type { Mark } from '@/mark/Mark'
 import type { MarkStyleName } from '@/mark/types'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { SpeechLocation } from '@/services/tts'
+import { SpeechLocation } from '@/services/tts/TtsSettings'
 import {
   applyContainerInset,
   calcToolbarPosition,

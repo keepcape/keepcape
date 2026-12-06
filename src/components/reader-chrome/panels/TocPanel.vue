@@ -6,7 +6,7 @@ import { Swiper, SwiperSlide } from 'swiper/vue'
 import {
   FULLTEXT_TOC_TRANSLATE_CHANGE,
   type TranslationDisplayMode,
-} from '@/fulltext-translate'
+} from '@/fulltext-translate/types'
 import { ListChevronsDownUp, ListChevronsUpDown, Search } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'

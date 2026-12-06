@@ -89,12 +89,12 @@ const displayAi = createVisibilityModel('displayAiInToolbar')
       <div class="flex items-center justify-end" />
     </div>
 
-    <p class="px-3 py-2 pb-1 text-xs text-muted-foreground">
+    <p class="px-4 py-2 pb-1 text-xs text-muted-foreground">
       {{ t('reader.toolbarMenuOptionsTip', 'Choose which buttons appear on the toolbar') }}
     </p>
 
     <div
-      class="flex min-h-0 max-h-[min(50vh,280px)] flex-1 flex-col overflow-auto px-1 pb-3"
+      class="flex min-h-0 max-h-[min(50vh,280px)] flex-1 flex-col overflow-auto px-2 pb-3"
       :class="THIN_SCROLLBAR_CLASS"
     >
       <SettingSwitch

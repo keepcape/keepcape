@@ -13,7 +13,7 @@ import {
   Volume2,
   X,
 } from '@lucide/vue'
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables/useDismissOnOutside'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
@@ -30,19 +30,15 @@ import CompactRightRail from './compact/CompactRightRail.vue'
 import { useCompactSideAnchor } from './composables/useCompactSideAnchor'
 import { HEADER_BAR_PX } from './constants'
 import type { BookTextDirection } from './textDirection'
+import FulltextTranslateButton from '@/fulltext-translate/ui/FulltextTranslateButton.vue'
+import FulltextTranslateSettings from '@/fulltext-translate/ui/FulltextTranslateSettings.vue'
 import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
+import TtsSessionControls from '@/services/tts/ui/TtsSessionControls.vue'
+import TtsSettingsPanel from '@/services/tts/ui/TtsSettingsPanel.vue'
 import { popFromTriggerClass, useAppWindowControls, useReaderDismissMask, useReaderOverlayMenu } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 
-const TtsSessionControls = defineAsyncComponent(() => import('@/services/tts/ui/TtsSessionControls.vue'))
-const TtsSettingsPanel = defineAsyncComponent(() => import('@/services/tts/ui/TtsSettingsPanel.vue'))
-const FulltextTranslateButton = defineAsyncComponent(
-  () => import('@/fulltext-translate/ui/FulltextTranslateButton.vue'),
-)
-const FulltextTranslateSettings = defineAsyncComponent(
-  () => import('@/fulltext-translate/ui/FulltextTranslateSettings.vue'),
-)
 const props = defineProps<{
   isCompact: boolean
   visible: boolean

@@ -20,19 +20,13 @@ import { isLoggedIn } from '@/user'
 import { canOfferShareReward } from '@/services/share/reward/shareTopup'
 import { useShareReward } from '@/services/share/reward/useShareReward'
 import PrivacyConsentDialog from '@/privacy/PrivacyConsentDialog.vue'
+import AiLanguageDialog from '@/components/reader-chrome/ai/AiLanguageDialog.vue'
+import AiAccessChoiceDialog from '@/components/reader-chrome/ai/AiAccessChoiceDialog.vue'
+import StorageFullDialog from '@/user-center/plans/StorageFullDialog.vue'
 
 const WorkspaceView = defineAsyncComponent(() => import('@/components/workspace/WorkspaceView.vue'))
 const ModelSettingsDialog = defineAsyncComponent(
   () => import('@/components/reader-chrome/ai/model/ModelSettingsDialog.vue'),
-)
-const AiLanguageDialog = defineAsyncComponent(
-  () => import('@/components/reader-chrome/ai/AiLanguageDialog.vue'),
-)
-const AiAccessChoiceDialog = defineAsyncComponent(
-  () => import('@/components/reader-chrome/ai/AiAccessChoiceDialog.vue'),
-)
-const StorageFullDialog = defineAsyncComponent(
-  () => import('@/user-center/plans/StorageFullDialog.vue'),
 )
 const ShareRewardDialog = defineAsyncComponent(
   () => import('@/services/share/reward/ShareRewardDialog.vue'),

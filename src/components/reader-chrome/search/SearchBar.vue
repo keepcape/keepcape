@@ -15,8 +15,8 @@ import {
 import {
   canChooseFulltextTranslationText,
   resolveFulltextTextSource,
-  type TranslationDisplayMode,
-} from '@/fulltext-translate'
+} from '@/fulltext-translate/compat/types'
+import type { TranslationDisplayMode } from '@/fulltext-translate/types'
 import SearchKeywordHistory from './SearchKeywordHistory.vue'
 import SearchOptions from './SearchOptions.vue'
 import SearchResultList from './SearchResultList.vue'

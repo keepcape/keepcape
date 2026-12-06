@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -25,20 +25,19 @@ import { useCheckoutStore } from './plans/useCheckout'
 import ChangeNicknameDialog from './ChangeNicknameDialog.vue'
 import BindEmailDialog from './BindEmailDialog.vue'
 import AvatarCropDialog from './AvatarCropDialog.vue'
-
-const CloudSyncSettings = defineAsyncComponent(() => import('@/cloud/CloudSyncSettings.vue'))
-const ChangelogPage = defineAsyncComponent(() => import('@/updater/ChangelogPage.vue'))
-const FeedbackPage = defineAsyncComponent(() => import('./FeedbackPage.vue'))
-const HelpSection = defineAsyncComponent(() => import('./help/HelpSection.vue'))
-const OrdersPage = defineAsyncComponent(() => import('./OrdersPage.vue'))
-const PromotionPage = defineAsyncComponent(() => import('./referrals/PromotionPage.vue'))
-const PromotionOrdersPage = defineAsyncComponent(() => import('./referrals/PromotionOrdersPage.vue'))
-const PromotionRules = defineAsyncComponent(() => import('./referrals/PromotionRules.vue'))
-const PromotionSettlementPage = defineAsyncComponent(() => import('./referrals/PromotionSettlementPage.vue'))
-const AiUsagePage = defineAsyncComponent(() => import('./AiUsagePage.vue'))
-const CheckoutPage = defineAsyncComponent(() => import('./plans/CheckoutPage.vue'))
-const PlansPage = defineAsyncComponent(() => import('./plans/PlansPage.vue'))
-const TokenPacksPurchase = defineAsyncComponent(() => import('./plans/TokenPacksPurchase.vue'))
+import CloudSyncSettings from '@/cloud/CloudSyncSettings.vue'
+import ChangelogPage from '@/updater/ChangelogPage.vue'
+import FeedbackPage from './FeedbackPage.vue'
+import HelpSection from './help/HelpSection.vue'
+import OrdersPage from './OrdersPage.vue'
+import PromotionPage from './referrals/PromotionPage.vue'
+import PromotionOrdersPage from './referrals/PromotionOrdersPage.vue'
+import PromotionRules from './referrals/PromotionRules.vue'
+import PromotionSettlementPage from './referrals/PromotionSettlementPage.vue'
+import AiUsagePage from './AiUsagePage.vue'
+import CheckoutPage from './plans/CheckoutPage.vue'
+import PlansPage from './plans/PlansPage.vue'
+import TokenPacksPurchase from './plans/TokenPacksPurchase.vue'
 import { getAppNotifier } from '../notifier/getAppNotifier.ts'
 import { prepareAvatarImage } from './prepareAvatarImage'
 import { formatTokenAmount } from './aiUsage'

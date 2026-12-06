@@ -6,8 +6,8 @@ import { useLocale } from '@/i18n'
 import {
   canChooseFulltextTranslationText,
   resolveFulltextTextSource,
-  type TranslationDisplayMode,
-} from '@/fulltext-translate'
+} from '@/fulltext-translate/compat/types'
+import type { TranslationDisplayMode } from '@/fulltext-translate/types'
 
 const props = defineProps<{
   fulltextEnabled: boolean

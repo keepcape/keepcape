@@ -76,18 +76,16 @@ import { resolveOpenedTabTitle } from '@/reader/openSource'
 import { readTabCover } from '@/tabs/readTabCover'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import ProgressScrubber from './compact/ProgressScrubber.vue'
+import MarkNotesPanel from './mark/MarkNotesPanel.vue'
+import ReaderSettingsPanel from './settings/ReaderSettingsPanel.vue'
+import FulltextTranslateSettings from '@/fulltext-translate/ui/FulltextTranslateSettings.vue'
+import TtsExtractLayer from '@/services/tts/ui/TtsExtractLayer.vue'
+import TtsSettingsPanel from '@/services/tts/ui/TtsSettingsPanel.vue'
 
 const SearchBar = defineAsyncComponent(() => import('./search/SearchBar.vue'))
 const TocPanel = defineAsyncComponent(() => import('./panels/TocPanel.vue'))
 const MarksPanel = defineAsyncComponent(() => import('./panels/MarksPanel.vue'))
 const MarkToolbar = defineAsyncComponent(() => import('./mark/MarkToolbar.vue'))
-const MarkNotesPanel = defineAsyncComponent(() => import('./mark/MarkNotesPanel.vue'))
-const ReaderSettingsPanel = defineAsyncComponent(() => import('./settings/ReaderSettingsPanel.vue'))
-const FulltextTranslateSettings = defineAsyncComponent(
-  () => import('@/fulltext-translate/ui/FulltextTranslateSettings.vue'),
-)
-const TtsExtractLayer = defineAsyncComponent(() => import('@/services/tts/ui/TtsExtractLayer.vue'))
-const TtsSettingsPanel = defineAsyncComponent(() => import('@/services/tts/ui/TtsSettingsPanel.vue'))
 const ShareCardEditor = defineAsyncComponent(() => import('@/services/share/card/ShareCardEditor.vue'))
 
 const loadTts = async () => {

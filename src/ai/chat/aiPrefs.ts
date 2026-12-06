@@ -1,5 +1,5 @@
 import { Language } from '@foxycape/core/kernal'
-import { DefaultOfficialPlatformId, getLlm } from '@/ai/llm'
+import { DefaultOfficialPlatformId } from '@/ai/llm/model/ILlmModelProvider'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { getEdgeTranslator } from '@/services/translator/createTranslator'
 import type { IKVStorage } from '@/storage/IKVStorage'
@@ -83,6 +83,7 @@ export const saveAiReplyLanguage = async (code: string): Promise<AiReplyLanguage
 }
 
 export const resolveInuseModelLabel = async (): Promise<string> => {
+  const { getLlm } = await import('@/ai/llm')
   const llm = await getLlm()
   const inuse = await llm.modelProvider.getInuseModel()
   const settings = await llm.modelProvider.getSettings()

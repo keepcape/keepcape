@@ -4,8 +4,11 @@ import { getHostContext } from '@/hostContext'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { ReaderThemeProvider, resolveHostReaderThemeName } from '@/theme'
 import { Options, PluginRegistry } from '@foxycape/core/kernal'
+import { WheelPageTurning } from '@foxycape/core/kernal/plugins/mouse/WheelPageTurning'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { SimpleIdProvider } from '@/mediaTypes/SimpleIdProvider'
+import { bindFormatSettings } from '@/storage/bindFormatSettings'
+import { bindReadingProgress } from '@/storage/bindReadingProgress'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
 import { WebFileUrlParser } from './WebFileUrlParser'
 
@@ -15,9 +18,6 @@ const registerInteractivePlugins = async () => {
         PluginRegistry.register('keyboard-page-turning', KeyboardPageTurning)
     }
     if (!PluginRegistry.has('wheel-page-turning')) {
-        const { WheelPageTurning } = await import(
-            '@foxycape/core/kernal/plugins/mouse/WheelPageTurning'
-        )
         PluginRegistry.register('wheel-page-turning', WheelPageTurning)
     }
 }
@@ -53,15 +53,7 @@ export const createReaderInstance = async (options?: Options) => {
         fileUrlProvider: createRemoteFileUrlProvider(),
         notifier: new DomNotifier(),
     })
-    const [
-      { bindReadingProgress },
-      { bindFormatSettings },
-      { registerAllMediaTypes },
-    ] = await Promise.all([
-      import('@/storage/bindReadingProgress'),
-      import('@/storage/bindFormatSettings'),
-      import('@/mediaTypes/registerAll'),
-    ])
+    const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')
     bindReadingProgress(reader, context.storage.readingProgress, () => context.account.getOwnerId(), context.storage.kv, {
       touchLastRead: async ({ simpleId, durationSeconds, progress }) => {
         const ownerId = await context.account.getOwnerId()

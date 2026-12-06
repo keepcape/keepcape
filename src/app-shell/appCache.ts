@@ -1,6 +1,6 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { BOOKS_CACHE_DIR, resolveCachePath, TTS_CACHE_DIR } from '@/reader/remoteCachePath'
-import { FULLTEXT_TRANSLATE_DIR } from '@/fulltext-translate/cache'
+import { FULLTEXT_TRANSLATE_DIR } from '@/fulltext-translate/paths'
 import {
   CURRENT_FONT_KEY,
   FONTS_TABLE,
