@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canShareImageFile } from '@/services/share/card/exportShareCard'
+import { canShareImageFile } from '@/fileVisitor/shareImageBlob'
 import { rememberShareFont } from '@/services/share/card/shareCardPrefs'
 import { buildShareQrUrl } from '@/services/share/card/shareQrUrl'
 import type { ShareFontChoice } from '@/services/share/card/types'

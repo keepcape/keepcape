@@ -1,4 +1,21 @@
-import { canShareImageFile } from '@/services/share/card/exportShareCard'
+type ShareFileNavigator = {
+  share?: (data: ShareData) => Promise<void>
+  canShare?: (data?: ShareData) => boolean
+}
+
+export const canShareImageFile = (nav: ShareFileNavigator, file: File) => {
+  if (typeof nav.share !== 'function') {
+    return false
+  }
+  if (typeof nav.canShare !== 'function') {
+    return true
+  }
+  try {
+    return nav.canShare({ files: [file] })
+  } catch {
+    return false
+  }
+}
 
 /** Start a file share without awaiting anything first. */
 export const shareImageBlob = (data: Blob, fileName: string): Promise<void> => {

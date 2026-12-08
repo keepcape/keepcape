@@ -1,4 +1,5 @@
 import { domToBlob } from 'modern-screenshot'
+import { canShareImageFile } from '@/fileVisitor/shareImageBlob'
 
 export type ShareImageOutcome = 'shared' | 'copied' | 'downloaded' | 'cancelled'
 
@@ -22,20 +23,6 @@ export const captureShareCard = async (node: HTMLElement, scale = 1): Promise<Bl
     height: node.offsetHeight,
     backgroundColor: null,
   })
-}
-
-export const canShareImageFile = (nav: ShareNavigator, file: File) => {
-  if (typeof nav.share !== 'function') {
-    return false
-  }
-  if (typeof nav.canShare !== 'function') {
-    return true
-  }
-  try {
-    return nav.canShare({ files: [file] })
-  } catch {
-    return false
-  }
 }
 
 const copyImageBlob = async (blob: Blob, nav: ShareNavigator) => {
