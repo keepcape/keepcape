@@ -25,6 +25,7 @@ import type {
 } from './payment/types'
 import type { Ref } from 'vue'
 import type { IUrlOpener } from './urlHandlers/IUrlOpener'
+import type { IFontActivator } from './services/font/IFontActivator'
 
 /** Android simplified-Chinese privacy gate. Absent on hosts that do not ask. */
 export type PrivacyConsentGate = {
@@ -65,6 +66,8 @@ export interface HostContext extends HostServices {
   supportsPromotionCode: () => boolean
   /** Shared font catalog. Usage scenarios keep their own current font. */
   fontLoader: IFontLoader
+  /** Shared font activation. Imported font blob URLs live on this instance. */
+  fontActivator: IFontActivator
   /** Native window chrome. Present only in desktop hosts such as Electron. */
   appWindow?: IAppWindow
   /** Hide or restore the OS text-selection menu (native hosts). */

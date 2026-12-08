@@ -80,8 +80,8 @@ export const createHtmlRenderer = async (
         htmlOptions,
         (source) => getHostContext().globalWorker.getImageSize(source),
       )
-      const { fontLoader, storage } = getHostContext()
-      this.fontProvider = new HtmlFontProvider(this, fontLoader, storage.kv)
+      const { fontLoader, storage, fontActivator } = getHostContext()
+      this.fontProvider = new HtmlFontProvider(this, fontLoader, storage.kv, fontActivator)
       this.addDocumentPreprocess(this.activateCurrentFont)
     }
 

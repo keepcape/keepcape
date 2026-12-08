@@ -25,6 +25,7 @@ import { requestLogin } from "./user/UserEventNames";
 import type { IGlobalWorker } from "./workers";
 import type { IAppWindow } from "./window/IAppWindow";
 import { getAppNotifier } from "./notifier/getAppNotifier";
+import { FontActivator } from "./services/font/FontActivator";
 import { FontLoader, type FontLoaderDependencies } from "./services/font/FontLoader";
 import { WebPayment } from "./payment/WebPayment";
 import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsyncIterator";
@@ -383,6 +384,11 @@ export abstract class AppHost {
         const { SimpleIdProvider } = await import("./mediaTypes/SimpleIdProvider");
         const simpleIdProvider = new SimpleIdProvider(fileUrlParser, globalWorker);
         const fileImporter = await this.createFileImporter(fileVisitor, simpleIdProvider);
+        const fontActivator = new FontActivator({
+            httpClient: services.httpClient,
+            internalUrlBuilder: services.internalUrlBuilder,
+            fileVisitor,
+        });
         const fontLoader = this.createFontLoader({
             notifier: {
                 error: (message, options) => getAppNotifier().error(message, options),
@@ -391,6 +397,7 @@ export abstract class AppHost {
             device: services.device,
             storage: services.storage.kv,
             fileVisitor,
+            fontActivator,
         });
         await fontLoader.initialize();
         const { OssUploader } = await import("./oss");
@@ -427,6 +434,7 @@ export abstract class AppHost {
             supportChooseDirectories: () => this.supportChooseDirectories(),
             supportsPromotionCode: () => this.supportsPromotionCode(),
             fontLoader,
+            fontActivator,
             appWindow: this.createAppWindow(),
             setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),
             setSystemStatusBarHidden: (hidden) => this.setSystemStatusBarHidden(hidden),

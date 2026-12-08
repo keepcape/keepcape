@@ -13,7 +13,7 @@ import {
   saveImportedFontRecord,
 } from './fontStorage'
 import { parseFontFamilyName } from './parseFontFamilyName'
-import { releaseImportedFont } from './fontActivator'
+import type { IFontActivator } from './IFontActivator'
 import { formatFontFamily } from './fontFamily'
 
 type LocalFontData = {
@@ -34,6 +34,7 @@ export type FontLoaderDependencies = {
   device: IDevice
   storage: IKVStorage
   fileVisitor: IFileVisitor
+  fontActivator: IFontActivator
 }
 
 const IMPORTED_FONT_DIR = 'fonts/imported'
@@ -293,12 +294,12 @@ export class FontLoader implements IFontLoader {
     if (!font || font.source !== 'imported') {
       return
     }
-    const { fileVisitor, storage } = this.dependencies
+    const { fileVisitor, storage, fontActivator } = this.dependencies
     if (font.opfsPath) {
       await fileVisitor.deleteFile(font.opfsPath)
     }
     await deleteImportedFontRecord(storage, font.name)
-    releaseImportedFont(font.name)
+    fontActivator.releaseImportedFont(font.name)
     this.removeFont(font)
   }
 

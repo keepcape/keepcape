@@ -18,21 +18,13 @@ import {
 import { resolveElementTextDirection } from '../textDirection'
 import SettingGroup from './SettingGroup.vue'
 import FontSizeControl from './FontSizeControl.vue'
+import type { IFontPreview } from '@/services/font/IFontPreview'
 import {
   FONT_PREVIEW_DEFAULT,
   FONT_PREVIEW_MAX_LENGTH,
-  applyLocaleFontPreviewText,
-  changeFontPreviewText,
+  FontPreview,
   clampFontPreviewText,
-  clearStoredFontPreviewText,
-  fontPreviewState,
-  hideFontPreview,
-  invalidateFontPreviews,
-  loadSavedFontPreviewText,
-  releaseFontPreviews,
-  showFontPreview,
-  syncFontPreview,
-} from '@/services/font/fontPreview'
+} from '@/services/font/FontPreview'
 
 type PickerPage = 'sources' | 'list'
 
@@ -440,7 +432,7 @@ const unloadLocalFonts = async () => {
   }
   isLoadingLocal.value = true
   try {
-    invalidateFontPreviews()
+    fontPreview?.invalidateFontPreviews()
     await catalog.value?.removeLocalFonts()
     setLocalFontsEnabled(false)
     notifySuccess(t('reader.localFontsUnloaded', 'Local fonts unloaded'))
@@ -548,14 +540,23 @@ let previewDirty = false
 let previewCommitTimer: ReturnType<typeof setTimeout> | undefined
 let previewObserver: IntersectionObserver | undefined
 
-const previewFamily = (name: string) => fontPreviewState.families[name]
+const fontPreview: IFontPreview | undefined = hasHostContext()
+  ? new FontPreview({
+      activator: getHostContext().fontActivator,
+      fileVisitor: getHostContext().fileVisitor,
+      fontLoader: getHostContext().fontLoader,
+      storage: getHostContext().storage.kv,
+    })
+  : undefined
 
-const isPreviewPending = (name: string) => fontPreviewState.pending[name] === true
+const previewFamily = (name: string) => fontPreview?.state.families[name]
+
+const isPreviewPending = (name: string) => fontPreview?.state.pending[name] === true
 
 const showLocalePreview = () => {
   const text = localizedPreviewText()
   previewDraft.value = text
-  applyLocaleFontPreviewText(text)
+  fontPreview?.applyLocaleFontPreviewText(text)
 }
 
 showLocalePreview()
@@ -566,7 +567,7 @@ const schedulePreviewCommit = () => {
   }
   previewCommitTimer = setTimeout(() => {
     previewCommitTimer = undefined
-    void changeFontPreviewText(previewDraft.value)
+    void fontPreview?.changeFontPreviewText(previewDraft.value)
   }, 400)
 }
 
@@ -598,7 +599,7 @@ const onPreviewBlur = () => {
     previewDirty = false
     previewCustom = false
     showLocalePreview()
-    void clearStoredFontPreviewText()
+    void fontPreview?.clearStoredFontPreviewText()
     return
   }
   if (!previewDirty) {
@@ -607,7 +608,7 @@ const onPreviewBlur = () => {
   previewCustom = true
   const next = previewDraft.value.trim()
   previewDraft.value = next
-  void changeFontPreviewText(next)
+  void fontPreview?.changeFontPreviewText(next)
 }
 
 const bindPreviewObserver = () => {
@@ -623,12 +624,12 @@ const bindPreviewObserver = () => {
         continue
       }
       if (!entry.isIntersecting) {
-        hideFontPreview(name)
+        fontPreview?.hideFontPreview(name)
         continue
       }
       const font = filteredFonts.value.find((item) => item.name === name)
       if (font) {
-        showFontPreview(font)
+        fontPreview?.showFontPreview(font)
       }
     }
   }, { root, rootMargin: '500px 0px' })
@@ -639,7 +640,7 @@ const bindPreviewObserver = () => {
 
 watch(page, (value) => {
   if (value !== 'list') {
-    releaseFontPreviews()
+    fontPreview?.releaseFontPreviews()
     previewObserver?.disconnect()
   }
 })
@@ -648,7 +649,7 @@ watch(filteredFonts, async () => {
   if (page.value !== 'list') {
     return
   }
-  syncFontPreview(filteredFonts.value)
+  fontPreview?.syncFontPreview(filteredFonts.value)
   await nextTick()
   bindPreviewObserver()
 })
@@ -656,7 +657,7 @@ watch(filteredFonts, async () => {
 watch(fontListEl, async (element) => {
   if (!element) {
     previewObserver?.disconnect()
-    releaseFontPreviews()
+    fontPreview?.releaseFontPreviews()
     return
   }
   await nextTick()
@@ -675,7 +676,7 @@ onMounted(() => {
   void refreshRegistered()
   void loadGoogleFonts()
   showLocalePreview()
-  void loadSavedFontPreviewText().then((text) => {
+  void fontPreview?.loadSavedFontPreviewText()?.then((text) => {
     if (previewDirty) {
       return
     }
@@ -695,7 +696,7 @@ onBeforeUnmount(() => {
     clearTimeout(previewCommitTimer)
   }
   previewObserver?.disconnect()
-  releaseFontPreviews()
+  fontPreview?.releaseFontPreviews()
   window.clearTimeout(scriptMaskReleaseTimer)
 })
 </script>
@@ -910,13 +911,13 @@ onBeforeUnmount(() => {
                   class="font-preview-shimmer mt-0.5 block h-6 truncate text-base leading-6"
                   aria-hidden="true"
                   aria-busy="true"
-                >{{ fontPreviewState.text }}</span>
+                >{{ fontPreview?.state.text }}</span>
                 <span
                   v-else-if="previewFamily(font.name)"
                   class="mt-0.5 block h-6 truncate text-base leading-6"
                   aria-hidden="true"
                   :style="{ fontFamily: previewFamily(font.name) }"
-                >{{ fontPreviewState.text }}</span>
+                >{{ fontPreview?.state.text }}</span>
               </span>
               <LoaderCircle
                 v-if="changingName === font.name"

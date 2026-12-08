@@ -10,7 +10,7 @@ import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtm
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'
 import { HtmlSettings } from '@foxycape/core/mediaTypes/html/HtmlSettings'
 import { ContentCssVariables } from '@foxycape/core/mediaTypes/html/renderer/style/ContentCssVariables'
-import { activateFont } from '@/services/font/fontActivator'
+import type { IFontActivator } from '@/services/font/IFontActivator'
 import { formatFontFamily, unwrapFontFamily } from '@/services/font/fontFamily'
 import { fontFromRecord, loadCurrentFontRecord, saveCurrentFontRecord } from '@/services/font/fontStorage'
 import { uniqueGlyphText } from './uniqueGlyphText'
@@ -39,6 +39,7 @@ export class HtmlFontProvider implements IDocumentFontProvider {
     protected readonly renderer: IHtmlRenderer,
     loader: IFontLoader,
     private readonly kv: IKVStorage,
+    private readonly activator: IFontActivator,
   ) {
     this.logger = this.renderer.owner.loggerFactory.getLogger(this.constructor.name)
     this.loader = loader
@@ -70,7 +71,7 @@ export class HtmlFontProvider implements IDocumentFontProvider {
     for (const doc of visibleDocuments) {
       const ownerDocument = doc.getContentContainer()?.ownerDocument
       if (ownerDocument) {
-        await activateFont(ownerDocument, changingFont, await this.withDocumentText(doc, changingFont, options))
+        await this.activator.activateFont(ownerDocument, changingFont, await this.withDocumentText(doc, changingFont, options))
       }
     }
     const loadedDocuments = this.renderer.getLoadedDocuments()
@@ -80,7 +81,7 @@ export class HtmlFontProvider implements IDocumentFontProvider {
       }
       const ownerDocument = doc.getContentContainer()?.ownerDocument
       if (ownerDocument) {
-        await activateFont(ownerDocument, changingFont, await this.withDocumentText(doc, changingFont, options))
+        await this.activator.activateFont(ownerDocument, changingFont, await this.withDocumentText(doc, changingFont, options))
       }
     }
     await this.renderer.styleProvider.changeStyle(
@@ -102,7 +103,7 @@ export class HtmlFontProvider implements IDocumentFontProvider {
     } 
     const currentFont = await this.getCurrentFont()
     this.syncFontFamilyToDocument(ownerDocument, currentFont)
-    await activateFont(ownerDocument, currentFont, await this.withDocumentText(doc, currentFont, options))
+    await this.activator.activateFont(ownerDocument, currentFont, await this.withDocumentText(doc, currentFont, options))
   }
 
   async dispose(): Promise<void> {

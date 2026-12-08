@@ -20,7 +20,7 @@ import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import { setHostContext } from '@/hostContext'
 import * as remoteDownloadSession from '@/reader/remoteDownloadSession'
 import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
-import { FONT_PREVIEW_DIR } from '@/services/font/fontPreview'
+import { FONT_PREVIEW_DIR } from '@/services/font/FontPreview'
 
 const createHost = (overrides?: {
   sizes?: Record<string, number>

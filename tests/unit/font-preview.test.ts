@@ -9,7 +9,7 @@ import {
   normalizeFontPreviewText,
   previewTextDirection,
   rewritePreviewFontFamily,
-} from '@/services/font/fontPreview'
+} from '@/services/font/FontPreview'
 
 describe('font preview text', () => {
   it('keeps the preview within the code point limit', () => {

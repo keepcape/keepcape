@@ -8,7 +8,6 @@ import { useHistoryLayer } from '@/composables'
 import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { createGoogleFont } from '@/services/font/googleFonts'
-import { activateFont } from '@/services/font/fontActivator.ts'
 import { useLocale } from '@/i18n'
 import { copyExportedImage } from '@/image/saveImage'
 import { useWorkspaceStore } from '@/stores'
@@ -125,7 +124,7 @@ const activateChoice = async (choice: ShareFontChoice, font?: Font) => {
     return
   }
   const resolved = font ?? (await resolveShareFont(choice))
-  await activateFont(document, resolved)
+  await getHostContext().fontActivator.activateFont(document, resolved)
 }
 
 const persist = async () => {

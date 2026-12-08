@@ -11,7 +11,7 @@ import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import type { IFileVisitor } from '@/fileVisitor'
 import { COLLECTED_IMAGES_DIR } from '@/image/collectedImage'
 import { abortRemoteDownloads } from '@/reader/remoteDownloadSession'
-import { FONT_PREVIEW_DIR } from '@/services/font/fontPreview'
+import { FONT_PREVIEW_DIR } from '@/services/font/FontPreview'
 
 export const IMPORTED_FONT_DIR = 'fonts/imported'
 
