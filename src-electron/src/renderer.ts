@@ -2,7 +2,7 @@ import { VueActivator } from '@/VueActivator'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { configureWindowDrag } from '@/window/windowDrag'
 import '@/style.css'
-import '../../desktop/window-chrome.css'
+import '@/window/window-chrome.css'
 import { ElectronAppHost } from './ElectronAppHost'
 import { bindOpenExternalFileHandler } from './openExternalFile'
 

@@ -2,7 +2,7 @@ import { platform } from '@tauri-apps/plugin-os'
 import { VueActivator } from '@/VueActivator'
 import { configureWindowDrag } from '@/window/windowDrag'
 import '@/style.css'
-import '../../desktop/window-chrome.css'
+import '@/window/window-chrome.css'
 import { bindDesktopOpen } from './bindDesktopOpen'
 import { TauriAppHost } from './TauriAppHost'
 
