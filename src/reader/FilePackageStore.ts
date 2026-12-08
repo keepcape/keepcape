@@ -1,5 +1,5 @@
 import { FilePackage } from '@foxycape/core/kernal'
-import { asApiResult, isRecord } from '@/account/apiResult'
+import { asApiResult, isRecord } from '@/api'
 import { CustomError } from '@/ai/llm/error'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { ResponseCode } from '@/api/ApiConstants'

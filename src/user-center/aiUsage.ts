@@ -1,7 +1,7 @@
-import { asApiResult, parseUser } from '@/account'
 import type { IAccount } from '@/account'
-import type { IApiClient } from '@/api'
+import { asApiResult, type IApiClient } from '@/api'
 import type { User } from '@/user/types'
+import { parseUser } from '@/user/userQueries'
 
 export const AI_USAGE_DAY_COUNT = 7
 export const AI_QUOTA_LOW_THRESHOLD = 5000

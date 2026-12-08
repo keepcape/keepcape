@@ -1,5 +1,5 @@
 import { stringifyParamters } from '@foxycape/core/kernal/common/url'
-import { asApiResult } from '@/account'
+import { asApiResult } from '@/api'
 import { WebPayment } from '@/payment/WebPayment'
 import {
   clearApplePreparedOrderId,

@@ -1,7 +1,7 @@
+import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IAccount } from './IAccount'
 import type { CloudSyncPrefs } from './IPassport'
-import { asApiResult } from './apiResult'
 
 export type SyncStateDeps = {
   apiClient: IApiClient

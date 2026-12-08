@@ -1,8 +1,9 @@
 import type { ILocale, INotifier } from '@foxycape/core/kernal'
+import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import type { User } from '@/user/types'
+import { parseUser } from '@/user/userQueries'
 import type { IAccount } from './IAccount'
-import { asApiResult, parseUser } from './apiResult'
 
 export type AiQuotaDeps = {
   apiClient: IApiClient

@@ -1,8 +1,8 @@
 import { combineUrlSegments, stringifyParamters } from '@foxycape/core/kernal/common/url'
-import { ApiAccessTokenKey, asApiResult } from '@/account'
-import type { IAccount } from '@/account'
-import type { AppConfigFile } from '@/config/appConfig'
+import { ApiAccessTokenKey, type IAccount } from '@/account'
+import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
+import type { AppConfigFile } from '@/config/appConfig'
 import type {
   PaymentCatalogProduct,
   PaymentPlatformName,

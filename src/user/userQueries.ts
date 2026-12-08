@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { IEventEmitter } from '@foxycape/core/kernal'
+import { JsonConvert, type IEventEmitter } from '@foxycape/core/kernal'
 import type { OauthPlatform, OauthScopeType, User } from './types'
 import { UserEventNames } from './UserEventNames'
 
@@ -53,3 +53,38 @@ export const isLoggedIn = () => {
 
 export const findOauth = (platform: OauthPlatform, scope: OauthScopeType) =>
   currentUser.value?.oauths?.find((item) => item.platformName === platform && item.scopeType === scope)
+
+export const parseUser = (data: unknown): User | undefined => {
+  if (data == null) {
+    return undefined
+  }
+  return JsonConvert.parse(JsonConvert.stringify(data)) as User
+}
+
+const decodeJwt = (jwt: string): Record<string, unknown> | undefined => {
+  try {
+    const payload = jwt.split('.')[1]
+    if (!payload) {
+      return undefined
+    }
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')
+    return JSON.parse(atob(padded)) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+}
+
+export const readJwtUserId = (accessToken: string): string | undefined => {
+  const payload = decodeJwt(accessToken)
+  const rawUser = payload?.user
+  if (typeof rawUser !== 'string') {
+    return undefined
+  }
+  try {
+    const user = JSON.parse(rawUser) as { UserId?: string }
+    return user?.UserId
+  } catch {
+    return undefined
+  }
+}

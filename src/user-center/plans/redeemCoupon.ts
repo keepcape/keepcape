@@ -1,5 +1,4 @@
-import { asApiResult } from '@/account'
-import type { IApiClient } from '@/api'
+import { asApiResult, type IApiClient } from '@/api'
 
 const readError = (result: { description?: string; message?: string } | null | undefined, fallback: string) =>
   result?.description || result?.message || fallback

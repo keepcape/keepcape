@@ -1,5 +1,4 @@
-import { asApiResult } from '@/account'
-import type { IApiClient, SimpleDataList } from '@/api'
+import { asApiResult, type IApiClient, type SimpleDataList } from '@/api'
 
 export type PromotionCodeItem = {
   code?: string

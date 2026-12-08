@@ -1,5 +1,4 @@
-import { asApiResult } from '@/account'
-import type { IApiClient } from '@/api'
+import { asApiResult, type IApiClient } from '@/api'
 
 export const SHARE_PAGE_URL = 'https://keepcape.com'
 const SHARE_DRAFT_KEY = 'keepcape-share-draft'

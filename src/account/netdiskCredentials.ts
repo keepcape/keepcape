@@ -1,10 +1,10 @@
+import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { Oauth, OauthPlatform } from '@/user/types'
 import { isLoggedIn } from '@/user/userQueries'
 import type { IAccount } from './IAccount'
-import { asApiResult } from './apiResult'
-import { getHostContext, hasHostContext } from '@/hostContext'
 
 const TABLE = 'netdisk-credentials'
 

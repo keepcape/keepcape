@@ -1,8 +1,8 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import type { OauthPlatform, OauthScopeType } from '@/user/types'
 import type { IAccount } from './IAccount'
-import { asApiResult } from './apiResult'
 import { readNetdiskAccessToken, removeNetdiskCredential } from './netdiskCredentials'
 
 export type OauthBindingDeps = {

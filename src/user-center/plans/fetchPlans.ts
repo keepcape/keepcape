@@ -1,6 +1,5 @@
-import { asApiResult } from '@/account'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import type { IApiClient, SimpleDataList } from '@/api'
+import { asApiResult, type IApiClient, type SimpleDataList } from '@/api'
 import { flattenPlanSkus, ORDER_GOODS_TYPE, type PlanCatalog, type PlanGoods } from './planTypes'
 
 const CATALOG_GOODS_TYPES = [ORDER_GOODS_TYPE.vip, ORDER_GOODS_TYPE.aiTrafficPack] as const

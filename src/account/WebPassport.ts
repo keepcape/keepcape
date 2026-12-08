@@ -1,7 +1,9 @@
 import type { IEventEmitter, ILocale, INotifier } from '@foxycape/core/kernal'
 import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
+import { asApiResult, type ApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import { LoginErrorCode, type LoginErrorCodeValue, type User } from '@/user/types'
+import { parseUser } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IAccount } from './IAccount'
 import {
@@ -12,7 +14,6 @@ import {
   type LogoutCallbacks,
   type OfficialAuthorizeParameters,
 } from './IPassport'
-import { asApiResult, parseUser, type ApiResult } from './apiResult'
 import { SyncState } from './SyncState'
 import type { IOauthAuthorize } from './WebOauthAuthorize'
 

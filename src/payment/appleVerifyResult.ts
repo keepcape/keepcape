@@ -1,4 +1,4 @@
-import { isRecord } from '@/account/apiResult'
+import { isRecord } from '@/api'
 
 export const readVerifiedOrder = (data: unknown) => {
   if (isRecord(data)) {

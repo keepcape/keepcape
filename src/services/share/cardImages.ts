@@ -1,4 +1,4 @@
-import { asApiResult } from '@/account/apiResult'
+import { asApiResult } from '@/api'
 import { getHostContext } from '@/hostContext'
 
 export type ShareCardImage = {

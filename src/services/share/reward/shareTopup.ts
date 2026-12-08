@@ -1,5 +1,4 @@
-import { asApiResult, type ApiResult } from '@/account'
-import type { IApiClient } from '@/api'
+import { asApiResult, type ApiResult, type IApiClient } from '@/api'
 
 export const shareTopupResultText = (result: ApiResult | null | undefined) => {
   const extra = result as { message?: string } | null | undefined

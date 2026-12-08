@@ -3,7 +3,7 @@ import { InAppBrowser } from '@capacitor/inappbrowser'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import 'cordova-plugin-purchase'
 import { combineUrlSegments, stringifyParamters } from '@foxycape/core/kernal/common/url'
-import { asApiResult, type ApiResult } from '@/account'
+import { asApiResult, type ApiResult } from '@/api'
 import { WebPayment } from '@/payment/WebPayment'
 import { readVerifiedOrder } from '@/payment/appleVerifyResult'
 import type {

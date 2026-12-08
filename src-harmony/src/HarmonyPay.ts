@@ -1,4 +1,4 @@
-import { asApiResult } from '@/account'
+import { asApiResult } from '@/api'
 import { WebPayment } from '@/payment/WebPayment'
 import type { PaymentCatalogProduct, PaymentPurchaseOptions, PayResult, StoreDisplayPrice } from '@/payment/types'
 import { callHarmony } from './HarmonyBridge'

@@ -21,10 +21,12 @@ export type { OauthLoginPlatform } from './useLogin'
 export {
   bindUserSession,
   currentUser,
-  setCurrentUser,
+  findOauth,
   isLoggedIn,
   isVip,
-  findOauth,
+  parseUser,
+  readJwtUserId,
+  setCurrentUser,
 } from './userQueries'
 export type {
   IdentityTokenType,
