@@ -1,7 +1,7 @@
 import { combineUrlSegments } from '@foxycape/core/kernal/common/url'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IAccount, AuthorizeCallbacks } from '@/account'
 import { createAuthorizeRedirectUrl } from '@/account/authorizeRedirect'
 import { takeNetdiskHandoff } from '@/account/netdiskCredentials'

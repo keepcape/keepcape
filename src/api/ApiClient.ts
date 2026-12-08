@@ -7,7 +7,7 @@ import type { HttpClientOptions, IHttpClient } from '@foxycape/core/kernal/netwo
 import type { ApiSettings, FileInfo, IApiClient } from './IApiClient'
 import { IDevice } from '@foxycape/core/kernal'
 import { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
-import { canonicalSignQuery, ensureDeviceSignMaterial } from '@/api/deviceSignKey'
+import { canonicalSignQuery, ensureDeviceSignMaterial } from './deviceSignKey'
 
 type ApiResult = {
   code?: number

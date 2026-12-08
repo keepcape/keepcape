@@ -32,7 +32,7 @@ import type { User } from '@/user/types'
 import { TableNames } from '@/stores/TableNames'
 import { patchResourceSettings } from '@/storage/resourceSettings'
 import type { IFileVisitor } from '@/fileVisitor'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 
 class MemoryKVStorage implements IKVStorage {

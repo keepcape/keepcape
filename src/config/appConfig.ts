@@ -1,7 +1,7 @@
 import { AppConstants } from '@/AppConstants'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
-import type { ApiSettings } from '@/network/IApiClient'
+import type { ApiSettings } from '@/api/IApiClient'
 
 /** JSON shape of `apiSettings` (functions are filled in at runtime). */
 export type ApiSettingsFile = {

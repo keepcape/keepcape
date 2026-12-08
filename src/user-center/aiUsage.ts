@@ -1,6 +1,6 @@
 import { asApiResult, parseUser } from '@/account'
 import type { IAccount } from '@/account'
-import type { IApiClient } from '@/network'
+import type { IApiClient } from '@/api'
 import type { User } from '@/user/types'
 
 export const AI_USAGE_DAY_COUNT = 7

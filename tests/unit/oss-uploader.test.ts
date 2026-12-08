@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OSS_STORAGE_FULL_CODE, OssUploader } from '@/oss'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IGlobalWorker } from '@/workers'
 
 const createWorker = (): IGlobalWorker =>

@@ -15,7 +15,7 @@ import { AppSettings, applyAppColorScheme, type AppearanceField, type SettingsCh
 import { applyReaderThemeToAll, resolveReaderThemeName } from "./theme/apply-reader-theme";
 import type { IStorage } from "./storage/IStorage";
 import { DeviceService } from "./api/DeviceService";
-import { isNotLoginResponse } from "./network/ApiConstants";
+import { isNotLoginResponse } from "./api/ApiConstants";
 import { DomNotifier } from "./notifier/DomNotifier";
 import { Account, AccessToken, AiQuota, VerifyCode, WebOauthAuthorize, WebPassport, type IOauthAuthorize } from "./account";
 import type { AppConfigFile } from "./config/appConfig";
@@ -270,7 +270,7 @@ export abstract class AppHost {
         }
         const fileConfig = await loadAppConfig(httpClient, internalUrlBuilder);
         const crypto = await this.getCrypto();
-        const { ApiClient } = await import("./network/ApiClient");
+        const { ApiClient } = await import("./api/ApiClient");
         const apiSettings = await createRuntimeApiSettings(
             fileConfig.apiSettings,
             internalUrlBuilder,

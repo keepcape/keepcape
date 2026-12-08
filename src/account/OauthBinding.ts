@@ -1,5 +1,5 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { OauthPlatform, OauthScopeType } from '@/user/types'
 import type { IAccount } from './IAccount'
 import { asApiResult } from './apiResult'

@@ -1,4 +1,4 @@
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 
 export class VerifyCode {
   constructor(private readonly apiClient: IApiClient) {}

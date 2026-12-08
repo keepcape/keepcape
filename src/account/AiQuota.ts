@@ -1,5 +1,5 @@
 import type { ILocale, INotifier } from '@foxycape/core/kernal'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { User } from '@/user/types'
 import type { IAccount } from './IAccount'
 import { asApiResult, parseUser } from './apiResult'

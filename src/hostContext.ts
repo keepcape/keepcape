@@ -5,7 +5,7 @@ import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/interna
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { IFileImporter } from './bookshelf/import'
 import type { IFileVisitor } from './fileVisitor'
-import type { IApiClient } from './network/IApiClient'
+import type { IApiClient } from './api/IApiClient'
 import type { AppSettings } from './settings'
 import type { IStorage } from './storage/IStorage'
 import type { AiQuota, IAccount, IPassport, VerifyCode } from './account'

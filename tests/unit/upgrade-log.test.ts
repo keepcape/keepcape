@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ResponseCode } from '@/network/ApiConstants'
+import { ResponseCode } from '@/api/ApiConstants'
 import { selectLinuxAppPackageHref } from '@/updater/appPackageHref'
 import {
   readConfirmedVersion,

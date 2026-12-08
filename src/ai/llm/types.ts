@@ -1,6 +1,6 @@
 import type { ChatCompletionContentPart, ChatCompletionCreateParams } from 'openai/resources'
 import type { AiQuota, IAccount } from '@/account'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ContentPart, LlmToolCall } from './contentParts'
 

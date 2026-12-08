@@ -1,7 +1,7 @@
 import { EventEmitter } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { AccessToken, Account, ApiAccessTokenKey } from '@/account'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
 import { setCurrentUser } from '@/user/userQueries'

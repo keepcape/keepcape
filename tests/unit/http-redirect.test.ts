@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headersForRedirectHop, redirectTarget } from '@/network/httpRedirect'
+import { headersForRedirectHop, redirectTarget } from '@/api/httpRedirect'
 
 const searchUrl = 'http://m.gutenberg.org/ebooks/search.opds/?query=city'
 

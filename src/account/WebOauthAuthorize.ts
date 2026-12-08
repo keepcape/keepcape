@@ -1,6 +1,6 @@
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { Oauth, User } from '@/user/types'
 import { isLoggedIn } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'

@@ -1,4 +1,4 @@
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { Oauth, OauthPlatform } from '@/user/types'
 import { isLoggedIn } from '@/user/userQueries'

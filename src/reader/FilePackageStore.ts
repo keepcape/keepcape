@@ -2,8 +2,8 @@ import { FilePackage } from '@foxycape/core/kernal'
 import { asApiResult, isRecord } from '@/account/apiResult'
 import { CustomError } from '@/ai/llm/error'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { ResponseCode } from '@/network/ApiConstants'
-import type { IApiClient } from '@/network/IApiClient'
+import { ResponseCode } from '@/api/ApiConstants'
+import type { IApiClient } from '@/api/IApiClient'
 
 export type FilePackageStoreDeps = {
   apiClient: IApiClient

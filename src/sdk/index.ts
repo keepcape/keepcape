@@ -9,8 +9,8 @@ export { THEME_CATALOG } from '../theme'
 export { OPFSWorker, WebFileVisitor } from '../fileVisitor'
 export type { FileVisitorOptions, IFileVisitor, IOPFSWorker, SaveFileOptions } from '../fileVisitor'
 export type { AppearancePatch, AppearanceSettings } from '../settings'
-export { ApiClient } from '../network/ApiClient'
-export type { ApiSettings, IApiClient } from '../network/IApiClient'
+export { ApiClient } from '../api/ApiClient'
+export type { ApiSettings, IApiClient } from '../api/IApiClient'
 export {
   Account,
   AccessToken,

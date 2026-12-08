@@ -1,4 +1,4 @@
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IAccount } from './IAccount'
 import type { CloudSyncPrefs } from './IPassport'
 import { asApiResult } from './apiResult'

@@ -1,6 +1,6 @@
 import type { IEventEmitter, ILocale, INotifier } from '@foxycape/core/kernal'
 import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import { LoginErrorCode, type LoginErrorCodeValue, type User } from '@/user/types'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IAccount } from './IAccount'

@@ -1,5 +1,5 @@
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { AiQuota, IAccount } from '@/account'
 import type { User } from '@/user/types'

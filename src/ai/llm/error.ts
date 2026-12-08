@@ -1,4 +1,4 @@
-import { isNotLoginResponse, isOutOfAvailableAITokenResponse } from '@/network/ApiConstants'
+import { isNotLoginResponse, isOutOfAvailableAITokenResponse } from '@/api/ApiConstants'
 import { requestLogin, type NeedLoginReason } from '@/user/UserEventNames'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

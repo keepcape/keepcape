@@ -8,7 +8,7 @@ import type {
   ResponseType,
 } from '@foxycape/core/kernal/network/IHttpClient'
 import { parseContentRange } from '@foxycape/core/kernal/network/contentRange'
-import { headersForRedirectHop, redirectTarget } from '@/network/httpRedirect'
+import { headersForRedirectHop, redirectTarget } from '@/api/httpRedirect'
 import { callHarmony } from './HarmonyBridge'
 
 const MAX_REDIRECTS = 5

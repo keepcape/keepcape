@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import type { HttpClientOptions, IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import { ApiClient } from '@/network/ApiClient'
-import { isNotLoginResponse, isOutOfAvailableAITokenResponse, ResponseCode } from '@/network/ApiConstants'
+import { ApiClient } from '@/api/ApiClient'
+import { isNotLoginResponse, isOutOfAvailableAITokenResponse, ResponseCode } from '@/api/ApiConstants'
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })

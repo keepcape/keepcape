@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Account } from '@/account'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { currentUser, setCurrentUser, type User } from '@/user'
 

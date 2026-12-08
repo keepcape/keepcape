@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FilePackage } from '@foxycape/core/kernal'
 import { FilePackageStore } from '@/reader/FilePackageStore'
-import { ResponseCode } from '@/network/ApiConstants'
+import { ResponseCode } from '@/api/ApiConstants'
 
 const createStore = (apiGet = vi.fn()) => {
   const store = new FilePackageStore({

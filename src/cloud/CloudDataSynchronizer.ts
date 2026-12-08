@@ -1,7 +1,7 @@
 import { EventNames, type IEventEmitter } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IAccount } from '@/account'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { IObjectBackend } from '@/object-store'
 import type { IGlobalWorker } from '@/workers'

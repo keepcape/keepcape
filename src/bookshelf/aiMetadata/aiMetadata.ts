@@ -1,4 +1,4 @@
-import { ResponseCode } from '@/network'
+import { ResponseCode } from '@/api'
 import type { DocumentMetadata, RecommendedBook } from '../types'
 
 export const AI_METADATA_MAX_ERRORS = 3

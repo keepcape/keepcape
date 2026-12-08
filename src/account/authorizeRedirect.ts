@@ -1,5 +1,5 @@
 import { combineUrlSegments, stringifyParamters } from '@foxycape/core/kernal/common/url'
-import type { IApiClient } from '@/network/IApiClient'
+import type { IApiClient } from '@/api/IApiClient'
 import { asApiResult, isRecord } from './apiResult'
 
 export type AuthorizeRedirectInput = {

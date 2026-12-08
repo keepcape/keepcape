@@ -1,5 +1,5 @@
 import { asApiResult } from '@/account'
-import type { IApiClient, SimpleDataList } from '@/network'
+import type { IApiClient, SimpleDataList } from '@/api'
 
 export type Order = {
   title?: string

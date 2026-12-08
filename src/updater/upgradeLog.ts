@@ -1,6 +1,6 @@
 import { asApiResult, isRecord } from '@/account'
-import { ResponseCode } from '@/network/ApiConstants'
-import type { IApiClient } from '@/network/IApiClient'
+import { ResponseCode } from '@/api/ApiConstants'
+import type { IApiClient } from '@/api/IApiClient'
 import { EdgeMTPlatformName, getTranslator } from '@/services/translator'
 
 export const UPGRADE_POPUP_DELAY_MS = 1000

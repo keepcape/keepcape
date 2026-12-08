@@ -4,7 +4,7 @@ import { getLlm } from '@/ai/llm'
 import { CustomError, extractErrorPayload } from '@/ai/llm/error'
 import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
 import { getHostContext } from '@/hostContext'
-import { isNotLoginResponse } from '@/network/ApiConstants'
+import { isNotLoginResponse } from '@/api/ApiConstants'
 import type { DocumentMetadata } from '../types'
 import {
   buildAiMetadataDocumentSection,

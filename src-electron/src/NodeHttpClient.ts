@@ -1,6 +1,6 @@
 import { WebContents } from "electron";
 import { parseContentRange } from "@foxycape/core/kernal/network/contentRange";
-import { headersForRedirectHop, redirectTarget } from "../../src/network/httpRedirect";
+import { headersForRedirectHop, redirectTarget } from "../../src/api/httpRedirect";
 
 const MAX_REDIRECTS = 5
 

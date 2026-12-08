@@ -3,7 +3,7 @@ import { Font as FontModel } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { APP_CONFIG_DEFAULTS } from '@/config/appConfig'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { ResponseCode } from '@/network/ApiConstants'
+import { ResponseCode } from '@/api/ApiConstants'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import {
   clearGoogleFontSubsetIds,

@@ -1,7 +1,7 @@
 import type { IDevice } from '@foxycape/core/kernal'
-import { ensureDeviceSignMaterial } from '@/api/deviceSignKey'
-import { ResponseCode } from '@/network/ApiConstants'
-import type { IApiClient } from '@/network/IApiClient'
+import { ensureDeviceSignMaterial } from './deviceSignKey'
+import { ResponseCode } from './ApiConstants'
+import type { IApiClient } from './IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 
 export const DEVICE_REGIST_PATH = '/reader/device/regist'
