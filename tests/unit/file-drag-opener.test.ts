@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import { useFileDragOpener } from '@/fileVisitor/useFileDragOpener'
+import { useFileDragOpener } from '@/drag-opener/useFileDragOpener'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 

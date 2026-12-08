@@ -7,7 +7,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 import { useLocale } from '@/i18n'
-import { useFileDragOpener } from '@/fileVisitor/useFileDragOpener'
+import { useFileDragOpener } from '@/drag-opener/useFileDragOpener'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import {
   consumePendingAiQuotaNotice,
