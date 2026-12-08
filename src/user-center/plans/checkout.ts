@@ -1,5 +1,5 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
-import type { PaymentPurchaseOptions } from '@/payment/types'
+import type { PaymentPurchaseOptions, PayResult } from '@/payment/types'
 
 export type CheckoutPlatform = 'alipay' | 'wechatpay' | 'applepay' | 'googlepay' | 'paypal' | 'huaweipay'
 
@@ -121,9 +121,4 @@ export const checkoutSku = async (
   return payment.purchase(platform, goodsId, skuId)
 }
 
-export const isCheckoutFailed = (result: unknown) => {
-  if (!result || typeof result !== 'object') {
-    return false
-  }
-  return (result as { status?: string }).status === 'failed'
-}
+export const isCheckoutFailed = (result: PayResult | null | undefined) => result?.status === 'failed'

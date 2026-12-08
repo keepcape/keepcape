@@ -3,6 +3,7 @@ import { ApiAccessTokenKey, type IAccount } from '@/account'
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import type { AppConfigFile } from '@/config/appConfig'
+import type { IPayment } from './IPayment'
 import type {
   PaymentCatalogProduct,
   PaymentPlatformName,
@@ -40,7 +41,7 @@ export type WebPaymentDeps = {
   appConfig: AppConfigFile
 }
 
-export class WebPayment {
+export class WebPayment implements IPayment {
   private checkTimer: ReturnType<typeof setTimeout> | undefined
   protected cancelCheck = false
 

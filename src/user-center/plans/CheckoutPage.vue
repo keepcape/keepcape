@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import type { PayResult } from '@/payment/types'
 import { getAppNotifier } from '../../notifier/getAppNotifier'
 import { formatPromotionMoney, formatPromotionPercent, resolvePromotionCode } from '../referrals/promotion'
 import {
@@ -492,7 +491,7 @@ const startPay = async (platform: CheckoutPlatform, current: PlanSku, nativeChec
   }
   const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [current]
   try {
-    const result = (await checkoutSku(platform, current.goodsId, current.id, {
+    const result = await checkoutSku(platform, current.goodsId, current.id, {
       payWindow,
       paypalButtonContainer: `#${paypalContainerId}`,
       currency: current.currency,
@@ -522,7 +521,7 @@ const startPay = async (platform: CheckoutPlatform, current: PlanSku, nativeChec
         isPaying.value = false
         payStatus.value = 'ready'
       },
-    })) as PayResult | undefined
+    })
     if (isCheckoutFailed(result)) {
       payWindow?.close()
       onPayFailed(readPayError(result))

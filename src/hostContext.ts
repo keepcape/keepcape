@@ -12,17 +12,11 @@ import type { AiQuota, IAccount, IPassport, VerifyCode } from './account'
 import type { IGlobalWorker } from './workers'
 import type { IOssUploader } from './oss'
 import type { IObjectBackend } from './object-store'
-import type { CloudDataSynchronizer, CloudSyncSettingsStore } from './cloud'
+import type { CloudSyncSettingsStore, IDataSynchronizer } from './cloud'
 import type { IAppWindow } from './window/IAppWindow'
 import type { ITextToSpeech } from './services/tts/ITextToSpeech'
 import type { AppConfigFile } from './config/appConfig'
-import type {
-  PaymentCatalogProduct,
-  PaymentPlatformName,
-  PaymentPurchaseOptions,
-  StoreDisplayPrice,
-  StoreOfferQuote,
-} from './payment/types'
+import type { IPayment } from './payment/IPayment'
 import type { Ref } from 'vue'
 import type { IUrlOpener } from './urlHandlers/IUrlOpener'
 import type { IFontActivator } from './services/font/IFontActivator'
@@ -99,7 +93,7 @@ export interface HostContext extends HostServices {
   oss: IOssUploader
   objectBackend: IObjectBackend
   cloudSyncSettings: CloudSyncSettingsStore
-  cloudSynchronizer: CloudDataSynchronizer
+  cloudSynchronizer: IDataSynchronizer
   /** Opens http(s) pages. Each host supplies its own implementation. */
   urlOpener: IUrlOpener
   /**
@@ -119,26 +113,7 @@ export interface HostContext extends HostServices {
    */
   privacyConsent?: PrivacyConsentGate
   /** Host payment adapter (web wallets or native IAP). */
-  payment?: {
-    purchase: (
-      platform: string,
-      goodsId: string,
-      skuId: string,
-      options?: PaymentPurchaseOptions,
-    ) => Promise<unknown>
-    cancel?: () => void
-    restoreCompletedTransactions?: (products?: PaymentCatalogProduct[]) => Promise<boolean>
-    listStorePrices?: (
-      products: PaymentCatalogProduct[],
-      platform?: PaymentPlatformName,
-    ) => Promise<StoreDisplayPrice[]>
-    quoteStoreOfferPrice?: (quote: StoreOfferQuote) => Promise<StoreDisplayPrice | null>
-    isNative?: boolean
-    /** True when this device can launch the platform's native checkout. */
-    canNative?: (platform: string) => Promise<boolean>
-    /** Alipay website checkout is opened by the host, so the page must not call window.open. */
-    embedAlipayPage?: boolean
-  }
+  payment?: IPayment
 }
 
 let currentContext: HostContext | undefined
