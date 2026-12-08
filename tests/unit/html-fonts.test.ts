@@ -1,27 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { IKVStorage } from '@/storage/IKVStorage'
 import type { HttpClientOptions, IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import {
-  GOOGLE_FONTS_CACHE_TTL_MS,
-  isGoogleFontsCacheFresh,
-  type GoogleFontsCacheRecord,
-} from '@/mediaTypes/html/font/fontStorage'
-import {
-  GOOGLE_FONTS_LIST_LIMIT,
-  GOOGLE_FONTS_LIST_TIMEOUT_MS,
-  GOOGLE_FONTS_PROXY_PATH,
   GOOGLE_FONT_SCRIPT_OPTIONS,
-  createGoogleFont,
-  listGoogleFonts,
   listGoogleFontsBySubsets,
   loadSelectedGoogleFontSubsets,
   localeToGoogleSubset,
-  mergeGoogleFonts,
   normalizeGoogleFontSubsets,
-  parseGoogleFontItems,
   saveSelectedGoogleFontSubsets,
-} from '@/mediaTypes/html/font/googleFonts'
-import { parseFontFamilyName } from '@/mediaTypes/html/font/parseFontFamilyName'
+} from '@/services/font/googleFonts'
+import { parseFontFamilyName } from '@/services/font/parseFontFamilyName'
 import { uniqueGlyphText } from '@/mediaTypes/html/font/uniqueGlyphText'
 
 describe('uniqueGlyphText', () => {
@@ -60,9 +48,6 @@ describe('localeToGoogleSubset', () => {
     expect(ids.has(localeToGoogleSubset('en'))).toBe(true)
   })
 
-  it('keeps the list cap at 100', () => {
-    expect(GOOGLE_FONTS_LIST_LIMIT).toBe(100)
-  })
 })
 
 describe('normalizeGoogleFontSubsets', () => {
@@ -73,17 +58,6 @@ describe('normalizeGoogleFontSubsets', () => {
   it('falls back when empty', () => {
     expect(normalizeGoogleFontSubsets([])).toEqual(['latin'])
     expect(normalizeGoogleFontSubsets(['nope'], 'chinese-simplified')).toEqual(['chinese-simplified'])
-  })
-})
-
-describe('mergeGoogleFonts', () => {
-  it('dedupes by family and keeps first occurrence', () => {
-    const first = createGoogleFont('Noto Sans', ['regular'])
-    const second = createGoogleFont('Roboto', ['regular'])
-    const duplicate = createGoogleFont('Noto Sans', ['700'])
-    const merged = mergeGoogleFonts([[first, second], [duplicate]])
-    expect(merged.map((font) => font.family)).toEqual(['Noto Sans', 'Roboto'])
-    expect(merged[0]).toBe(first)
   })
 })
 
@@ -224,20 +198,38 @@ const createMockHttpClient = (handler: (url: string, options?: HttpClientOptions
   getConfig: async (_urls, defaultValue) => defaultValue,
 })
 
+const listGoogleFonts = (
+  httpClient: IHttpClient,
+  language: string,
+  options?: { storage?: IKVStorage; proxyEndPoint?: string; now?: number },
+) => listGoogleFontsBySubsets(httpClient, [localeToGoogleSubset(language)], options)
+
 describe('google fonts cache', () => {
-  it('treats a record within 7 days as fresh', () => {
-    const record: GoogleFontsCacheRecord = { fetchedAt: 1_000, items: [{ family: 'Roboto' }] }
-    expect(isGoogleFontsCacheFresh(record, 1_000 + GOOGLE_FONTS_CACHE_TTL_MS - 1)).toBe(true)
-    expect(isGoogleFontsCacheFresh(record, 1_000 + GOOGLE_FONTS_CACHE_TTL_MS)).toBe(false)
+  it('reads family from either camelCase or PascalCase payloads', async () => {
+    const camel = await listGoogleFontsBySubsets(
+      createMockHttpClient(async () => ({ items: [{ family: 'Noto Sans', variants: ['regular'] }] })),
+      ['latin'],
+    )
+    const pascal = await listGoogleFontsBySubsets(
+      createMockHttpClient(async () => ({ Items: [{ Family: 'Roboto', Variants: ['400'] }] })),
+      ['latin'],
+    )
+    expect(camel.map((font) => font.family)).toEqual(['Noto Sans'])
+    expect(pascal.map((font) => font.family)).toEqual(['Roboto'])
   })
 
-  it('reads family from either camelCase or PascalCase payloads', () => {
-    expect(parseGoogleFontItems({ items: [{ family: 'Noto Sans', variants: ['regular'] }] })).toEqual([
-      { family: 'Noto Sans', variants: ['regular'] },
-    ])
-    expect(parseGoogleFontItems({ Items: [{ Family: 'Roboto', Variants: ['400'] }] })).toEqual([
-      { family: 'Roboto', variants: ['400'] },
-    ])
+  it('caps a subset list at 100 families', async () => {
+    const items = Array.from({ length: 101 }, (_, index) => ({
+      family: `Family ${index}`,
+      variants: ['regular'],
+    }))
+    const fonts = await listGoogleFontsBySubsets(
+      createMockHttpClient(async () => ({ items })),
+      ['latin'],
+    )
+    expect(fonts).toHaveLength(100)
+    expect(fonts[0].family).toBe('Family 0')
+    expect(fonts[99].family).toBe('Family 99')
   })
 
   it('uses a fresh local cache without requesting the network', async () => {
@@ -278,11 +270,14 @@ describe('google fonts cache', () => {
       { storage, proxyEndPoint: 'https://gw.example.com', now: Date.now() },
     )
     expect(urls[0]).toContain('googleapis.com')
-    expect(urls[1]).toContain(GOOGLE_FONTS_PROXY_PATH)
+    expect(urls[1]).toContain('/reader/googlefonts/list')
     expect(urls[1]).toContain('subset=chinese-simplified')
-    expect(timeouts[0]).toBe(GOOGLE_FONTS_LIST_TIMEOUT_MS)
+    expect(timeouts[0]).toBe(2500)
     expect(fonts[0].family).toBe('Proxy Sans')
-    const cached = await storage.get<GoogleFontsCacheRecord>('googleFonts', 'chinese-simplified')
+    const cached = await storage.get<{ items: { family: string }[]; fetchedAt: number }>(
+      'googleFonts',
+      'chinese-simplified',
+    )
     expect(cached.items[0].family).toBe('Proxy Sans')
     expect(typeof cached.fetchedAt).toBe('number')
   })
@@ -291,7 +286,7 @@ describe('google fonts cache', () => {
     const storage = new MemoryStorage()
     const now = Date.now()
     await storage.set('googleFonts', 'latin', {
-      fetchedAt: now - GOOGLE_FONTS_CACHE_TTL_MS - 1,
+      fetchedAt: now - 8 * 24 * 60 * 60 * 1000,
       items: [{ family: 'Stale Sans' }],
     })
     const fonts = await listGoogleFonts(

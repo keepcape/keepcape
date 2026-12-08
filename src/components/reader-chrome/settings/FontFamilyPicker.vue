@@ -14,7 +14,7 @@ import {
   localeToGoogleSubset,
   normalizeGoogleFontSubsets,
   saveSelectedGoogleFontSubsets,
-} from '@/mediaTypes/html/font/googleFonts'
+} from '@/services/font/googleFonts'
 import { resolveElementTextDirection } from '../textDirection'
 import SettingGroup from './SettingGroup.vue'
 import FontSizeControl from './FontSizeControl.vue'

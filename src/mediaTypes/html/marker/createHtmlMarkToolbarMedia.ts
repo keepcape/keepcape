@@ -11,7 +11,7 @@ import { pickMarkOverlayAtPoint, queryMarkOverlayElements } from '@/components/r
 import type { MarkToolbarMedia } from '@/components/reader-chrome/mark/types'
 import { getHtmlSelectionText } from '../getHtmlSelectionText'
 import { getTextOffsetForScope } from '../fulltext/ignoreTags'
-import { hasFontProvider } from '../font/HtmlFontProvider'
+import { hasFontProvider } from '../font/fontProviderChecker'
 import { DEFAULT_HTML_MARK_COLORS } from './HtmlMarkConstants'
 
 export const createHtmlMarkToolbarMedia = (

@@ -6,7 +6,7 @@ import {
   FONTS_TABLE,
   IMPORTED_FONTS_TABLE,
   loadCurrentFontRecord,
-} from '@/mediaTypes/html/font/fontStorage'
+} from '@/services/font/fontStorage'
 import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import type { IFileVisitor } from '@/fileVisitor'
 import { COLLECTED_IMAGES_DIR } from '@/image/collectedImage'

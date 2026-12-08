@@ -112,4 +112,5 @@ export { HtmlOptions }
 export { CustomHtmlOptions } from './CustomHtmlOptions'
 export { createHtmlParserOptions, resolveHtmlParserServices } from './createHtmlParserServices'
 export type { HtmlParserHooks } from './createHtmlParserServices'
-export { HtmlFontProvider, hasFontProvider } from './font/HtmlFontProvider'
+export { HtmlFontProvider } from './font/HtmlFontProvider'
+export { hasFontProvider } from './font/fontProviderChecker'

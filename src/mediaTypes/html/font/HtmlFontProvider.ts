@@ -4,7 +4,6 @@ import {
   type FontLoadOptions,
   type IDocument,
   type IFontLoader,
-  type IFontProvider,
   type ILogger,
 } from '@foxycape/core/kernal'
 import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlDocument'
@@ -13,17 +12,10 @@ import { HtmlSettings } from '@foxycape/core/mediaTypes/html/HtmlSettings'
 import { ContentCssVariables } from '@foxycape/core/mediaTypes/html/renderer/style/ContentCssVariables'
 import { activateFont } from '@/services/font/fontActivator'
 import { formatFontFamily, unwrapFontFamily } from '@/services/font/fontFamily'
-import { getHostContext } from '@/hostContext'
-import { fontFromRecord, loadCurrentFontRecord, saveCurrentFontRecord } from './fontStorage'
+import { fontFromRecord, loadCurrentFontRecord, saveCurrentFontRecord } from '@/services/font/fontStorage'
 import { uniqueGlyphText } from './uniqueGlyphText'
 import { IDocumentFontProvider } from '@/services/font/IDocumentFontProvider'
-
-export type HtmlFontHost = {
-  fontProvider: HtmlFontProvider
-}
-
-export const hasFontProvider = (value: unknown): value is HtmlFontHost =>
-  !!value && typeof (value as HtmlFontHost).fontProvider?.getCurrentFont === 'function'
+import type { IKVStorage } from '@/storage/IKVStorage'
 
 const toErrorMessage = (error: unknown) => {
   if (error instanceof Error) {
@@ -43,9 +35,13 @@ export class HtmlFontProvider implements IDocumentFontProvider {
   private attached = false
   private applyingCatalogChange = false
 
-  constructor(protected readonly renderer: IHtmlRenderer) {
+  constructor(
+    protected readonly renderer: IHtmlRenderer,
+    loader: IFontLoader,
+    private readonly kv: IKVStorage,
+  ) {
     this.logger = this.renderer.owner.loggerFactory.getLogger(this.constructor.name)
-    this.loader = getHostContext().fontLoader
+    this.loader = loader
   }
 
   async initialize(): Promise<void> {
@@ -155,7 +151,7 @@ export class HtmlFontProvider implements IDocumentFontProvider {
   }
 
   private async restoreCurrentFont() {
-    const record = await loadCurrentFontRecord(getHostContext().storage.kv)
+    const record = await loadCurrentFontRecord(this.kv)
     if (!record) {
       this.currentFont = await this.loader.getFont('default')
       return
@@ -191,7 +187,7 @@ export class HtmlFontProvider implements IDocumentFontProvider {
 
   private async persistCurrentFont(font: Font) {
     try {
-      await saveCurrentFontRecord(getHostContext().storage.kv, font)
+      await saveCurrentFontRecord(this.kv, font)
     } catch (error) {
       this.logger.warn('persist current font fail. error:', toErrorMessage(error))
     }

@@ -3,7 +3,7 @@ import type { Font } from '@foxycape/core/kernal'
 import { yieldToMain } from '@foxycape/core/kernal/web/scheduler'
 import { reactive } from 'vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { loadFontPreviewText, saveFontPreviewText } from '@/mediaTypes/html/font/fontStorage'
+import { loadFontPreviewText, saveFontPreviewText } from './fontStorage'
 import { fetchFontStylesheet } from './fontActivator'
 import { formatFontFamily, unwrapFontFamily } from './fontFamily'
 

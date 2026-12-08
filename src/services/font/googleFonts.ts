@@ -15,11 +15,11 @@ import {
   type GoogleFontListItem,
 } from './fontStorage'
 
-export const GOOGLE_FONTS_CSS_API = 'https://fonts.googleapis.com/css2'
-export const GOOGLE_FONTS_LIST_LIMIT = 100
-export const GOOGLE_FONTS_LIST_TIMEOUT_MS = 2500
-export const GOOGLE_FONTS_PROXY_TIMEOUT_MS = 15000
-export const GOOGLE_FONTS_PROXY_PATH = '/reader/googlefonts/list'
+const GOOGLE_FONTS_CSS_API = 'https://fonts.googleapis.com/css2'
+const GOOGLE_FONTS_LIST_LIMIT = 100
+const GOOGLE_FONTS_LIST_TIMEOUT_MS = 2500
+const GOOGLE_FONTS_PROXY_TIMEOUT_MS = 15000
+const GOOGLE_FONTS_PROXY_PATH = '/reader/googlefonts/list'
 
 type GoogleWebfontItem = {
   family?: string
@@ -39,7 +39,7 @@ type GoogleFontsProxyResult = {
   Data?: GoogleWebfontList
 }
 
-export type GoogleFontScriptOption = {
+type GoogleFontScriptOption = {
   id: string
   titleKey: string
   descriptionKey: string
@@ -48,7 +48,7 @@ export type GoogleFontScriptOption = {
   locales: string[]
 }
 
-export const DEFAULT_GOOGLE_FONT_SUBSET = 'latin'
+const DEFAULT_GOOGLE_FONT_SUBSET = 'latin'
 
 export const GOOGLE_FONT_SCRIPT_OPTIONS: GoogleFontScriptOption[] = [
   {
@@ -147,7 +147,7 @@ const SUBSET_BY_LOCALE: Record<string, string> = Object.fromEntries(
   GOOGLE_FONT_SCRIPT_OPTIONS.flatMap((option) => option.locales.map((locale) => [locale, option.id])),
 )
 
-export const isGoogleFontSubset = (value: string) => GOOGLE_FONT_SCRIPT_IDS.has(value)
+const isGoogleFontSubset = (value: string) => GOOGLE_FONT_SCRIPT_IDS.has(value)
 
 export const localeToGoogleSubset = (language: string) => {
   const normalized = language.trim().replace(/_/g, '-').toLowerCase()
@@ -197,7 +197,7 @@ export const saveSelectedGoogleFontSubsets = async (
   await saveGoogleFontSubsetIds(storage, normalized)
 }
 
-export const mergeGoogleFonts = (lists: Font[][]) => {
+const mergeGoogleFonts = (lists: Font[][]) => {
   const seen = new Set<string>()
   const merged: Font[] = []
   for (const list of lists) {
@@ -249,7 +249,7 @@ const readItemFamily = (item: GoogleWebfontItem) => (item.family ?? item.Family)
 
 const readItemVariants = (item: GoogleWebfontItem) => item.variants ?? item.Variants
 
-export const parseGoogleFontItems = (source: unknown): GoogleFontListItem[] => {
+const parseGoogleFontItems = (source: unknown): GoogleFontListItem[] => {
   if (!source || typeof source !== 'object') {
     return []
   }
@@ -346,13 +346,13 @@ const fetchFromProxy = async (httpClient: IHttpClient, subset: string, proxyEndP
   return parseGoogleFontItems(data?.data ?? data?.Data ?? data)
 }
 
-export type ListGoogleFontsOptions = {
+type ListGoogleFontsOptions = {
   storage?: IKVStorage
   proxyEndPoint?: string
   now?: number
 }
 
-export const listGoogleFontsBySubset = async (
+const listGoogleFontsBySubset = async (
   httpClient: IHttpClient,
   subset: string,
   options?: ListGoogleFontsOptions,
@@ -400,12 +400,4 @@ export const listGoogleFontsBySubsets = async (
   const resolved = normalizeGoogleFontSubsets(subsets)
   const lists = await Promise.all(resolved.map((subset) => listGoogleFontsBySubset(httpClient, subset, options)))
   return mergeGoogleFonts(lists)
-}
-
-export const listGoogleFonts = async (
-  httpClient: IHttpClient,
-  language: string,
-  options?: ListGoogleFontsOptions,
-): Promise<Font[]> => {
-  return listGoogleFontsBySubset(httpClient, localeToGoogleSubset(language), options)
 }

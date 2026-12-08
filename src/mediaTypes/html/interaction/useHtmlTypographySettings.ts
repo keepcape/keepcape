@@ -1,7 +1,7 @@
 import { EventNames, type FontSource, type Reader } from '@foxycape/core/kernal'
 import { asCustomHtmlOptions, getDefaultContentsShadowMargin } from '@/mediaTypes/html/CustomHtmlOptions'
 import { ContentCssVariables } from '@/mediaTypes/html'
-import { hasFontProvider } from '@/mediaTypes/html/font/HtmlFontProvider'
+import { hasFontProvider } from '@/mediaTypes/html/font/fontProviderChecker'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { computed, nextTick, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useLocale } from '@/i18n'

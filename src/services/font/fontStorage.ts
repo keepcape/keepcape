@@ -4,13 +4,13 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 
 export const IMPORTED_FONTS_TABLE = 'importedFonts'
 export const FONTS_TABLE = 'fonts'
-export const GOOGLE_FONTS_TABLE = 'googleFonts'
+const GOOGLE_FONTS_TABLE = 'googleFonts'
 export const CURRENT_FONT_KEY = 'current'
-export const FONT_PREVIEW_TEXT_KEY = 'previewText'
-export const GOOGLE_FONT_SUBSETS_KEY = 'selectedSubsets'
-export const GOOGLE_FONTS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const FONT_PREVIEW_TEXT_KEY = 'previewText'
+const GOOGLE_FONT_SUBSETS_KEY = 'selectedSubsets'
+const GOOGLE_FONTS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
-export type StoredFontRecord = {
+type StoredFontRecord = {
   name: string
   family: string
   title: string
@@ -20,7 +20,7 @@ export type StoredFontRecord = {
   supportedFontWeight?: string[]
 }
 
-export const toStoredFontRecord = (font: Font): StoredFontRecord => ({
+const toStoredFontRecord = (font: Font): StoredFontRecord => ({
   name: font.name,
   family: font.family,
   title: font.title,
@@ -48,7 +48,7 @@ export const fontFromRecord = (record: StoredFontRecord): Font => {
   return font
 }
 
-export const isStoredFontRecord = (value: unknown): value is StoredFontRecord => {
+const isStoredFontRecord = (value: unknown): value is StoredFontRecord => {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -92,12 +92,12 @@ export type GoogleFontListItem = {
   variants?: string[]
 }
 
-export type GoogleFontsCacheRecord = {
+type GoogleFontsCacheRecord = {
   fetchedAt: number
   items: GoogleFontListItem[]
 }
 
-export const isGoogleFontsCacheRecord = (value: unknown): value is GoogleFontsCacheRecord => {
+const isGoogleFontsCacheRecord = (value: unknown): value is GoogleFontsCacheRecord => {
   if (!value || typeof value !== 'object') {
     return false
   }

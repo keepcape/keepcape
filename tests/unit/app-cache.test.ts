@@ -15,7 +15,7 @@ import {
   CURRENT_FONT_KEY,
   FONTS_TABLE,
   IMPORTED_FONTS_TABLE,
-} from '@/mediaTypes/html/font/fontStorage'
+} from '@/services/font/fontStorage'
 import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
 import { setHostContext } from '@/hostContext'
 import * as remoteDownloadSession from '@/reader/remoteDownloadSession'

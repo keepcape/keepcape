@@ -11,8 +11,8 @@ import {
   fontFromRecord,
   loadImportedFontRecords,
   saveImportedFontRecord,
-} from '@/mediaTypes/html/font/fontStorage'
-import { parseFontFamilyName } from '@/mediaTypes/html/font/parseFontFamilyName'
+} from './fontStorage'
+import { parseFontFamilyName } from './parseFontFamilyName'
 import { releaseImportedFont } from './fontActivator'
 import { formatFontFamily } from './fontFamily'
 
