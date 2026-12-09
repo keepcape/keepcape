@@ -1,11 +1,3 @@
-export { HttpClient } from '@foxycape/core/kernal/network/HttpClient'
-export type {
-  HttpClientOptions,
-  IHttpClient,
-  RequestBodyType,
-  ResponseType,
-} from '@foxycape/core/kernal/network/IHttpClient'
-
 export { ApiClient } from './ApiClient'
 export {
   ResponseCode,

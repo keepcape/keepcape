@@ -5,15 +5,13 @@ export type { IOPFSWorker } from './IOPFSWorker'
 export {
   CACHE_FOLDER_KEY,
   FILE_HANDLE_TABLE,
-  notifyDownloadStarted,
-  notifyImageSaved,
-  notifySavedDocument,
   type DirectoryHandle,
   type FileHandle,
   type FileVisitorOptions,
   type IFileVisitor,
   type SaveFileOptions,
 } from './IFileVisitor'
+export { notifyDownloadStarted, notifyImageSaved, notifySavedDocument } from './fileSaveNotice'
 export { OPFSWorker } from './OPFSWorker'
 export {
   ensureFilePermission,
@@ -26,6 +24,8 @@ export {
   type EnsureFilePermissionOptions,
 } from './fileHandle'
 export { sanitizeFileName } from './sanitizeFileName'
-export { isImageFileName, joinPath, numberedFileName, uniqueSavePath } from './visibleSave'
+export { isImageFileName, joinPath, numberedFileName, getUniqueSavePath } from './visibleSave'
 export { saveBlob } from './saveBlob'
+export type { IClipboard } from './IClipboard'
+export { WebClipboard } from './WebClipboard'
 export { WebFileVisitor } from './WebFileVisitor'

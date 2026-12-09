@@ -1,6 +1,6 @@
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']
 
-export const fileExtension = (fileName: string) => {
+const fileExtension = (fileName: string) => {
   const dot = fileName.lastIndexOf('.')
   if (dot <= 0) {
     return ''
@@ -23,7 +23,7 @@ export const joinPath = (directory: string, name: string, separator: string) => 
   return `${root}${separator}${name}`
 }
 
-export const uniqueSavePath = async (
+export const getUniqueSavePath = async (
   directory: string,
   fileName: string,
   separator: string,

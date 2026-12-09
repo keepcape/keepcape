@@ -15,7 +15,7 @@ import {
   parseDirectoryName,
   sanitizeFileName,
   toOsFilePath,
-  uniqueSavePath,
+  getUniqueSavePath,
   type DirectoryHandle,
   type FileHandle,
   type IFileVisitor,
@@ -471,7 +471,7 @@ export class TauriFileVisitor implements IFileVisitor {
     const separator = await this.pathSep()
     const folder = joinPath(pictures, 'Keepcape', separator)
     await makeDirectory(folder)
-    const target = await uniqueSavePath(folder, fileName, separator, fileExists)
+    const target = await getUniqueSavePath(folder, fileName, separator, fileExists)
     await writeFileBytes(target, bytes)
     return target
   }
@@ -484,7 +484,7 @@ export class TauriFileVisitor implements IFileVisitor {
     }
     const folder = joinPath(root, 'exports', separator)
     await makeDirectory(folder)
-    const target = await uniqueSavePath(folder, fileName, separator, fileExists)
+    const target = await getUniqueSavePath(folder, fileName, separator, fileExists)
     await writeFileBytes(target, bytes)
     return target
   }

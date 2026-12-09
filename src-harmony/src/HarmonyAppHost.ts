@@ -1,4 +1,4 @@
-import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
+import { HarmonyClipboard } from './HarmonyClipboard'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
@@ -7,7 +7,7 @@ import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { IFileImporter } from '@/bookshelf/import'
 import type { AppConfigFile } from '@/config/appConfig'
-import type { IFileVisitor } from '@/fileVisitor'
+import type { IClipboard, IFileVisitor } from '@/fileVisitor'
 import type { IHostContext, IHostCoreServices } from '@/hostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
 import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
@@ -166,20 +166,11 @@ export class HarmonyAppHost extends AppHost {
     }
   }
 
-  protected override createCopyImageToClipboard(): IHostContext['copyImageToClipboard'] {
+  protected override createClipboard(): IClipboard {
     if (!isHarmonyShell()) {
-      return undefined
+      return super.createClipboard()
     }
-    return async (data: Blob) => {
-      const mimeType = data.type || 'image/png'
-      const base64 = await convertArrayBufferToBase64(await data.arrayBuffer(), false, {
-        type: mimeType,
-      })
-      if (!base64) {
-        throw new Error('Unable to encode image for clipboard')
-      }
-      await callHarmony('copyImage', { data: base64, mimeType })
-    }
+    return new HarmonyClipboard()
   }
 
   protected override createOauthAuthorize(deps: {

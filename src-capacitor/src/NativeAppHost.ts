@@ -4,12 +4,12 @@ import { Device } from '@capacitor/device'
 import { StatusBar } from '@capacitor/status-bar'
 import { ref } from 'vue'
 import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
-import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
+import { NativeClipboard } from './NativeClipboard'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IFileImporter } from '@/bookshelf/import'
-import type { IFileVisitor } from '@/fileVisitor'
+import type { IClipboard, IFileVisitor } from '@/fileVisitor'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
@@ -210,17 +210,8 @@ export class NativeAppHost extends AppHost {
     this.applySystemBars?.()
   }
 
-  protected override createCopyImageToClipboard(): IHostContext['copyImageToClipboard'] {
-    return async (data: Blob) => {
-      const mimeType = data.type || 'image/png'
-      const base64 = await convertArrayBufferToBase64(await data.arrayBuffer(), false, {
-        type: mimeType,
-      })
-      if (!base64) {
-        throw new Error('Unable to encode image for clipboard')
-      }
-      await KeepcapeCapacitor.copyImageToClipboard({ data: base64, mimeType })
-    }
+  protected override createClipboard(): IClipboard {
+    return new NativeClipboard()
   }
 
   protected override createOauthAuthorize(deps: {

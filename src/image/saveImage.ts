@@ -28,11 +28,10 @@ export const copyExportedImage = async (
   matrix?: SimpleMatrix,
   maxSize?: number,
 ) => {
-  const copyNative = hasHostContext() ? getHostContext().copyImageToClipboard : undefined
-  if (copyNative) {
-    const blobObject = await getBlob(image, matrix, maxSize)
-    await copyNative(blobObject.data)
+  if (!hasHostContext()) {
+    await copyImage(image, matrix, maxSize)
     return
   }
-  await copyImage(image, matrix, maxSize)
+  const blobObject = await getBlob(image, matrix, maxSize)
+  await getHostContext().clipboard.writeImage(blobObject.data)
 }

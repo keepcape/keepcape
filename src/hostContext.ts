@@ -5,7 +5,7 @@ import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/interna
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { AiMetadataPort } from './bookshelf/aiMetadata/aiMetadata'
 import type { IFileImporter } from './bookshelf/import'
-import type { IFileVisitor } from './fileVisitor'
+import type { IClipboard, IFileVisitor } from './fileVisitor'
 import type { IApiClient } from './api/IApiClient'
 import type { IAppSettings } from './settings'
 import type { IStorage } from './storage/IStorage'
@@ -74,8 +74,8 @@ export interface IHostContext extends IHostCoreServices {
    * `dark` means the surface is dark (light icons). `null` follows the app theme.
    */
   setSystemBarsContentStyle?: (style: 'dark' | 'light' | null) => Promise<void>
-  /** Copy an image onto the system clipboard (native hosts). */
-  copyImageToClipboard?: (data: Blob) => Promise<void>
+  /** Platform clipboard. Images may use a native pasteboard. */
+  clipboard: IClipboard
   /** Host-specific TTS factory (native player + notification metadata). */
   createTts?: () => Promise<ITextToSpeech>
   /** Native in-app review (Play / App Store). Store URL fallback is handled in JS. */

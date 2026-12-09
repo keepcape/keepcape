@@ -8,8 +8,8 @@ import { initializeMediaTypeDefaults } from "./mediaTypes/registerAll";
 import { AppConstants } from "./AppConstants";
 import { createRuntimeApiSettings, loadAppConfig } from "./config/appConfig";
 import type { IFileImporter } from "./bookshelf/import";
-import type { IFileVisitor, IOPFSWorker } from "./fileVisitor";
-import { supportFilePicker } from "./fileVisitor";
+import type { IClipboard, IFileVisitor, IOPFSWorker } from "./fileVisitor";
+import { supportFilePicker, WebClipboard } from "./fileVisitor";
 import { getHostContext, hasHostContext, setHostContext, type IHostContext, type IHostCoreServices } from "./hostContext";
 import { AppSettings, applyAppColorScheme, type AppearanceField, type SettingsChange } from "./settings";
 import { applyReaderThemeToAll, resolveReaderThemeName } from "./theme/apply-reader-theme";
@@ -213,8 +213,8 @@ export abstract class AppHost {
         return;
     }
 
-    protected createCopyImageToClipboard(): IHostContext["copyImageToClipboard"] {
-        return undefined;
+    protected createClipboard(): IClipboard {
+        return new WebClipboard();
     }
 
     protected createRequestReview(): IHostContext["requestReview"] {
@@ -477,7 +477,7 @@ export abstract class AppHost {
             setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),
             setSystemStatusBarHidden: (hidden) => this.setSystemStatusBarHidden(hidden),
             setSystemBarsContentStyle: (style) => this.setSystemBarsContentStyle(style),
-            copyImageToClipboard: this.createCopyImageToClipboard(),
+            clipboard: this.createClipboard(),
             createTts: this.createTtsFactory(),
             requestReview: this.createRequestReview(),
             openLaunchFile: this.createOpenLaunchFile(),
