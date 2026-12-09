@@ -14,6 +14,7 @@ import { getHostContext, hasHostContext, setHostContext, type IHostContext, type
 import { AppSettings, applyAppColorScheme, type AppearanceField, type SettingsChange } from "./settings";
 import { applyReaderThemeToAll, resolveReaderThemeName } from "./theme/apply-reader-theme";
 import type { IStorage } from "./storage/IStorage";
+import type { VueStorageOptions } from "./stores/vue/vueStorageShared";
 import { DeviceService } from "./api/DeviceService";
 import { isNotLoginResponse } from "./api/ApiConstants";
 import { DomNotifier } from "./notifier/DomNotifier";
@@ -35,19 +36,6 @@ import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
 
 export type { IHostContext } from "./hostContext";
 
-/** Core services plus the values attached to IHostContext after boot. */
-type HostBootstrap = IHostCoreServices & Pick<
-    IHostContext,
-    | "account"
-    | "passport"
-    | "verifyCode"
-    | "aiQuota"
-    | "baseUrl"
-    | "preventCacheHash"
-    | "isWXAppInstalled"
-    | "registerDevice"
->;
-
 //prevent multiple calls to start()
 let startPromise: Promise<IHostContext> | undefined;
 
@@ -62,6 +50,8 @@ export abstract class AppHost {
     private device: IDevice;
     private locale: ILocale;
     private storage: IStorage;
+    private rawStorage?: IStorage;
+    private readonly storageOptions: VueStorageOptions = {};
     private events: IEventEmitter;
     private crypto: ICrypto;
 
@@ -92,7 +82,11 @@ export abstract class AppHost {
     protected async getStorage() {
         if (!this.storage) {
             const { WebStorage } = await import("@/storage/WebStorage");
-            this.storage = new WebStorage({ dbName: AppConstants.dbName, });
+            const { VueStorage } = await import("./stores/VueStorage");
+            const rawStorage = new WebStorage({ dbName: AppConstants.dbName });
+            this.rawStorage = rawStorage;
+            this.storageOptions.events = await this.getEvents();
+            this.storage = new VueStorage(rawStorage, this.storageOptions);
         }
         return this.storage;
     }
@@ -285,7 +279,7 @@ export abstract class AppHost {
         return;
     }
 
-    private async buildHostContext(): Promise<HostBootstrap> {
+    private async buildHostCoreServices(): Promise<IHostCoreServices> {
         BrowserCapabilities.setBrowserName(await this.getBrowserName());
         const baseUrl = await this.getBaseUrl();
         const preventCacheHash = this.getPreventCacheHash();
@@ -293,7 +287,7 @@ export abstract class AppHost {
         const device = await this.getDevice();
         this.applyHandheldDefaults(device);
         const events = await this.getEvents();
-        const rawStorage = await this.getStorage();
+        const storage = await this.getStorage();
         const internalUrlBuilder = await this.getInternalUrlBuilder(baseUrl, preventCacheHash);
         const locale = await this.getLocale(device, httpClient);
         const fileConfig = await loadAppConfig(httpClient, internalUrlBuilder);
@@ -305,77 +299,21 @@ export abstract class AppHost {
             async () => device.getId(),
         );
         const apiClient = new ApiClient(httpClient, device, crypto, apiSettings);
-        const deviceService = new DeviceService({
-            apiClient,
-            device,
-            storage: rawStorage.kv,
-            getCurrentLanguage: () => locale.getCurrentLanguage(),
-        });
-        apiClient.setEnsureDeviceRegistered(() => deviceService.ensureRegistered());
-        const registerDevice = () => deviceService.ensureRegistered();
-        const notifier = new DomNotifier();
-        const account = new Account({
-            apiClient,
-            storage: rawStorage.kv,
-            events,
-        });
-        const verifyCode = new VerifyCode(apiClient);
-        const accessTokenAppender = new AccessTokenAppender(account);
-        const aiQuota = new AiQuota({
-            apiClient,
-            account,
-            locale,
-            notifier,
-        });
-        const oauthAuthorize = this.createOauthAuthorize({
-            apiClient,
-            account,
-            events,
-            notifier,
-            registerDevice,
-            fileConfig,
-        });
-        const passport = new WebPassport({
-            apiClient,
-            account,
-            crypto,
-            events,
-            locale,
-            notifier,
-            registerDevice,
-            oauthAuthorize,
-        });
-        apiClient.requestHandler = (data, options) =>
-            accessTokenAppender.appendAccessToken(data, options);
-        
         apiClient.responseHandler = async (response) => {
             if (isNotLoginResponse(response)) {
                 requestLogin(events);
             }
         };
-        const { VueStorage } = await import("./stores/VueStorage");
-        const vueStorage = new VueStorage(rawStorage, {
-            events,
-            account,
-        });
         return {
             httpClient,
             apiClient,
-            storage: vueStorage,
-            account,
-            passport,
-            verifyCode,
-            aiQuota,
+            storage,
             events,
             internalUrlBuilder,
             device,
             locale,
             crypto,
-            baseUrl,
-            preventCacheHash,
-            isWXAppInstalled: () => this.isWXAppInstalled(),
             appConfig: fileConfig,
-            registerDevice,
         };
     }
 
@@ -394,17 +332,54 @@ export abstract class AppHost {
 
     private async boot(): Promise<IHostContext> {
         ensureReadableStreamAsyncIterator();
-        const {
+        const services = await this.buildHostCoreServices();
+        const baseUrl = await this.getBaseUrl();
+        const preventCacheHash = this.getPreventCacheHash();
+        const rawKv = this.rawStorage?.kv ?? services.storage.kv;
+        const deviceService = new DeviceService({
+            apiClient: services.apiClient,
+            device: services.device,
+            storage: rawKv,
+            getCurrentLanguage: () => services.locale.getCurrentLanguage(),
+        });
+        const registerDevice = () => deviceService.ensureRegistered();
+        services.apiClient.setEnsureDeviceRegistered(registerDevice);
+        const notifier = new DomNotifier();
+        const account = new Account({
+            apiClient: services.apiClient,
+            storage: rawKv,
+            events: services.events,
+        });
+        this.storageOptions.account = account;
+        const verifyCode = new VerifyCode(services.apiClient);
+        const accessTokenAppender = new AccessTokenAppender(account);
+        services.apiClient.requestHandler = (data, options) =>
+            accessTokenAppender.appendAccessToken(data, options);
+        const aiQuota = new AiQuota({
+            apiClient: services.apiClient,
             account,
-            passport,
-            verifyCode,
-            aiQuota,
-            baseUrl,
-            preventCacheHash,
-            isWXAppInstalled,
+            locale: services.locale,
+            notifier,
+        });
+        const oauthAuthorize = this.createOauthAuthorize({
+            apiClient: services.apiClient,
+            account,
+            events: services.events,
+            notifier,
             registerDevice,
-            ...services
-        } = await this.buildHostContext();
+            fileConfig: services.appConfig,
+        });
+        const passport = new WebPassport({
+            apiClient: services.apiClient,
+            account,
+            crypto: services.crypto,
+            events: services.events,
+            locale: services.locale,
+            notifier,
+            registerDevice,
+            oauthAuthorize,
+        });
+        const isWXAppInstalled = () => this.isWXAppInstalled();
         await services.locale.changeLanguage(services.device.getLanguage());
 
         const settings = new AppSettings(services.storage.kv);
