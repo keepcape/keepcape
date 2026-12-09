@@ -1,6 +1,6 @@
 import { EventNames } from '@foxycape/core/kernal'
 import { CustomHtmlOptions, initializeCustomHtmlOptionDefaults } from './html/CustomHtmlOptions'
-import type { HostContext } from '@/hostContext'
+import type { IHostContext } from '@/hostContext'
 import { registerHtmlMediaType } from './html'
 import { registerHtmlFormatCatalog } from './html/catalog'
 import { registerEpubMediaType } from './epub'
@@ -69,7 +69,7 @@ const bindPdfPasswordPrompt = (host: MediaTypeHost) => {
 
 export const registerAllMediaTypes = async (
   host: MediaTypeHost,
-  context: HostContext,
+  context: IHostContext,
   options: RegisterAllMediaTypesOptions = {},
 ) => {
   const html = await registerHtmlMediaType(host, {

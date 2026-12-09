@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { ILocale } from '@foxycape/core/kernal'
+import type { IFileVisitor } from '@/fileVisitor'
 import { setHostContext } from '@/hostContext'
 import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
 import { FileUrlParser } from '../../src-electron/src/FileUrlParser'
@@ -15,12 +16,19 @@ const createLocale = (): ILocale => ({
   dispose: async () => undefined,
 })
 
-const createParser = (httpGet: IHttpClient['get']) => {
+const createParser = (httpGet: IHttpClient['get'], fileVisitor?: IFileVisitor) => {
   const httpClient = { get: httpGet } as IHttpClient
   const internalUrlBuilder = {
     getAbsoluteUrl: async (url: string) => url,
   } as IInternalUrlBuilder
-  return new FileUrlParser(httpClient, internalUrlBuilder, createLocale())
+  return new FileUrlParser(
+    httpClient,
+    internalUrlBuilder,
+    createLocale(),
+    [],
+    undefined,
+    fileVisitor,
+  )
 }
 
 describe('Electron FileUrlParser', () => {
@@ -32,11 +40,9 @@ describe('Electron FileUrlParser', () => {
   it('reads a Windows path through fileVisitor', async () => {
     const httpGet = vi.fn()
     const readFile = vi.fn(async () => new Blob(['epub-bytes']))
-    setHostContext({
-      fileVisitor: { readFile, getFileLength: async () => 10 },
-    } as never)
+    const fileVisitor = { readFile, getFileLength: async () => 10 } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const result = await parser.parse('H:\\Baidu\\test\\book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -53,6 +59,14 @@ describe('Electron FileUrlParser', () => {
       filePath: 'C:\\cache\\books\\simple-1.epub',
       data: new Blob(['cached-bytes']),
     }))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'C:\\cache\\',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -66,17 +80,10 @@ describe('Electron FileUrlParser', () => {
           update: async () => undefined,
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'C:\\cache\\',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -94,11 +101,9 @@ describe('Electron FileUrlParser', () => {
 
   it('still fetches http URLs', async () => {
     const httpGet = vi.fn(async () => new TextEncoder().encode('remote').buffer)
-    setHostContext({
-      fileVisitor: { readFile: vi.fn(), getFileLength: async () => 0 },
-    } as never)
+    const fileVisitor = { readFile: vi.fn(), getFileLength: async () => 0 } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const result = await parser.parse('https://example.com/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -113,15 +118,13 @@ describe('Electron FileUrlParser', () => {
     const payload = new Uint8Array([1, 2, 3, 4])
     const readFile = vi.fn(async () => new Blob([payload]))
     const readFileChunk = vi.fn()
-    setHostContext({
-      fileVisitor: {
-        readFile,
-        readFileChunk,
-        getFileLength: async () => payload.byteLength,
-      },
-    } as never)
+    const fileVisitor = {
+      readFile,
+      readFileChunk,
+      getFileLength: async () => payload.byteLength,
+    } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const path = 'H:\\Baidu\\test\\book.epub'
     const result = await parser.parse(path, {
       requireMaterializedFile: false,
@@ -145,6 +148,15 @@ describe('Electron FileUrlParser', () => {
     }))
     const readFile = vi.fn(async () => new Blob([payload]))
     const readFileChunk = vi.fn()
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'C:\\cache\\',
+      downloadFile,
+      exists: async () => false,
+      readFile,
+      readFileChunk,
+      getFileLength: async () => payload.byteLength,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -155,18 +167,10 @@ describe('Electron FileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'C:\\cache\\',
-        downloadFile,
-        exists: async () => false,
-        readFile,
-        readFileChunk,
-        getFileLength: async () => payload.byteLength,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -191,18 +195,16 @@ describe('Electron FileUrlParser', () => {
     const buffer = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength)
     const httpGet = vi.fn(async () => buffer)
     const downloadFile = vi.fn()
-    setHostContext({
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'C:\\cache\\',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
-    } as never)
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'C:\\cache\\',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const result = await parser.parse('https://example.com/book.epub', {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -222,6 +224,15 @@ describe('Electron FileUrlParser', () => {
       data: new Blob(['cached-bytes']),
     }))
     const deleteFile = vi.fn(async () => undefined)
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'C:\\cache\\',
+      downloadFile,
+      deleteFile,
+      exists: async () => true,
+      readFile: vi.fn(async () => new Blob(['cached-bytes'])),
+      getFileLength: async () => 4,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -233,18 +244,10 @@ describe('Electron FileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'C:\\cache\\',
-        downloadFile,
-        deleteFile,
-        exists: async () => true,
-        readFile: vi.fn(async () => new Blob(['cached-bytes'])),
-        getFileLength: async () => 4,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -274,6 +277,15 @@ describe('Electron FileUrlParser', () => {
           }
         }),
     )
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'C:\\cache\\',
+      downloadFile,
+      deleteFile: vi.fn(async () => undefined),
+      exists: async () => false,
+      readFile: vi.fn(async () => new Blob(['cached-bytes'])),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -285,18 +297,10 @@ describe('Electron FileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'C:\\cache\\',
-        downloadFile,
-        deleteFile: vi.fn(async () => undefined),
-        exists: async () => false,
-        readFile: vi.fn(async () => new Blob(['cached-bytes'])),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const openOptions = {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -321,6 +325,15 @@ describe('Electron FileUrlParser', () => {
     const downloadFile = vi.fn(async () => {
       throw new Error('network down')
     })
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'C:\\cache\\',
+      downloadFile,
+      deleteFile: vi.fn(async () => undefined),
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -332,38 +345,32 @@ describe('Electron FileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'C:\\cache\\',
-        downloadFile,
-        deleteFile: vi.fn(async () => undefined),
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     const openOptions = {
       requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }
-    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
-    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
+    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow(
+      'network down',
+    )
+    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow(
+      'network down',
+    )
     expect(downloadFile).toHaveBeenCalledTimes(2)
   })
 
   it('reports a missing local file without an HTTP request', async () => {
     const httpGet = vi.fn()
-    setHostContext({
-      fileVisitor: {
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
-    } as never)
+    const fileVisitor = {
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     await expect(
       parser.parse('H:\\missing\\book.epub', {
         requireMaterializedFile: false,

@@ -8,10 +8,9 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { DefaultFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/DefaultFileUrlParser'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
-import { isLocalFilePath } from '@/fileVisitor'
+import { isLocalFilePath, type IFileVisitor } from '@/fileVisitor'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { invalidateAppCacheItems } from '@/app-shell/appCache'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IFilePackageProvider } from './IFilePackageProvider'
 import { lookupBookshelfResource } from './lookupBookshelfResource'
 import { composeRemoteCachePath } from './remoteCachePath'
@@ -33,6 +32,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     locale: ILocale,
     private readonly resolvers: readonly RemoteDownloadResolver[] = [],
     private readonly filePackages?: IFilePackageProvider,
+    protected readonly fileVisitor?: IFileVisitor,
   ) {
     super(httpClient, internalUrlBuilder, locale)
   }
@@ -90,8 +90,8 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     }
     if (await this.shouldPersistRemoteDownload(url, sized)) {
       const cached = await this.ensureRemoteCached(url, await this.withOpdsCorsProxy(sized))
-      if (cached.cachePath && hasHostContext()) {
-        const source = await openVisitorByteSource(cached.cachePath, getHostContext().fileVisitor)
+      if (cached.cachePath && this.fileVisitor) {
+        const source = await openVisitorByteSource(cached.cachePath, this.fileVisitor)
         if (source) {
           return source
         }
@@ -127,10 +127,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<IByteSource | undefined> {
-    if (!(await this.shouldPersistRemoteDownload(url, options)) || !hasHostContext()) {
+    if (!(await this.shouldPersistRemoteDownload(url, options)) || !this.fileVisitor) {
       return undefined
     }
-    const visitor = getHostContext().fileVisitor
+    const visitor = this.fileVisitor
     const cachePath = await composeRemoteCachePath({
       simpleId: options?.id,
       extension: options?.extension,
@@ -161,7 +161,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (!isFetchableHttpUrl(url)) {
       return false
     }
-    if (!hasHostContext() || !getHostContext().fileVisitor.supportFileSystem?.()) {
+    if (!this.fileVisitor?.supportFileSystem?.()) {
       return false
     }
     if (!options?.id) {
@@ -172,11 +172,11 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
   }
 
   private async isStoredVisitorFile(url: string) {
-    if (!url || !hasHostContext()) {
+    if (!url || !this.fileVisitor) {
       return false
     }
     try {
-      return await getHostContext().fileVisitor.exists(url)
+      return await this.fileVisitor.exists(url)
     } catch {
       return false
     }
@@ -193,7 +193,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
         requireCalculateFileSymbolCount: true,
       }
     }
-    const byteSource = await openVisitorByteSource(url, getHostContext().fileVisitor)
+    if (!this.fileVisitor) {
+      throw new Error('Unable to access the file')
+    }
+    const byteSource = await openVisitorByteSource(url, this.fileVisitor)
     if (!byteSource) {
       throw new Error('Unable to access the file')
     }
@@ -206,17 +209,17 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
   }
 
   private async canReadThroughVisitor(url: string) {
-    if (!hasHostContext()) {
+    if (!this.fileVisitor) {
       return false
     }
-    return (await getHostContext().fileVisitor.getFileLength(url)) > 0
+    return (await this.fileVisitor.getFileLength(url)) > 0
   }
 
   protected async readLocalFile(url: string, options?: FileUrlParserOptions) {
-    if (!hasHostContext()) {
+    if (!this.fileVisitor) {
       throw new Error('Unable to access the file')
     }
-    const blob = await getHostContext().fileVisitor.readFile(url)
+    const blob = await this.fileVisitor.readFile(url)
     if (!blob?.size) {
       throw new Error('Unable to access the file')
     }
@@ -272,10 +275,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     downloadUrl: string,
     options?: FileUrlParserOptions,
   ): Promise<{ cachePath: string; data?: Blob }> {
-    if (!hasHostContext()) {
+    if (!this.fileVisitor) {
       return { cachePath: '' }
     }
-    const visitor = getHostContext().fileVisitor
+    const visitor = this.fileVisitor
     if (!visitor.supportFileSystem()) {
       return { cachePath: '' }
     }
@@ -337,7 +340,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     progress: FileUrlParserOptions['fileDownloadingCallback'],
     expectedSize: number,
   ) => {
-    const visitor = getHostContext().fileVisitor
+    const visitor = this.fileVisitor
+    if (!visitor) {
+      throw new Error('Unable to access the file')
+    }
     return visitor.downloadFile(downloadUrl, cachePath, {
       ...options,
       ...(expectedSize > 0 ? { fileSize: expectedSize } : {}),

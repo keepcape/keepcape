@@ -9,7 +9,7 @@ import AppTopBar from '@/app-shell/AppTopBar.vue'
 import HomePage from '@/pages/HomePage.vue'
 import { resetMobileHistoryStack } from '@/composables'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
-import { setHostContext, type HostContext } from '@/hostContext'
+import { setHostContext, type IHostContext } from '@/hostContext'
 import { setCurrentUser, type User } from '@/user'
 import * as requestAppReview from '@/app-review/requestAppReview'
 
@@ -949,7 +949,7 @@ describe('HomePage shell', () => {
     setHostContext({
       storage: {},
       device: { getDeviceType: () => 'mobileAndroid', getOS: () => 'android' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
     try {
       const pinia = createPinia()
       const bookshelf = useBookshelfStore(pinia)
@@ -965,7 +965,7 @@ describe('HomePage shell', () => {
       expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(true)
       wrapper.unmount()
     } finally {
-      setHostContext(undefined as unknown as HostContext)
+      setHostContext(undefined as unknown as IHostContext)
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
     }
   })
@@ -976,7 +976,7 @@ describe('HomePage shell', () => {
     setHostContext({
       storage: {},
       device: { getDeviceType: () => 'desktop', getOS: () => 'windows' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
     try {
       const pinia = createPinia()
       const bookshelf = useBookshelfStore(pinia)
@@ -991,7 +991,7 @@ describe('HomePage shell', () => {
       expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(true)
       wrapper.unmount()
     } finally {
-      setHostContext(undefined as unknown as HostContext)
+      setHostContext(undefined as unknown as IHostContext)
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
     }
   })

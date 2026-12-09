@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { ILocale } from '@foxycape/core/kernal'
-import { setHostContext } from '@/hostContext'
+import type { IFileVisitor } from '@/fileVisitor'
 import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
 import { FileUrlParser } from '../../src-tauri/src/FileUrlParser'
 
@@ -15,30 +15,34 @@ const createLocale = (): ILocale => ({
   dispose: async () => undefined,
 })
 
-const createParser = (httpGet: IHttpClient['get']) => {
+const createParser = (httpGet: IHttpClient['get'], fileVisitor?: IFileVisitor) => {
   const httpClient = { get: httpGet } as IHttpClient
   const internalUrlBuilder = {
     getAbsoluteUrl: async (url: string) => url,
   } as IInternalUrlBuilder
-  return new FileUrlParser(httpClient, internalUrlBuilder, createLocale())
+  return new FileUrlParser(
+    httpClient,
+    internalUrlBuilder,
+    createLocale(),
+    [],
+    undefined,
+    fileVisitor,
+  )
 }
 
 describe('Tauri FileUrlParser', () => {
   afterEach(() => {
     resetRemoteDownloadSessions()
-    setHostContext(undefined as never)
   })
 
   it('reports a missing local file without an HTTP request', async () => {
     const httpGet = vi.fn()
-    setHostContext({
-      fileVisitor: {
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
-    } as never)
+    const fileVisitor = {
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, fileVisitor)
     await expect(
       parser.parse('/home/user/missing/book.epub', {
         requireMaterializedFile: false,

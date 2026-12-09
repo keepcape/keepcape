@@ -29,27 +29,27 @@ export type PrivacyConsentGate = {
   decline: () => Promise<void>
 }
 
-export interface HostServices {
+export interface IHostCoreServices {
   httpClient: IHttpClient
+  crypto: ICrypto
   apiClient: IApiClient
   storage: IStorage
-  account: IAccount
-  passport: IPassport
-  verifyCode: IVerifyCode
-  aiQuota: IAiQuota
   events: IEventEmitter
   internalUrlBuilder: IInternalUrlBuilder
   device: IDevice
   locale: ILocale
-  crypto: ICrypto
+  appConfig: AppConfigFile
+}
+
+export interface IHostContext extends IHostCoreServices {
+  account: IAccount
+  passport: IPassport
+  verifyCode: IVerifyCode
+  aiQuota: IAiQuota
   baseUrl: string
   preventCacheHash: string
   isWXAppInstalled: () => Promise<boolean>
-  appConfig: AppConfigFile
   registerDevice: () => Promise<void>
-}
-
-export interface HostContext extends HostServices {
   settings: IAppSettings
   globalWorker: IGlobalWorker
   fileVisitor: IFileVisitor
@@ -128,7 +128,7 @@ export interface HostContext extends HostServices {
   payment?: IPayment
 }
 
-let currentContext: HostContext | undefined
+let currentContext: IHostContext | undefined
 
 export const getHostContext = () => {
   if (!currentContext) {
@@ -139,7 +139,7 @@ export const getHostContext = () => {
 
 export const hasHostContext = () => currentContext != null
 
-export const setHostContext = (context: HostContext) => {
+export const setHostContext = (context: IHostContext) => {
   currentContext = context
 }
 

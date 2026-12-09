@@ -2,7 +2,7 @@ export { AppClient } from './Sdk'
 export type { MountReaderOptions, StartOptions } from './types'
 export { AppHost } from '../AppHost'
 export { getHostContext, hasHostContext } from '../hostContext'
-export type { HostContext, HostServices } from '../hostContext'
+export type { IHostContext, IHostCoreServices } from '../hostContext'
 export { WebAppHost } from '../WebAppHost'
 export { APPEARANCE_DEFAULTS, AppSettings } from '../settings'
 export { THEME_CATALOG } from '../theme'
@@ -13,7 +13,7 @@ export { ApiClient } from '../api/ApiClient'
 export type { ApiSettings, IApiClient } from '../api/IApiClient'
 export {
   Account,
-  AccessToken,
+  AccessTokenAppender,
   ApiAccessTokenKey,
   OauthAuthorizeParameters,
   OfficialAuthorizeParameters,

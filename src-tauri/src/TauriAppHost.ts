@@ -11,7 +11,7 @@ import {
 import type { IFileVisitor } from '@/fileVisitor'
 import { WebOauthAuthorize, type IOauthAuthorize } from '@/account'
 import type { AppConfigFile } from '@/config/appConfig'
-import { getHostContext, type HostContext, type HostServices } from '@/hostContext'
+import { getHostContext, type IHostContext, type IHostCoreServices } from '@/hostContext'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { OnlineTtsPlayer } from '@/services/tts/players/OnlineTtsPlayer'
 import { TextToSpeech } from '@/services/tts/TextToSpeech'
@@ -59,7 +59,7 @@ export class TauriAppHost extends AppHost {
     return ''
   }
 
-  protected override async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
+  protected override async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
     return new TauriFileVisitor(services.httpClient, services.storage.kv)
   }
 
@@ -70,7 +70,10 @@ export class TauriAppHost extends AppHost {
     return new TauriFileImporter(fileVisitor, simpleIdProvider)
   }
 
-  protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+  protected override async createFileUrlParser(
+    services: IHostCoreServices,
+    fileVisitor: IFileVisitor,
+  ): Promise<IFileUrlParser> {
     const { FileUrlParser } = await import('./FileUrlParser')
     const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
     return new FileUrlParser(
@@ -79,6 +82,7 @@ export class TauriAppHost extends AppHost {
       services.locale,
       [],
       new FilePackageProvider({ apiClient: services.apiClient }),
+      fileVisitor,
     )
   }
 
@@ -94,7 +98,7 @@ export class TauriAppHost extends AppHost {
     return new TauriUrlOpener()
   }
 
-  protected override createTtsFactory(): HostContext['createTts'] {
+  protected override createTtsFactory(): IHostContext['createTts'] {
     if (platform() !== 'linux') {
       return undefined
     }
@@ -116,9 +120,9 @@ export class TauriAppHost extends AppHost {
   }
 
   protected override createOauthAuthorize(deps: {
-    apiClient: HostServices['apiClient']
-    account: HostServices['account']
-    events: HostServices['events']
+    apiClient: IHostCoreServices['apiClient']
+    account: IHostContext['account']
+    events: IHostCoreServices['events']
     notifier: DomNotifier
     registerDevice?: () => Promise<void>
     fileConfig: AppConfigFile
@@ -132,11 +136,11 @@ export class TauriAppHost extends AppHost {
     })
   }
 
-  protected override createPayment(services: HostServices): HostContext['payment'] {
+  protected override createPayment(context: IHostContext): IHostContext['payment'] {
     const pay = new TauriPay({
-      apiClient: services.apiClient,
-      account: services.account,
-      appConfig: services.appConfig,
+      apiClient: context.apiClient,
+      account: context.account,
+      appConfig: context.appConfig,
     })
     return {
       purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
@@ -147,7 +151,7 @@ export class TauriAppHost extends AppHost {
     }
   }
 
-  protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
+  protected override createGoogleDrivePicker(): IHostContext['pickGoogleDriveFiles'] {
     return async (accessToken) => {
       let token = accessToken.trim()
       if (!token) {
@@ -190,7 +194,7 @@ export class TauriAppHost extends AppHost {
     return selectLinuxAppPackageHref(getHostContext().appConfig.appPackages, format, arch)
   }
 
-  protected override async onStarted(_context: HostContext) {
+  protected override async onStarted(_context: IHostContext) {
     if (import.meta.env.DEV || import.meta.env.VITE_DISTRIBUTION === 'mas') {
       return
     }

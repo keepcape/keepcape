@@ -5,6 +5,7 @@ import type { ILocale } from '@foxycape/core/kernal'
 import { dropboxShelfHandle } from '@/bookshelf/dropbox/dropbox'
 import { googleDriveMediaUrl } from '@/bookshelf/google-drive/googleDrive'
 import { oneDriveContentUrl } from '@/bookshelf/onedrive/oneDrive'
+import type { IFileVisitor } from '@/fileVisitor'
 import { setHostContext } from '@/hostContext'
 import { setCurrentUser, type User } from '@/user'
 
@@ -34,6 +35,7 @@ const createParser = (
   resolveUrl?: (url: string) => Promise<string>,
   httpGetRange?: IHttpClient['getRange'],
   filePackages?: IFilePackageProvider,
+  fileVisitor?: IFileVisitor,
 ) => {
   const httpClient = { get: httpGet, getRange: httpGetRange } as IHttpClient
   const internalUrlBuilder = {
@@ -45,6 +47,7 @@ const createParser = (
     createLocale(),
     createRemoteDownloadResolvers(),
     filePackages,
+    fileVisitor,
   )
 }
 
@@ -71,11 +74,9 @@ describe('WebFileUrlParser', () => {
   it('reads content URIs through fileVisitor and never fetches them', async () => {
     const httpGet = vi.fn()
     const readFile = vi.fn(async () => new Blob(['azw3-bytes']))
-    setHostContext({
-      fileVisitor: { readFile, getFileLength: async () => 10 },
-    } as never)
+    const fileVisitor = { readFile, getFileLength: async () => 10 } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse(
       'content://com.android.fileexplorer.documents/document/primary:Download/book.azw3',
       { requireMaterializedFile: true, extension: '.azw3' },
@@ -91,11 +92,9 @@ describe('WebFileUrlParser', () => {
   it('reads file URIs through fileVisitor and never fetches them', async () => {
     const httpGet = vi.fn()
     const readFile = vi.fn(async () => new Blob(['epub-bytes']))
-    setHostContext({
-      fileVisitor: { readFile, getFileLength: async () => 10 },
-    } as never)
+    const fileVisitor = { readFile, getFileLength: async () => 10 } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('file:///data/user/0/com.keepcape.reader/cache/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -108,14 +107,12 @@ describe('WebFileUrlParser', () => {
 
   it('throws instead of fetching when a native URI cannot be read', async () => {
     const httpGet = vi.fn(async () => new ArrayBuffer(8))
-    setHostContext({
-      fileVisitor: {
-        readFile: async () => new Blob(),
-        getFileLength: async () => 0,
-      },
-    } as never)
+    const fileVisitor = {
+      readFile: async () => new Blob(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     await expect(
       parser.parse('content://com.android.providers.downloads.documents/document/msf:12', {
         requireMaterializedFile: true,
@@ -128,11 +125,9 @@ describe('WebFileUrlParser', () => {
   it('reads Windows drive paths through fileVisitor and never fetches them', async () => {
     const httpGet = vi.fn()
     const readFile = vi.fn(async () => new Blob(['epub-bytes']))
-    setHostContext({
-      fileVisitor: { readFile, getFileLength: async () => 10 },
-    } as never)
+    const fileVisitor = { readFile, getFileLength: async () => 10 } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('H:\\BaiduNetdiskWorkspace\\test\\epub\\book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -149,6 +144,11 @@ describe('WebFileUrlParser', () => {
       success: true,
       data: { fileUrl: 'https://cdn.example/book.epub', extension: '.epub' },
     }))
+    const fileVisitor = {
+      readFile: async () => new Blob(),
+      getFileLength: async () => 0,
+      supportFileSystem: () => false,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -165,11 +165,7 @@ describe('WebFileUrlParser', () => {
           update: async () => undefined,
         },
       },
-      fileVisitor: {
-        readFile: async () => new Blob(),
-        getFileLength: async () => 0,
-        supportFileSystem: () => false,
-      },
+      fileVisitor,
     } as never)
 
     const parser = createParser(
@@ -177,6 +173,7 @@ describe('WebFileUrlParser', () => {
       undefined,
       undefined,
       new FilePackageProvider({ apiClient: { get: apiGet } as never }),
+      fileVisitor,
     )
     const result = await parser.parse(
       'content://com.android.providers.downloads.documents/document/msf:12',
@@ -203,6 +200,14 @@ describe('WebFileUrlParser', () => {
     }))
     const update = vi.fn(async () => undefined)
     const exists = vi.fn(async () => false)
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -216,17 +221,10 @@ describe('WebFileUrlParser', () => {
           update,
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -250,6 +248,14 @@ describe('WebFileUrlParser', () => {
     const exists = vi.fn(async () => true)
     const readFile = vi.fn(async () => new Blob(['cached-bytes']))
     const update = vi.fn(async () => undefined)
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists,
+      readFile,
+      getFileLength: async () => 10,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -263,17 +269,10 @@ describe('WebFileUrlParser', () => {
           update,
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists,
-        readFile,
-        getFileLength: async () => 10,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -295,6 +294,14 @@ describe('WebFileUrlParser', () => {
     const payload = new TextEncoder().encode('full-book')
     const readFile = vi.fn(async () => new Blob([payload]))
     const exists = vi.fn(async (path: string) => path === '77931.epub')
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists,
+      readFile,
+      getFileLength: async (path: string) => (path === '77931.epub' ? payload.byteLength : 0),
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -305,19 +312,15 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists,
-        readFile,
-        getFileLength: async (path: string) => (path === '77931.epub' ? payload.byteLength : 0),
-      },
+      fileVisitor,
     } as never)
 
     const parser = createParser(
       httpGet,
       async (url) => new URL(url, 'http://localhost:5173/').toString(),
+      undefined,
+      undefined,
+      fileVisitor,
     )
     const result = await parser.parse('77931.epub', {
       requireMaterializedFile: false,
@@ -336,11 +339,9 @@ describe('WebFileUrlParser', () => {
 
   it('still fetches http URLs', async () => {
     const httpGet = vi.fn(async () => new TextEncoder().encode('remote').buffer)
-    setHostContext({
-      fileVisitor: { readFile: vi.fn(), getFileLength: async () => 0 },
-    } as never)
+    const fileVisitor = { readFile: vi.fn(), getFileLength: async () => 0 } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://example.com/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -355,6 +356,11 @@ describe('WebFileUrlParser', () => {
 
   it('fetches an OPDS book through the CORS proxy', async () => {
     const httpGet = vi.fn(async () => new TextEncoder().encode('opds-book').buffer)
+    const fileVisitor = {
+      supportFileSystem: () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -365,14 +371,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -392,6 +394,14 @@ describe('WebFileUrlParser', () => {
       filePath: 'cache/books/simple-opds.epub',
       data: new Blob(['opds-bytes']),
     }))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(async () => new Blob([new Uint8Array([1, 2])])),
+      getFileLength: async () => 2,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -402,17 +412,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(async () => new Blob([new Uint8Array([1, 2])])),
-        getFileLength: async () => 2,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -436,6 +439,15 @@ describe('WebFileUrlParser', () => {
     }))
     const readFile = vi.fn(async () => new Blob([payload]))
     const readFileChunk = vi.fn()
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile,
+      readFileChunk,
+      getFileLength: async () => payload.byteLength,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -446,18 +458,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile,
-        readFileChunk,
-        getFileLength: async () => payload.byteLength,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -484,6 +488,15 @@ describe('WebFileUrlParser', () => {
     const downloadFile = vi.fn()
     const readFile = vi.fn(async () => new Blob([payload]))
     const readFileChunk = vi.fn()
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => true,
+      readFile,
+      readFileChunk,
+      getFileLength: async () => payload.byteLength,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -494,18 +507,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => true,
-        readFile,
-        readFileChunk,
-        getFileLength: async () => payload.byteLength,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -527,18 +532,16 @@ describe('WebFileUrlParser', () => {
     const buffer = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength)
     const httpGet = vi.fn(async () => buffer)
     const downloadFile = vi.fn()
-    setHostContext({
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
-    } as never)
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://example.com/book.epub', {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -561,6 +564,15 @@ describe('WebFileUrlParser', () => {
       data: new Blob(['cached-bytes']),
     }))
     const deleteFile = vi.fn(async () => undefined)
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      deleteFile,
+      exists: async () => true,
+      readFile: vi.fn(),
+      getFileLength: async () => 4,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -573,18 +585,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        deleteFile,
-        exists: async () => true,
-        readFile: vi.fn(),
-        getFileLength: async () => 4,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -604,7 +608,13 @@ describe('WebFileUrlParser', () => {
     const httpGet = vi.fn()
     let release: (() => void) | undefined
     const downloadFile = vi.fn(
-      (_url: string, _path: string, options?: { fileDownloadingCallback?: (total: number, received: number, done: boolean) => void }) =>
+      (
+        _url: string,
+        _path: string,
+        options?: {
+          fileDownloadingCallback?: (total: number, received: number, done: boolean) => void
+        },
+      ) =>
         new Promise<{ filePath: string; data: Blob }>((resolve) => {
           release = () => {
             void options?.fileDownloadingCallback?.(12, 12, true)
@@ -615,6 +625,15 @@ describe('WebFileUrlParser', () => {
           }
         }),
     )
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      deleteFile: vi.fn(async () => undefined),
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -626,18 +645,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        deleteFile: vi.fn(async () => undefined),
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const openOptions = {
       requireMaterializedFile: true,
       extension: '.epub',
@@ -667,6 +678,15 @@ describe('WebFileUrlParser', () => {
     const downloadFile = vi.fn(async () => {
       throw new Error('network down')
     })
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      deleteFile: vi.fn(async () => undefined),
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -678,25 +698,21 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        deleteFile: vi.fn(async () => undefined),
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
     const openOptions = {
       requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     }
-    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
-    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow('network down')
+    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow(
+      'network down',
+    )
+    await expect(parser.parse('https://cdn.example/book.epub', openOptions)).rejects.toThrow(
+      'network down',
+    )
     expect(downloadFile).toHaveBeenCalledTimes(2)
   })
 
@@ -709,9 +725,10 @@ describe('WebFileUrlParser', () => {
       return { filePath: 'cache/books/simple-1.epub', data: new Blob([payload]) }
     })
     signInNetdisk('google', 'google-token')
-    setHostContext(netdiskHost('googledrive', downloadFile, () => stored, payload))
+    const host = netdiskHost('googledrive', downloadFile, () => stored, payload)
+    setHostContext(host as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, host.fileVisitor)
     const openOptions = {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -747,9 +764,10 @@ describe('WebFileUrlParser', () => {
       return { filePath: 'cache/books/simple-1.epub', data: new Blob([payload]) }
     })
     signInNetdisk('microsoft', 'onedrive-token')
-    setHostContext(netdiskHost('onedrive', downloadFile, () => stored, payload))
+    const host = netdiskHost('onedrive', downloadFile, () => stored, payload)
+    setHostContext(host as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(httpGet, undefined, undefined, undefined, host.fileVisitor)
     const openOptions = {
       requireMaterializedFile: false,
       extension: '.epub',
@@ -789,10 +807,11 @@ describe('WebFileUrlParser', () => {
       json: async () => ({ link: contentUrl }),
     } as Response)
     signInNetdisk('dropbox', 'dropbox-token')
-    setHostContext(netdiskHost('dropbox', downloadFile, () => stored, payload, 'book-1'))
+    const host = netdiskHost('dropbox', downloadFile, () => stored, payload, 'book-1')
+    setHostContext(host as never)
 
     try {
-      const parser = createParser(httpGet)
+      const parser = createParser(httpGet, undefined, undefined, undefined, host.fileVisitor)
       const openOptions = {
         requireMaterializedFile: false,
         extension: '.epub',
@@ -830,6 +849,14 @@ describe('WebFileUrlParser', () => {
       partial: true,
       totalSize: payload.byteLength,
     }))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -841,17 +868,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet, undefined, getRange)
+    const parser = createParser(httpGet, undefined, getRange, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       preferRemoteRange: true,
@@ -876,6 +896,15 @@ describe('WebFileUrlParser', () => {
       partial: true,
       totalSize: payload.byteLength,
     }))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      deleteFile,
+      exists: async () => true,
+      readFile: vi.fn(),
+      getFileLength: async () => 4,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -887,18 +916,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        deleteFile,
-        exists: async () => true,
-        readFile: vi.fn(),
-        getFileLength: async () => 4,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet, undefined, getRange)
+    const parser = createParser(httpGet, undefined, getRange, undefined, fileVisitor)
     await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       preferRemoteRange: true,
@@ -923,6 +944,14 @@ describe('WebFileUrlParser', () => {
       status: 200,
       partial: false,
     }))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(async () => new Blob([payload])),
+      getFileLength: async () => payload.byteLength,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -934,17 +963,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(async () => new Blob([payload])),
-        getFileLength: async () => payload.byteLength,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet, undefined, getRange)
+    const parser = createParser(httpGet, undefined, getRange, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       preferRemoteRange: true,
@@ -969,6 +991,14 @@ describe('WebFileUrlParser', () => {
       data: new Blob(['cached-bytes']),
     }))
     const getRange = vi.fn()
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(),
+      getFileLength: async () => 0,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -979,17 +1009,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(),
-        getFileLength: async () => 0,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet, undefined, getRange)
+    const parser = createParser(httpGet, undefined, getRange, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.mobi', {
       requireMaterializedFile: true,
       preferRemoteRange: true,
@@ -1012,6 +1035,14 @@ describe('WebFileUrlParser', () => {
     const downloadFile = vi.fn()
     const getRange = vi.fn()
     const readFile = vi.fn(async () => new Blob([payload]))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => true,
+      readFile,
+      getFileLength: async () => payload.byteLength,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -1023,17 +1054,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => true,
-        readFile,
-        getFileLength: async () => payload.byteLength,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet, undefined, getRange)
+    const parser = createParser(httpGet, undefined, getRange, undefined, fileVisitor)
     const result = await parser.parse('https://cdn.example/book.epub', {
       requireMaterializedFile: false,
       preferRemoteRange: true,
@@ -1059,6 +1083,14 @@ describe('WebFileUrlParser', () => {
       status: 200,
       partial: false,
     }))
+    const fileVisitor = {
+      supportFileSystem: () => true,
+      getCacheDirectory: async () => 'cache/',
+      downloadFile,
+      exists: async () => false,
+      readFile: vi.fn(async () => new Blob([new Uint8Array([1, 2])])),
+      getFileLength: async () => 2,
+    } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -1069,17 +1101,10 @@ describe('WebFileUrlParser', () => {
           }),
         },
       },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        getCacheDirectory: async () => 'cache/',
-        downloadFile,
-        exists: async () => false,
-        readFile: vi.fn(async () => new Blob([new Uint8Array([1, 2])])),
-        getFileLength: async () => 2,
-      },
+      fileVisitor,
     } as never)
 
-    const parser = createParser(httpGet, undefined, getRange)
+    const parser = createParser(httpGet, undefined, getRange, undefined, fileVisitor)
     await parser.parse('https://www.gutenberg.org/ebooks/2641.epub3.images', {
       requireMaterializedFile: false,
       preferRemoteRange: true,
@@ -1124,42 +1149,41 @@ const netdiskHost = (
   isStored: () => boolean,
   payload: Uint8Array,
   customFileId = 'file-1',
-) =>
-  ({
-    account: {
-      getOwnerId: async () => 'user-a',
-      getUser: async () => undefined,
+) => ({
+  account: {
+    getOwnerId: async () => 'user-a',
+    getUser: async () => undefined,
+  },
+  device: { getHostType: () => 'web' },
+  locale: createLocale(),
+  storage: {
+    kv: {
+      get: async (_table: string, key: string) => netdiskCredentials.get(key),
+      find: async () => undefined,
+      filter: async () => [],
+      getAll: async () => new Map(),
+      set: async () => undefined,
+      count: async () => 0,
+      delete: async () => undefined,
+      dropTable: async () => undefined,
+      getTableNames: async () => [],
     },
-    device: { getHostType: () => 'web' },
-    locale: createLocale(),
-    storage: {
-      kv: {
-        get: async (_table: string, key: string) => netdiskCredentials.get(key),
-        find: async () => undefined,
-        filter: async () => [],
-        getAll: async () => new Map(),
-        set: async () => undefined,
-        count: async () => 0,
-        delete: async () => undefined,
-        dropTable: async () => undefined,
-        getTableNames: async () => [],
-      },
-      resource: {
-        getBySimpleId: async () => ({
-          id: 1,
-          simpleId: 'simple-1',
-          from,
-          customFileId,
-        }),
-      },
+    resource: {
+      getBySimpleId: async () => ({
+        id: 1,
+        simpleId: 'simple-1',
+        from,
+        customFileId,
+      }),
     },
-    fileVisitor: {
-      supportFileSystem: () => true,
-      getCacheDirectory: async () => 'cache/',
-      downloadFile,
-      exists: async () => isStored(),
-      readFile: async () => new Blob([payload]),
-      readFileChunk: vi.fn(),
-      getFileLength: async () => payload.byteLength,
-    },
-  }) as never
+  },
+  fileVisitor: {
+    supportFileSystem: () => true,
+    getCacheDirectory: async () => 'cache/',
+    downloadFile,
+    exists: async () => isStored(),
+    readFile: async () => new Blob([payload]),
+    readFileChunk: vi.fn(),
+    getFileLength: async () => payload.byteLength,
+  } as IFileVisitor,
+})

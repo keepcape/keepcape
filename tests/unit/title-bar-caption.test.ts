@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import TitleBar from '@/components/reader-chrome/TitleBar.vue'
-import { setHostContext, type HostContext } from '@/hostContext'
+import { setHostContext, type IHostContext } from '@/hostContext'
 import type { IAppWindow } from '@/window/IAppWindow'
 
 vi.mock('@/i18n', () => ({
@@ -40,7 +40,7 @@ describe('TitleBar caption inset', () => {
     setHostContext({
       appWindow: createAppWindow('left'),
       device: { getOS: () => 'macos' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
   })
 
   it('keeps the gap on the physical left when the app is right to left', async () => {
@@ -60,7 +60,7 @@ describe('TitleBar caption inset', () => {
     setHostContext({
       appWindow: createAppWindow('right'),
       device: { getOS: () => 'macos' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
     const wrapper = mountTitleBar()
     await flushPromises()
     const bar = wrapper.get('[data-id="reader-title-bar"]')

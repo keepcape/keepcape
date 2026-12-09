@@ -1,6 +1,6 @@
 import { EventEmitter } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import { AccessToken, Account, ApiAccessTokenKey } from '@/account'
+import { AccessTokenAppender, Account, ApiAccessTokenKey } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
@@ -107,14 +107,23 @@ describe('Account', () => {
   })
 })
 
-describe('AccessToken', () => {
+describe('AccessTokenAppender', () => {
   it('appends access token onto request parameters', async () => {
     const account = createAccount()
     await account.saveUser(createUser({ accessToken: 'tok-abc' }))
-    const accessToken = new AccessToken(account)
+    const accessTokenAppender = new AccessTokenAppender(account)
     const parameters: Record<string, unknown> = { foo: 'bar' }
-    await accessToken.appendAccessToken(parameters)
+    await accessTokenAppender.appendAccessToken(parameters)
     expect(parameters[ApiAccessTokenKey]).toBe('tok-abc')
     expect(parameters.foo).toBe('bar')
+  })
+
+  it('leaves array bodies unchanged unless the request is raw', async () => {
+    const account = createAccount()
+    await account.saveUser(createUser({ accessToken: 'tok-abc' }))
+    const accessTokenAppender = new AccessTokenAppender(account)
+    const parameters = [{ foo: 'bar' }]
+    await accessTokenAppender.appendAccessToken(parameters)
+    expect(parameters).toEqual([{ foo: 'bar' }])
   })
 })

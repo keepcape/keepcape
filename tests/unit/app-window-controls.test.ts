@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppWindowControls } from '@/composables/useAppWindowControls'
-import { setHostContext, type HostContext } from '@/hostContext'
+import { setHostContext, type IHostContext } from '@/hostContext'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { appWindowChannels } from '@/window/appWindowChannels'
 
@@ -53,7 +53,7 @@ const HostProbe = defineComponent({
 
 describe('useAppWindowControls', () => {
   beforeEach(() => {
-    setHostContext(undefined as unknown as HostContext)
+    setHostContext(undefined as unknown as IHostContext)
   })
 
   it('hides caption buttons when the host has no native window', () => {
@@ -68,7 +68,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow,
       device: { getOS: () => 'windows' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -87,7 +87,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow,
       device: { getOS: () => 'macos' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -118,7 +118,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow,
       device: { getOS: () => 'windows' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     try {
@@ -140,7 +140,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow,
       device: { getOS: () => 'windows' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -158,7 +158,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow: createAppWindow(),
       device: { getOS: () => 'macos' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -175,7 +175,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow,
       device: { getOS: () => 'macos' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -192,7 +192,7 @@ describe('useAppWindowControls', () => {
     setHostContext({
       appWindow,
       device: { getOS: () => 'macos' },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
 
     const wrapper = mount(HostProbe)
     await flushPromises()

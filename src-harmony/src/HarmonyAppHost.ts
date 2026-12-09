@@ -8,7 +8,7 @@ import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { IFileImporter } from '@/bookshelf/import'
 import type { AppConfigFile } from '@/config/appConfig'
 import type { IFileVisitor } from '@/fileVisitor'
-import type { HostContext, HostServices } from '@/hostContext'
+import type { IHostContext, IHostCoreServices } from '@/hostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
 import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
 import type { IAppWindow } from '@/window/IAppWindow'
@@ -82,14 +82,14 @@ export class HarmonyAppHost extends AppHost {
     return false
   }
 
-  protected override async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
+  protected override async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
     const { HarmonyFileVisitor } = await import('./HarmonyFileVisitor')
     const visitor = new HarmonyFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker())
     this.harmonyFiles = visitor
     return visitor
   }
 
-  protected override createTtsFactory(): HostContext['createTts'] {
+  protected override createTtsFactory(): IHostContext['createTts'] {
     return async () => {
       const visitor = this.harmonyFiles
       if (!visitor) {
@@ -108,7 +108,10 @@ export class HarmonyAppHost extends AppHost {
     return new HarmonyFileImporter(fileVisitor, simpleIdProvider)
   }
 
-  protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+  protected override async createFileUrlParser(
+    services: IHostCoreServices,
+    fileVisitor: IFileVisitor,
+  ): Promise<IFileUrlParser> {
     const { FileUrlParser } = await import('./FileUrlParser')
     const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
     return new FileUrlParser(
@@ -117,6 +120,7 @@ export class HarmonyAppHost extends AppHost {
       services.locale,
       [],
       new FilePackageProvider({ apiClient: services.apiClient }),
+      fileVisitor,
     )
   }
 
@@ -136,22 +140,22 @@ export class HarmonyAppHost extends AppHost {
     return new HarmonyUrlOpener()
   }
 
-  private ensureHarmonyPay = (services: HostServices) => {
+  private ensureHarmonyPay = (context: IHostContext) => {
     if (!this.harmonyPay) {
       this.harmonyPay = new HarmonyPay({
-        apiClient: services.apiClient,
-        account: services.account,
-        appConfig: services.appConfig,
+        apiClient: context.apiClient,
+        account: context.account,
+        appConfig: context.appConfig,
       })
     }
     return this.harmonyPay
   }
 
-  protected override createPayment(services: HostServices): HostContext['payment'] {
+  protected override createPayment(context: IHostContext): IHostContext['payment'] {
     if (!isHarmonyShell()) {
-      return super.createPayment(services)
+      return super.createPayment(context)
     }
-    const pay = this.ensureHarmonyPay(services)
+    const pay = this.ensureHarmonyPay(context)
     return {
       purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
       cancel: () => pay.cancel(),
@@ -162,7 +166,7 @@ export class HarmonyAppHost extends AppHost {
     }
   }
 
-  protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {
+  protected override createCopyImageToClipboard(): IHostContext['copyImageToClipboard'] {
     if (!isHarmonyShell()) {
       return undefined
     }
@@ -179,9 +183,9 @@ export class HarmonyAppHost extends AppHost {
   }
 
   protected override createOauthAuthorize(deps: {
-    apiClient: HostServices['apiClient']
-    account: HostServices['account']
-    events: HostServices['events']
+    apiClient: IHostCoreServices['apiClient']
+    account: IHostContext['account']
+    events: IHostCoreServices['events']
     notifier: DomNotifier
     registerDevice?: () => Promise<void>
     fileConfig: AppConfigFile
@@ -212,7 +216,7 @@ export class HarmonyAppHost extends AppHost {
     this.applySystemBars?.()
   }
 
-  protected override async onStarted(context: HostContext) {
+  protected override async onStarted(context: IHostContext) {
     if (!isHarmonyShell()) {
       return
     }
@@ -229,7 +233,7 @@ export class HarmonyAppHost extends AppHost {
     }
   }
 
-  private bindSystemBars = (context: HostContext) => {
+  private bindSystemBars = (context: IHostContext) => {
     this.applySystemBars = () => {
       if (this.desktop) {
         return
@@ -248,7 +252,7 @@ export class HarmonyAppHost extends AppHost {
     })
   }
 
-  private bindShellEvents = (context: HostContext) => {
+  private bindShellEvents = (context: IHostContext) => {
     let lastBack = 0
     onHarmonyEvent((event, payload) => {
       if (event === 'resume') {
@@ -293,7 +297,7 @@ export class HarmonyAppHost extends AppHost {
   }
 
   private handleBack = async (
-    context: HostContext,
+    context: IHostContext,
     readLast: () => number,
     writeLast: (value: number) => void,
   ) => {

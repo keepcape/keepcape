@@ -14,7 +14,7 @@ import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParse
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { AppConfigFile } from '@/config/appConfig'
-import type { HostContext, HostServices } from '@/hostContext'
+import type { IHostContext, IHostCoreServices } from '@/hostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
 import { AppHost } from '@/AppHost'
 import { NativeDevice } from './NativeDevice'
@@ -83,7 +83,7 @@ export class NativeAppHost extends AppHost {
     return this.privacyDeferred
   }
 
-  protected override createPrivacyConsent(context: HostContext): HostContext['privacyConsent'] {
+  protected override createPrivacyConsent(context: IHostContext): IHostContext['privacyConsent'] {
     const isPending = ref(true)
     return {
       isPending,
@@ -126,7 +126,7 @@ export class NativeAppHost extends AppHost {
   }
 
   private finishPrivacyConsent = async (
-    context: HostContext,
+    context: IHostContext,
     isPending: { value: boolean },
   ) => {
     writePrivacyConsentAgreed(this.privacyStorage())
@@ -151,7 +151,7 @@ export class NativeAppHost extends AppHost {
     return os == "ios" ? "Safari" : "";
   }
 
-  protected override async createFileVisitor(_services: HostServices): Promise<IFileVisitor> {
+  protected override async createFileVisitor(_services: IHostCoreServices): Promise<IFileVisitor> {
     if (!this.fileVisitor) {
       this.fileVisitor = new NativeFileVisitor()
     }
@@ -165,7 +165,10 @@ export class NativeAppHost extends AppHost {
     return new NativeFileImporter(fileVisitor, simpleIdProvider)
   }
 
-  protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+  protected override async createFileUrlParser(
+    services: IHostCoreServices,
+    fileVisitor: IFileVisitor,
+  ): Promise<IFileUrlParser> {
     const { FileUrlParser } = await import('./FileUrlParser')
     const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
     return new FileUrlParser(
@@ -174,6 +177,7 @@ export class NativeAppHost extends AppHost {
       services.locale,
       [],
       new FilePackageProvider({ apiClient: services.apiClient }),
+      fileVisitor,
     )
   }
 
@@ -206,7 +210,7 @@ export class NativeAppHost extends AppHost {
     this.applySystemBars?.()
   }
 
-  protected override createCopyImageToClipboard(): HostContext['copyImageToClipboard'] {
+  protected override createCopyImageToClipboard(): IHostContext['copyImageToClipboard'] {
     return async (data: Blob) => {
       const mimeType = data.type || 'image/png'
       const base64 = await convertArrayBufferToBase64(await data.arrayBuffer(), false, {
@@ -220,9 +224,9 @@ export class NativeAppHost extends AppHost {
   }
 
   protected override createOauthAuthorize(deps: {
-    apiClient: HostServices['apiClient']
-    account: HostServices['account']
-    events: HostServices['events']
+    apiClient: IHostCoreServices['apiClient']
+    account: IHostContext['account']
+    events: IHostCoreServices['events']
     notifier: DomNotifier
     registerDevice?: () => Promise<void>
     fileConfig: AppConfigFile
@@ -251,11 +255,11 @@ export class NativeAppHost extends AppHost {
     return true
   }
 
-  protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
+  protected override createGoogleDrivePicker(): IHostContext['pickGoogleDriveFiles'] {
     return () => this.driveOauth?.pickGoogleDriveFiles() ?? Promise.resolve(null)
   }
 
-  protected override createTtsFactory(): HostContext['createTts'] {
+  protected override createTtsFactory(): IHostContext['createTts'] {
     return () => createNativeTts(this.fileVisitor ?? new NativeFileVisitor())
   }
 
@@ -263,21 +267,21 @@ export class NativeAppHost extends AppHost {
     return new NativeUrlOpener()
   }
 
-  protected override createRequestReview(): HostContext['requestReview'] {
+  protected override createRequestReview(): IHostContext['requestReview'] {
     return async () => {
       await KeepcapeCapacitor.requestReview()
     }
   }
 
-  protected override createOpenLaunchFile(): HostContext['openLaunchFile'] {
+  protected override createOpenLaunchFile(): IHostContext['openLaunchFile'] {
     return () => this.consumeLaunchFile()
   }
 
-  protected override createPayment(services: HostServices): HostContext['payment'] {
+  protected override createPayment(context: IHostContext): IHostContext['payment'] {
     const pay = new NativePay({
-      apiClient: services.apiClient,
-      account: services.account,
-      appConfig: services.appConfig,
+      apiClient: context.apiClient,
+      account: context.account,
+      appConfig: context.appConfig,
     })
     return {
       purchase: (platform, goodsId, skuId, options) =>
@@ -290,14 +294,14 @@ export class NativeAppHost extends AppHost {
     }
   }
 
-  protected override async onStarted(_context: HostContext) {
+  protected override async onStarted(_context: IHostContext) {
     if (!this.nativeListenersBound) {
       await this.bindNativeListeners(_context)
       this.nativeListenersBound = true
     }
   }
 
-  private bindNativeListeners = async (context: HostContext) => {
+  private bindNativeListeners = async (context: IHostContext) => {
     let lastBack = 0
     await CapacitorApp.addListener('backButton', async (event) => {
       if (exitContentFullscreen()) {

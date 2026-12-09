@@ -3,7 +3,6 @@ import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
 
 export const toArrayBuffer = (buffer: Uint8Array): ArrayBuffer => {
@@ -29,10 +28,10 @@ export class FileUrlParser extends WebFileUrlParser {
   }
 
   protected override async fetchFromVisitor(url: string, options?: FileUrlParserOptions) {
-    if (!hasHostContext()) {
+    if (!this.fileVisitor) {
       throw new Error('file not exists')
     }
-    const visitor = getHostContext().fileVisitor
+    const visitor = this.fileVisitor
     const fileLength = await visitor.getFileLength(url)
     if (fileLength <= 0) {
       const remote = await this.tryFetchRemotePackage(options, url)
@@ -56,10 +55,10 @@ export class FileUrlParser extends WebFileUrlParser {
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<IByteSource> {
-    if (checkIsAbsoluteUrl(url, true) || !hasHostContext()) {
+    if (checkIsAbsoluteUrl(url, true) || !this.fileVisitor) {
       return super.createByteSourceFromString(url, options)
     }
-    const source = await openVisitorByteSource(url, getHostContext().fileVisitor)
+    const source = await openVisitorByteSource(url, this.fileVisitor)
     if (source) {
       return source
     }

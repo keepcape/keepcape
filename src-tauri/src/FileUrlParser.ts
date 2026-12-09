@@ -3,7 +3,6 @@ import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
 
 /**
@@ -25,10 +24,10 @@ export class FileUrlParser extends WebFileUrlParser {
     url: string,
     options?: FileUrlParserOptions,
   ): Promise<IByteSource> {
-    if (checkIsAbsoluteUrl(url, true) || !hasHostContext()) {
+    if (checkIsAbsoluteUrl(url, true) || !this.fileVisitor) {
       return super.createByteSourceFromString(url, options)
     }
-    const source = await openVisitorByteSource(url, getHostContext().fileVisitor)
+    const source = await openVisitorByteSource(url, this.fileVisitor)
     if (source) {
       return source
     }

@@ -8,7 +8,7 @@ import type { IFileVisitor } from '@/fileVisitor'
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
 import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
 import { googleDrivePickerLocation } from '@/bookshelf/google-drive/googleDriveCallback'
-import type { HostContext, HostServices } from '@/hostContext'
+import type { IHostContext, IHostCoreServices } from '@/hostContext'
 import type { PaymentPlatformName } from '@/payment/types'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
@@ -58,7 +58,7 @@ export class ElectronAppHost extends AppHost {
     return this.electronDevice
   }
 
-  protected override async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
+  protected override async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
     return new ElectronFileVisitor(services.httpClient, services.storage.kv)
   }
 
@@ -69,7 +69,10 @@ export class ElectronAppHost extends AppHost {
     return new ElectronFileImporter(fileVisitor, simpleIdProvider)
   }
 
-  protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+  protected override async createFileUrlParser(
+    services: IHostCoreServices,
+    fileVisitor: IFileVisitor,
+  ): Promise<IFileUrlParser> {
     const { FileUrlParser } = await import('./FileUrlParser')
     const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
     return new FileUrlParser(
@@ -78,6 +81,7 @@ export class ElectronAppHost extends AppHost {
       services.locale,
       [],
       new FilePackageProvider({ apiClient: services.apiClient }),
+      fileVisitor,
     )
   }
 
@@ -93,7 +97,7 @@ export class ElectronAppHost extends AppHost {
     return new CustomUrlOpener()
   }
 
-  protected override createGoogleDrivePicker(): HostContext['pickGoogleDriveFiles'] {
+  protected override createGoogleDrivePicker(): IHostContext['pickGoogleDriveFiles'] {
     return async (accessToken) => {
       let token = accessToken.trim()
       if (!token) {
@@ -113,11 +117,11 @@ export class ElectronAppHost extends AppHost {
     }
   }
 
-  protected override createPayment(services: HostServices): HostContext['payment'] {
+  protected override createPayment(context: IHostContext): IHostContext['payment'] {
     const pay = new ElectronPay({
-      apiClient: services.apiClient,
-      account: services.account,
-      appConfig: services.appConfig,
+      apiClient: context.apiClient,
+      account: context.account,
+      appConfig: context.appConfig,
     })
     return {
       purchase: (platform, goodsId, skuId, options) =>
@@ -126,11 +130,11 @@ export class ElectronAppHost extends AppHost {
       restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
       listStorePrices: (products) => pay.listStorePrices(products),
       quoteStoreOfferPrice: (quote) => pay.quoteStoreOfferPrice(quote),
-      isNative: services.device.getOS(true) === 'macos',
+      isNative: context.device.getOS(true) === 'macos',
     }
   }
 
-  protected override async onStarted(_context: HostContext) {
+  protected override async onStarted(_context: IHostContext) {
     const localApi = window.localApi
     bindAppUpdateInstaller(() => localApi.invoke(ApiBridgeKeys.InstallUpdatePackageKey))
     localApi.on(ApiBridgeKeys.UpdatePackageDownloadedKey, (_event: unknown, info: { version?: string }) => {

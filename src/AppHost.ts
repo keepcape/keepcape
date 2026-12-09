@@ -10,14 +10,14 @@ import { createRuntimeApiSettings, loadAppConfig } from "./config/appConfig";
 import type { IFileImporter } from "./bookshelf/import";
 import type { IFileVisitor, IOPFSWorker } from "./fileVisitor";
 import { supportFilePicker } from "./fileVisitor";
-import { getHostContext, hasHostContext, setHostContext, type HostContext, type HostServices } from "./hostContext";
+import { getHostContext, hasHostContext, setHostContext, type IHostContext, type IHostCoreServices } from "./hostContext";
 import { AppSettings, applyAppColorScheme, type AppearanceField, type SettingsChange } from "./settings";
 import { applyReaderThemeToAll, resolveReaderThemeName } from "./theme/apply-reader-theme";
 import type { IStorage } from "./storage/IStorage";
 import { DeviceService } from "./api/DeviceService";
 import { isNotLoginResponse } from "./api/ApiConstants";
 import { DomNotifier } from "./notifier/DomNotifier";
-import { Account, AccessToken, AiQuota, VerifyCode, WebOauthAuthorize, WebPassport, type IOauthAuthorize } from "./account";
+import { Account, AccessTokenAppender, AiQuota, VerifyCode, WebOauthAuthorize, WebPassport, type IOauthAuthorize } from "./account";
 import type { AppConfigFile } from "./config/appConfig";
 import { SimpleLocale } from "./i18n/SimpleLocale";
 import { bindUserSession } from "./user/userQueries";
@@ -33,10 +33,23 @@ import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsy
 import type { IUrlOpener } from "./urlHandlers/IUrlOpener";
 import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
 
-export type { HostContext } from "./hostContext";
+export type { IHostContext } from "./hostContext";
+
+/** Core services plus the values attached to IHostContext after boot. */
+type HostBootstrap = IHostCoreServices & Pick<
+    IHostContext,
+    | "account"
+    | "passport"
+    | "verifyCode"
+    | "aiQuota"
+    | "baseUrl"
+    | "preventCacheHash"
+    | "isWXAppInstalled"
+    | "registerDevice"
+>;
 
 //prevent multiple calls to start()
-let startPromise: Promise<HostContext> | undefined;
+let startPromise: Promise<IHostContext> | undefined;
 
 /**
  * Platform-agnostic app host bootstrap.
@@ -111,9 +124,12 @@ export abstract class AppHost {
         return AppConstants.preventCacheHash;
     }
 
-    protected async createLocale(device: IDevice, httpClient: IHttpClient): Promise<ILocale> {
-        const { SimpleLocale } = await import("./i18n/SimpleLocale");
-        return new SimpleLocale(device, httpClient);
+    protected async getLocale(device: IDevice, httpClient: IHttpClient): Promise<ILocale> {
+        if (!this.locale) {
+            const { SimpleLocale } = await import("./i18n/SimpleLocale");
+            this.locale = new SimpleLocale(device, httpClient);
+        }
+        return this.locale;
     }
 
     protected async createGlobalWorker(): Promise<IGlobalWorker> {
@@ -128,7 +144,7 @@ export abstract class AppHost {
         return new OPFSWorker(new WorkerCtor());
     }
 
-    protected async createFileVisitor(services: HostServices): Promise<IFileVisitor> {
+    protected async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
         const { WebFileVisitor } = await import("./fileVisitor");
         return new WebFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker());
     }
@@ -141,7 +157,10 @@ export abstract class AppHost {
         return new WebFileImporter(fileVisitor, simpleIdProvider);
     }
 
-    protected async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
+    protected async createFileUrlParser(
+        services: IHostCoreServices,
+        fileVisitor: IFileVisitor,
+    ): Promise<IFileUrlParser> {
         const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
         const { FilePackageProvider } = await import("./reader/FilePackageProvider");
         const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
@@ -151,6 +170,7 @@ export abstract class AppHost {
             services.locale,
             createRemoteDownloadResolvers(),
             new FilePackageProvider({ apiClient: services.apiClient }),
+            fileVisitor,
         );
     }
 
@@ -199,20 +219,20 @@ export abstract class AppHost {
         return;
     }
 
-    protected createCopyImageToClipboard(): HostContext["copyImageToClipboard"] {
+    protected createCopyImageToClipboard(): IHostContext["copyImageToClipboard"] {
         return undefined;
     }
 
-    protected createRequestReview(): HostContext["requestReview"] {
+    protected createRequestReview(): IHostContext["requestReview"] {
         return undefined;
     }
 
     /** Native hosts open a book that arrived with the process launch. */
-    protected createOpenLaunchFile(): HostContext["openLaunchFile"] {
+    protected createOpenLaunchFile(): IHostContext["openLaunchFile"] {
         return undefined;
     }
 
-    protected createGoogleDrivePicker(): HostContext["pickGoogleDriveFiles"] {
+    protected createGoogleDrivePicker(): IHostContext["pickGoogleDriveFiles"] {
         return undefined;
     }
 
@@ -225,9 +245,9 @@ export abstract class AppHost {
     }
 
     protected createOauthAuthorize(deps: {
-        apiClient: HostServices["apiClient"]
-        account: HostServices["account"]
-        events: HostServices["events"]
+        apiClient: IHostCoreServices["apiClient"]
+        account: IHostContext["account"]
+        events: IHostCoreServices["events"]
         notifier: DomNotifier
         registerDevice?: () => Promise<void>
         fileConfig: AppConfigFile
@@ -240,15 +260,15 @@ export abstract class AppHost {
         });
     }
 
-    protected createTtsFactory(): HostContext["createTts"] {
+    protected createTtsFactory(): IHostContext["createTts"] {
         return undefined;
     }
 
-    protected createPayment(services: HostServices): HostContext["payment"] {
+    protected createPayment(context: IHostContext): IHostContext["payment"] {
         const pay = new WebPayment({
-            apiClient: services.apiClient,
-            account: services.account,
-            appConfig: services.appConfig,
+            apiClient: context.apiClient,
+            account: context.account,
+            appConfig: context.appConfig,
         });
         return {
             purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
@@ -261,11 +281,11 @@ export abstract class AppHost {
         return Promise.resolve(undefined);
     }
 
-    protected async onStarted(_context: HostContext) {
+    protected async onStarted(_context: IHostContext) {
         return;
     }
 
-    protected async getContext(): Promise<HostServices> {
+    private async buildHostContext(): Promise<HostBootstrap> {
         BrowserCapabilities.setBrowserName(await this.getBrowserName());
         const baseUrl = await this.getBaseUrl();
         const preventCacheHash = this.getPreventCacheHash();
@@ -275,9 +295,7 @@ export abstract class AppHost {
         const events = await this.getEvents();
         const rawStorage = await this.getStorage();
         const internalUrlBuilder = await this.getInternalUrlBuilder(baseUrl, preventCacheHash);
-        if (!this.locale) {
-            this.locale = await this.createLocale(device, httpClient);
-        }
+        const locale = await this.getLocale(device, httpClient);
         const fileConfig = await loadAppConfig(httpClient, internalUrlBuilder);
         const crypto = await this.getCrypto();
         const { ApiClient } = await import("./api/ApiClient");
@@ -287,7 +305,6 @@ export abstract class AppHost {
             async () => device.getId(),
         );
         const apiClient = new ApiClient(httpClient, device, crypto, apiSettings);
-        const locale = this.locale;
         const deviceService = new DeviceService({
             apiClient,
             device,
@@ -303,11 +320,11 @@ export abstract class AppHost {
             events,
         });
         const verifyCode = new VerifyCode(apiClient);
-        const accessToken = new AccessToken(account);
+        const accessTokenAppender = new AccessTokenAppender(account);
         const aiQuota = new AiQuota({
             apiClient,
             account,
-            locale: this.locale,
+            locale,
             notifier,
         });
         const oauthAuthorize = this.createOauthAuthorize({
@@ -323,16 +340,14 @@ export abstract class AppHost {
             account,
             crypto,
             events,
-            locale: this.locale,
+            locale,
             notifier,
             registerDevice,
             oauthAuthorize,
         });
-        apiClient.requestHandler = async (data, options) => {
-            if (options?.requestBodyType === "raw" || !Array.isArray(data)) {
-                await accessToken.appendAccessToken(data, options);
-            }
-        };
+        apiClient.requestHandler = (data, options) =>
+            accessTokenAppender.appendAccessToken(data, options);
+        
         apiClient.responseHandler = async (response) => {
             if (isNotLoginResponse(response)) {
                 requestLogin(events);
@@ -354,7 +369,7 @@ export abstract class AppHost {
             events,
             internalUrlBuilder,
             device,
-            locale: this.locale,
+            locale,
             crypto,
             baseUrl,
             preventCacheHash,
@@ -364,7 +379,7 @@ export abstract class AppHost {
         };
     }
 
-    async start(): Promise<HostContext> {
+    async start(): Promise<IHostContext> {
         if (hasHostContext()) {
             return getHostContext();
         }
@@ -377,9 +392,19 @@ export abstract class AppHost {
         return startPromise;
     }
 
-    private async boot(): Promise<HostContext> {
+    private async boot(): Promise<IHostContext> {
         ensureReadableStreamAsyncIterator();
-        const services = await this.getContext();
+        const {
+            account,
+            passport,
+            verifyCode,
+            aiQuota,
+            baseUrl,
+            preventCacheHash,
+            isWXAppInstalled,
+            registerDevice,
+            ...services
+        } = await this.buildHostContext();
         await services.locale.changeLanguage(services.device.getLanguage());
 
         const settings = new AppSettings(services.storage.kv);
@@ -389,7 +414,7 @@ export abstract class AppHost {
 
         const globalWorker = await this.createGlobalWorker();
         const fileVisitor = await this.createFileVisitor(services);
-        const fileUrlParser = await this.createFileUrlParser(services);
+        const fileUrlParser = await this.createFileUrlParser(services, fileVisitor);
         const { SimpleIdProvider } = await import("./mediaTypes/SimpleIdProvider");
         const simpleIdProvider = new SimpleIdProvider(fileUrlParser, globalWorker);
         const fileImporter = await this.createFileImporter(fileVisitor, simpleIdProvider);
@@ -419,20 +444,19 @@ export abstract class AppHost {
         });
         const objectBackend = new OfficialObjectBackend(oss);
         const cloudSyncSettings = new CloudSyncSettingsStore(services.storage.kv);
-        const cloudSynchronizer = new CloudDataSynchronizer({
-            events: services.events,
-            apiClient: services.apiClient,
-            httpClient: services.httpClient,
-            storage: services.storage,
-            account: services.account,
-            objectBackend,
-            fileVisitor,
-            globalWorker,
-            settings: cloudSyncSettings,
-            canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
-        });
-        const context: HostContext = {
+        let payment: IHostContext["payment"];
+        let cloudSynchronizer: InstanceType<typeof CloudDataSynchronizer> | undefined;
+        const host = this;
+        const context: IHostContext = {
             ...services,
+            account,
+            passport,
+            verifyCode,
+            aiQuota,
+            baseUrl,
+            preventCacheHash,
+            isWXAppInstalled,
+            registerDevice,
             settings,
             globalWorker,
             fileVisitor,
@@ -441,10 +465,24 @@ export abstract class AppHost {
             oss,
             objectBackend,
             cloudSyncSettings,
-            cloudSynchronizer,
+            get cloudSynchronizer() {
+                cloudSynchronizer ??= new CloudDataSynchronizer({
+                    events: context.events,
+                    apiClient: context.apiClient,
+                    httpClient: context.httpClient,
+                    storage: context.storage,
+                    account: context.account,
+                    objectBackend,
+                    fileVisitor,
+                    globalWorker,
+                    settings: cloudSyncSettings,
+                    canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
+                });
+                return cloudSynchronizer;
+            },
             touchReadingProgress: (input) =>
                 import("./bookshelf/applyReadingProgress").then(({ applyReadingProgress }) =>
-                    applyReadingProgress(services.storage, services.account, input),
+                    applyReadingProgress(context.storage, context.account, input),
                 ),
             aiMetadata: {
                 resolveUsableModel: () =>
@@ -470,7 +508,10 @@ export abstract class AppHost {
             openLaunchFile: this.createOpenLaunchFile(),
             usesEmbeddedOauth: this.usesEmbeddedOauth(),
             pickGoogleDriveFiles: this.createGoogleDrivePicker(),
-            payment: this.createPayment(services),
+            get payment() {
+                payment ??= host.createPayment(context);
+                return payment;
+            },
             urlOpener: this.createUrlOpener(),
             resolveAppPackageHref: () => this.resolveAppPackageHref(),
         };
@@ -494,23 +535,23 @@ export abstract class AppHost {
         return false;
     }
 
-    protected createPrivacyConsent(_context: HostContext): HostContext["privacyConsent"] {
+    protected createPrivacyConsent(_context: IHostContext): IHostContext["privacyConsent"] {
         return undefined;
     }
 
-    protected async onPrivacyConsentPending(_context: HostContext) {
+    protected async onPrivacyConsentPending(_context: IHostContext) {
         return;
     }
 
     /** Account session, cloud sync, then host listeners. Safe to call once consent is recorded. */
-    protected async resumeDeferredStartup(context: HostContext) {
+    protected async resumeDeferredStartup(context: IHostContext) {
         const accountReady = context.account.initialize();
         setHostContext(context);
         void accountReady.then(() => context.cloudSynchronizer.initialize()).catch(() => undefined);
         await this.onStarted(context);
     }
 
-    protected async applyAppearance(context: HostContext, change?: SettingsChange) {
+    protected async applyAppearance(context: IHostContext, change?: SettingsChange) {
         if (change?.namespace === "tabs" || change?.namespace === "reader") {
             return;
         }
@@ -528,7 +569,7 @@ export abstract class AppHost {
         void this.applyReaderTheme(context, keys);
     }
 
-    protected applyDocumentLanguage(context: HostContext) {
+    protected applyDocumentLanguage(context: IHostContext) {
         if (typeof document === "undefined") {
             return;
         }
@@ -549,7 +590,7 @@ export abstract class AppHost {
     private systemColorSchemeQuery?: MediaQueryList
     private systemColorSchemeHandler?: () => void
 
-    protected applyColorScheme(context: HostContext, keys?: AppearanceField[]) {
+    protected applyColorScheme(context: IHostContext, keys?: AppearanceField[]) {
         const shouldApplyApp =
             !keys ||
             keys.includes("colorScheme") ||
@@ -565,7 +606,7 @@ export abstract class AppHost {
         this.syncSystemColorSchemeListener(context);
     }
 
-    private applyReaderTheme(context: HostContext, keys?: AppearanceField[]) {
+    private applyReaderTheme(context: IHostContext, keys?: AppearanceField[]) {
         const shouldApply =
             !keys ||
             keys.includes("followSystemReaderTheme") ||
@@ -577,7 +618,7 @@ export abstract class AppHost {
         void applyReaderThemeToAll(this.resolveReaderThemeName(context));
     }
 
-    private resolveReaderThemeName(context: HostContext) {
+    private resolveReaderThemeName(context: IHostContext) {
         const { followSystemReaderTheme, readerThemeName } = context.settings.appearance;
         return resolveReaderThemeName(
             followSystemReaderTheme,
@@ -586,7 +627,7 @@ export abstract class AppHost {
         );
     }
 
-    private syncSystemColorSchemeListener(context: HostContext) {
+    private syncSystemColorSchemeListener(context: IHostContext) {
         if (typeof window === "undefined" || !window.matchMedia) {
             return;
         }

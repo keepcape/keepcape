@@ -1,7 +1,7 @@
 import type { AppConfigFile } from '@/config/appConfig'
-import { getHostContext, hasHostContext, type HostContext } from '@/hostContext'
+import { getHostContext, hasHostContext, type IHostContext } from '@/hostContext'
 
-export type AppReviewHost = Pick<HostContext, 'requestReview' | 'appConfig'>
+export type AppReviewHost = Pick<IHostContext, 'requestReview' | 'appConfig'>
 
 export const getAppReviewUrl = (config?: AppConfigFile) => {
   const url = config?.store?.reviewUrl?.trim()

@@ -6,7 +6,7 @@ import {
   netdiskAccessIsCurrent,
   readNetdiskAccessToken,
 } from '@/account/netdiskCredentials'
-import { setHostContext, type HostContext } from '@/hostContext'
+import { setHostContext, type IHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
 import { setCurrentUser } from '@/user/userQueries'
@@ -64,7 +64,7 @@ const future = (lead: number) => new Date(Date.now() + lead).toISOString()
 
 afterEach(() => {
   setCurrentUser(undefined)
-  setHostContext(undefined as unknown as HostContext)
+  setHostContext(undefined as unknown as IHostContext)
 })
 
 describe('netdisk credentials', () => {
@@ -115,7 +115,7 @@ describe('netdisk credentials', () => {
       storage: { kv },
       apiClient: { post },
       account: { getUser: async () => undefined },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
     await expect(readNetdiskAccessToken('google')).resolves.toBe('ya29-local')
     expect(post).not.toHaveBeenCalled()
     expect(await store.get('google')).toMatchObject({ clientToken: 'device-key' })
@@ -150,7 +150,7 @@ describe('netdisk credentials', () => {
       storage: { kv },
       apiClient: { post },
       account: { getUser: async () => undefined },
-    } as unknown as HostContext)
+    } as unknown as IHostContext)
     setCurrentUser(undefined)
     await expect(readNetdiskAccessToken('google')).resolves.toBe('ya29-new')
     expect(await store.get('google')).toMatchObject({ accessToken: 'ya29-new', clientToken: 'device-key' })

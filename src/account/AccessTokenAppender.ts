@@ -4,10 +4,13 @@ import type { IAccount } from './IAccount'
 
 export const ApiAccessTokenKey = 'X_Public_AccessToken'
 
-export class AccessToken {
+export class AccessTokenAppender {
   constructor(private readonly account: IAccount) {}
 
   appendAccessToken = async (methodParameters: object, options?: HttpClientOptions) => {
+    if (options?.requestBodyType !== 'raw' && Array.isArray(methodParameters)) {
+      return
+    }
     const user = await this.account.getUser()
     const accessToken = user?.accessToken ?? ''
     if (options?.requestBodyType === 'raw') {

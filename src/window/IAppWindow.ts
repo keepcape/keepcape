@@ -3,7 +3,7 @@ export type CaptionSide = 'left' | 'right'
 export type AppWindowBoundsListener = () => void
 
 /**
- * Native desktop window chrome. Web hosts omit this from HostContext.
+ * Native desktop window chrome. Web hosts omit this from IHostContext.
  */
 export type IAppWindow = {
   minimize: () => Promise<void>
