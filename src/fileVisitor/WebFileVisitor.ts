@@ -17,15 +17,13 @@ import {
   type SaveFileOptions,
 } from './IFileVisitor'
 import type { IOPFSWorker } from './IOPFSWorker'
+import { isFileSystemFileHandle } from './fileHandle'
 import { sanitizeFileName } from './sanitizeFileName'
 import { saveBlob } from './saveBlob'
 import { shareImageBlob } from './shareImageBlob'
 import { pullRemoteFile } from './rangedDownload'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import { CACHE_ROOT_DIR, isLibraryBookPath, LIBRARY_ROOT_DIR, placeInCache } from '@/reader/remoteCachePath'
-
-const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
-  typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
 
 const isDirectoryHandle = (directory: DirectoryHandle): directory is FileSystemDirectoryHandle =>
   typeof FileSystemDirectoryHandle !== 'undefined' && directory instanceof FileSystemDirectoryHandle
@@ -300,7 +298,7 @@ export class WebFileVisitor implements IFileVisitor {
         return new Blob()
       }
     }
-    if (isFileHandle(file)) {
+    if (isFileSystemFileHandle(file)) {
       return await file.getFile()
     }
     return new Blob()
@@ -317,7 +315,7 @@ export class WebFileVisitor implements IFileVisitor {
       }
       return await this.opfsWorker.getFileSize(await this.place(file))
     }
-    if (isFileHandle(file)) {
+    if (isFileSystemFileHandle(file)) {
       return (await file.getFile()).size
     }
     return 0
@@ -334,14 +332,14 @@ export class WebFileVisitor implements IFileVisitor {
       }
       return await this.opfsWorker.fileExists(await this.place(file))
     }
-    if (isFileHandle(file)) {
+    if (isFileSystemFileHandle(file)) {
       return true
     }
     return false
   }
 
   async getFileName(file: FileHandle): Promise<string> {
-    if (file instanceof File || isFileHandle(file)) {
+    if (file instanceof File || isFileSystemFileHandle(file)) {
       return getFileName(file.name)
     }
     if (typeof file === 'string') {
@@ -374,7 +372,7 @@ export class WebFileVisitor implements IFileVisitor {
     }
     if (data instanceof Blob) {
       saveBlob(data, saveFileName)
-    } else if (isFileHandle(data)) {
+    } else if (isFileSystemFileHandle(data)) {
       await this.storage.set(FILE_HANDLE_TABLE, fileName, data)
       return fileName
     }

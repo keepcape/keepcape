@@ -14,6 +14,7 @@ vi.mock('@/app-shell/appCache', () => ({
   invalidateAppCacheItems,
 }))
 
+import { createRemoteDownloadResolvers } from '@/bookshelf/remoteDownloadResolvers'
 import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
 import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
 
@@ -35,7 +36,12 @@ const createParser = (
   const internalUrlBuilder = {
     getAbsoluteUrl: async (url: string) => (resolveUrl ? resolveUrl(url) : url),
   } as IInternalUrlBuilder
-  return new WebFileUrlParser(httpClient, internalUrlBuilder, createLocale())
+  return new WebFileUrlParser(
+    httpClient,
+    internalUrlBuilder,
+    createLocale(),
+    createRemoteDownloadResolvers(),
+  )
 }
 
 const netdiskCredentials = new Map<

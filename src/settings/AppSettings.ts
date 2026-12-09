@@ -1,5 +1,6 @@
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { sanitizeThemeName } from '@/theme/theme-catalog'
+import type { IAppSettings, SettingsHydrateOptions } from './IAppSettings'
 import {
     APPEARANCE_DEFAULTS,
     APPEARANCE_FIELDS,
@@ -25,13 +26,11 @@ import {
     type TabsSettings,
 } from './types'
 
-export type SettingsHydrateOptions = {
-    supportedLanguages?: string[]
-}
+export type { SettingsHydrateOptions } from './IAppSettings'
 
 const COLOR_SCHEMES: readonly ColorScheme[] = ['light', 'dark', 'system']
 
-export class AppSettings {
+export class AppSettings implements IAppSettings {
     appearance: AppearanceSettings = { ...APPEARANCE_DEFAULTS }
     tabs: TabsSettings = { ...TABS_DEFAULTS }
     reader: ReaderChromeSettings = { ...READER_DEFAULTS }

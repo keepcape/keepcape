@@ -5,7 +5,6 @@ import { CustomError, extractErrorPayload } from '@/ai/llm/error'
 import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
 import { getHostContext } from '@/hostContext'
 import { isNotLoginResponse } from '@/api/ApiConstants'
-import type { DocumentMetadata } from '../types'
 import {
   buildAiMetadataDocumentSection,
   classifyAiMetadataFailure,
@@ -13,23 +12,15 @@ import {
   resolveAiModelAvailability,
   parseAiMetadataJson,
   throwIfAborted,
-  type AiMetadataFailKind,
-  type AiMetadataJobPhase,
+  type ExtractAiMetadataProgress,
+  type ExtractAiMetadataResult,
 } from './aiMetadata'
 
-export type ExtractAiMetadataProgress = {
-  phase: Exclude<AiMetadataJobPhase, 'idle' | 'needsModel'>
-  percent: number
-}
-
-export type ExtractAiMetadataFailReason = 'cancelled' | AiMetadataFailKind
-
-export type ExtractAiMetadataResult = {
-  ok: boolean
-  metadata?: DocumentMetadata
-  reason?: ExtractAiMetadataFailReason
-  message?: string
-}
+export type {
+  ExtractAiMetadataFailReason,
+  ExtractAiMetadataProgress,
+  ExtractAiMetadataResult,
+} from './aiMetadata'
 
 const SYSTEM_PROMPT = [
   'You are a careful document analyst.',

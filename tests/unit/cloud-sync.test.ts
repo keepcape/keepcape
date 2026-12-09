@@ -29,6 +29,9 @@ import type { IStorage } from '@/storage/IStorage'
 import { MemoryDeletedItemStorage } from './storage/MemoryDeletedItemStorage'
 import { consumePendingStorageFullNotice, UserEventNames } from '@/user/UserEventNames'
 import type { User } from '@/user/types'
+import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
+
+const canSync = (user: unknown) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined))
 import { TableNames } from '@/stores/TableNames'
 import { patchResourceSettings } from '@/storage/resourceSettings'
 import type { IFileVisitor } from '@/fileVisitor'
@@ -1620,6 +1623,7 @@ describe('CloudDataSynchronizer', () => {
       account: createAccount({ id: 'user-1', enableCloudDataSync: false }),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     await synchronizer.initialize()
@@ -1656,6 +1660,7 @@ describe('CloudDataSynchronizer', () => {
       account: createAccount(profile),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings,
     })
     await synchronizer.initialize()
@@ -1687,6 +1692,7 @@ describe('CloudDataSynchronizer', () => {
       account: createAccount(profile),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     await synchronizer.initialize()
@@ -1718,6 +1724,7 @@ describe('CloudDataSynchronizer', () => {
       account: createAccount(profile),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     await synchronizer.initialize()
@@ -1751,6 +1758,7 @@ describe('CloudDataSynchronizer', () => {
       account: createAccount(profile),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     await synchronizer.initialize()
@@ -1788,6 +1796,7 @@ describe('CloudDataSynchronizer', () => {
       }),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     const keys = ['book-1', 'book-2', 'book-3']
@@ -1841,6 +1850,7 @@ describe('CloudDataSynchronizer', () => {
       }),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     await synchronizer.initialize()
@@ -1873,6 +1883,7 @@ describe('CloudDataSynchronizer', () => {
       }),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings,
     })
     await synchronizer.initialize()
@@ -1909,6 +1920,7 @@ describe('CloudDataSynchronizer', () => {
       }),
       objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
       fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
       settings: new CloudSyncSettingsStore(kv),
     })
     const visibility = vi.spyOn(document, 'visibilityState', 'get')

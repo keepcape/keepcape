@@ -30,6 +30,31 @@ export type AiMetadataJobPhase = 'idle' | 'reading' | 'enriching' | 'saving' | '
 
 export type AiMetadataFailKind = 'no-model' | 'need-login' | 'no-token' | 'network' | 'empty' | 'failed'
 
+export type ExtractAiMetadataProgress = {
+  phase: Exclude<AiMetadataJobPhase, 'idle' | 'needsModel' | 'failed'>
+  percent: number
+}
+
+export type ExtractAiMetadataFailReason = 'cancelled' | AiMetadataFailKind
+
+export type ExtractAiMetadataResult = {
+  ok: boolean
+  metadata?: DocumentMetadata
+  reason?: ExtractAiMetadataFailReason
+  message?: string
+}
+
+export type AiMetadataPort = {
+  resolveUsableModel: () => Promise<
+    { ok: true } | { ok: false; reason: Extract<AiMetadataFailKind, 'need-login' | 'no-token' | 'no-model'> }
+  >
+  extract: (options: {
+    simpleId: string
+    signal?: AbortSignal
+    onProgress?: (progress: ExtractAiMetadataProgress) => void
+  }) => Promise<ExtractAiMetadataResult>
+}
+
 export type AiMetadataJob = {
   key: string
   phase: Exclude<AiMetadataJobPhase, 'idle'>

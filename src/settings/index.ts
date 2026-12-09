@@ -1,5 +1,5 @@
 export { AppSettings } from './AppSettings'
-export type { SettingsHydrateOptions } from './AppSettings'
+export type { IAppSettings, SettingsHydrateOptions } from './IAppSettings'
 export { applyAppColorScheme } from './apply-app-color-scheme'
 export type { ApplyAppColorSchemeOptions } from './apply-app-color-scheme'
 export {

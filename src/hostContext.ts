@@ -3,16 +3,17 @@ import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import type { AiMetadataPort } from './bookshelf/aiMetadata/aiMetadata'
 import type { IFileImporter } from './bookshelf/import'
 import type { IFileVisitor } from './fileVisitor'
 import type { IApiClient } from './api/IApiClient'
-import type { AppSettings } from './settings'
+import type { IAppSettings } from './settings'
 import type { IStorage } from './storage/IStorage'
-import type { AiQuota, IAccount, IPassport, VerifyCode } from './account'
+import type { IAccount, IAiQuota, IPassport, IVerifyCode } from './account'
 import type { IGlobalWorker } from './workers'
 import type { IOssUploader } from './oss'
 import type { IObjectBackend } from './object-store'
-import type { CloudSyncSettingsStore, IDataSynchronizer } from './cloud'
+import type { ICloudSyncSettings, IDataSynchronizer } from './cloud'
 import type { IAppWindow } from './window/IAppWindow'
 import type { ITextToSpeech } from './services/tts/ITextToSpeech'
 import type { AppConfigFile } from './config/appConfig'
@@ -34,8 +35,8 @@ export interface HostServices {
   storage: IStorage
   account: IAccount
   passport: IPassport
-  verifyCode: VerifyCode
-  aiQuota: AiQuota
+  verifyCode: IVerifyCode
+  aiQuota: IAiQuota
   events: IEventEmitter
   internalUrlBuilder: IInternalUrlBuilder
   device: IDevice
@@ -49,7 +50,7 @@ export interface HostServices {
 }
 
 export interface HostContext extends HostServices {
-  settings: AppSettings
+  settings: IAppSettings
   globalWorker: IGlobalWorker
   fileVisitor: IFileVisitor
   fileImporter: IFileImporter
@@ -92,8 +93,19 @@ export interface HostContext extends HostServices {
   ) => Promise<{ id?: string; name?: string; sizeBytes?: number | string }[] | null>
   oss: IOssUploader
   objectBackend: IObjectBackend
-  cloudSyncSettings: CloudSyncSettingsStore
+  cloudSyncSettings: ICloudSyncSettings
   cloudSynchronizer: IDataSynchronizer
+  /**
+   * Shelf update after a reading tick. Absent when this host has no bookshelf.
+   * The reader records progress either way.
+   */
+  touchReadingProgress?: (input: {
+    simpleId: string
+    durationSeconds: number
+    progress?: number
+  }) => Promise<void>
+  /** Book-detail extraction. Absent when this host has no AI metadata. */
+  aiMetadata?: AiMetadataPort
   /** Opens http(s) pages. Each host supplies its own implementation. */
   urlOpener: IUrlOpener
   /**

@@ -1,26 +1,14 @@
 import { getFileName } from '@foxycape/core/kernal/common/path'
 import { checkIsHttpUrl } from '@foxycape/core/kernal/common/url'
+import type { ILocale } from '@foxycape/core/kernal'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
 import { tryOpenHttpRange } from '@foxycape/core/kernal/io/HttpByteSource'
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { DefaultFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/DefaultFileUrlParser'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { isLocalFilePath } from '@/bookshelf/fileHandle'
-import {
-  downloadGoogleDriveFile,
-  withGoogleDriveAuth,
-} from '@/bookshelf/google-drive/googleDriveDownload'
-import { withOneDriveAuth } from '@/bookshelf/onedrive/oneDriveDownload'
-import {
-  dropboxResolvedOptions,
-  isDropboxShelfFile,
-  resolveDropboxDownloadUrl,
-} from '@/bookshelf/dropbox/dropboxDownload'
-import {
-  baiduResolvedOptions,
-  isBaiduShelfFile,
-  resolveBaiduDownloadUrl,
-} from '@/bookshelf/baidu/baiduDownload'
+import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
+import { isLocalFilePath } from '@/fileVisitor'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { invalidateAppCacheItems } from '@/app-shell/appCache'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -28,6 +16,7 @@ import { getFilePackage } from './FilePackageStore'
 import { lookupBookshelfResource } from './lookupBookshelfResource'
 import { composeRemoteCachePath } from './remoteCachePath'
 import { joinRemoteDownload } from './remoteDownloadSession'
+import type { RemoteDownloadResolver, RemoteFetchTarget } from './RemoteDownloadResolver'
 
 const isFetchableHttpUrl = (url: string) => checkIsHttpUrl(url)
 
@@ -38,6 +27,15 @@ const isFileNotFoundError = (error: unknown) =>
   Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'file-not-found')
 
 export class WebFileUrlParser extends DefaultFileUrlParser {
+  constructor(
+    httpClient: IHttpClient,
+    internalUrlBuilder: IInternalUrlBuilder,
+    locale: ILocale,
+    private readonly resolvers: readonly RemoteDownloadResolver[] = [],
+  ) {
+    super(httpClient, internalUrlBuilder, locale)
+  }
+
   /**
    * A private-directory path such as `77931.epub` is not an http URL.
    * Resolving it against the page origin fetches the site shell instead of the book.
@@ -68,17 +66,11 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (await this.shouldPersistRemoteDownload(url, resolved)) {
       return this.downloadRemotePackage(url, resolved)
     }
-    if (await isDropboxShelfFile(resolved)) {
-      const link = await resolveDropboxDownloadUrl(resolved)
-      return super.fetchFromUrl(link, dropboxResolvedOptions(resolved))
+    const direct = await this.prepareDirectFetch(resolved)
+    if (direct) {
+      return super.fetchFromUrl(direct.url, direct.options)
     }
-    if (await isBaiduShelfFile(resolved)) {
-      const link = await resolveBaiduDownloadUrl(resolved)
-      return super.fetchFromUrl(link, baiduResolvedOptions(resolved))
-    }
-    return withGoogleDriveAuth(resolved, (prepared) =>
-      withOneDriveAuth(prepared, (next) => super.fetchFromUrl(url, next)),
-    )
+    return this.authorize(resolved, (prepared) => super.fetchFromUrl(url, prepared))
   }
 
   protected override async createByteSourceFromString(
@@ -123,17 +115,11 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (cached) {
       return cached
     }
-    if (await isDropboxShelfFile(resolved)) {
-      const link = await resolveDropboxDownloadUrl(resolved)
-      return tryOpenHttpRange(this.httpClient, link, dropboxResolvedOptions(resolved))
+    const direct = await this.prepareDirectFetch(resolved)
+    if (direct) {
+      return tryOpenHttpRange(this.httpClient, direct.url, direct.options)
     }
-    if (await isBaiduShelfFile(resolved)) {
-      const link = await resolveBaiduDownloadUrl(resolved)
-      return tryOpenHttpRange(this.httpClient, link, baiduResolvedOptions(resolved))
-    }
-    return withGoogleDriveAuth(resolved, (prepared) =>
-      withOneDriveAuth(prepared, (next) => tryOpenHttpRange(this.httpClient, url, next)),
-    )
+    return this.authorize(resolved, (prepared) => tryOpenHttpRange(this.httpClient, url, prepared))
   }
 
   private async openUsableCachedSource(
@@ -308,23 +294,53 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       if (await visitor.exists(cachePath)) {
         await visitor.deleteFile?.(cachePath)?.catch(() => undefined)
       }
-      const dropboxFile = await isDropboxShelfFile(options)
-      const baiduFile = !dropboxFile && (await isBaiduShelfFile(options))
-      const bytesUrl = dropboxFile
-        ? await resolveDropboxDownloadUrl(options)
-        : baiduFile
-          ? await resolveBaiduDownloadUrl(options)
-          : downloadUrl
-      const requestOptions = dropboxFile
-        ? dropboxResolvedOptions(options)
-        : baiduFile
-          ? baiduResolvedOptions(options)
-          : options
-      const downloaded = await withOneDriveAuth(requestOptions, (prepared) =>
-        downloadGoogleDriveFile(bytesUrl, cachePath, prepared, progress, expectedSize),
+      const direct = await this.prepareDirectFetch(options)
+      const bytesUrl = direct?.url ?? downloadUrl
+      const requestOptions = direct?.options ?? options
+      const downloaded = await this.authorize(requestOptions, (prepared) =>
+        this.downloadIntoCache(bytesUrl, cachePath, prepared, progress, expectedSize),
       )
       invalidateAppCacheItems()
       return { cachePath, data: downloaded.data }
+    })
+  }
+
+  private async prepareDirectFetch(options?: FileUrlParserOptions): Promise<RemoteFetchTarget | undefined> {
+    for (const resolver of this.resolvers) {
+      const target = await resolver.prepareDirectFetch?.(options)
+      if (target) {
+        return target
+      }
+    }
+    return undefined
+  }
+
+  private authorize = async <T>(
+    options: FileUrlParserOptions | undefined,
+    run: (prepared: FileUrlParserOptions | undefined) => Promise<T>,
+  ): Promise<T> => {
+    const authorizers = this.resolvers.filter((resolver) => resolver.authorize)
+    const chain = authorizers.reduceRight<
+      (prepared: FileUrlParserOptions | undefined) => Promise<T>
+    >(
+      (next, resolver) => (prepared) => resolver.authorize!(prepared, next),
+      run,
+    )
+    return chain(options)
+  }
+
+  private downloadIntoCache = async (
+    downloadUrl: string,
+    cachePath: string,
+    options: FileUrlParserOptions | undefined,
+    progress: FileUrlParserOptions['fileDownloadingCallback'],
+    expectedSize: number,
+  ) => {
+    const visitor = getHostContext().fileVisitor
+    return visitor.downloadFile(downloadUrl, cachePath, {
+      ...options,
+      ...(expectedSize > 0 ? { fileSize: expectedSize } : {}),
+      fileDownloadingCallback: progress,
     })
   }
 

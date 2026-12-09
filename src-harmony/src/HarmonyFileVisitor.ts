@@ -7,8 +7,15 @@ import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { isImageFileName } from '@/fileVisitor/visibleSave'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import type { DirectoryHandle, FileHandle, FileVisitorOptions, IOPFSWorker, SaveFileOptions } from '@/fileVisitor'
-import { WebFileVisitor } from '@/fileVisitor'
+import {
+  isFileSystemFileHandle,
+  WebFileVisitor,
+  type DirectoryHandle,
+  type FileHandle,
+  type FileVisitorOptions,
+  type IOPFSWorker,
+  type SaveFileOptions,
+} from '@/fileVisitor'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { callHarmony, isHarmonyShell } from './HarmonyBridge'
 import {
@@ -78,9 +85,6 @@ const filePayload = async (data: Blob, fileName: string, mimeType: string) => {
 }
 
 const abortError = () => new DOMException('The operation was aborted.', 'AbortError')
-
-const isFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
-  typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
 
 /**
  * Private books and caches live under the app files directory.
@@ -188,7 +192,7 @@ export class HarmonyFileVisitor extends WebFileVisitor {
     if (file instanceof File) {
       return file.size
     }
-    if (isFileHandle(file)) {
+    if (isFileSystemFileHandle(file)) {
       return (await file.getFile()).size
     }
     if (typeof file !== 'string' || !file.trim()) {

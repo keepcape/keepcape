@@ -1,5 +1,5 @@
 import type { ChatCompletionContentPart, ChatCompletionCreateParams } from 'openai/resources'
-import type { AiQuota, IAccount } from '@/account'
+import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ContentPart, LlmToolCall } from './contentParts'
@@ -105,7 +105,7 @@ export type LlmModel = {
 export type LlmDeps = {
   apiClient: IApiClient
   account: IAccount
-  aiQuota: AiQuota
+  aiQuota: IAiQuota
   kv: IKVStorage
 }
 

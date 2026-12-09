@@ -7,6 +7,7 @@ export type {
   LogoutCallbacks,
 } from './IPassport'
 export { OauthAuthorizeParameters, OfficialAuthorizeParameters } from './IPassport'
+export type { IVerifyCode } from './IVerifyCode'
 export { VerifyCode } from './VerifyCode'
 export { WebPassport, type WebPassportDeps } from './WebPassport'
 export {
@@ -17,5 +18,6 @@ export {
 } from './WebOauthAuthorize'
 export { AccessToken, ApiAccessTokenKey } from './AccessToken'
 export { OauthBinding, type OauthBindingDeps } from './OauthBinding'
+export type { IAiQuota } from './IAiQuota'
 export { AiQuota, type AiQuotaDeps } from './AiQuota'
 export { SyncState, type SyncStateDeps } from './SyncState'

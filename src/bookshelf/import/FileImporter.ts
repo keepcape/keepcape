@@ -1,6 +1,10 @@
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
-import type { FileHandle, IFileVisitor } from '@/fileVisitor'
-import { getHandleFileName, isFileSystemFileHandle } from '../fileHandle'
+import {
+  getHandleFileName,
+  isFileSystemFileHandle,
+  type FileHandle,
+  type IFileVisitor,
+} from '@/fileVisitor'
 import type {
   FileImportOptions,
   FileImportResult,

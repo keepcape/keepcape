@@ -1,5 +1,4 @@
 import { AppConstants } from '@/AppConstants'
-import { ColdStartReadingStore } from '@/bookshelf/coldStartReading'
 import { getHostContext } from '@/hostContext'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { ReaderThemeProvider, resolveHostReaderThemeName } from '@/theme'
@@ -10,7 +9,6 @@ import { SimpleIdProvider } from '@/mediaTypes/SimpleIdProvider'
 import { bindFormatSettings } from '@/storage/bindFormatSettings'
 import { bindReadingProgress } from '@/storage/bindReadingProgress'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
-import { WebFileUrlParser } from './WebFileUrlParser'
 
 const registerInteractivePlugins = async () => {
     if (!PluginRegistry.has('keyboard-page-turning')) {
@@ -38,11 +36,7 @@ export const createReaderInstance = async (options?: Options) => {
         readerOptions.version = AppConstants.version
     }
     await registerInteractivePlugins()
-    const fileUrlParser = context.fileUrlParser ?? new WebFileUrlParser(
-        context.httpClient,
-        context.internalUrlBuilder,
-        context.locale,
-    )
+    const fileUrlParser = context.fileUrlParser
     const reader = ReaderHub.createReader(readerOptions, {
         device: context.device,
         locale: context.locale,
@@ -55,25 +49,7 @@ export const createReaderInstance = async (options?: Options) => {
     })
     const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')
     bindReadingProgress(reader, context.storage.readingProgress, () => context.account.getOwnerId(), context.storage.kv, {
-      touchLastRead: async ({ simpleId, durationSeconds, progress }) => {
-        const ownerId = await context.account.getOwnerId()
-        const existing = await context.storage.resource.getBySimpleId(ownerId, simpleId)
-        if (existing?.id == null) {
-          return
-        }
-        const next = {
-          ...existing,
-          lastReadDate: Date.now(),
-          duration: (existing.duration ?? 0) + Math.max(0, durationSeconds),
-          ...(progress != null ? { progress } : {}),
-        }
-        await context.storage.resource.update(ownerId, next)
-        try {
-          await new ColdStartReadingStore(context.storage.kv).apply(ownerId, next)
-        } catch {
-          // The next full shelf load rewrites the index.
-        }
-      },
+      touchLastRead: (input) => context.touchReadingProgress?.(input),
     })
     bindFormatSettings(reader, context.storage.kv)
     const themeProvider = new ReaderThemeProvider(() => reader.options.themeName)

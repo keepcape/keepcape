@@ -15,6 +15,7 @@ import {
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
+import { isContentUri, isFileSystemFileHandle } from '@/fileVisitor/fileHandle'
 import { parseDirectoryName } from '@/fileVisitor/getDirectoryName'
 import {
   type DirectoryHandle,
@@ -50,9 +51,6 @@ const BOOK_MIME_TYPES = [
   'application/fb2',
   'text/plain',
 ]
-
-const isFileSystemFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
-  typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
 
 const matchesAllowedExtension = (name: string, allowed: Iterable<string>) => {
   const ext = getExtension(name, true)
@@ -99,8 +97,6 @@ export class NativeFileVisitor implements IFileVisitor {
   supportFileSystem = () => true
 
   private isAndroid = () => Capacitor.getPlatform() === 'android'
-
-  private isContentUri = (path: string) => path.startsWith('content://')
 
   private normalizeNativePath = (path: string) => decodePercentEncodedFileUrlIfNeeded(path)
 
@@ -357,7 +353,7 @@ export class NativeFileVisitor implements IFileVisitor {
         const buffer = await this.readFileChunk(file, 0, fileLength)
         return buffer.byteLength ? new Blob([buffer as BlobPart]) : new Blob()
       }
-      if (this.isContentUri(file)) {
+      if (isContentUri(file)) {
         const buffer = await this.readUntilEnd(file)
         return buffer.byteLength ? new Blob([buffer as BlobPart]) : new Blob()
       }
@@ -453,7 +449,7 @@ export class NativeFileVisitor implements IFileVisitor {
         return located?.type === 'file' && located.size > 0 ? located.size : 0
       }
       const normalized = await this.resolveNativePath(path)
-      if (this.isContentUri(normalized)) {
+      if (isContentUri(normalized)) {
         const nativeSize = await KeepcapeCapacitor.statUri({ url: normalized }).catch(() => ({
           size: 0,
           name: '',
@@ -528,7 +524,7 @@ export class NativeFileVisitor implements IFileVisitor {
         return fromList || decodePercentEncodedFileName(getFileName(relative))
       }
       const normalized = await this.resolveNativePath(path)
-      if (this.isContentUri(normalized)) {
+      if (isContentUri(normalized)) {
         const native = await KeepcapeCapacitor.statUri({ url: normalized }).catch(() => ({
           size: 0,
           name: '',

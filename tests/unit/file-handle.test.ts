@@ -5,7 +5,7 @@ import {
   isLocalFilePath,
   isNativeFileUri,
   toOsFilePath,
-} from '@/bookshelf/fileHandle'
+} from '@/fileVisitor'
 
 describe('isLocalFilePath', () => {
   it('accepts Windows drive paths and file URLs', () => {

@@ -1,8 +1,7 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
-import { getHandleFileName } from '@/bookshelf/fileHandle'
 import { FileImporter, type FileImportOptions, type PersistImportResult } from '@/bookshelf/import'
-import type { FileHandle } from '@/fileVisitor'
+import { getHandleFileName, type FileHandle } from '@/fileVisitor'
 
 /** Desktop paths stay put unless the user asks for a private copy. */
 export class TauriFileImporter extends FileImporter {

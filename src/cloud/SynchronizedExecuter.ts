@@ -10,7 +10,7 @@ import { ResponseCode } from '@/api/ApiConstants'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { TableNames } from '@/stores/TableNames'
 import type { Resource } from '@/bookshelf/types'
-import type { CloudSyncSettingsStore } from './CloudSyncSettingsStore'
+import type { ICloudSyncSettings } from './ICloudSyncSettings'
 import type { DeletedDataStorage } from './DeletedDataStorage'
 import type { ISynchronizedDataConvert } from './SynchronizedDataConvert'
 import { resourceSyncKey } from './resourceSyncKey'
@@ -63,7 +63,7 @@ export type SynchronizedExecuterDeps = {
   registry: SyncTableRegistry
   deletedDataStorage: DeletedDataStorage
   convert: ISynchronizedDataConvert
-  settings: CloudSyncSettingsStore
+  settings: ICloudSyncSettings
   bookResolver: BookSyncResolver
 }
 

@@ -1,7 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { currentUser } from '@/user'
-import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
 import { CloudSyncEvents } from './CloudSyncEvents'
 import {
   cloudSyncHealthIconClass,
@@ -26,7 +25,8 @@ export const useCloudSyncHealth = () => {
   const enabled = computed(
     () =>
       currentUser.value?.enableCloudDataSync === true &&
-      isPaidPlanTier(resolveUserPlanTier(currentUser.value)),
+      hasHostContext() &&
+      getHostContext().cloudSynchronizer.allowsSyncPlan(currentUser.value),
   )
 
   const refresh = () => {

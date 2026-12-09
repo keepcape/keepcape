@@ -15,6 +15,16 @@ export {
   type SaveFileOptions,
 } from './IFileVisitor'
 export { OPFSWorker } from './OPFSWorker'
+export {
+  ensureFilePermission,
+  getHandleFileName,
+  isContentUri,
+  isFileSystemFileHandle,
+  isLocalFilePath,
+  isNativeFileUri,
+  toOsFilePath,
+  type EnsureFilePermissionOptions,
+} from './fileHandle'
 export { sanitizeFileName } from './sanitizeFileName'
 export { isImageFileName, joinPath, numberedFileName, uniqueSavePath } from './visibleSave'
 export { saveBlob } from './saveBlob'

@@ -1,9 +1,14 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
-import { pickFilesWithInput, type DirectoryHandle, type FileHandle } from '@/fileVisitor'
+import {
+  getHandleFileName,
+  isFileSystemFileHandle,
+  pickFilesWithInput,
+  type DirectoryHandle,
+  type FileHandle,
+} from '@/fileVisitor'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { resourceAccept, resourceExtensions } from './bookExtensions'
-import { getHandleFileName, isFileSystemFileHandle } from './fileHandle'
 
 const persistFile = async (file: File): Promise<FileHandle | undefined> => {
   if (!hasHostContext()) {

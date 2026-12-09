@@ -12,7 +12,6 @@ import { currentUser, isLoggedIn, setCurrentUser } from '@/user'
 import { requestStorageFullNotice } from '@/user/UserEventNames'
 import {
   isOfficialStorageFull,
-  isPaidPlanTier,
   resolveStorageFullAction,
   resolveUserPlanTier,
 } from '@/user-center/plans/planTypes'
@@ -64,7 +63,9 @@ const openStoragePlans = () => {
   homeShell.openPlans()
 }
 
-const canEnableSync = computed(() => isPaidPlanTier(planTier.value))
+const canEnableSync = computed(
+  () => hasHostContext() && getHostContext().cloudSynchronizer.allowsSyncPlan(currentUser.value),
+)
 
 const lastSyncLabel = computed(() => {
   if (!lastSyncAt.value) {

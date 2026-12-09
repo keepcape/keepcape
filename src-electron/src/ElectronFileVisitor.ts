@@ -4,8 +4,10 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import {
   CACHE_FOLDER_KEY,
+  isFileSystemFileHandle,
   parseDirectoryName,
   sanitizeFileName,
+  toOsFilePath,
   type DirectoryHandle,
   type FileHandle,
   type IFileVisitor,
@@ -14,7 +16,6 @@ import {
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
 import { resourceExtensions } from '@/bookshelf/bookExtensions'
-import { toOsFilePath } from '@/bookshelf/fileHandle'
 import { ApiBridgeKeys } from './ApiBridgeKeys'
 import { enqueueOpenExternalFile } from './openExternalFile'
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
@@ -30,9 +31,6 @@ const createAbortError = () => {
   error.name = 'AbortError'
   return error
 }
-
-const isFileSystemFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
-  typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
 
 const toUint8Array = (data: ArrayBuffer | Uint8Array | null | undefined): Uint8Array => {
   if (data == null) {

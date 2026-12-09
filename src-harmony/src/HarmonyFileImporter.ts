@@ -1,7 +1,6 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
-import type { FileHandle } from '@/fileVisitor'
-import { getHandleFileName, isFileSystemFileHandle } from '@/bookshelf/fileHandle'
+import { getHandleFileName, isFileSystemFileHandle, type FileHandle } from '@/fileVisitor'
 import { WebFileImporter } from '@/bookshelf/import'
 import type { FileImportOptions, PersistImportResult } from '@/bookshelf/import'
 import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'

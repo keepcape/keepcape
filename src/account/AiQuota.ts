@@ -4,6 +4,7 @@ import type { IApiClient } from '@/api/IApiClient'
 import type { User } from '@/user/types'
 import { parseUser } from '@/user/userQueries'
 import type { IAccount } from './IAccount'
+import type { IAiQuota } from './IAiQuota'
 
 export type AiQuotaDeps = {
   apiClient: IApiClient
@@ -12,7 +13,7 @@ export type AiQuotaDeps = {
   notifier?: INotifier
 }
 
-export class AiQuota {
+export class AiQuota implements IAiQuota {
   constructor(private readonly deps: AiQuotaDeps) {}
 
   markExhausted = async () => {

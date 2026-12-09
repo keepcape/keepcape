@@ -6,14 +6,15 @@ import { formatSaveFileName, getFileName } from '@foxycape/core/kernal/common/pa
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { toOsFilePath } from '@/bookshelf/fileHandle'
 import { resourceExtensions } from '@/bookshelf/bookExtensions'
 import {
   CACHE_FOLDER_KEY,
+  isFileSystemFileHandle,
   isImageFileName,
   joinPath,
   parseDirectoryName,
   sanitizeFileName,
+  toOsFilePath,
   uniqueSavePath,
   type DirectoryHandle,
   type FileHandle,
@@ -50,9 +51,6 @@ const createAbortError = () => {
   error.name = 'AbortError'
   return error
 }
-
-const isFileSystemFileHandle = (file: FileHandle): file is FileSystemFileHandle =>
-  typeof FileSystemFileHandle !== 'undefined' && file instanceof FileSystemFileHandle
 
 const toBlob = (data: ArrayBuffer | Uint8Array | Blob | null | undefined) => {
   if (data == null) {

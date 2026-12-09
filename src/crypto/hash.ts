@@ -1,5 +1,6 @@
 import { createMD5, createSHA1, createSHA256 } from 'hash-wasm';
 import type { HashAlgorithm } from '@foxycape/core/kernal/crypto/ICrypto';
+import { isFileSystemFileHandle } from '@/fileVisitor/fileHandle';
 
 /** Read size for Blob/File hashing. hash-wasm copies each update into wasm memory. */
 export const HASH_CHUNK_SIZE = 2 * 1024 * 1024;
@@ -68,9 +69,6 @@ const blobSource = (blob: Blob): ByteSource => ({
     size: blob.size,
     read: async (start, end) => new Uint8Array(await blob.slice(start, end).arrayBuffer()),
 });
-
-const isFileSystemFileHandle = (value: unknown): value is FileSystemFileHandle =>
-    typeof FileSystemFileHandle !== 'undefined' && value instanceof FileSystemFileHandle;
 
 const resolveByteSource = async (source: DigestSource): Promise<ByteSource> => {
     if (typeof source === 'string') {

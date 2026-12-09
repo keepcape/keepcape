@@ -2,9 +2,8 @@ import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getFileNameWithoutExtension } from '@foxycape/core/kernal/common/path'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IAccount } from '@/account'
-import { ensureFilePermission, isFileSystemFileHandle } from '@/bookshelf/fileHandle'
 import type { Resource } from '@/bookshelf/types'
-import type { IFileVisitor } from '@/fileVisitor'
+import { ensureFilePermission, isFileSystemFileHandle, type IFileVisitor } from '@/fileVisitor'
 import type { IObjectBackend } from '@/object-store'
 import type { IGlobalWorker } from '@/workers'
 import { OSS_STORAGE_FULL_CODE } from '@/oss'
@@ -85,7 +84,7 @@ export class CloudAssistant {
     await this.revokeOfficialFiles([resource])
   }
 
-  revokeOfficialFiles = async (resources: readonly Resource[]) => {
+  revokeOfficialFiles = async (resources: readonly { remoteResourceId?: string }[]) => {
     const remoteResourceIds = [
       ...new Set(resources.map((item) => item.remoteResourceId?.trim()).filter(Boolean)),
     ]

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 import { EventNames, type Reader } from '@foxycape/core/kernal'
 import { getExtension } from '@foxycape/core/kernal/common/path'
-import { CloudAssistant, asBookSyncScope, isBookInSyncSet } from '@/cloud'
+import { asBookSyncScope, isBookInSyncSet } from '@/cloud'
 import { UserEventNames, currentUser } from '@/user'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { StorageOrigin } from '@/storage/IStorage'
@@ -1437,12 +1437,12 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     commitListItem(next)
   }
 
-  const createCloudAssistant = () => {
+  const revokeOfficialCloudFiles = async (resources: readonly { remoteResourceId?: string }[]) => {
     if (!hasHostContext()) {
-      return undefined
+      return false
     }
-    const { objectBackend, storage, account, fileVisitor, globalWorker } = getHostContext()
-    return new CloudAssistant({ objectBackend, storage, account, fileVisitor, globalWorker })
+    await getHostContext().cloudSynchronizer.revokeOfficialFiles(resources)
+    return true
   }
 
   const touchLastReadDate = async (resource: BookshelfItem) => {
@@ -1606,14 +1606,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const remoteResourceId = full.remoteResourceId?.trim()
     let cloudRevoked = false
     if (remoteResourceId) {
-      const assistant = createCloudAssistant()
-      if (assistant) {
-        try {
-          await assistant.revokeOfficialFile(full)
-          cloudRevoked = true
-        } catch {
-          return { ok: false, freedBytes: 0 }
-        }
+      try {
+        const revoked = await revokeOfficialCloudFiles([full])
+        cloudRevoked = revoked
+      } catch {
+        return { ok: false, freedBytes: 0 }
       }
     }
     await persistOptOut(full, remoteResourceId, cloudRevoked)
@@ -1668,11 +1665,10 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (leaving.length === 0) {
       return
     }
-    const assistant = createCloudAssistant()
-    if (!assistant) {
+    const revoked = await revokeOfficialCloudFiles(leaving)
+    if (!revoked) {
       return
     }
-    await assistant.revokeOfficialFiles(leaving)
     for (const full of leaving) {
       await persistResource(
         {
@@ -1724,14 +1720,10 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const uploaded = fulls.filter((item) => item.remoteResourceId?.trim())
     let cloudRevoked = false
     if (uploaded.length > 0) {
-      const assistant = createCloudAssistant()
-      if (assistant) {
-        try {
-          await assistant.revokeOfficialFiles(uploaded)
-          cloudRevoked = true
-        } catch {
-          return { count: 0, freedBytes: 0, failed: targets.length }
-        }
+      try {
+        cloudRevoked = await revokeOfficialCloudFiles(uploaded)
+      } catch {
+        return { count: 0, freedBytes: 0, failed: targets.length }
       }
     }
     let freedBytes = 0
@@ -2160,14 +2152,18 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return
     }
 
+    const aiMetadata = hasHostContext() ? getHostContext().aiMetadata : undefined
+    if (!aiMetadata) {
+      return
+    }
+
     const reportError = force
     const abort = new AbortController()
     aiMetadataAbort?.abort()
     aiMetadataAbort = abort
     aiMetadataJob.value = { key, phase: 'reading', percent: 4, reportError }
 
-    const { extractAiMetadata, resolveUsableAiModel } = await import('./aiMetadata/extractAiMetadata')
-    const availability = await resolveUsableAiModel()
+    const availability = await aiMetadata.resolveUsableModel()
     if (!ownsAiMetadataAbort(abort)) {
       return
     }
@@ -2191,7 +2187,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       aiMetadataJob.value = { key, phase: 'failed', percent: 0, errorKind: 'empty', reportError }
       return
     }
-    const result = await extractAiMetadata({
+    const result = await aiMetadata.extract({
       simpleId: extractId,
       signal: abort.signal,
       onProgress: (progress) => {

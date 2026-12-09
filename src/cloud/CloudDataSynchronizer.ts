@@ -10,11 +10,10 @@ import type { TableDataChangeAction, TableDataChangePayload } from '@/stores/vue
 import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
 import { UserEventNames } from '@/user/UserEventNames'
-import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
 import { BookSyncResolver } from './BookSyncResolver'
 import { CloudAssistant } from './CloudAssistant'
 import { CloudSyncEvents } from './CloudSyncEvents'
-import type { CloudSyncSettingsStore } from './CloudSyncSettingsStore'
+import type { ICloudSyncSettings } from './ICloudSyncSettings'
 import { DeletedDataStorage } from './DeletedDataStorage'
 import type { IDataSynchronizer, SyncState } from './IDataSynchronizer'
 import { SynchronizedDataConvert } from './SynchronizedDataConvert'
@@ -31,7 +30,9 @@ export type CloudDataSynchronizerDeps = {
   objectBackend: IObjectBackend
   fileVisitor: IFileVisitor
   globalWorker?: IGlobalWorker
-  settings: CloudSyncSettingsStore
+  settings: ICloudSyncSettings
+  /** Paid-plan check supplied by the host. The synchronizer does not know plan types. */
+  canSync: (user: unknown) => boolean
 }
 
 type OfficialUploadedResource = {
@@ -115,6 +116,12 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
 
   get state() {
     return this.currentState
+  }
+
+  allowsSyncPlan = (user: unknown) => this.deps.canSync(user)
+
+  revokeOfficialFiles = async (resources: readonly { remoteResourceId?: string }[]) => {
+    await this.getCloudAssistant().revokeOfficialFiles(resources)
   }
 
   initialize = async () => {
@@ -357,7 +364,7 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     if (user?.enableCloudDataSync !== true) {
       return false
     }
-    return isPaidPlanTier(resolveUserPlanTier(user))
+    return this.deps.canSync(user)
   }
 
   private getCloudAssistant = () => {

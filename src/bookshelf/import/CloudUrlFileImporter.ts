@@ -1,6 +1,5 @@
 import { computeUniqueId } from '@foxycape/core/kernal/common/uuid'
-import type { FileHandle } from '@/fileVisitor'
-import { getHandleFileName } from '../fileHandle'
+import { getHandleFileName, type FileHandle } from '@/fileVisitor'
 import type { FileImportOptions, FileImportResult, IFileImporter } from './IFileImporter'
 
 /**

@@ -1,3 +1,4 @@
+export type { ICloudSyncSettings } from './ICloudSyncSettings'
 export type { IDataSynchronizer, SyncState } from './IDataSynchronizer'
 export { CloudSyncEvents } from './CloudSyncEvents'
 export {

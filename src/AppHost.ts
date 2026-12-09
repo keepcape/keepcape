@@ -21,6 +21,7 @@ import { Account, AccessToken, AiQuota, VerifyCode, WebOauthAuthorize, WebPasspo
 import type { AppConfigFile } from "./config/appConfig";
 import { SimpleLocale } from "./i18n/SimpleLocale";
 import { bindUserSession } from "./user/userQueries";
+import type { User } from "./user/types";
 import { requestLogin } from "./user/UserEventNames";
 import type { IGlobalWorker } from "./workers";
 import type { IAppWindow } from "./window/IAppWindow";
@@ -142,7 +143,13 @@ export abstract class AppHost {
 
     protected async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
         const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
-        return new WebFileUrlParser(services.httpClient, services.internalUrlBuilder, services.locale);
+        const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
+        return new WebFileUrlParser(
+            services.httpClient,
+            services.internalUrlBuilder,
+            services.locale,
+            createRemoteDownloadResolvers(),
+        );
     }
 
     /**
@@ -403,6 +410,7 @@ export abstract class AppHost {
         const { OssUploader } = await import("./oss");
         const { OfficialObjectBackend } = await import("./object-store");
         const { CloudSyncSettingsStore, CloudDataSynchronizer } = await import("./cloud");
+        const { isPaidPlanTier, resolveUserPlanTier } = await import("./user-center/plans/planTypes");
         const oss = new OssUploader({
             apiClient: services.apiClient,
             globalWorker,
@@ -419,6 +427,7 @@ export abstract class AppHost {
             fileVisitor,
             globalWorker,
             settings: cloudSyncSettings,
+            canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
         });
         const context: HostContext = {
             ...services,
@@ -431,6 +440,20 @@ export abstract class AppHost {
             objectBackend,
             cloudSyncSettings,
             cloudSynchronizer,
+            touchReadingProgress: (input) =>
+                import("./bookshelf/applyReadingProgress").then(({ applyReadingProgress }) =>
+                    applyReadingProgress(services.storage, services.account, input),
+                ),
+            aiMetadata: {
+                resolveUsableModel: () =>
+                    import("./bookshelf/aiMetadata/extractAiMetadata").then(({ resolveUsableAiModel }) =>
+                        resolveUsableAiModel(),
+                    ),
+                extract: (options) =>
+                    import("./bookshelf/aiMetadata/extractAiMetadata").then(({ extractAiMetadata }) =>
+                        extractAiMetadata(options),
+                    ),
+            },
             supportChooseDirectories: () => this.supportChooseDirectories(),
             supportsPromotionCode: () => this.supportsPromotionCode(),
             fontLoader,

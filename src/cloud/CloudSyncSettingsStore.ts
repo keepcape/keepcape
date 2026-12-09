@@ -1,6 +1,7 @@
 import { asStorageBackendId, type StorageBackendId } from '@/object-store'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { asBookSyncScope, type BookSyncScope } from './bookSyncScope'
+import type { ICloudSyncSettings } from './ICloudSyncSettings'
 
 const SETTINGS_TABLE = 'cloud-sync-settings'
 
@@ -26,7 +27,7 @@ const asEpoch = (value: unknown) => {
 /**
  * Device-local sync timestamps. Book scope and storage backend cache the account prefs.
  */
-export class CloudSyncSettingsStore {
+export class CloudSyncSettingsStore implements ICloudSyncSettings {
   maxDataUpdateTime?: Date | string
   lastCloudSynchronizationDate?: Date | string
   bookSyncScope: BookSyncScope = DEFAULTS.bookSyncScope

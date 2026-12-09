@@ -12,6 +12,10 @@ export type IDataSynchronizer = IDisposable & {
   holdSync: () => void
   /** Wait for in-flight tombstones, then sync once. */
   releaseSync: () => Promise<void>
+  /** Whether this account's plan may use cloud sync. The enable switch is separate. */
+  allowsSyncPlan: (user: unknown) => boolean
+  /** Remove official copies. No-ops when none of the rows have a remote id. */
+  revokeOfficialFiles: (resources: readonly { remoteResourceId?: string }[]) => Promise<void>
   readonly syncTables: string[]
   readonly state: SyncState
 }

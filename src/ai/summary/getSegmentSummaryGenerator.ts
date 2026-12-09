@@ -1,7 +1,7 @@
 import { OpenOptions } from '@foxycape/core/kernal'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { ensureFilePermission, isFileSystemFileHandle } from '@/bookshelf/fileHandle'
+import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
 import { hasOfficialCloudFile } from '@/bookshelf/syncStatus'
 import type { Resource } from '@/bookshelf/types'
 import { createOpenOptions, openFileMetaFrom } from '@/reader/openSource'

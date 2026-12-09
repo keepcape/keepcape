@@ -4,7 +4,7 @@ import { useWorkspaceStore } from '@/stores'
 import { hasRemoteOpenIdentity, openRemoteFrom } from '@/reader/openSource'
 import type { Resource } from './types'
 import { metadataFromResource } from './resourceListMeta'
-import { isLocalFilePath } from './fileHandle'
+import { isLocalFilePath } from '@/fileVisitor'
 
 const nativeSourceExists = async (handle: string) => {
   if (!hasHostContext()) {
