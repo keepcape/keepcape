@@ -306,7 +306,11 @@ const loadGoogleFonts = async (force = false) => {
   const seq = ++googleLoadSeq
   isLoadingGoogle.value = true
   try {
-    const fonts = await listGoogleFontsBySubsets(httpClient, subsets)
+    const fonts = await listGoogleFontsBySubsets(httpClient, subsets, {
+      storage: subsetStorage(),
+      proxyEndPoint: hasHostContext() ? getHostContext().apiClient.apiSettings.endPoint : undefined,
+      apiKey: hasHostContext() ? getHostContext().appConfig.fonts?.google?.apiKey : undefined,
+    })
     if (seq !== googleLoadSeq) {
       return
     }

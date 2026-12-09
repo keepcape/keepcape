@@ -1,8 +1,6 @@
 import type { Font } from '@foxycape/core/kernal'
 import { Font as FontModel } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import { APP_CONFIG_DEFAULTS } from '@/config/appConfig'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { ResponseCode } from '@/api/ApiConstants'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import {
@@ -274,42 +272,16 @@ const parseGoogleFontItems = (source: unknown): GoogleFontListItem[] => {
 
 const fontsFromItems = (items: GoogleFontListItem[]) => items.map((item) => createGoogleFont(item.family, item.variants))
 
-const resolveStorage = (storage?: IKVStorage) => {
-  if (storage) {
-    return storage
-  }
-  if (!hasHostContext()) {
-    return undefined
-  }
-  return getHostContext().storage.kv
-}
-
 const resolveProxyEndPoint = (endPoint?: string) => {
-  if (endPoint && endPoint.trim()) {
-    return endPoint.replace(/\/+$/, '')
-  }
-  if (hasHostContext()) {
-    const configured = getHostContext().apiClient.apiSettings.endPoint
-    if (configured?.trim()) {
-      return configured.replace(/\/+$/, '')
-    }
-  }
-  return ''
+  const trimmed = endPoint?.trim()
+  return trimmed ? trimmed.replace(/\/+$/, '') : ''
 }
 
-const resolveGoogleFontsApiKey = () => {
-  if (hasHostContext()) {
-    const configured = getHostContext().appConfig.fonts?.google?.apiKey?.trim()
-    if (configured) {
-      return configured
-    }
-  }
-  return APP_CONFIG_DEFAULTS.fonts?.google?.apiKey?.trim() || ''
-}
+const resolveGoogleFontsApiKey = (apiKey?: string) => apiKey?.trim() || ''
 
-const buildGoogleListUrl = (subset: string) => {
+const buildGoogleListUrl = (subset: string, apiKey?: string) => {
   const url = new URL('https://www.googleapis.com/webfonts/v1/webfonts')
-  url.searchParams.set('key', resolveGoogleFontsApiKey())
+  url.searchParams.set('key', resolveGoogleFontsApiKey(apiKey))
   url.searchParams.set('sort', 'popularity')
   url.searchParams.set('capability', 'WOFF2')
   url.searchParams.set('subset', subset)
@@ -328,8 +300,8 @@ const fetchJson = async (httpClient: IHttpClient, url: string, timeout: number) 
   return await httpClient.get(url, { responseType: 'json', timeout })
 }
 
-const fetchFromGoogle = async (httpClient: IHttpClient, subset: string) => {
-  const data = await fetchJson(httpClient, buildGoogleListUrl(subset), GOOGLE_FONTS_LIST_TIMEOUT_MS)
+const fetchFromGoogle = async (httpClient: IHttpClient, subset: string, apiKey?: string) => {
+  const data = await fetchJson(httpClient, buildGoogleListUrl(subset, apiKey), GOOGLE_FONTS_LIST_TIMEOUT_MS)
   return parseGoogleFontItems(data)
 }
 
@@ -349,6 +321,7 @@ const fetchFromProxy = async (httpClient: IHttpClient, subset: string, proxyEndP
 type ListGoogleFontsOptions = {
   storage?: IKVStorage
   proxyEndPoint?: string
+  apiKey?: string
   now?: number
 }
 
@@ -358,7 +331,7 @@ const listGoogleFontsBySubset = async (
   options?: ListGoogleFontsOptions,
 ): Promise<Font[]> => {
   const resolved = isGoogleFontSubset(subset) ? subset : DEFAULT_GOOGLE_FONT_SUBSET
-  const storage = resolveStorage(options?.storage)
+  const storage = options?.storage
   const now = options?.now ?? Date.now()
   const cached = storage ? await loadGoogleFontsCache(storage, resolved) : undefined
   if (cached && isGoogleFontsCacheFresh(cached, now) && cached.items.length > 0) {
@@ -367,7 +340,7 @@ const listGoogleFontsBySubset = async (
 
   let items: GoogleFontListItem[] = []
   try {
-    items = await fetchFromGoogle(httpClient, resolved)
+    items = await fetchFromGoogle(httpClient, resolved, options?.apiKey)
   } catch {
     items = []
   }
