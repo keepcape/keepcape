@@ -12,7 +12,7 @@ import { isLocalFilePath } from '@/fileVisitor'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { invalidateAppCacheItems } from '@/app-shell/appCache'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { getFilePackage } from './FilePackageStore'
+import type { IFilePackageProvider } from './IFilePackageProvider'
 import { lookupBookshelfResource } from './lookupBookshelfResource'
 import { composeRemoteCachePath } from './remoteCachePath'
 import { joinRemoteDownload } from './remoteDownloadSession'
@@ -32,6 +32,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     internalUrlBuilder: IInternalUrlBuilder,
     locale: ILocale,
     private readonly resolvers: readonly RemoteDownloadResolver[] = [],
+    private readonly filePackages?: IFilePackageProvider,
   ) {
     super(httpClient, internalUrlBuilder, locale)
   }
@@ -241,11 +242,11 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
   ): Promise<ArrayBuffer | undefined> {
     const resource = await lookupBookshelfResource({ simpleId: options?.id })
     const remoteId = resource?.remoteResourceId?.trim()
-    if (!remoteId) {
+    if (!remoteId || !this.filePackages) {
       return undefined
     }
     try {
-      const filePackage = await getFilePackage(remoteId, true)
+      const filePackage = await this.filePackages.get(remoteId, true)
       const downloadUrl = filePackage?.fileUrl
       if (typeof downloadUrl !== 'string' || !downloadUrl) {
         return undefined

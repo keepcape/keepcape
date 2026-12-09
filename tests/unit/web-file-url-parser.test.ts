@@ -15,6 +15,8 @@ vi.mock('@/app-shell/appCache', () => ({
 }))
 
 import { createRemoteDownloadResolvers } from '@/bookshelf/remoteDownloadResolvers'
+import { FilePackageProvider } from '@/reader/FilePackageProvider'
+import type { IFilePackageProvider } from '@/reader/IFilePackageProvider'
 import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
 import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
 
@@ -31,6 +33,7 @@ const createParser = (
   httpGet: IHttpClient['get'],
   resolveUrl?: (url: string) => Promise<string>,
   httpGetRange?: IHttpClient['getRange'],
+  filePackages?: IFilePackageProvider,
 ) => {
   const httpClient = { get: httpGet, getRange: httpGetRange } as IHttpClient
   const internalUrlBuilder = {
@@ -41,6 +44,7 @@ const createParser = (
     internalUrlBuilder,
     createLocale(),
     createRemoteDownloadResolvers(),
+    filePackages,
   )
 }
 
@@ -147,7 +151,6 @@ describe('WebFileUrlParser', () => {
     }))
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
-      apiClient: { get: apiGet },
       storage: {
         kv: {
           get: async () => null,
@@ -169,7 +172,12 @@ describe('WebFileUrlParser', () => {
       },
     } as never)
 
-    const parser = createParser(httpGet)
+    const parser = createParser(
+      httpGet,
+      undefined,
+      undefined,
+      new FilePackageProvider({ apiClient: { get: apiGet } as never }),
+    )
     const result = await parser.parse(
       'content://com.android.providers.downloads.documents/document/msf:12',
       {

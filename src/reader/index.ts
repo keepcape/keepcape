@@ -1,4 +1,5 @@
 export { createReaderInstance } from './createReader'
 export { createHeadlessFileLoader } from './createHeadlessFileLoader'
-export { FilePackageStore, getFilePackage } from './FilePackageStore'
+export type { IFilePackageProvider } from './IFilePackageProvider'
+export { FilePackageProvider } from './FilePackageProvider'
 export { RemoteFileUrlProvider, createRemoteFileUrlProvider } from './RemoteFileUrlProvider'

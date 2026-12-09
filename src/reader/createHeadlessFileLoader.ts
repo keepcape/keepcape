@@ -1,6 +1,7 @@
 import { AppConstants } from '@/AppConstants'
 import { getHostContext } from '@/hostContext'
 import { FileLoader, Options } from '@foxycape/core/kernal'
+import { FilePackageProvider } from './FilePackageProvider'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
 
 export const createHeadlessFileLoader = async (): Promise<FileLoader> => {
@@ -22,7 +23,9 @@ export const createHeadlessFileLoader = async (): Promise<FileLoader> => {
     internalUrlBuilder: host.internalUrlBuilder,
     crypto: host.crypto,
     fileUrlParser: host.fileUrlParser,
-    fileUrlProvider: createRemoteFileUrlProvider(),
+    fileUrlProvider: createRemoteFileUrlProvider(
+      new FilePackageProvider({ apiClient: host.apiClient }),
+    ),
   })
   const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')
   await registerAllMediaTypes(loader, host, {

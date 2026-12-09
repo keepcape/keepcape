@@ -143,12 +143,14 @@ export abstract class AppHost {
 
     protected async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
         const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
+        const { FilePackageProvider } = await import("./reader/FilePackageProvider");
         const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
         return new WebFileUrlParser(
             services.httpClient,
             services.internalUrlBuilder,
             services.locale,
             createRemoteDownloadResolvers(),
+            new FilePackageProvider({ apiClient: services.apiClient }),
         );
     }
 

@@ -1,4 +1,5 @@
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse } from '@/api/ApiConstants'
+import { CustomError, type ErrorCode } from '@/lib/error'
 import { requestLogin, type NeedLoginReason } from '@/user/UserEventNames'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -11,21 +12,12 @@ const readNeedLoginReason = (payload: unknown): NeedLoginReason | undefined => {
   return undefined
 }
 
-export class CustomError extends Error {
-  constructor(
-    message?: string,
-    public code?: ErrorCode,
-  ) {
-    super(message)
-  }
-}
-
-export type ErrorCode =
+export type AIErrorCode =
   | 'no-ai-provider'
   | 'no-ai-token'
   | 'tool-call-not-handled'
   | 'tool-round-limit'
-  | (string & {})
+  | ErrorCode
 
 export const extractErrorPayload = (error: unknown): unknown => {
   if (typeof error === 'string') {
@@ -80,9 +72,9 @@ export const notifyNeedLoginIf = (
   return false
 }
 
-export const throwError = (errorContent: string, code?: ErrorCode): never => {
+export const throwError = (errorContent: string, code?: AIErrorCode): never => {
   let errorMessage: string = errorContent
-  let errorCode: ErrorCode | undefined = code
+  let errorCode: AIErrorCode | undefined = code
   try {
     const json = JSON.parse(errorContent)
     if (json) {

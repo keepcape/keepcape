@@ -8,6 +8,7 @@ import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { SimpleIdProvider } from '@/mediaTypes/SimpleIdProvider'
 import { bindFormatSettings } from '@/storage/bindFormatSettings'
 import { bindReadingProgress } from '@/storage/bindReadingProgress'
+import { FilePackageProvider } from './FilePackageProvider'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
 
 const registerInteractivePlugins = async () => {
@@ -44,7 +45,9 @@ export const createReaderInstance = async (options?: Options) => {
         internalUrlBuilder: context.internalUrlBuilder,
         fileUrlParser,
         simpleIdProvider: new SimpleIdProvider(fileUrlParser, context.globalWorker),
-        fileUrlProvider: createRemoteFileUrlProvider(),
+        fileUrlProvider: createRemoteFileUrlProvider(
+            new FilePackageProvider({ apiClient: context.apiClient }),
+        ),
         notifier: new DomNotifier(),
     })
     const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')

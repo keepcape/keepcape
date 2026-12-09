@@ -12,12 +12,11 @@ export {
   type ModelCapability,
 } from './model/ILlmModelProvider'
 export {
-  CustomError,
   throwError,
   extractErrorPayload,
   isAiAccessDeniedError,
   notifyNeedLoginIf,
-  type ErrorCode,
+  type AIErrorCode,
 } from './error'
 export { contentPartsToChatParams, messagesContainImageUrl } from './contentPartsToChatParams'
 export type {

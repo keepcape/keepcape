@@ -10,7 +10,7 @@ import { createLlm } from '@/ai/llm/createLlm'
 import { contentPartsToChatParams } from '@/ai/llm/contentPartsToChatParams'
 import { detectModelCapability } from '@/ai/llm/ILlmClient'
 import { isBlockedFinishReason } from '@/ai/llm/contentFilter'
-import { CustomError } from '@/ai/llm/error'
+import { CustomError } from '@/lib/error'
 import { beginAiQuotaNoticeCycle, consumePendingAiQuotaNotice, consumePendingLoginRequest } from '@/user'
 import type { LlmDeps } from '@/ai/llm/types'
 

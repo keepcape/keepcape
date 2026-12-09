@@ -167,7 +167,14 @@ export class NativeAppHost extends AppHost {
 
   protected override async createFileUrlParser(services: HostServices): Promise<IFileUrlParser> {
     const { FileUrlParser } = await import('./FileUrlParser')
-    return new FileUrlParser(services.httpClient, services.internalUrlBuilder, services.locale)
+    const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
+    return new FileUrlParser(
+      services.httpClient,
+      services.internalUrlBuilder,
+      services.locale,
+      [],
+      new FilePackageProvider({ apiClient: services.apiClient }),
+    )
   }
 
   protected override supportChooseDirectories() {

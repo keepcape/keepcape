@@ -1,11 +1,11 @@
 import { FilePackage } from '@foxycape/core/kernal'
 import { asApiResult, isRecord } from '@/api'
-import { CustomError } from '@/ai/llm/error'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { CustomError } from '@/lib/error'
 import { ResponseCode } from '@/api/ApiConstants'
 import type { IApiClient } from '@/api/IApiClient'
+import type { IFilePackageProvider } from './IFilePackageProvider'
 
-export type FilePackageStoreDeps = {
+export type FilePackageProviderDeps = {
   apiClient: IApiClient
 }
 
@@ -29,8 +29,8 @@ const toFilePackage = (value: unknown): FilePackage | undefined => {
   return filePackage
 }
 
-export class FilePackageStore {
-  constructor(private readonly deps: FilePackageStoreDeps) {}
+export class FilePackageProvider implements IFilePackageProvider {
+  constructor(private readonly deps: FilePackageProviderDeps) {}
 
   /**
    * A download address expires, so every read asks the server.
@@ -59,17 +59,4 @@ export class FilePackageStore {
     }
     return filePackage
   }
-}
-
-export const getFilePackage = async (
-  resourceId: string,
-  force?: boolean,
-): Promise<FilePackage | undefined> => {
-  if (!hasHostContext()) {
-    throw new Error('AppHost has not been started. Call start() first.')
-  }
-  const host = getHostContext()
-  return new FilePackageStore({
-    apiClient: host.apiClient,
-  }).get(resourceId, force)
 }
