@@ -1,5 +1,5 @@
 import { combineUrlSegments, stringifyParamters } from '@foxycape/core/kernal/common/url'
-import { ApiAccessTokenKey, type IAccount } from '@/account'
+import type { IAccount } from '@/account'
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import type { AppConfigFile } from '@/config/appConfig'
@@ -233,10 +233,8 @@ export class WebPayment implements IPayment {
   }
 
   protected async buildExecuteUrl(orderId: string, extra?: Record<string, string>) {
-    const user = await this.deps.account.getUser()
     const parameters = await this.deps.apiClient.sign({
       orderId,
-      [ApiAccessTokenKey]: user?.accessToken ?? '',
       ...(extra ?? {}),
     })
     return `${combineUrlSegments(
