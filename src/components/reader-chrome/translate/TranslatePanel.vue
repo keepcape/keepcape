@@ -3,7 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EventNames, Language, type Reader } from '@foxycape/core/kernal'
 import { ChevronLeft, ChevronsUpDown, Copy, Languages, RefreshCw, Settings, Share2 } from '@lucide/vue'
 import { resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
+import { getLlm } from '@/ai/llm'
 import { useLocale } from '@/i18n'
+import { getHostContext } from '@/hostContext'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
@@ -13,7 +15,7 @@ import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import {
   AiPlatformName,
   EdgeMTPlatformName,
-  createSelectionTranslateHostDeps,
+  getTranslator,
   useSelectionTranslate,
   type TranslateMark,
   type TranslateQuality,
@@ -59,6 +61,8 @@ const historyHandlers: {
   loadHistory: async () => undefined,
 }
 
+const { storage, locale } = getHostContext()
+
 const {
   type,
   targetLanguage,
@@ -74,7 +78,18 @@ const {
   setEngine,
   setTargetLanguage,
   setQuality,
-} = useSelectionTranslate(createSelectionTranslateHostDeps(), historyHandlers)
+} = useSelectionTranslate(
+  {
+    kv: storage.kv,
+    getTranslator,
+    getUiLanguage: () => locale.getCurrentLanguage() || 'en',
+    getInuseModel: async () => {
+      const llm = await getLlm()
+      return llm.modelProvider.getInuseModel()
+    },
+  },
+  historyHandlers,
+)
 
 historyHandlers.persistHistory = async (input) => {
   const marker = props.getTranslateMarker?.()

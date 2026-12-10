@@ -51,4 +51,16 @@ export {
 } from './guide'
 export { attachBookTools, bookChatTools } from './tools'
 export type { AttachBookToolsInput, BookToolAttach } from './tools'
+export {
+  AITranslator,
+  assembleOutputsById,
+  createTranslationOutputsStreamProgress,
+  normalizeAiTranslateOutputs,
+  parseAiTranslateResponse,
+} from './translator'
+export type {
+  AITranslatorDeps,
+  AiTranslateOutputItem,
+  AiTranslateResponse,
+} from './translator'
 

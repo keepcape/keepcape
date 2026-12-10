@@ -1,4 +1,3 @@
-export { AITranslator, type AITranslatorDeps } from './AITranslator'
 export {
   getAiTranslator,
   getEdgeTranslator,
@@ -17,7 +16,7 @@ export {
   type SelectionTranslatePrefs,
   type SelectionTranslateResult,
 } from './selectionTranslate'
-export { createSelectionTranslateHostDeps, useSelectionTranslate } from './useSelectionTranslate'
+export { useSelectionTranslate } from './useSelectionTranslate'
 export {
   TranslateMarkStyleName,
   TranslateMarkType,

@@ -1,5 +1,5 @@
+import type { AITranslator } from '@/ai/translator'
 import { getHostContext } from '@/hostContext'
-import { AITranslator } from './AITranslator'
 import { EdgeTranslator } from './EdgeTranslator'
 import { AiPlatformName, type ITranslator } from './ITranslator'
 
@@ -27,7 +27,10 @@ export const getEdgeTranslator = (): EdgeTranslator => {
 
 export const getAiTranslator = async (): Promise<AITranslator> => {
   if (!cache.ai) {
-    const { getLlm } = await import('@/ai/llm')
+    const [{ AITranslator }, { getLlm }] = await Promise.all([
+      import('@/ai/translator'),
+      import('@/ai/llm'),
+    ])
     const llm = await getLlm()
     cache.ai = new AITranslator({
       llm,

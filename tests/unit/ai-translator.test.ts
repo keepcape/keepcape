@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Llm, LlmCompleteCallbacks, LlmCompleteRequest, LlmCompleteResult } from '@/ai/llm'
 import {
   AITranslator,
+  assembleOutputsById,
+  createTranslationOutputsStreamProgress,
+  parseAiTranslateResponse,
+} from '@/ai/translator'
+import {
   TranslateInput,
   TranslateOptions,
   type TranslateProgressItem,
 } from '@/services/translator'
-import {
-  assembleOutputsById,
-  createTranslationOutputsStreamProgress,
-  parseAiTranslateResponse,
-} from '@/services/translator/aiTranslateJson'
 
 const zh = new Language('zh-Hans', 'Chinese Simplified', '简体中文', 'ltr')
 

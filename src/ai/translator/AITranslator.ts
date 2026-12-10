@@ -1,14 +1,6 @@
 import { Language } from '@foxycape/core/kernal'
 import { formatText } from '@foxycape/core/kernal/common/text'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import type { Llm } from '@/ai/llm'
-import type { LlmCompleteCallbacks, LlmCompleteRequest } from '@/ai/llm'
-import {
-  assembleOutputsById,
-  createTranslationOutputsStreamProgress,
-  parseAiTranslateResponse,
-  type AiTranslateOutputItem,
-} from './aiTranslateJson'
 import {
   AiPlatformName,
   type ITranslator,
@@ -17,7 +9,14 @@ import {
   TranslateResult,
   type TranslateProgressCallback,
   throwIfTranslateAborted,
-} from './ITranslator'
+} from '@/services/translator/ITranslator'
+import type { Llm, LlmCompleteCallbacks, LlmCompleteRequest } from '../llm'
+import {
+  assembleOutputsById,
+  createTranslationOutputsStreamProgress,
+  parseAiTranslateResponse,
+  type AiTranslateOutputItem,
+} from './aiTranslateJson'
 
 /** Max ratio of empty translation outputs allowed for per-node retry */
 const EMPTY_TRANSLATION_RETRY_RATIO = 0.1

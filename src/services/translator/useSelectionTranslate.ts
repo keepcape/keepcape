@@ -1,8 +1,4 @@
-import { Language } from '@foxycape/core/kernal'
 import { onBeforeUnmount, ref } from 'vue'
-import { getHostContext } from '@/hostContext'
-import { getLlm } from '@/ai/llm'
-import { getTranslator } from './createTranslator'
 import {
   AiPlatformName,
   EdgeMTPlatformName,
@@ -17,19 +13,6 @@ import {
   saveSelectionTranslatePrefs,
   type SelectionTranslateDeps,
 } from './selectionTranslate'
-
-export const createSelectionTranslateHostDeps = (): SelectionTranslateDeps => {
-  const { storage, locale } = getHostContext()
-  return {
-    kv: storage.kv,
-    getTranslator,
-    getUiLanguage: () => locale.getCurrentLanguage() || 'en',
-    getInuseModel: async () => {
-      const llm = await getLlm()
-      return llm.modelProvider.getInuseModel()
-    },
-  }
-}
 
 export const useSelectionTranslate = (
   deps: SelectionTranslateDeps,

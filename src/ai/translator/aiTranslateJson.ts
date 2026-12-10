@@ -1,5 +1,5 @@
 import { JSONParser } from '@streamparser/json'
-import type { TranslateProgressItem } from './ITranslator'
+import type { TranslateProgressItem } from '@/services/translator/ITranslator'
 
 export type AiTranslateOutputItem = {
   id: number
