@@ -27,7 +27,10 @@ const {
   sendLoginCode,
   loginByEmailCode,
   loginWithOauth,
-} = useLogin()
+} = useLogin({
+  verifyCode: getHostContext().verifyCode,
+  passport: getHostContext().passport,
+})
 const isWXAppInstalled = ref(false)
 const canRestorePurchases = ref(false)
 const isRestoringPurchases = ref(false)

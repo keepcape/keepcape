@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
+import { getHostContext } from '@/hostContext'
 import { ref } from 'vue'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -38,7 +39,7 @@ const {
   onLineHeight,
   onParagraphHeight,
   onPageMargin,
-} = useHtmlTypographySettings(() => props.reader)
+} = useHtmlTypographySettings(() => props.reader, getHostContext().fontLoader)
 </script>
 
 <template>

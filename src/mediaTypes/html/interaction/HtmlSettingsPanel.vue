@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { EventNames, type Direction, type Reader, type WritingMode } from '@foxycape/core/kernal'
+import { getHostContext } from '@/hostContext'
 import type { HtmlOptionKey, HtmlOptions } from '@foxycape/core/mediaTypes/html/HtmlOptions'
 import { isVerticalWritingMode } from '@foxycape/core/mediaTypes/html/renderer/layout/resolveLayoutRoute'
 import { asCustomHtmlOptions } from '@/mediaTypes/html/CustomHtmlOptions'
@@ -77,7 +78,7 @@ const {
   onLineHeight,
   onPageMargin,
   onTextIndent,
-} = useHtmlTypographySettings(() => props.reader)
+} = useHtmlTypographySettings(() => props.reader, getHostContext().fontLoader)
 
 const paragraphHeight = ref(0.5)
 const textAlign = ref('start')

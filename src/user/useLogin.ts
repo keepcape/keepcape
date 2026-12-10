@@ -1,9 +1,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import type { INotifier } from '@foxycape/core/kernal'
-import { OfficialAuthorizeParameters, OauthAuthorizeParameters } from '@/account'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IEventEmitter, INotifier } from '@foxycape/core/kernal'
+import {
+  OfficialAuthorizeParameters,
+  OauthAuthorizeParameters,
+  type IAccount,
+  type IPassport,
+  type IVerifyCode,
+} from '@/account'
 import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { LoginErrorCode, SmsType } from './types'
@@ -47,7 +52,7 @@ const getNotifier = (): INotifier => {
   return fallbackNotifier
 }
 
-export const useLogin = () => {
+export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport }) => {
   const { t } = useLocale()
   const email = ref('')
   const verifyCode = ref('')
@@ -90,7 +95,7 @@ export const useLogin = () => {
     isSendingCode.value = true
     try {
       const result = asVerifyCodeResult(
-        await getHostContext().verifyCode.send(email.value, SmsType.Login),
+        await deps.verifyCode.send(email.value, SmsType.Login),
       )
       if (result.success) {
         notifier.success(t('reader.verifyCodeSent', 'Verification code sent'))
@@ -129,7 +134,7 @@ export const useLogin = () => {
     isLoggingIn.value = true
     try {
       let ok = false
-      await getHostContext().passport.login(
+      await deps.passport.login(
         new OfficialAuthorizeParameters(email.value, 'Email', verifyCode.value, true, 'dynamic'),
         {
           success: async () => {
@@ -147,7 +152,7 @@ export const useLogin = () => {
     platform: OauthLoginPlatform,
     onSuccess?: () => Promise<void> | void,
   ) => {
-    await getHostContext().passport.login(
+    await deps.passport.login(
       new OauthAuthorizeParameters(platform, false),
       {
         success: async () => {
@@ -180,17 +185,12 @@ export const useLogin = () => {
   }
 }
 
-export const useLoginSession = () => {
+export const useLoginSession = (deps: { account: IAccount; events: IEventEmitter }) => {
   const isLoggedIn = computed(() => checkIsLoggedIn())
 
   const refresh = async () => {
-    if (!hasHostContext()) {
-      setCurrentUser(undefined)
-      return
-    }
-    const { account, events } = getHostContext()
-    bindUserSession(events)
-    setCurrentUser(await account.getUser())
+    bindUserSession(deps.events)
+    setCurrentUser(await deps.account.getUser())
   }
 
   onMounted(() => {

@@ -25,7 +25,7 @@ const { t } = useLocale()
 const { isCoarsePointer } = useAdaptiveChrome()
 const homeShell = useHomeShellStore()
 const workspace = useWorkspaceStore()
-const { logs, isLoading, loadLatest, loadUnread, confirmCurrentVersion, needsUnreadPopup } = useUpgradeLog()
+const { logs, isLoading, loadLatest, loadUnread, confirmCurrentVersion, needsUnreadPopup } = useUpgradeLog(getHostContext().apiClient)
 const downloadHref = ref('')
 const offeredRemoteVersion = ref('')
 const visibleLogs = computed(() => {

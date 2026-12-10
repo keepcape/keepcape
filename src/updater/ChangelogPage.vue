@@ -10,7 +10,7 @@ import ChangelogRequestFeature from './ChangelogRequestFeature.vue'
 import { useUpgradeLog } from './useUpgradeLog'
 
 const { t } = useLocale()
-const { logs, isLoading, hasError, isEmpty, loadLatest } = useUpgradeLog()
+const { logs, isLoading, hasError, isEmpty, loadLatest } = useUpgradeLog(getHostContext().apiClient)
 const currentVersion = AppConstants.version
 const downloadHref = ref('')
 

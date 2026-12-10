@@ -1,8 +1,7 @@
-import { EventNames, type FontSource, type Reader } from '@foxycape/core/kernal'
+import { EventNames, type FontSource, type IFontLoader, type Reader } from '@foxycape/core/kernal'
 import { asCustomHtmlOptions, getDefaultContentsShadowMargin } from '@/mediaTypes/html/CustomHtmlOptions'
 import { ContentCssVariables } from '@/mediaTypes/html'
 import { hasFontProvider } from '@/mediaTypes/html/font/fontProviderChecker'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { computed, nextTick, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { useLocale } from '@/i18n'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
@@ -21,7 +20,10 @@ export const parseNumeric = (value: string | undefined, fallback: number) => {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
-export const useHtmlTypographySettings = (readerSource: MaybeRefOrGetter<Reader | null>) => {
+export const useHtmlTypographySettings = (
+  readerSource: MaybeRefOrGetter<Reader | null>,
+  fontLoader: IFontLoader,
+) => {
   const { t } = useLocale()
 
   const fontSize = ref(18)
@@ -87,9 +89,8 @@ export const useHtmlTypographySettings = (readerSource: MaybeRefOrGetter<Reader 
       return
     }
     const htmlOptions = asCustomHtmlOptions(renderer.htmlOptions)
-    const loader = hasHostContext() ? getHostContext().fontLoader : undefined
-    if (htmlOptions.enableLocalFonts && loader?.supportLocalFonts) {
-      const success = await loader.loadLocalFonts(false)
+    if (htmlOptions.enableLocalFonts && fontLoader.supportLocalFonts) {
+      const success = await fontLoader.loadLocalFonts(false)
       if (!success) {
         htmlOptions.enableLocalFonts = false
       }

@@ -55,7 +55,10 @@ const UserCenterPage = defineAsyncComponent(() => import('@/user-center/UserCent
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
-const { isLoggedIn } = useLoginSession()
+const { isLoggedIn } = useLoginSession({
+  account: getHostContext().account,
+  events: getHostContext().events,
+})
 const { isCoarsePointer } = useAdaptiveChrome()
 const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
 const uiDir = useUiTextDirection()

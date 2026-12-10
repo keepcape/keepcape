@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { AppConstants } from '@/AppConstants'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IApiClient } from '@/api/IApiClient'
 import { useLocale } from '@/i18n'
 import { readConfirmedVersion, writeConfirmedVersion } from './upgradeConfirmedVersion'
 import {
@@ -12,7 +12,7 @@ import {
   type UpgradeLog,
 } from './upgradeLog'
 
-export const useUpgradeLog = () => {
+export const useUpgradeLog = (apiClient: IApiClient) => {
   const { language } = useLocale()
   const logs = ref<UpgradeLog[]>([])
   const isLoading = ref(false)
@@ -23,13 +23,9 @@ export const useUpgradeLog = () => {
     isLoading.value = true
     hasError.value = false
     try {
-      if (!hasHostContext()) {
-        logs.value = []
-        return []
-      }
       const version = AppConstants.version
       const confirmed = readConfirmedVersion()
-      const raw = await fetchUpgradeLogs(getHostContext().apiClient, {
+      const raw = await fetchUpgradeLogs(apiClient, {
         mode,
         displayLanguage: language.value,
         version,

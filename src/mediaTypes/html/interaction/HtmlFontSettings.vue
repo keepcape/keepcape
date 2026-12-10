@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { EventNames, type Reader } from '@foxycape/core/kernal'
+import { getHostContext } from '@/hostContext'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -40,7 +41,7 @@ const {
   closeFontPicker,
   onFontFamilyChanged,
   clearFontFamilyHighlight,
-} = useHtmlTypographySettings(() => props.reader)
+} = useHtmlTypographySettings(() => props.reader, getHostContext().fontLoader)
 
 const fontWeight = ref('normal')
 
