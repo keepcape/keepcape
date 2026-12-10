@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { currentUser, isEmail, LoginErrorCode, SmsType } from '@/user'
+import { SmsType } from '@/account'
+import { currentUser, isEmail, LoginErrorCode } from '@/user'
 import { getAppNotifier } from '../notifier/getAppNotifier'
 
 const props = defineProps<{

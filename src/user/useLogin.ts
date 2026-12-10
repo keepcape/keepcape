@@ -5,13 +5,14 @@ import type { IEventEmitter, INotifier } from '@foxycape/core/kernal'
 import {
   OfficialAuthorizeParameters,
   OauthAuthorizeParameters,
+  SmsType,
   type IAccount,
   type IPassport,
   type IVerifyCode,
 } from '@/account'
 import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
-import { LoginErrorCode, SmsType } from './types'
+import { LoginErrorCode } from './types'
 import { bindUserSession, isLoggedIn as checkIsLoggedIn, setCurrentUser } from './userQueries'
 
 export const emailPattern = /^(\w)+(\.\w+)*@(\w)+((\.\w{2,3}){1,3})$/

@@ -85,12 +85,3 @@ export const LoginErrorCode = {
 
 export type LoginErrorCodeValue = (typeof LoginErrorCode)[keyof typeof LoginErrorCode]
 
-export const SmsType = {
-  Register: 1,
-  FindPassword: 2,
-  Login: 3,
-  BindEmail: 4,
-} as const
-
-export type SmsTypeValue = (typeof SmsType)[keyof typeof SmsType]
-

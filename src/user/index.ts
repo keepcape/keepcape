@@ -34,8 +34,7 @@ export type {
   Oauth,
   OauthPlatform,
   OauthScopeType,
-  SmsTypeValue,
   User,
   VipState,
 } from './types'
-export { LoginErrorCode, SmsType } from './types'
+export { LoginErrorCode } from './types'

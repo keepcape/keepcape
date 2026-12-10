@@ -18,11 +18,12 @@ export {
   OauthAuthorizeParameters,
   OfficialAuthorizeParameters,
   PublicChannelId,
+  SmsType,
   VerifyCode,
   WebPassport,
 } from '../account'
 export type { IAccount, IPassport } from '../account'
-export { LoginErrorCode, SmsType, UserEventNames } from '../user'
+export { LoginErrorCode, UserEventNames } from '../user'
 export type {
   Oauth,
   OauthPlatform,

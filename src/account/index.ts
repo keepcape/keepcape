@@ -6,7 +6,7 @@ export type {
   LogoutCallbacks,
 } from './IPassport'
 export { OauthAuthorizeParameters, OfficialAuthorizeParameters } from './IPassport'
-export type { IVerifyCode } from './IVerifyCode'
+export { SmsType, type IVerifyCode } from './IVerifyCode'
 export { VerifyCode } from './VerifyCode'
 export { WebPassport, type WebPassportDeps } from './WebPassport'
 export {
