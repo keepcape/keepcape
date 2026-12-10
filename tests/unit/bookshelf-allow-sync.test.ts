@@ -53,6 +53,7 @@ describe('setResourceAllowSync', () => {
         saveUser: async () => undefined,
         refreshUser: async () => undefined,
       },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => uploaded,
@@ -93,6 +94,7 @@ describe('setResourceAllowSync', () => {
         saveUser: async () => undefined,
         refreshUser: async () => undefined,
       },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => local,
@@ -126,6 +128,7 @@ describe('setResourceAllowSync', () => {
         saveUser: async () => undefined,
         refreshUser: async () => undefined,
       },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => uploaded,
@@ -169,6 +172,7 @@ describe('setResourceAllowSync', () => {
         saveUser: async () => undefined,
         refreshUser: async () => undefined,
       },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async (_ownerId: string, simpleId: string) =>

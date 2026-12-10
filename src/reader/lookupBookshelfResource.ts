@@ -15,7 +15,7 @@ export const lookupBookshelfResource = async (
   if (!simpleId) {
     return undefined
   }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
+  const { storage, owner } = getHostContext()
+  const ownerId = await owner.getOwnerId()
   return storage.resource.getBySimpleId(ownerId, simpleId)
 }

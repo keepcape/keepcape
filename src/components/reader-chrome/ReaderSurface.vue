@@ -1071,9 +1071,9 @@ const attachMarker = async (reader: Reader) => {
   if (!renderer) {
     return
   }
-  const { storage, account } = getHostContext()
+  const { storage, owner } = getHostContext()
   const { createMarker } = await import('@/mark/createMarker')
-  const created = await createMarker({ reader, storage: storage.mark, account })
+  const created = await createMarker({ reader, storage: storage.mark, owner })
   if (!created) {
     return
   }
@@ -1088,9 +1088,9 @@ const attachTranslateMarker = async (reader: Reader) => {
   if (!renderer) {
     return
   }
-  const { storage, account } = getHostContext()
+  const { storage, owner } = getHostContext()
   const { createTranslateMarker } = await import('@/mediaTypes/translate/createTranslateMarker')
-  const created = createTranslateMarker(reader, storage.translate, account)
+  const created = createTranslateMarker(reader, storage.translate, owner)
   if (!created) {
     return
   }

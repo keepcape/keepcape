@@ -37,6 +37,7 @@ describe('bookshelf filters', () => {
     setActivePinia(createPinia())
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         folder: {
           list: async () => [],

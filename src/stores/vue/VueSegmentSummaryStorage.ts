@@ -35,7 +35,7 @@ export class VueSegmentSummaryStorage implements ISegmentSummaryStorage {
     let resolvedOwnerId = ownerId
     const syncKey = segmentSummarySyncKey(segment.simpleId, segment.id)
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       if (syncKey) {
         await clearSyncingData(this.kv, TableNames.SegmentSummariesTableName, syncKey)

@@ -85,8 +85,8 @@ export const loadReadingOrientation = async (simpleId?: string) => {
     return empty
   }
   try {
-    const { storage, account } = getHostContext()
-    const ownerId = await account.getOwnerId()
+    const { storage, owner } = getHostContext()
+    const ownerId = await owner.getOwnerId()
     const resource = await storage.resource.getBySimpleId(ownerId, id)
     if (hasReadingMetadata(resource)) {
       return readingOrientationFromResource(resource)

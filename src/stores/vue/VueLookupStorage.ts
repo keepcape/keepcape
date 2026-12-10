@@ -27,7 +27,7 @@ export class VueLookupStorage implements ILookupStorage {
     const payload = toStorageValue(mark)
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.LookupsTableName, mark.markId)
     }

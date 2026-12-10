@@ -76,7 +76,7 @@ export const registerAllMediaTypes = async (
   options: RegisterAllMediaTypesOptions = {},
 ) => {
   const spineTextsFileStore = new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
-    const ownerId = await context.account.getOwnerId()
+    const ownerId = await context.owner.getOwnerId()
     const row = await context.storage.resource.getBySimpleId(ownerId, simpleId)
     return row != null
   })

@@ -43,7 +43,7 @@ export class VueKVStorage implements IKVStorage {
   ) => {
     const payload = toStorageValue(content)
     if (from !== 'server' && isSyncableRecord(payload)) {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       await clearSyncingData(this.storage, tableName, key)
     }
     await this.storage.set(tableName, key, payload, from)

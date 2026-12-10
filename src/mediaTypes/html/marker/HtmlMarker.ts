@@ -33,7 +33,7 @@ import {
 import { getLayoutGeometry } from '@foxycape/core/mediaTypes/html/renderer/layout/resolveLayoutRoute'
 import { getHostContext } from '@/hostContext'
 import { getSimpleId } from '@/mediaTypes/relatedId'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import { clampRangeToVisibleText, getHtmlSelectionText } from '@/mediaTypes/html/getHtmlSelectionText'
 import { buildMtFallbackContentRange } from '@/mediaTypes/html/fulltext/mtFallbackRange'
 import { isReadyImageUrl } from '@/mediaTypes/html/image/collectHtmlImages'
@@ -76,14 +76,14 @@ export class HtmlMarker implements IMarker {
   private readonly logger: ILogger
   private readonly highlighter: HtmlHighlighter
   private readonly storage: IMarkStorage
-  private readonly account: IAccount
+  private readonly owner: IOwner
   private readonly cache = new Map<string, Mark>()
   private isInitialized = false
 
-  constructor(renderer: IHtmlRenderer, storage: IMarkStorage, account: IAccount) {
+  constructor(renderer: IHtmlRenderer, storage: IMarkStorage, owner: IOwner) {
     this.renderer = renderer
     this.storage = storage
-    this.account = account
+    this.owner = owner
     this.logger = this.renderer.owner.loggerFactory.getLogger(this.constructor.name)
     this.highlighter = new HtmlHighlighter(renderer)
   }
@@ -206,7 +206,7 @@ export class HtmlMarker implements IMarker {
     const mark = this.cache.get(markId)
     this.cache.delete(markId)
     if (this.storage) {
-      await this.storage.delete(await this.account.getOwnerId(), markId)
+      await this.storage.delete(await this.owner.getOwnerId(), markId)
     }
     await this.remove([markId])
     if (mark) {
@@ -564,7 +564,7 @@ export class HtmlMarker implements IMarker {
     if (!this.storage) {
       return
     }
-    const all = await this.storage.listByResource(await this.account.getOwnerId(), this.simpleId)
+    const all = await this.storage.listByResource(await this.owner.getOwnerId(), this.simpleId)
     this.cache.clear()
     for (const value of all) {
       if (value?.markId) {
@@ -577,7 +577,7 @@ export class HtmlMarker implements IMarker {
     if (!this.storage) {
       return
     }
-    await this.storage.put(await this.account.getOwnerId(), mark)
+    await this.storage.put(await this.owner.getOwnerId(), mark)
   }
 
   resolveSelectionMarkId = async (range: Range | null, text: string): Promise<string | undefined> => {

@@ -51,7 +51,7 @@ export const createReaderInstance = async (options?: Options) => {
         notifier: new DomNotifier(),
     })
     const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')
-    bindReadingProgress(reader, context.storage.readingProgress, () => context.account.getOwnerId(), context.storage.kv, {
+    bindReadingProgress(reader, context.storage.readingProgress, () => context.owner.getOwnerId(), context.storage.kv, {
       touchLastRead: (input) => context.touchReadingProgress?.(input),
     })
     bindFormatSettings(reader, context.storage.kv)

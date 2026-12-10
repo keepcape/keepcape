@@ -26,7 +26,7 @@ export class VueReadingBackgroundStorage implements IReadingBackgroundStorage {
     const payload = toStorageValue({ ...row }) as ReadingBackground & SyncMeta
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.ReadingContextsTableName, row.simpleId)
     }

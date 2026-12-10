@@ -71,16 +71,16 @@ const readStoredTranslation = async (key: string) => {
   if (!hasHostContext() || !key) {
     return undefined
   }
-  const { storage, account } = getHostContext()
-  return storage.fulltextTranslation.get(await account.getOwnerId(), key)
+  const { storage, owner } = getHostContext()
+  return storage.fulltextTranslation.get(await owner.getOwnerId(), key)
 }
 
 const writeStoredTranslation = async (row: StoredFulltextTranslation) => {
   if (!hasHostContext() || !row.simpleId || !row.cacheKey) {
     return
   }
-  const { storage, account } = getHostContext()
-  await storage.fulltextTranslation.put(await account.getOwnerId(), row)
+  const { storage, owner } = getHostContext()
+  await storage.fulltextTranslation.put(await owner.getOwnerId(), row)
 }
 
 const toTranslateResult = (stored: StoredFulltextTranslation): TextTranslateResult => ({

@@ -38,7 +38,7 @@ export class VueBookGlossaryStorage implements IBookGlossaryStorage {
     let resolvedOwnerId = ownerId
     const key = glossaryStorageKey(glossary.simpleId, glossary.to)
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.BookGlossaryTableName, key)
     }
@@ -139,7 +139,7 @@ export class VueBookGlossaryStorage implements IBookGlossaryStorage {
     const payload = toStorageValue({ ...glossary }) as LegacyGlossary
     let resolvedOwnerId = glossary.ownerId || ownerId
     if (!glossary.serverTime) {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(
         this.kv,

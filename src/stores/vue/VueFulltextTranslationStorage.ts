@@ -30,7 +30,7 @@ export class VueFulltextTranslationStorage implements IFulltextTranslationStorag
     const payload = toStorageValue(row)
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.FulltextTranslationsTableName, row.cacheKey)
     }

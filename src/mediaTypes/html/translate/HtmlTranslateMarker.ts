@@ -8,7 +8,7 @@ import {
   buildTranslateMarkFromMark,
   type TranslateMark,
 } from '@/services/translator/TranslateMark'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import {
   describeHtmlSelectionRange,
   gotoHtmlContentLocation,
@@ -23,9 +23,9 @@ export class HtmlTranslateMarker extends BaseTranslateMarker {
   constructor(
     private readonly renderer: IHtmlRenderer,
     storage: ITranslateStorage,
-    account: IAccount,
+    owner: IOwner,
   ) {
-    super(storage, account, renderer.owner.loggerFactory.getLogger('HtmlTranslateMarker'))
+    super(storage, owner, renderer.owner.loggerFactory.getLogger('HtmlTranslateMarker'))
   }
 
   protected resolveSimpleId = (): string => getSimpleId(this.renderer.owner)

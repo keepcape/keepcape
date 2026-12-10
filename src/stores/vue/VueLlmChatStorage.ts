@@ -33,7 +33,7 @@ export class VueLlmChatStorage implements ILlmChatStorage {
     const payload = toStorageValue(chat)
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.LlmChatsTableName, chat.id)
     }
@@ -60,7 +60,7 @@ export class VueLlmChatStorage implements ILlmChatStorage {
     const payload = toStorageValue(message)
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.LlmMessagesTableName, message.id)
     }
@@ -95,7 +95,7 @@ export class VueLlmChatStorage implements ILlmChatStorage {
     const payload = toStorageValue(chat)
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.LlmLastChatsTableName, chat.simpleId)
     }

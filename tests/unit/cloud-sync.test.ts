@@ -488,7 +488,7 @@ describe('DeletedDataStorage', () => {
     const deletedItems = new MemoryDeletedItemStorage()
     const storage = new DeletedDataStorage({
       deletedItems,
-      account: createAccount({ id: 'user-1' }),
+      owner: createAccount({ id: 'user-1' }),
     })
     return { deletedItems, storage }
   }
@@ -1133,7 +1133,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
     } as IAccount
     const deletedItems = new MemoryDeletedItemStorage()
     const storage = createStorage(kv, [], deletedItems)
-    const deleted = new DeletedDataStorage({ deletedItems, account })
+    const deleted = new DeletedDataStorage({ deletedItems, owner: account })
     const bookResolver = new BookSyncResolver(storage, account)
     const executer = new SynchronizedExecuter({
       apiClient: {
@@ -1219,7 +1219,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {
@@ -1271,7 +1271,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {
@@ -1333,7 +1333,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {
@@ -1380,7 +1380,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {
@@ -1429,7 +1429,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: { synchronizeResource } as CloudAssistant,
@@ -1471,7 +1471,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {
@@ -1531,7 +1531,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {
@@ -1587,7 +1587,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
       registry: new SyncTableRegistry(storage, account),
       deletedDataStorage: new DeletedDataStorage({
         deletedItems: new MemoryDeletedItemStorage(),
-        account,
+        owner: account,
       }),
       convert: new SynchronizedDataConvert({
         cloudAssistant: {

@@ -111,8 +111,8 @@ const persistCoverStatus = async (resource: Resource, patch: Partial<Resource>) 
   if (!hasHostContext() || resource.id == null) {
     return { ...resource, ...patch }
   }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
+  const { storage, owner } = getHostContext()
+  const ownerId = await owner.getOwnerId()
   const current = await storage.resource.get(ownerId, resource.id)
   if (!current) {
     return resource
@@ -176,8 +176,8 @@ export const extractResourceCover = async (
         }),
       }
     }
-    const { storage, account } = getHostContext()
-    const ownerId = await account.getOwnerId()
+    const { storage, owner } = getHostContext()
+    const ownerId = await owner.getOwnerId()
     if (resource.id != null && !(await storage.resource.get(ownerId, resource.id))) {
       return { resource }
     }
@@ -228,8 +228,8 @@ export const persistOpenedResourceCover = async (reader: Reader | null | undefin
   if (!simpleId) {
     return
   }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
+  const { storage, owner } = getHostContext()
+  const ownerId = await owner.getOwnerId()
   const resource = await storage.resource.getBySimpleId(ownerId, simpleId)
   if (!resource || (!needsCoverExtract(resource) && !needsMetadataExtract(resource))) {
     return

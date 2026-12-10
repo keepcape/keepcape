@@ -9,11 +9,11 @@ export const registerHtmlTranslateMarker = () => {
     return
   }
   registered = true
-  registerTranslateMarkerFactory(({ reader, storage, account }) => {
+  registerTranslateMarkerFactory(({ reader, storage, owner }) => {
     const renderer = reader.getRenderer()
     if (!isHtmlRenderer(renderer)) {
       return null
     }
-    return new HtmlTranslateMarker(renderer, storage, account)
+    return new HtmlTranslateMarker(renderer, storage, owner)
   })
 }

@@ -151,6 +151,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         kv: {
           get: async () => null,
@@ -210,6 +211,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -258,6 +260,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -304,6 +307,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -363,6 +367,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -404,6 +409,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -450,6 +456,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -499,6 +506,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -575,6 +583,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -636,6 +645,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -689,6 +699,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -859,6 +870,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -907,6 +919,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -954,6 +967,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -1001,6 +1015,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -1045,6 +1060,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -1093,6 +1109,7 @@ describe('WebFileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -1154,6 +1171,7 @@ const netdiskHost = (
     getOwnerId: async () => 'user-a',
     getUser: async () => undefined,
   },
+  owner: { getOwnerId: async () => 'user-a' },
   device: { getHostType: () => 'web' },
   locale: createLocale(),
   storage: {

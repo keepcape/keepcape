@@ -1,12 +1,12 @@
 import type { Reader } from '@foxycape/core/kernal'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
 import type { IMarker } from './IMarker'
 
 export type MarkerFactoryContext = {
   reader: Reader
   storage: IMarkStorage
-  account: IAccount
+  owner: IOwner
 }
 
 export type MarkerFactory = (

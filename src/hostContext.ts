@@ -10,6 +10,7 @@ import type { IApiClient } from './api/IApiClient'
 import type { IAppSettings } from './settings'
 import type { IStorage } from './storage/IStorage'
 import type { IAccount, IAiQuota, IPassport, IVerifyCode } from './account'
+import type { IOwner } from './identity/IOwner'
 import type { IGlobalWorker } from './workers'
 import type { IOssUploader } from './oss'
 import type { IObjectBackend } from './object-store'
@@ -42,7 +43,10 @@ export interface IHostCoreServices {
 }
 
 export interface IHostContext extends IHostCoreServices {
+  /** Signed-in account when this host has login. Also satisfies `owner`. */
   account: IAccount
+  /** Owner of local rows. The signed-in account, or a guest when login is absent. */
+  owner: IOwner
   passport: IPassport
   verifyCode: IVerifyCode
   aiQuota: IAiQuota

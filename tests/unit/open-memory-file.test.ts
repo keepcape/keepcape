@@ -34,6 +34,7 @@ describe('open file keeps URI', () => {
     readFile.mockResolvedValue(new Blob(['epub-bytes']))
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           add: async () => undefined,

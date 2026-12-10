@@ -8,7 +8,7 @@ import {
   type TranslateMark,
   type TranslateRecord,
 } from '@/services/translator/TranslateMark'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import type { ITranslateMarker, UpsertTranslateMarkerRecordInput } from './ITranslateMarker'
 
 export abstract class BaseTranslateMarker implements ITranslateMarker {
@@ -17,7 +17,7 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
 
   constructor(
     protected readonly storage: ITranslateStorage,
-    protected readonly account: IAccount,
+    protected readonly owner: IOwner,
     protected readonly logger: ILogger,
   ) {}
 
@@ -78,7 +78,7 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
       return undefined
     }
     await this.ensureReady()
-    const ownerId = await this.account.getOwnerId()
+    const ownerId = await this.owner.getOwnerId()
     const stored =
       this.cache.get(input.mark.markId) ?? (await this.storage.get(ownerId, input.mark.markId))
     const existed = Boolean(stored)
@@ -104,7 +104,7 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
     if (cached) {
       return cached
     }
-    const stored = await this.storage.get(await this.account.getOwnerId(), markId)
+    const stored = await this.storage.get(await this.owner.getOwnerId(), markId)
     if (stored) {
       this.cache.set(stored.markId, stored)
     }
@@ -130,7 +130,7 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
       return
     }
     this.cache.set(mark.markId, mark)
-    await this.storage.put(await this.account.getOwnerId(), mark)
+    await this.storage.put(await this.owner.getOwnerId(), mark)
     this.emitDataChange('update', [mark])
   }
 
@@ -161,7 +161,7 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
     await this.ensureReady()
     const mark = this.cache.get(markId)
     this.cache.delete(markId)
-    await this.storage.delete(await this.account.getOwnerId(), markId)
+    await this.storage.delete(await this.owner.getOwnerId(), markId)
     return mark
   }
 
@@ -182,7 +182,7 @@ export abstract class BaseTranslateMarker implements ITranslateMarker {
 
   private async loadAllFromStorage() {
     const all = await this.storage.listByResource(
-      await this.account.getOwnerId(),
+      await this.owner.getOwnerId(),
       this.simpleId,
     )
     this.cache.clear()

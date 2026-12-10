@@ -17,10 +17,10 @@ const resolveStorage = async () => {
   if (!hasHostContext()) {
     return undefined
   }
-  const { storage, account } = getHostContext()
+  const { storage, owner } = getHostContext()
   return {
     storage: storage.explain,
-    ownerId: await account.getOwnerId(),
+    ownerId: await owner.getOwnerId(),
   }
 }
 

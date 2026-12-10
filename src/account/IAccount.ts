@@ -1,3 +1,4 @@
+import type { IOwner } from '@/identity/IOwner'
 import type { IdentityTokenType, User } from '@/user/types'
 
 export type UserProfilePatch = {
@@ -10,10 +11,9 @@ export type AccountActionResult = {
   message?: string
 }
 
-export type IAccount = {
+export interface IAccount extends IOwner {
   initialize: () => Promise<void>
   getUser: () => Promise<User | undefined>
-  getOwnerId: () => Promise<string>
   fetchUser: (identityToken: string, tokenType: IdentityTokenType) => Promise<User | undefined>
   refreshUser: (force?: boolean) => Promise<void>
   saveUser: (value: User, isAutoRefresh?: boolean) => Promise<void>

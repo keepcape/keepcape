@@ -100,12 +100,12 @@ const prepareBookTools = async (input: {
 export const getChatService = (): Promise<ChatService> => {
   if (!cached) {
     cached = (async () => {
-      const { storage, account } = getHostContext()
+      const { storage, owner } = getHostContext()
       const llm = await getLlm()
       return createChatService({
         llm,
         storage: storage.llmChat,
-        getOwnerId: () => account.getOwnerId(),
+        getOwnerId: () => owner.getOwnerId(),
         prepareBookTools,
       })
     })()

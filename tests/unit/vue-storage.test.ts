@@ -604,7 +604,7 @@ describe('VueKVStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueKVStorage(inner, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
     const mark = reactive({ markId: 'm1', text: 'hello' })
 
@@ -636,7 +636,7 @@ describe('VueKVStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueKVStorage(inner, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
 
     await storage.set('mark-abc', 'm1', { markId: 'm1' }, 'server')
@@ -779,7 +779,7 @@ describe('VueMarkStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueMarkStorage(inner, kv, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
     const mark = reactive(createMark())
 
@@ -810,7 +810,7 @@ describe('VueMarkStorage', () => {
     const kv = new MemoryKVStorage()
     const inner = new MemoryMarkStorage()
     const storage = new VueMarkStorage(inner, kv, {
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
     const mark = createMark({ serverTime: '2026-08-26T00:00:00.000Z', ownerId: 'server-user' })
 
@@ -850,7 +850,7 @@ describe('VueTranslateStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueTranslateStorage(inner, kv, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
     const mark = reactive(createTranslateMark())
 
@@ -899,7 +899,7 @@ describe('VueResourceStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueResourceStorage(inner, kv, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
 
     const saved = await storage.add('user-7', {
@@ -944,7 +944,7 @@ describe('VueResourceStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueResourceStorage(inner, kv, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
 
     await storage.add(
@@ -993,7 +993,7 @@ describe('VueResourceStorage', () => {
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueResourceStorage(inner, kv, {
       events,
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
 
     await storage.update('user-7', {
@@ -1028,7 +1028,7 @@ describe('VueStorage', () => {
   it('composes VueKVStorage, VueMarkStorage and VueTranslateStorage and forwards lifecycle', async () => {
     const inner = new MemoryStorage()
     const storage = new VueStorage(inner, {
-      account: createAccountStub('user-7'),
+      owner: createAccountStub('user-7'),
     })
 
     expect(storage.dbName).toBe('memory')

@@ -8,12 +8,12 @@ export const registerPdfMarker = () => {
     return
   }
   registered = true
-  registerMarkerFactory(async ({ reader, storage, account }) => {
+  registerMarkerFactory(async ({ reader, storage, owner }) => {
     const renderer = reader.getRenderer()
     if (!isPdfRenderer(renderer)) {
       return null
     }
     const { PdfMarker } = await import('./PdfMarker')
-    return new PdfMarker(renderer, storage, account)
+    return new PdfMarker(renderer, storage, owner)
   })
 }

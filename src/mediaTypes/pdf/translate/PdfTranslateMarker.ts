@@ -8,7 +8,7 @@ import {
   buildTranslateMarkFromMark,
   type TranslateMark,
 } from '@/services/translator/TranslateMark'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import {
   gotoPdfContentLocation,
   hydratePdfMarkLocation,
@@ -22,9 +22,9 @@ export class PdfTranslateMarker extends BaseTranslateMarker {
   constructor(
     private readonly renderer: IPdfRenderer,
     storage: ITranslateStorage,
-    account: IAccount,
+    owner: IOwner,
   ) {
-    super(storage, account, renderer.owner.loggerFactory.getLogger('PdfTranslateMarker'))
+    super(storage, owner, renderer.owner.loggerFactory.getLogger('PdfTranslateMarker'))
   }
 
   protected resolveSimpleId = (): string => getSimpleId(this.renderer.owner)

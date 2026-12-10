@@ -26,7 +26,7 @@ export class VueResourceStorage implements IResourceStorage {
   add = async (ownerId: string, resource: Resource, from?: StorageOrigin) => {
     const payload = toStorageValue(resource)
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
     }
     const saved = await this.storage.add(payload.ownerId || ownerId, payload, from)
     const key = resourceLocalKey(saved) ?? ''
@@ -55,7 +55,7 @@ export class VueResourceStorage implements IResourceStorage {
   update = async (ownerId: string, resource: Resource, from?: StorageOrigin) => {
     const payload = toStorageValue(resource)
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       await clearSyncingData(
         this.kv,
         TableNames.ResourceTableName,

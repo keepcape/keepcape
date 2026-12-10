@@ -97,7 +97,7 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
   constructor(private readonly deps: CloudDataSynchronizerDeps) {
     this.deletedDataStorage = new DeletedDataStorage({
       deletedItems: deps.storage.deletedItem,
-      account: deps.account,
+      owner: deps.account,
     })
     this.registry = new SyncTableRegistry(deps.storage, deps.account)
     this.bookResolver = new BookSyncResolver(deps.storage, deps.account)

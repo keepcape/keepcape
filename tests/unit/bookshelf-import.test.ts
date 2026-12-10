@@ -167,6 +167,7 @@ describe('bookshelf import', () => {
     const folder = createMemoryFolderStore()
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       supportChooseDirectories: () => true,
       storage: {
         resource,

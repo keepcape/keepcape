@@ -81,8 +81,8 @@ const recordFailure = async (simpleId: string) => {
   if (!hasHostContext()) {
     return
   }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
+  const { storage, owner } = getHostContext()
+  const ownerId = await owner.getOwnerId()
   const current = await storage.readingBackground.get(ownerId, simpleId)
   const errorCount = (current?.errorCount ?? 0) + 1
   await storage.readingBackground.save(ownerId, {
@@ -101,8 +101,8 @@ const runReadingBackground = async (simpleId: string) => {
   if (isEnrichingBook(simpleId)) {
     return
   }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
+  const { storage, owner } = getHostContext()
+  const ownerId = await owner.getOwnerId()
   const resource = await storage.resource.getBySimpleId(ownerId, simpleId)
   if (!resource) {
     return

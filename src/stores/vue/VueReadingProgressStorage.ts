@@ -30,7 +30,7 @@ export class VueReadingProgressStorage implements IReadingProgressStore {
     const payload = toStorageValue({ ...progress }) as Progress & SyncMeta
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.ReadingProgressTableName, simpleId)
     }

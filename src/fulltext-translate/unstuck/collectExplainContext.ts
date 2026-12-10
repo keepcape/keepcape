@@ -59,8 +59,8 @@ const loadBookshelfResource = async (simpleId?: string): Promise<Resource | unde
     return undefined
   }
   try {
-    const { storage, account } = getHostContext()
-    const ownerId = await account.getOwnerId()
+    const { storage, owner } = getHostContext()
+    const ownerId = await owner.getOwnerId()
     if (!ownerId) {
       return undefined
     }

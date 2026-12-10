@@ -100,13 +100,13 @@ export const createHtmlRenderer = async (
       if (!hasHostContext()) {
         return super.createImageLoader()
       }
-      const { storage, account } = getHostContext()
+      const { storage, owner } = getHostContext()
       return new StoredHtmlImageLoader(
         this,
         this.rendererViewport,
         htmlOptions,
         storage.imageSize,
-        () => account.getOwnerId(),
+        () => owner.getOwnerId(),
       )
     }
 

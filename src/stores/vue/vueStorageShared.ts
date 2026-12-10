@@ -5,7 +5,7 @@ import {
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import { toRaw, unref } from 'vue'
 import { TableNames } from '../TableNames'
 
@@ -21,7 +21,7 @@ export interface TableDataChangePayload {
 
 export interface VueStorageOptions {
   events?: IEventEmitter
-  account?: IAccount
+  owner?: IOwner
 }
 
 const isPlainObject = (value: object) => {
@@ -79,10 +79,10 @@ export const isSyncableRecord = (value: unknown): value is Record<string, unknow
 
 export const stampLocalSyncMeta = async <T extends SyncMeta>(
   payload: T,
-  account?: IAccount,
+  owner?: IOwner,
 ): Promise<T> => {
   payload.serverTime = null
-  payload.ownerId = account ? await account.getOwnerId() : ''
+  payload.ownerId = owner ? await owner.getOwnerId() : ''
   return payload
 }
 

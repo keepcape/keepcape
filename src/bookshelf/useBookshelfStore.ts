@@ -250,7 +250,7 @@ const getOwnerId = async () => {
   if (!hasHostContext()) {
     return ''
   }
-  return await getHostContext().account.getOwnerId()
+  return await getHostContext().owner.getOwnerId()
 }
 
 const getResourceStore = () => {

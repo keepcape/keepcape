@@ -84,7 +84,7 @@ const createStorage = (
         events.push(`${tableName}:${action}`)
       },
     } as unknown as IEventEmitter,
-    account: { getOwnerId: async () => 'user-1' },
+    owner: { getOwnerId: async () => 'user-1' },
   })
 }
 

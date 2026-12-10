@@ -133,6 +133,7 @@ describe('Capacitor FileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -223,6 +224,7 @@ describe('Capacitor FileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -299,6 +301,7 @@ describe('Capacitor FileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -352,6 +355,7 @@ describe('Capacitor FileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({
@@ -400,6 +404,7 @@ describe('Capacitor FileUrlParser', () => {
     } as IFileVisitor
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           getBySimpleId: async () => ({

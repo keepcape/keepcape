@@ -27,7 +27,7 @@ export class VueFolderStorage implements IFolderStorage {
     folder: Omit<BookshelfFolder, 'id' | 'ownerId'> & { id?: string },
   ) => {
     const payload = toStorageValue({ ...folder }) as BookshelfFolder
-    await stampLocalSyncMeta(payload, this.options.account)
+    await stampLocalSyncMeta(payload, this.options.owner)
     const saved = await this.storage.add(payload.ownerId || ownerId, payload)
     emitTableChange(this.options.events, TableNames.FolderTableName, 'set', {
       key: saved.id,
@@ -46,7 +46,7 @@ export class VueFolderStorage implements IFolderStorage {
   update = async (ownerId: string, folder: BookshelfFolder, from?: StorageOrigin) => {
     const payload = toStorageValue(folder)
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       await clearSyncingData(this.kv, TableNames.FolderTableName, payload.id)
     }
     await this.storage.update(ownerId, payload, from)

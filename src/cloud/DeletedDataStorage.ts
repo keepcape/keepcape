@@ -1,10 +1,10 @@
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import type { IDeletedItemStorage } from '@/storage/IDeletedItemStorage'
 import { formatOwnerId } from '@/storage/ownerQuery'
 
 export type DeletedDataStorageDeps = {
   deletedItems: IDeletedItemStorage
-  account: IAccount
+  owner: IOwner
 }
 
 const tableLockKey = (tableName: string) => tableName.toLowerCase()
@@ -24,12 +24,12 @@ export class DeletedDataStorage {
   constructor(private readonly deps: DeletedDataStorageDeps) {}
 
   listTableNames = async () => {
-    const ownerId = formatOwnerId(await this.deps.account.getOwnerId())
+    const ownerId = formatOwnerId(await this.deps.owner.getOwnerId())
     return this.deps.deletedItems.listTableNames(ownerId)
   }
 
   listKeys = async (tableName: string) => {
-    const ownerId = formatOwnerId(await this.deps.account.getOwnerId())
+    const ownerId = formatOwnerId(await this.deps.owner.getOwnerId())
     return this.deps.deletedItems.listKeys(ownerId, tableName)
   }
 
@@ -39,7 +39,7 @@ export class DeletedDataStorage {
       return
     }
     await this.enqueue(tableName, async () => {
-      const ownerId = formatOwnerId(await this.deps.account.getOwnerId())
+      const ownerId = formatOwnerId(await this.deps.owner.getOwnerId())
       await this.deps.deletedItems.add(ownerId, tableName, nextKeys, Date.now())
     })
   }
@@ -50,7 +50,7 @@ export class DeletedDataStorage {
       return
     }
     await this.enqueue(tableName, async () => {
-      const ownerId = formatOwnerId(await this.deps.account.getOwnerId())
+      const ownerId = formatOwnerId(await this.deps.owner.getOwnerId())
       await this.deps.deletedItems.remove(ownerId, tableName, removeKeys)
     })
   }

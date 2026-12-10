@@ -9,11 +9,11 @@ export const registerPdfTranslateMarker = () => {
     return
   }
   registered = true
-  registerTranslateMarkerFactory(({ reader, storage, account }) => {
+  registerTranslateMarkerFactory(({ reader, storage, owner }) => {
     const renderer = reader.getRenderer()
     if (!isPdfRenderer(renderer)) {
       return null
     }
-    return new PdfTranslateMarker(renderer, storage, account)
+    return new PdfTranslateMarker(renderer, storage, owner)
   })
 }

@@ -48,6 +48,7 @@ describe('extractResourceCover', () => {
     storedResource = resource
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           get: async () => storedResource,
@@ -67,6 +68,7 @@ describe('extractResourceCover', () => {
   it('passes an OPFS path to the file url parser', async () => {
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       storage: {
         resource: {
           get: async () => ({ id: 1 }),

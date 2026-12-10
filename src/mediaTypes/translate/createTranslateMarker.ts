@@ -1,12 +1,12 @@
 import type { Reader } from '@foxycape/core/kernal'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import type { ITranslateStorage } from '@/storage/ITranslateStorage'
 import type { ITranslateMarker } from './ITranslateMarker'
 
 export type TranslateMarkerFactoryContext = {
   reader: Reader
   storage: ITranslateStorage
-  account: IAccount
+  owner: IOwner
 }
 
 export type TranslateMarkerFactory = (
@@ -24,9 +24,9 @@ export const registerTranslateMarkerFactory = (factory: TranslateMarkerFactory):
 export const createTranslateMarker = (
   reader: Reader,
   storage: ITranslateStorage,
-  account: IAccount,
+  owner: IOwner,
 ): ITranslateMarker | null => {
-  const context: TranslateMarkerFactoryContext = { reader, storage, account }
+  const context: TranslateMarkerFactoryContext = { reader, storage, owner }
   for (const factory of factories) {
     const marker = factory(context)
     if (marker) {

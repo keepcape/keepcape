@@ -1,4 +1,4 @@
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import type { Resource } from '@/bookshelf/types'
 import type { IStorage } from '@/storage/IStorage'
 import { indexAllowSync, lookupAllowSync } from '@/storage/resourceSettings'
@@ -10,11 +10,11 @@ export class BookSyncResolver {
 
   constructor(
     private readonly storage: IStorage,
-    private readonly account: IAccount,
+    private readonly owner: IOwner,
   ) {}
 
   refresh = async () => {
-    const ownerId = await this.account.getOwnerId()
+    const ownerId = await this.owner.getOwnerId()
     this.resources = await this.storage.resource.list(ownerId)
     this.allowSync = await indexAllowSync(this.storage.kv)
   }

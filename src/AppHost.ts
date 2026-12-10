@@ -350,7 +350,7 @@ export abstract class AppHost {
             storage: rawKv,
             events: services.events,
         });
-        this.storageOptions.account = account;
+        this.storageOptions.owner = account;
         const verifyCode = new VerifyCode(services.apiClient);
         const accessTokenAppender = new AccessTokenAppender(account);
         services.apiClient.requestHandler = (data, options) =>
@@ -425,6 +425,7 @@ export abstract class AppHost {
         const context: IHostContext = {
             ...services,
             account,
+            owner: account,
             passport,
             verifyCode,
             aiQuota,
@@ -457,7 +458,7 @@ export abstract class AppHost {
             },
             touchReadingProgress: (input) =>
                 import("./bookshelf/applyReadingProgress").then(({ applyReadingProgress }) =>
-                    applyReadingProgress(context.storage, context.account, input),
+                    applyReadingProgress(context.storage, context.owner, input),
                 ),
             aiMetadata: {
                 resolveUsableModel: () =>

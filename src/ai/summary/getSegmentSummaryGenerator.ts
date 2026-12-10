@@ -79,8 +79,8 @@ const findStoredResource = async (simpleId: string): Promise<Resource | undefine
   if (!simpleId || !hasHostContext()) {
     return undefined
   }
-  const { storage, account } = getHostContext()
-  const ownerId = await account.getOwnerId()
+  const { storage, owner } = getHostContext()
+  const ownerId = await owner.getOwnerId()
   return storage.resource.getBySimpleId(ownerId, simpleId)
 }
 

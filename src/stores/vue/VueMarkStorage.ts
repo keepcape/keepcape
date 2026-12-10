@@ -29,7 +29,7 @@ export class VueMarkStorage implements IMarkStorage {
     const payload = toStorageValue(mark)
     let resolvedOwnerId = ownerId
     if (from !== 'server') {
-      await stampLocalSyncMeta(payload, this.options.account)
+      await stampLocalSyncMeta(payload, this.options.owner)
       resolvedOwnerId = payload.ownerId ?? ownerId
       await clearSyncingData(this.kv, TableNames.MarksTableName, mark.markId)
     }

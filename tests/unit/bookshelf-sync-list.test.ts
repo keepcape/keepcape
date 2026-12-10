@@ -63,6 +63,7 @@ describe('bookshelf sync list', () => {
     const resource = createMemoryResourceStore()
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       events,
       storage: {
         resource,
@@ -266,6 +267,7 @@ describe('bookshelf sync list', () => {
     const startIfEnabled = vi.fn(async () => {})
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       events: new EventEmitter(),
       cloudSynchronizer: { startIfEnabled },
       storage: {
@@ -313,6 +315,7 @@ describe('bookshelf sync list', () => {
     const events = new EventEmitter()
     setHostContext({
       account: { getOwnerId: async () => ownerId },
+      owner: { getOwnerId: async () => ownerId },
       events,
       cloudSynchronizer: { startIfEnabled },
       storage: {
@@ -381,6 +384,7 @@ describe('bookshelf sync list', () => {
     const startIfEnabled = vi.fn(async () => {})
     setHostContext({
       account: { getOwnerId: async () => 'user-a' },
+      owner: { getOwnerId: async () => 'user-a' },
       events: new EventEmitter(),
       cloudSynchronizer: { startIfEnabled },
       storage: {

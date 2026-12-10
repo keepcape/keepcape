@@ -176,8 +176,8 @@ export const loadBookGlossary = async (simpleId: string, to: string): Promise<Bo
   if (!simpleId || !to || !hasHostContext()) {
     return createEmptyGlossary(simpleId, to)
   }
-  const { storage, account } = getHostContext()
-  const stored = await storage.bookGlossary.get(await account.getOwnerId(), simpleId, to)
+  const { storage, owner } = getHostContext()
+  const stored = await storage.bookGlossary.get(await owner.getOwnerId(), simpleId, to)
   return parseStoredGlossary(stored, simpleId, to)
 }
 
@@ -185,8 +185,8 @@ export const saveBookGlossary = async (glossary: BookGlossary): Promise<void> =>
   if (!glossary.simpleId || !glossary.to || !hasHostContext()) {
     return
   }
-  const { storage, account } = getHostContext()
-  await storage.bookGlossary.save(await account.getOwnerId(), glossary)
+  const { storage, owner } = getHostContext()
+  await storage.bookGlossary.save(await owner.getOwnerId(), glossary)
 }
 
 export const collectGlossarySample = (spines: Array<{ text?: string }>): string => {

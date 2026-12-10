@@ -1,4 +1,4 @@
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import type { IStorage } from '@/storage/IStorage'
 import { ColdStartReadingStore } from './coldStartReading'
 
@@ -11,10 +11,10 @@ export type ReadingProgressTouch = {
 /** Update the shelf row and the cold-start index after a reading tick. */
 export const applyReadingProgress = async (
   storage: IStorage,
-  account: IAccount,
+  owner: IOwner,
   input: ReadingProgressTouch,
 ) => {
-  const ownerId = await account.getOwnerId()
+  const ownerId = await owner.getOwnerId()
   const existing = await storage.resource.getBySimpleId(ownerId, input.simpleId)
   if (existing?.id == null) {
     return

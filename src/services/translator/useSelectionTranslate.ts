@@ -13,6 +13,7 @@ import {
   saveSelectionTranslatePrefs,
   type SelectionTranslateDeps,
 } from './selectionTranslate'
+import { Language } from '@foxycape/core'
 
 export const useSelectionTranslate = (
   deps: SelectionTranslateDeps,

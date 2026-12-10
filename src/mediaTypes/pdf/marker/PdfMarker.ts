@@ -24,7 +24,7 @@ import type {
 import { isNonPaintableMarkType } from '@/mark/types'
 import { deleteCollectedImage } from '@/image/collectedImage'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
-import type { IAccount } from '@/account'
+import type { IOwner } from '@/identity/IOwner'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import { getSelectionText } from '@foxycape/core/mediaTypes/pdf/shared/geometry/textRects'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
@@ -60,14 +60,14 @@ export class PdfMarker implements IMarker {
   private readonly logger: ILogger
   private readonly highlighter: IHighlighter
   private readonly storage: IMarkStorage
-  private readonly account: IAccount
+  private readonly owner: IOwner
   private readonly cache = new Map<string, Mark>()
   private isInitialized = false
 
-  constructor(renderer: IPdfRenderer, storage: IMarkStorage, account: IAccount) {
+  constructor(renderer: IPdfRenderer, storage: IMarkStorage, owner: IOwner) {
     this.renderer = renderer
     this.storage = storage
-    this.account = account
+    this.owner = owner
     this.logger = this.renderer.owner.loggerFactory.getLogger(this.constructor.name)
     this.highlighter = new PdfHighlighter(renderer)
   }
@@ -176,7 +176,7 @@ export class PdfMarker implements IMarker {
     const mark = this.cache.get(markId)
     this.cache.delete(markId)
     if (this.storage) {
-      await this.storage.delete(await this.account.getOwnerId(), markId)
+      await this.storage.delete(await this.owner.getOwnerId(), markId)
     }
     await this.remove([markId])
     if (mark) {
@@ -344,7 +344,7 @@ export class PdfMarker implements IMarker {
     if (!this.storage) {
       return
     }
-    const all = await this.storage.listByResource(await this.account.getOwnerId(), this.simpleId)
+    const all = await this.storage.listByResource(await this.owner.getOwnerId(), this.simpleId)
     this.cache.clear()
     for (const value of all) {
       if (value?.markId) {
@@ -357,7 +357,7 @@ export class PdfMarker implements IMarker {
     if (!this.storage) {
       return
     }
-    await this.storage.put(await this.account.getOwnerId(), mark)
+    await this.storage.put(await this.owner.getOwnerId(), mark)
   }
 
   private filterMarksByUrl = (marks: Mark[], url: string): Mark[] => {
