@@ -5,14 +5,15 @@ import { getPureTextContent, getTextBetweenNodes } from '@foxycape/core/kernal/h
 import type { ITextDocument } from '@foxycape/core/kernal/ITextDocument'
 import type { IHtmlTextDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlTextDocument'
 import { BaseTextBuilder } from '@/services/texts/BaseTextBuilder'
+import type { ISpineTextsFileStore } from '@/services/texts/ISpineTextsFileStore'
 import type { NavPointSection, SingleNavPointSection } from '@/services/texts/ITextBuilder'
 import { collectSpineBreaksFromTextDocument } from './htmlSpineBreaks'
 
 export class FlowTextBuilder extends BaseTextBuilder {
   private readonly formattedDocuments = new Map<string, Document>()
 
-  constructor(fileParser: IFileParser) {
-    super(fileParser)
+  constructor(fileParser: IFileParser, spineTextsFileStore?: ISpineTextsFileStore) {
+    super(fileParser, spineTextsFileStore)
   }
 
   protected override collectSpineBreaks = async (

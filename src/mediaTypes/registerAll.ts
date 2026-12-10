@@ -15,6 +15,9 @@ import { CustomPdfOptions, registerPdfMediaType } from './pdf'
 import { registerPdfFormatCatalog } from './pdf/catalog'
 import { initializeCustomPdfOptionDefaults } from './pdf/CustomPdfOptions'
 import { isReaderMediaHost, type MediaTypeHost } from './MediaTypeHost'
+import { registerFlowTextBuilder } from './html/text/registerFlowTextBuilder'
+import { registerPdfTextBuilder } from './pdf/text/registerPdfTextBuilder'
+import { SpineTextsFileStore } from '@/services/texts/SpineTextsFileStore'
 
 export type RegisterAllMediaTypesOptions = {
   htmlOptions?: CustomHtmlOptions
@@ -72,6 +75,14 @@ export const registerAllMediaTypes = async (
   context: IHostContext,
   options: RegisterAllMediaTypesOptions = {},
 ) => {
+  const spineTextsFileStore = new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
+    const ownerId = await context.account.getOwnerId()
+    const row = await context.storage.resource.getBySimpleId(ownerId, simpleId)
+    return row != null
+  })
+  registerFlowTextBuilder(spineTextsFileStore)
+  registerPdfTextBuilder(spineTextsFileStore)
+
   const html = await registerHtmlMediaType(host, {
     htmlOptions: options.htmlOptions,
     defaultContentCssVariables: options.defaultContentCssVariables,

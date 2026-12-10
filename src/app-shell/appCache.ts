@@ -7,7 +7,7 @@ import {
   IMPORTED_FONTS_TABLE,
   loadCurrentFontRecord,
 } from '@/services/font/fontStorage'
-import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
+import { SPINE_TEXTS_DIR } from '@/services/texts/ISpineTextsFileStore'
 import type { IFileVisitor } from '@/fileVisitor'
 import { COLLECTED_IMAGES_DIR } from '@/image/collectedImage'
 import { abortRemoteDownloads } from '@/reader/remoteDownloadSession'

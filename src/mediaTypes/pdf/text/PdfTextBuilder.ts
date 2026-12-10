@@ -1,11 +1,12 @@
 import type { IFileParser, Nav, NavPoint, TextFormatOptions } from '@foxycape/core/kernal'
 import { removeCJCharWhitespace } from '@foxycape/core/kernal/common/text'
 import { BaseTextBuilder } from '@/services/texts/BaseTextBuilder'
+import type { ISpineTextsFileStore } from '@/services/texts/ISpineTextsFileStore'
 import type { NavPointSection, SingleNavPointSection } from '@/services/texts/ITextBuilder'
 
 export class PdfTextBuilder extends BaseTextBuilder {
-  constructor(fileParser: IFileParser) {
-    super(fileParser)
+  constructor(fileParser: IFileParser, spineTextsFileStore?: ISpineTextsFileStore) {
+    super(fileParser, spineTextsFileStore)
   }
 
   override getNavPointText = async (

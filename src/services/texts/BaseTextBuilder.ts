@@ -13,7 +13,7 @@ import type {
   SpineTextResult,
 } from './ITextBuilder'
 import { createSpineTextResult } from './ITextBuilder'
-import { loadSpineTextsFile, saveSpineTextsFile } from './spineTextFileCache'
+import type { ISpineTextsFileStore } from './ISpineTextsFileStore'
 
 const POSITION_START = '['
 const POSITION_END = ']'
@@ -24,7 +24,10 @@ export abstract class BaseTextBuilder implements ITextBuilder {
   private rawSpineTexts?: SpineTextResult[]
   private rawSpineTextsInflight?: Promise<SpineTextResult[]>
 
-  constructor(public readonly fileParser: IFileParser) {}
+  constructor(
+    public readonly fileParser: IFileParser,
+    private readonly spineTextsFileStore?: ISpineTextsFileStore,
+  ) {}
 
   setSpineCacheKey = async (simpleId?: string) => {
     const next = simpleId?.trim() ?? ''
@@ -37,7 +40,7 @@ export abstract class BaseTextBuilder implements ITextBuilder {
     }
     this.spineCacheKey = next
     if (next && this.rawSpineTexts) {
-      await saveSpineTextsFile(next, this.rawSpineTexts)
+      await this.spineTextsFileStore?.save(next, this.rawSpineTexts)
     }
   }
 
@@ -171,7 +174,7 @@ export abstract class BaseTextBuilder implements ITextBuilder {
   ): Promise<SpineTextResult[]> => {
     const textDocuments = await this.fileParser.getTextDocuments()
     const expectedUrls = textDocuments.map((item) => item.url)
-    const cached = await loadSpineTextsFile(this.spineCacheKey, expectedUrls)
+    const cached = await this.spineTextsFileStore?.load(this.spineCacheKey, expectedUrls)
     if (cached) {
       await notifySpineExtracted(cached, extractingCallback)
       return cached
@@ -187,7 +190,7 @@ export abstract class BaseTextBuilder implements ITextBuilder {
       await yieldToMain()
       index++
     }
-    void saveSpineTextsFile(this.spineCacheKey, texts)
+    void this.spineTextsFileStore?.save(this.spineCacheKey, texts)
     return texts
   }
 

@@ -7,7 +7,7 @@ import type { Resource } from '@/bookshelf/types'
 import { getHostContext, setHostContext } from '@/hostContext'
 import { TableNames } from '@/stores/TableNames'
 import { RESOURCE_SETTINGS_TABLE } from '@/storage/resourceSettings'
-import { toSpineTextsFilePath } from '@/services/texts/spineTextFileCache'
+import { toSpineTextsFilePath } from '@/services/texts/SpineTextsFileStore'
 
 const extractResourceCover = vi.fn(async (resource: Resource) => ({
   resource: { ...resource, coverStatus: 'done' as const },

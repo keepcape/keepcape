@@ -1,7 +1,8 @@
 export { BaseTextBuilder } from './BaseTextBuilder'
 export { getTextBuilder, registerTextBuilderFactory, resetTextBuilders } from './getTextBuilder'
 export type { TextBuilderFactory, TextBuilderOptions } from './getTextBuilder'
-export { deleteSpineTextsFile, toSpineTextsFilePath } from './spineTextFileCache'
+export { SPINE_TEXTS_DIR, type ISpineTextsFileStore } from './ISpineTextsFileStore'
+export { SpineTextsFileStore, toSpineTextsFilePath } from './SpineTextsFileStore'
 export type {
   ITextBuilder,
   NavPointSection,

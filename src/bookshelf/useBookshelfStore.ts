@@ -39,7 +39,7 @@ import {
   lookupAllowSync,
   patchResourceSettings,
 } from '@/storage/resourceSettings'
-import { deleteSpineTextsFile } from '@/services/texts/spineTextFileCache'
+import { SpineTextsFileStore } from '@/services/texts/SpineTextsFileStore'
 import { purgeBookData } from './purgeBookData'
 import { useWorkspaceStore } from '@/stores'
 import { invalidateAppCacheItems } from '@/app-shell/appCache'
@@ -1820,7 +1820,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     coverCache.delete(resource.simpleId)
     bumpCoverEpoch()
-    await deleteSpineTextsFile(resource.simpleId)
+    const spineTextsFileStore = new SpineTextsFileStore(fileVisitor, async (simpleId) => {
+      const row = await storage.resource.getBySimpleId(ownerId, simpleId)
+      return row != null
+    })
+    await spineTextsFileStore.delete(resource.simpleId)
   }
 
   const purgeRelatedBookData = async (resource: { simpleId?: string }) => {

@@ -16,7 +16,7 @@ import {
   FONTS_TABLE,
   IMPORTED_FONTS_TABLE,
 } from '@/services/font/fontStorage'
-import { SPINE_TEXTS_DIR } from '@/services/texts/spineTextFileCache'
+import { SPINE_TEXTS_DIR } from '@/services/texts/ISpineTextsFileStore'
 import { setHostContext } from '@/hostContext'
 import * as remoteDownloadSession from '@/reader/remoteDownloadSession'
 import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'

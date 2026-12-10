@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { IFileParser, ITextDocument } from '@foxycape/core/kernal'
-import { setHostContext } from '@/hostContext'
+import type { IFileVisitor } from '@/fileVisitor'
 import { FlowTextBuilder } from '@/mediaTypes/html/text/FlowTextBuilder'
 import { registerFlowTextBuilder } from '@/mediaTypes/html/text/registerFlowTextBuilder'
 import { PdfTextBuilder } from '@/mediaTypes/pdf/text/PdfTextBuilder'
 import { registerPdfTextBuilder } from '@/mediaTypes/pdf/text/registerPdfTextBuilder'
 import { BaseTextBuilder } from '@/services/texts/BaseTextBuilder'
 import { getTextBuilder, resetTextBuilders } from '@/services/texts/getTextBuilder'
-import { deleteSpineTextsFile, toSpineTextsFilePath } from '@/services/texts/spineTextFileCache'
+import { SpineTextsFileStore, toSpineTextsFilePath } from '@/services/texts/SpineTextsFileStore'
 
 class TestTextBuilder extends BaseTextBuilder {
   getNavPointText = async () => ({ text: '' })
@@ -113,36 +113,25 @@ describe('BaseTextBuilder spine text', () => {
 const createHost = (shelfIds: string[] = []) => {
   const files = new Map<string, string>()
   const shelf = new Set(shelfIds)
-  return {
-    files,
-    shelf,
-    context: {
-      account: { getOwnerId: async () => 'owner-1' },
-      storage: {
-        resource: {
-          getBySimpleId: async (_ownerId: string, simpleId: string) =>
-            shelf.has(simpleId) ? { simpleId } : undefined,
-        },
-      },
-      fileVisitor: {
-        supportFileSystem: () => true,
-        saveFile: async (data: Blob, fileName: string) => {
-          files.set(fileName, await data.text())
-          return fileName
-        },
-        readFile: async (fileName: string) => {
-          const text = files.get(fileName)
-          if (text == null) {
-            throw new Error('missing')
-          }
-          return new Blob([text], { type: 'application/json' })
-        },
-        deleteFile: async (fileName: string) => {
-          files.delete(fileName)
-        },
-      },
+  const fileVisitor = {
+    supportFileSystem: () => true,
+    saveFile: async (data: Blob, fileName: string) => {
+      files.set(fileName, await data.text())
+      return fileName
+    },
+    readFile: async (fileName: string) => {
+      const text = files.get(fileName)
+      if (text == null) {
+        throw new Error('missing')
+      }
+      return new Blob([text], { type: 'application/json' })
+    },
+    deleteFile: async (fileName: string) => {
+      files.delete(fileName)
     },
   }
+  const store = new SpineTextsFileStore(fileVisitor as unknown as IFileVisitor, async (simpleId) => shelf.has(simpleId))
+  return { files, shelf, fileVisitor, store }
 }
 
 /** Spine writes are fire-and-forget so extraction is not blocked on OPFS. */
@@ -153,20 +142,18 @@ const settleSpineCacheWrite = () =>
 
 describe('spine text file cache', () => {
   afterEach(() => {
-    setHostContext(undefined as never)
     resetTextBuilders()
   })
 
   it('writes OPFS only for books already on the shelf', async () => {
     const host = createHost(['shelf-book'])
-    setHostContext(host.context as never)
-    const shelfBuilder = new TestTextBuilder(createParser('html', [createDocument('a', 'Hello')]))
+    const shelfBuilder = new TestTextBuilder(createParser('html', [createDocument('a', 'Hello')]), host.store)
     await shelfBuilder.setSpineCacheKey('shelf-book')
     await shelfBuilder.getSpineTexts()
     await settleSpineCacheWrite()
     expect(host.files.has(toSpineTextsFilePath('shelf-book'))).toBe(true)
 
-    const openBuilder = new TestTextBuilder(createParser('html', [createDocument('a', 'Opened')]))
+    const openBuilder = new TestTextBuilder(createParser('html', [createDocument('a', 'Opened')]), host.store)
     await openBuilder.setSpineCacheKey('open-only')
     await openBuilder.getSpineTexts()
     await settleSpineCacheWrite()
@@ -175,8 +162,7 @@ describe('spine text file cache', () => {
 
   it('loads unformatted text from OPFS for another builder', async () => {
     const host = createHost(['shelf-book'])
-    setHostContext(host.context as never)
-    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Raw  text')]))
+    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Raw  text')]), host.store)
     await first.setSpineCacheKey('shelf-book')
     await first.getSpineTexts()
 
@@ -192,6 +178,7 @@ describe('spine text file cache', () => {
           dispose: async () => undefined,
         },
       ]),
+      host.store,
     )
     await second.setSpineCacheKey('shelf-book')
     const texts = await second.getSpineTexts({ removeConsecutiveBlankLine: true })
@@ -201,7 +188,6 @@ describe('spine text file cache', () => {
 
   it('persists structural breaks in the OPFS cache', async () => {
     const host = createHost(['shelf-book'])
-    setHostContext(host.context as never)
     const source = new DOMParser().parseFromString(
       '<html><body><p>A</p><p>B</p></body></html>',
       'text/html',
@@ -215,6 +201,7 @@ describe('spine text file cache', () => {
           dispose: async () => undefined,
         } as never,
       ]),
+      host.store,
     )
     await first.setSpineCacheKey('shelf-book')
     await first.getSpineTexts()
@@ -227,6 +214,7 @@ describe('spine text file cache', () => {
           dispose: async () => undefined,
         },
       ]),
+      host.store,
     )
     await second.setSpineCacheKey('shelf-book')
     const texts = await second.getSpineTexts()
@@ -235,8 +223,7 @@ describe('spine text file cache', () => {
 
   it('ignores leftover files after the book leaves the shelf', async () => {
     const host = createHost(['shelf-book'])
-    setHostContext(host.context as never)
-    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Cached')]))
+    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Cached')]), host.store)
     await first.setSpineCacheKey('shelf-book')
     await first.getSpineTexts()
     host.shelf.delete('shelf-book')
@@ -253,6 +240,7 @@ describe('spine text file cache', () => {
           dispose: async () => undefined,
         },
       ]),
+      host.store,
     )
     await second.setSpineCacheKey('shelf-book')
     await expect(second.getSpineTexts()).resolves.toEqual([
@@ -263,7 +251,7 @@ describe('spine text file cache', () => {
 
   it('applies simpleId later and persists already extracted texts', async () => {
     const host = createHost(['shelf-book'])
-    setHostContext(host.context as never)
+    registerFlowTextBuilder(host.store)
     const parser = createParser('html', [createDocument('a', 'Hello')])
     const builder = await getTextBuilder(parser)
     await builder.getSpineTexts()
@@ -275,17 +263,17 @@ describe('spine text file cache', () => {
 
   it('deletes the OPFS cache file', async () => {
     const host = createHost(['shelf-book'])
-    setHostContext(host.context as never)
-    const builder = new TestTextBuilder(createParser('html', [createDocument('a', 'Hello')]))
+    const builder = new TestTextBuilder(createParser('html', [createDocument('a', 'Hello')]), host.store)
     await builder.setSpineCacheKey('shelf-book')
     await builder.getSpineTexts()
-    await deleteSpineTextsFile('shelf-book')
+    await settleSpineCacheWrite()
+    await host.store.delete('shelf-book')
     expect(host.files.has(toSpineTextsFilePath('shelf-book'))).toBe(false)
   })
 
   it('re-extracts when the cache file was deleted', async () => {
     const host = createHost(['shelf-book'])
-    host.context.fileVisitor.readFile = async (fileName: string) => {
+    host.fileVisitor.readFile = async (fileName: string) => {
       const text = host.files.get(fileName)
       if (text == null) {
         throw {
@@ -296,12 +284,11 @@ describe('spine text file cache', () => {
       }
       return new Blob([text], { type: 'application/json' })
     }
-    setHostContext(host.context as never)
-    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Cached')]))
+    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Cached')]), host.store)
     await first.setSpineCacheKey('shelf-book')
     await first.getSpineTexts()
     await settleSpineCacheWrite()
-    await deleteSpineTextsFile('shelf-book')
+    await host.store.delete('shelf-book')
 
     let plaintextCalls = 0
     const second = new TestTextBuilder(
@@ -315,6 +302,7 @@ describe('spine text file cache', () => {
           dispose: async () => undefined,
         },
       ]),
+      host.store,
     )
     await second.setSpineCacheKey('shelf-book')
     await expect(second.getSpineTexts()).resolves.toEqual([expect.objectContaining({ text: 'Fresh' })])
@@ -323,12 +311,11 @@ describe('spine text file cache', () => {
 
   it('re-extracts when a missing cache file reads as an empty blob', async () => {
     const host = createHost(['shelf-book'])
-    host.context.fileVisitor.readFile = async (fileName: string) => {
+    host.fileVisitor.readFile = async (fileName: string) => {
       const text = host.files.get(fileName)
       return new Blob([text ?? ''], { type: 'application/json' })
     }
-    setHostContext(host.context as never)
-    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Cached')]))
+    const first = new TestTextBuilder(createParser('html', [createDocument('a', 'Cached')]), host.store)
     await first.setSpineCacheKey('shelf-book')
     await first.getSpineTexts()
     await settleSpineCacheWrite()
@@ -346,6 +333,7 @@ describe('spine text file cache', () => {
           dispose: async () => undefined,
         },
       ]),
+      host.store,
     )
     await second.setSpineCacheKey('shelf-book')
     await expect(second.getSpineTexts()).resolves.toEqual([expect.objectContaining({ text: 'Fresh' })])
