@@ -7,7 +7,7 @@ import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatProgress } from './formatProgress'
 import { formatRelativeLastRead, type ContinueReadingPick } from './continueReading'
-import { defaultCoverPath } from './defaultCover'
+import { formatCatalogCover } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from './useBookshelfStore'
 import { formatResumeHookTitle } from './resumeHook/formatResumeHookTitle'
 import { useResumeHookStore } from './resumeHook/useResumeHookStore'
@@ -38,7 +38,7 @@ const coverSrc = computed(() => bookshelf.coverSrc(resource.value))
 const defaultCoverSrc = computed(() => {
   const name = resource.value.fileName || resource.value.title || ''
   const extension = (resource.value.extension || getExtension(name, true) || '').toLowerCase()
-  return joinHostAssetUrl(defaultCoverPath(extension))
+  return joinHostAssetUrl(formatCatalogCover(extension))
 })
 const relativeRead = computed(() => {
   const lastRead = resource.value.lastReadDate

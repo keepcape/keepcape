@@ -14,7 +14,7 @@ import { formatLocaleDate } from '@/lib/formatDisplayDate'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar.ts'
 import { usableBookTitle } from './bibliographicMetadata'
-import { defaultCoverPath } from './defaultCover'
+import { formatCatalogCover } from '@/mediaTypes/formatCatalog'
 import { hasStartedReading } from './continueReading'
 import { formatProgress } from './formatProgress'
 import { formatReadingDuration } from './formatReadingDuration'
@@ -397,7 +397,7 @@ watch(
 const defaultCoverSrc = computed(() => {
   const name = props.resource.fileName || props.resource.title || ''
   const extension = (props.resource.extension || getExtension(name, true) || '').toLowerCase()
-  return joinHostAssetUrl(defaultCoverPath(extension))
+  return joinHostAssetUrl(formatCatalogCover(extension))
 })
 const emptyHint = computed(() => t('bookshelf.detailEmpty', 'None'))
 const editIconClass =

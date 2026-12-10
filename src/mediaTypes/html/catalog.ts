@@ -1,9 +1,6 @@
-import { registerFormatCatalogEntry } from '../formatCatalog'
-
 export const HTML_EXTENSIONS = ['.html', '.xhtml', '.htm', '.xml'] as const
 
-export const registerHtmlFormatCatalog = () => {
-  for (const extension of HTML_EXTENSIONS) {
-    registerFormatCatalogEntry({ extension })
-  }
-}
+export const HTML_CATALOG_ENTRIES = HTML_EXTENSIONS.map((extension) => ({
+  extension,
+  formatId: 'html' as const,
+}))

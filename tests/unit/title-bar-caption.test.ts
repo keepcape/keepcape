@@ -2,7 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import TitleBar from '@/components/reader-chrome/TitleBar.vue'
-import { setHostContext, type IHostContext } from '@/hostContext'
+import { setHostContext } from '@/hostContext'
+import type { IHostContext } from '@/IHostContext'
 import type { IAppWindow } from '@/window/IAppWindow'
 
 vi.mock('@/i18n', () => ({

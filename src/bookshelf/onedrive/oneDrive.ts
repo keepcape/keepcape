@@ -4,7 +4,7 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
-import { resourceExtensions } from '../bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import { oneDriveAccount, type OneDriveAccountKind } from './catalog'
 import {
@@ -45,7 +45,7 @@ export type OneDriveDirectoryPage = {
 export const oneDriveContentUrl = (fileId: string) =>
   `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(fileId)}/content`
 
-export const isSupportedOneDriveName = (fileName: string, extensions = resourceExtensions()) => {
+export const isSupportedOneDriveName = (fileName: string, extensions = formatCatalogExtensions()) => {
   const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
@@ -160,7 +160,7 @@ export const listOneDriveDirectory = async (
   kind: OneDriveAccountKind,
   url: string,
   signal?: AbortSignal,
-  extensions = resourceExtensions(),
+  extensions = formatCatalogExtensions(),
 ): Promise<OneDriveDirectoryPage> =>
   withAccessToken(kind, (accessToken) => fetchDirectory(url, accessToken, signal, extensions))
 
@@ -170,7 +170,7 @@ export const searchOneDrive = async (
   query: string,
   nextLink?: string,
   signal?: AbortSignal,
-  extensions = resourceExtensions(),
+  extensions = formatCatalogExtensions(),
 ): Promise<OneDriveDirectoryPage> =>
   withAccessToken(kind, (accessToken) =>
     fetchDirectory(nextLink || oneDriveSearchUrl(query), accessToken, signal, extensions, query),

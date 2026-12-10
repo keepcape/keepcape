@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { resourceAccept } from '@/bookshelf/bookExtensions'
+import { formatCatalogAccept } from '@/mediaTypes/formatCatalog'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 
@@ -11,7 +11,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const fileInputEl = ref<HTMLInputElement | null>(null)
-const fileAccept = resourceAccept()
+const fileAccept = formatCatalogAccept()
 
 const onPickLocal = () => {
   fileInputEl.value?.click()

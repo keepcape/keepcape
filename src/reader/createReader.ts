@@ -50,7 +50,6 @@ export const createReaderInstance = async (options?: Options) => {
         ),
         notifier: new DomNotifier(),
     })
-    const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')
     bindReadingProgress(reader, context.storage.readingProgress, () => context.owner.getOwnerId(), context.storage.kv, {
       touchLastRead: (input) => context.touchReadingProgress?.(input),
     })
@@ -58,7 +57,5 @@ export const createReaderInstance = async (options?: Options) => {
     const themeProvider = new ReaderThemeProvider(() => reader.options.themeName)
     await themeProvider.initialize()
     reader.services.add('themeProvider', () => themeProvider)
-    const contentTextColorAlpha = await registerAllMediaTypes(reader, context)
-    themeProvider.setContentTextColorAlpha(contentTextColorAlpha)
     return reader
 }

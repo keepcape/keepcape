@@ -8,7 +8,7 @@ import {
   type FileHandle,
 } from '@/fileVisitor'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { resourceAccept, resourceExtensions } from './bookExtensions'
+import { formatCatalogAccept, formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 
 const persistFile = async (file: File): Promise<FileHandle | undefined> => {
   if (!hasHostContext()) {
@@ -32,13 +32,13 @@ export const chooseBookFiles = async (
 ): Promise<FileHandle[]> => {
   if (hasHostContext()) {
     try {
-      return await getHostContext().fileVisitor.chooseFiles(resourceExtensions(), multiple)
+      return await getHostContext().fileVisitor.chooseFiles(formatCatalogExtensions(), multiple)
     } catch {
       return []
     }
   }
   const files = await pickFilesWithInput({
-    accept: resourceAccept(),
+    accept: formatCatalogAccept(),
     multiple,
   })
   if (!options?.opfs) {

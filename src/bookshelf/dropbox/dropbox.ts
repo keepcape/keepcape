@@ -4,7 +4,7 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
-import { resourceExtensions } from '../bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import {
   DROPBOX_LIST_FOLDER_CONTINUE_URL,
   DROPBOX_LIST_FOLDER_URL,
@@ -57,7 +57,7 @@ export const dropboxShelfHandle = (fileId: string) => {
   return `https://api.dropboxapi.com/2/files/get_temporary_link#${encodeURIComponent(path)}`
 }
 
-export const isSupportedDropboxName = (fileName: string, extensions = resourceExtensions()) => {
+export const isSupportedDropboxName = (fileName: string, extensions = formatCatalogExtensions()) => {
   const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
@@ -233,7 +233,7 @@ export const searchDropbox = async (
   query: string,
   cursor?: string,
   signal?: AbortSignal,
-  extensions = resourceExtensions(),
+  extensions = formatCatalogExtensions(),
 ): Promise<DropboxDirectoryPage> =>
   withAccessToken((accessToken) => fetchSearch(query, cursor, accessToken, signal, extensions))
 
@@ -241,7 +241,7 @@ export const listDropboxDirectory = async (
   folderId: string,
   cursor?: string,
   signal?: AbortSignal,
-  extensions = resourceExtensions(),
+  extensions = formatCatalogExtensions(),
 ): Promise<DropboxDirectoryPage> =>
   withAccessToken((accessToken) => fetchDirectory(folderId, cursor, accessToken, signal, extensions))
 

@@ -5,7 +5,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { baiduRangeError } from '@/fileVisitor/rangedDownload'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
-import { resourceExtensions } from '../bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import {
   baiduDownloadUrl,
@@ -52,7 +52,7 @@ export const nativeBaiduDownloadOptions = () =>
 export const baiduShelfHandle = (fsId: string) =>
   `https://pan.baidu.com/rest/2.0/xpan/multimedia#${encodeURIComponent(fsId)}`
 
-export const isSupportedBaiduName = (fileName: string, extensions = resourceExtensions()) => {
+export const isSupportedBaiduName = (fileName: string, extensions = formatCatalogExtensions()) => {
   const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
@@ -191,7 +191,7 @@ export const listBaiduDirectory = async (
   dir: string,
   start = 0,
   signal?: AbortSignal,
-  extensions = resourceExtensions(),
+  extensions = formatCatalogExtensions(),
 ) => withAccessToken((accessToken) => fetchDirectory(dir, start, accessToken, signal, extensions))
 
 /** `page` starts at 1. The search covers the whole drive. */
@@ -199,7 +199,7 @@ export const searchBaidu = async (
   key: string,
   page = 1,
   signal?: AbortSignal,
-  extensions = resourceExtensions(),
+  extensions = formatCatalogExtensions(),
 ) => withAccessToken((accessToken) => fetchSearch(key, page, accessToken, signal, extensions))
 
 export const fetchBaiduDlink = async (fsId: string, accessToken: string) => {

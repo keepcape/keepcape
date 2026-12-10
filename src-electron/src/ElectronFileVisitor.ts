@@ -15,7 +15,7 @@ import {
 } from '@/fileVisitor'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
-import { resourceExtensions } from '@/bookshelf/bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { ApiBridgeKeys } from './ApiBridgeKeys'
 import { enqueueOpenExternalFile } from './openExternalFile'
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
@@ -177,7 +177,7 @@ export class ElectronFileVisitor implements IFileVisitor {
     if (multiple) {
       properties.push('multiSelections')
     }
-    const extensions = supportFileExtensions ?? resourceExtensions()
+    const extensions = supportFileExtensions ?? formatCatalogExtensions()
     const currentExtensions = extensions.map((x) => (x.startsWith('.') ? x.substring(1) : x))
     const options = {
       properties,
@@ -201,7 +201,7 @@ export class ElectronFileVisitor implements IFileVisitor {
     if (multiple) {
       properties.push('multiSelections')
     }
-    const currentExtensions = resourceExtensions().map((x) => (x.startsWith('.') ? x.substring(1) : x))
+    const currentExtensions = formatCatalogExtensions().map((x) => (x.startsWith('.') ? x.substring(1) : x))
     const options = {
       properties,
       filters: [{ name: 'books', extensions: currentExtensions }],

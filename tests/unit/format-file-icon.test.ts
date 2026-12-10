@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatFileIconPath } from '@/bookshelf/bookExtensions'
+import { formatFileIconPath } from '@/mediaTypes/formatCatalog'
 
 describe('formatFileIconPath', () => {
   it('maps known book suffixes to icons', () => {

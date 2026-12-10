@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import ImportPanel from '@/bookshelf/ImportPanel.vue'
-import { resourceExtensions } from '@/bookshelf/bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { resetMobileHistoryStack } from '@/composables'
 
@@ -75,7 +75,7 @@ describe('import panel URL form', () => {
     ) as HTMLSelectElement | null
     expect(extension).toBeTruthy()
     const options = [...(extension?.options ?? [])].map((option) => option.value).filter(Boolean)
-    expect(options).toEqual(resourceExtensions())
+    expect(options).toEqual(formatCatalogExtensions())
 
     await setInput('bookshelf-import-url-input-0', 'https://example.com/book.epub?token=1')
     expect(document.querySelector('[data-id="bookshelf-import-url-extension-0"]')).toBeNull()

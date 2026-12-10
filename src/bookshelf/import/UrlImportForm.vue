@@ -7,7 +7,7 @@ import { toErrorMessage } from '@/lib/toErrorMessage'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import type { FileHandle } from '@/fileVisitor'
-import { resourceExtensions } from '../bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import {
   bookFileName,
@@ -48,7 +48,7 @@ const emit = defineEmits<{
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
-const extensions = computed(() => resourceExtensions())
+const extensions = computed(() => formatCatalogExtensions())
 let nextRowId = 1
 const createRow = (): UrlImportRow => ({
   id: nextRowId++,

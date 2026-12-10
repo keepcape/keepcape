@@ -5,7 +5,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
-import { resourceExtensions } from '../bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { nativeNetdiskOptions } from '../import/nativeNetdisk'
 import type { GoogleDriveCallbackFile } from './googleDriveCallback'
 import {
@@ -101,7 +101,7 @@ let pickerLoader: Promise<PickerApi> | undefined
 export const googleDriveMediaUrl = (fileId: string) =>
   `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`
 
-export const supportedGoogleDriveMimeTypes = (extensions = resourceExtensions()) => {
+export const supportedGoogleDriveMimeTypes = (extensions = formatCatalogExtensions()) => {
   const mimeTypes = extensions
     .map((extension) => MIME_BY_EXTENSION[extension.toLowerCase()])
     .filter((mimeType): mimeType is string => Boolean(mimeType))
@@ -109,7 +109,7 @@ export const supportedGoogleDriveMimeTypes = (extensions = resourceExtensions())
   return [...new Set(mimeTypes)].join(',')
 }
 
-export const isSupportedGoogleDriveName = (fileName: string, extensions = resourceExtensions()) => {
+export const isSupportedGoogleDriveName = (fileName: string, extensions = formatCatalogExtensions()) => {
   const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
@@ -253,7 +253,7 @@ const openPicker = async (picker: PickerApi, accessToken: string, apiKey: string
 }
 
 const filesFromDocs = (docs: PickerDoc[]): GoogleDrivePickResult => {
-  const extensions = resourceExtensions()
+  const extensions = formatCatalogExtensions()
   const files: GoogleDrivePickedFile[] = []
   let unsupported = 0
   for (const doc of docs) {

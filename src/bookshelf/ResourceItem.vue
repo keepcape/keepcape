@@ -8,7 +8,7 @@ import { currentUser } from '@/user'
 import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatLocaleDate } from '@/lib/formatDisplayDate'
-import { defaultCoverPath } from './defaultCover'
+import { formatCatalogCover } from '@/mediaTypes/formatCatalog'
 import { formatProgress } from './formatProgress'
 import {
   formatResourceExtension,
@@ -102,7 +102,7 @@ const resourceIdentity = computed(
 const defaultCoverSrc = computed(() => {
   const name = props.resource.fileName || props.resource.title || ''
   const extension = (props.resource.extension || getExtension(name, true) || '').toLowerCase()
-  return joinHostAssetUrl(defaultCoverPath(extension))
+  return joinHostAssetUrl(formatCatalogCover(extension))
 })
 
 watch(

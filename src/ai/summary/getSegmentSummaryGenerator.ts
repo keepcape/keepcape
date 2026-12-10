@@ -6,6 +6,7 @@ import { hasOfficialCloudFile } from '@/bookshelf/syncStatus'
 import type { Resource } from '@/bookshelf/types'
 import { createOpenOptions, openFileMetaFrom } from '@/reader/openSource'
 import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
+import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
 import { getLlm } from '@/ai/llm'
 import type { ResourceTabPayload } from '@/tabs/types'
@@ -130,6 +131,7 @@ export const resolveSummaryFileParser = async (simpleId: string): Promise<FilePa
         ...summaryFileMeta(stored, located.payload),
       }),
     )
+    await registerFormatCapabilities(loader, openOptions.extension, getHostContext())
     await loader.load(located.source, openOptions)
   } catch (error) {
     await loader.dispose()

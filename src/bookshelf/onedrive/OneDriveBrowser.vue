@@ -12,7 +12,7 @@ import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/netdisk/oauthPopup
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { cloudSearchCanRequest, ONEDRIVE_SEARCH_MAX_PAGES } from '../import/cloudSearchLimit'
-import { formatFileIconPath } from '../bookExtensions'
+import { formatFileIconPath } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import CloudFileSearch from '../import/CloudFileSearch.vue'
 import { connectOneDrive, listOneDriveDirectory, searchOneDrive, type OneDrivePickedFile } from './oneDrive'

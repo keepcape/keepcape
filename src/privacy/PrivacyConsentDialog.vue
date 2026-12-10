@@ -5,6 +5,10 @@ import { AppModal } from '@/components/ui/overlay'
 import { getHostContext } from '@/hostContext'
 import { legalDocHrefs } from '@/user-center/legalDocHrefs'
 
+const emit = defineEmits<{
+  agreed: []
+}>()
+
 const isBusy = ref(false)
 const legal = legalDocHrefs('zh-cn')
 
@@ -19,6 +23,7 @@ const onAgree = async () => {
   isBusy.value = true
   try {
     await getHostContext().privacyConsent?.agree()
+    emit('agreed')
   } catch {
     isBusy.value = false
   }

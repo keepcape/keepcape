@@ -44,12 +44,11 @@ const isModelSettingsOpen = computed(() => workspace.showAiModelSettings)
 const isLanguageSettingsOpen = computed(() => workspace.showAiLanguageSettings)
 const isAiAccessChoiceOpen = computed(() => workspace.showAiAccessChoice)
 const isStorageFullOpen = ref(false)
-const privacyConsentPending = computed(() => {
-  if (!hasHostContext()) {
-    return false
-  }
-  return getHostContext().privacyConsent?.isPending.value === true
-})
+const privacyConsentPending = ref(hasHostContext() && getHostContext().privacyConsent != null)
+
+const dismissPrivacyConsent = () => {
+  privacyConsentPending.value = false
+}
 
 const sessionLayer = useHistoryLayer(isWorkspaceSessionOpen, () => {
   if (workspace.isShelfFromWorkspace) {
@@ -255,7 +254,7 @@ onBeforeUnmount(() => {
       class="absolute inset-0"
       v-show="workspace.view === 'home' && !workspace.isColdStartPending"
     />
-    <PrivacyConsentDialog v-if="privacyConsentPending" />
+    <PrivacyConsentDialog v-if="privacyConsentPending" @agreed="dismissPrivacyConsent" />
     <WorkspaceView
       v-if="workspace.hasOpenedWorkspace"
       class="absolute inset-0"

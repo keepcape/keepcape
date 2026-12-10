@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { IMPORT_PANEL_SELECTOR } from '@/bookshelf/import/importDrop'
-import { resourceExtensions } from '@/bookshelf/bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
@@ -28,7 +28,7 @@ export const isExternalFileDrag = (event: DragEvent) => {
 
 export const isAllowedDragExtension = (extension: string) => {
   const normalized = extension.toLowerCase()
-  return resourceExtensions().some((item) => item === normalized)
+  return formatCatalogExtensions().some((item) => item === normalized)
 }
 
 const columnFrom = (node: Element | null) => {

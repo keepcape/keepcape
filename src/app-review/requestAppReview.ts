@@ -1,5 +1,6 @@
 import type { AppConfigFile } from '@/config/appConfig'
-import { getHostContext, hasHostContext, type IHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IHostContext } from '@/IHostContext'
 
 export type AppReviewHost = Pick<IHostContext, 'requestReview' | 'appConfig'>
 

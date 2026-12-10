@@ -1,6 +1,7 @@
 import { OpenOptions, type IFileParser, type Reader } from '@foxycape/core/kernal'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { createOpenOptions } from '@/reader/openSource'
 import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
 import { bibliographicFromMetadata, needsMetadataExtract } from '../bibliographicMetadata'
@@ -73,6 +74,7 @@ const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSess
         ...resource.simpleId ? { id: resource.simpleId } : {},
       }),
     )
+    await registerFormatCapabilities(loader, openOptions.extension, getHostContext())
     await loader.load(source, openOptions)
   } catch (error) {
     await loader.dispose()

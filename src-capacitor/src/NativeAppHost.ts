@@ -2,7 +2,6 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core'
 import { Device } from '@capacitor/device'
 import { StatusBar } from '@capacitor/status-bar'
-import { ref } from 'vue'
 import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
 import { NativeClipboard } from './NativeClipboard'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
@@ -15,7 +14,7 @@ import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
 import type { AppConfigFile } from '@/config/appConfig'
-import type { IHostContext, IHostCoreServices } from '@/hostContext'
+import type { IHostContext, IHostCoreServices } from '@/IHostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
 import { AppHost } from '@/AppHost'
 import { NativeDevice } from './NativeDevice'
@@ -86,12 +85,10 @@ export class NativeAppHost extends AppHost {
   }
 
   protected override createPrivacyConsent(context: IHostContext): IHostContext['privacyConsent'] {
-    const isPending = ref(true)
     return {
-      isPending,
       agree: () => {
         if (!this.privacyResume) {
-          this.privacyResume = this.finishPrivacyConsent(context, isPending).catch((error) => {
+          this.privacyResume = this.finishPrivacyConsent(context).catch((error) => {
             this.privacyResume = undefined
             throw error
           })
@@ -127,16 +124,13 @@ export class NativeAppHost extends AppHost {
     }
   }
 
-  private finishPrivacyConsent = async (
-    context: IHostContext,
-    isPending: { value: boolean },
-  ) => {
+  private finishPrivacyConsent = async (context: IHostContext) => {
     writePrivacyConsentAgreed(this.privacyStorage())
     await this.nativeDevice?.readNativeId()
     await this.consentBackHandle?.remove()
     this.consentBackHandle = undefined
     await this.resumeDeferredStartup(context)
-    isPending.value = false
+    context.privacyConsent = undefined
   }
 
   private privacyStorage = (): Storage | undefined => {

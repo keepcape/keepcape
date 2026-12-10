@@ -6,7 +6,7 @@ import { formatSaveFileName, getFileName } from '@foxycape/core/kernal/common/pa
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { resourceExtensions } from '@/bookshelf/bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import {
   CACHE_FOLDER_KEY,
   isFileSystemFileHandle,
@@ -184,7 +184,7 @@ export class TauriFileVisitor implements IFileVisitor {
   }
 
   chooseFiles = async (supportFileExtensions: string[], multiple?: boolean): Promise<FileHandle[]> => {
-    const extensions = extensionNames(supportFileExtensions ?? resourceExtensions())
+    const extensions = extensionNames(supportFileExtensions ?? formatCatalogExtensions())
     const selected = (await open({
       multiple: !!multiple,
       filters: [{ name: 'Books', extensions }],

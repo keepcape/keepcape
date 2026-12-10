@@ -14,7 +14,7 @@ import { toErrorMessage } from '@/lib/toErrorMessage'
 import type { DirectoryHandle, FileHandle } from '@/fileVisitor'
 import { toBookshelfItem } from './bookshelfItem'
 import { ColdStartReadingStore, pickStoredColdStart } from './coldStartReading'
-import { resourceExtensions } from './bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { chooseBookDirectories, chooseBookFiles, getBookFileName } from './chooseBookFiles'
 import { walkImportFolderTree } from './importFolderTree'
 import { CoverCache } from './cover/CoverCache'
@@ -1149,7 +1149,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isImporting.value = true
     try {
       const visitor = host.fileVisitor
-      const extensions = resourceExtensions()
+      const extensions = formatCatalogExtensions()
       let total = 0
       for (const directory of directories) {
         if (isImportCancelled.value) {

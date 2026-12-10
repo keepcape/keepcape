@@ -6,7 +6,8 @@ import {
   netdiskAccessIsCurrent,
   readNetdiskAccessToken,
 } from '@/netdisk/netdiskCredentials'
-import { setHostContext, type IHostContext } from '@/hostContext'
+import { setHostContext } from '@/hostContext'
+import type { IHostContext } from '@/IHostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
 import { setCurrentUser } from '@/user/userQueries'

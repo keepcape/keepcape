@@ -1,14 +1,18 @@
+import { EventNames } from '@foxycape/core/kernal'
 import { PdfOptions } from '@foxycape/core/mediaTypes/pdf/PdfOptions'
-import { getHostService, type MediaTypeHost } from '../MediaTypeHost'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IKVStorage } from '@/storage/IKVStorage'
+import { SpineTextsFileStore } from '@/services/texts/SpineTextsFileStore'
+import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
+import { claimHostExtensions } from '../claimHostExtensions'
+import { getHostService, isReaderMediaHost, type MediaTypeHost } from '../MediaTypeHost'
 import { PDF_EXTENSIONS } from './catalog'
 import { applyHandheldPdfDecodeLimits, CustomPdfOptions } from './CustomPdfOptions'
+import { applyPdfFormat, PdfFormatStore } from './format/pdfFormat'
+import { registerPdfInteraction } from './interaction/registerPdfInteraction'
 import { registerPdfSearcher } from './search/registerPdfSearcher'
 import { registerPdfTextBuilder } from './text/registerPdfTextBuilder'
 import { registerPdfTtsTextProvider } from './text/registerPdfTtsTextProvider'
-import { registerPdfInteraction } from './interaction/registerPdfInteraction'
-import type { IKVStorage } from '@/storage/IKVStorage'
-import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
-import { applyPdfFormat, PdfFormatStore } from './format/pdfFormat'
 
 let themeAlphaRegistered = false
 
@@ -29,6 +33,56 @@ const registerPdfThemeAlpha = () => {
 export type RegisterPdfMediaTypeOptions = {
   pdfOptions?: Partial<CustomPdfOptions> | PdfOptions
   storage?: IKVStorage
+  /** When omitted, a Reader prompts and a headless loader does not. */
+  promptPdfPassword?: boolean
+  baseUrl?: string
+}
+
+const passwordPromptBound = new WeakSet<MediaTypeHost>()
+
+const joinAssetUrl = (baseUrl: string, path: string) => {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  return `${normalizedBase}${path.replace(/^\//, '')}`
+}
+
+const bindPdfPasswordPrompt = (host: MediaTypeHost) => {
+  if (passwordPromptBound.has(host)) {
+    return
+  }
+  passwordPromptBound.add(host)
+  host.events.on(
+    EventNames.RequirePdfPassword,
+    async (
+      callback: (password: string | Error) => Promise<void> | void,
+      reason: string,
+    ) => {
+      const password = window.prompt(reason)
+      if (password == null) {
+        await callback(new Error('password cancelled'))
+        return
+      }
+      await callback(password)
+    },
+  )
+}
+
+const ensurePdfCapabilities = () => {
+  if (hasHostContext()) {
+    const context = getHostContext()
+    registerPdfTextBuilder(
+      new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
+        const ownerId = await context.owner.getOwnerId()
+        const row = await context.storage.resource.getBySimpleId(ownerId, simpleId)
+        return row != null
+      }),
+    )
+  } else {
+    registerPdfTextBuilder()
+  }
+  registerPdfSearcher()
+  registerPdfTtsTextProvider()
+  registerPdfInteraction()
+  registerPdfThemeAlpha()
 }
 
 /**
@@ -45,18 +99,28 @@ export const registerPdfMediaType = async (
       ? { pdfOptions: options }
       : options
 
-  registerPdfTextBuilder()
-  registerPdfSearcher()
-  registerPdfTtsTextProvider()
-  registerPdfInteraction()
-  registerPdfThemeAlpha()
-  const stored = config.storage ? await new PdfFormatStore(config.storage).getPdf() : undefined
+  ensurePdfCapabilities()
+  const storage = config.storage ?? (hasHostContext() ? getHostContext().storage.kv : undefined)
+  const stored = storage ? await new PdfFormatStore(storage).getPdf() : undefined
   const pdfOptions = applyPdfFormat(stored)
   if (config.pdfOptions) {
     Object.assign(pdfOptions, config.pdfOptions)
   }
-  if (pdfOptions.showPasswordPrompt == null) {
+  const baseUrl = config.baseUrl ?? (hasHostContext() ? getHostContext().baseUrl : undefined)
+  if (baseUrl) {
+    pdfOptions.cMapUrl = joinAssetUrl(baseUrl, 'pdfjs/cmaps/')
+    pdfOptions.standardFontDataUrl = joinAssetUrl(baseUrl, 'pdfjs/standard_fonts/')
+    pdfOptions.wasmUrl = joinAssetUrl(baseUrl, 'pdfjs/wasm/')
+    pdfOptions.iccUrl = joinAssetUrl(baseUrl, 'pdfjs/iccs/')
+  }
+  const shouldPromptPassword = config.promptPdfPassword ?? isReaderMediaHost(host)
+  if (!shouldPromptPassword) {
+    pdfOptions.showPasswordPrompt = false
+  } else if (pdfOptions.showPasswordPrompt == null) {
     pdfOptions.showPasswordPrompt = true
+  }
+  if (shouldPromptPassword) {
+    bindPdfPasswordPrompt(host)
   }
   const documentInitParametersCallback = pdfOptions.documentInitParametersCallback
   pdfOptions.documentInitParametersCallback = (documentInitParameters) => {
@@ -64,8 +128,13 @@ export const registerPdfMediaType = async (
     documentInitParametersCallback?.(documentInitParameters)
   }
 
+  const claimed = claimHostExtensions(host, PDF_EXTENSIONS)
+  if (claimed.length === 0) {
+    return pdfOptions
+  }
+
   host.mediaTypeRegistry.register(
-    [...PDF_EXTENSIONS],
+    claimed,
     async (url, extension) => {
       const fileUrlParser = await getHostService(host, 'fileUrlParser', true)
       const httpClient = await getHostService(host, 'httpClient', true)

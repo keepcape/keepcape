@@ -12,7 +12,7 @@ import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/netdisk/oauthPopup
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { BAIDU_SEARCH_MAX_PAGES, cloudSearchCanRequest } from '../import/cloudSearchLimit'
-import { formatFileIconPath } from '../bookExtensions'
+import { formatFileIconPath } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import CloudFileSearch from '../import/CloudFileSearch.vue'
 import { connectBaidu, listBaiduDirectory, searchBaidu, type BaiduPickedFile } from './baidu'

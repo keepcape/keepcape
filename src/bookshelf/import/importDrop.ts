@@ -1,6 +1,6 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import type { DirectoryHandle } from '@/fileVisitor'
-import { resourceExtensions } from '../bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 
 export const IMPORT_PANEL_SELECTOR = '[data-id="bookshelf-import-panel"]'
 
@@ -14,7 +14,7 @@ const isSupportedBookFile = (fileName: string) => {
   if (!extension) {
     return false
   }
-  return resourceExtensions().some((item) => item === extension)
+  return formatCatalogExtensions().some((item) => item === extension)
 }
 
 const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`

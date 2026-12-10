@@ -4,13 +4,15 @@ import type { IHttpClient } from "@foxycape/core/kernal/network/IHttpClient";
 import type { IInternalUrlBuilder } from "@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder";
 import type { IFileUrlParser } from "@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser";
 import type { ISimpleIdProvider } from "@foxycape/core/kernal/services/identity/ISimpleIdProvider";
-import { initializeMediaTypeDefaults } from "./mediaTypes/registerAll";
+import { initializeCustomHtmlOptionDefaults } from "./mediaTypes/html/CustomHtmlOptions";
+import { initializeCustomPdfOptionDefaults } from "./mediaTypes/pdf/CustomPdfOptions";
 import { AppConstants } from "./AppConstants";
 import { createRuntimeApiSettings, loadAppConfig } from "./config/appConfig";
 import type { IFileImporter } from "./bookshelf/import";
 import type { IClipboard, IFileVisitor, IOPFSWorker } from "./fileVisitor";
 import { supportFilePicker, WebClipboard } from "./fileVisitor";
-import { getHostContext, hasHostContext, setHostContext, type IHostContext, type IHostCoreServices } from "./hostContext";
+import { getHostContext, hasHostContext, setHostContext } from "./hostContext";
+import type { IHostContext, IHostCoreServices } from "./IHostContext";
 import { AppSettings, applyAppColorScheme, type AppearanceField, type SettingsChange } from "./settings";
 import { applyReaderThemeToAll, resolveReaderThemeName } from "./theme/apply-reader-theme";
 import type { IStorage } from "./storage/IStorage";
@@ -36,7 +38,7 @@ import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsy
 import type { IUrlOpener } from "./urlHandlers/IUrlOpener";
 import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
 
-export type { IHostContext } from "./hostContext";
+export type { IHostContext } from "./IHostContext";
 
 //prevent multiple calls to start()
 let startPromise: Promise<IHostContext> | undefined;
@@ -662,7 +664,8 @@ export abstract class AppHost {
     private applyHandheldDefaults(device: IDevice) {
         const deviceType = device.getDeviceType();
         const isHandheld = deviceType !== "desktop";
-        initializeMediaTypeDefaults(deviceType);
+        initializeCustomHtmlOptionDefaults(deviceType);
+        initializeCustomPdfOptionDefaults(deviceType);
         if (typeof document !== "undefined") {
             document.documentElement.classList.toggle("is-mobile", isHandheld);
         }

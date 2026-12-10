@@ -1,7 +1,9 @@
-import { OpenOptions, type Options, type Reader } from '@foxycape/core/kernal'
+import { type Options, type Reader } from '@foxycape/core/kernal'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { getHostContext, hasHostContext } from '../hostContext'
+import { registerFormatCapabilities } from '../mediaTypes/registerFormatCapabilities'
 import { createReaderInstance } from '../reader/createReader'
+import { createOpenOptions } from '../reader/openSource'
 import { applyStoredReaderTheme } from '../theme'
 import type { MountReaderOptions, StartOptions } from './types'
 
@@ -20,7 +22,8 @@ export class AppClient {
     ) {
         const reader = await this.createReader(mountOptions?.options)
         const rootContainer = mountOptions?.rootContainer ?? container
-        const openOptions = Object.assign(new OpenOptions(), mountOptions?.openOptions)
+        const openOptions = createOpenOptions(source, mountOptions?.openOptions)
+        await registerFormatCapabilities(reader, openOptions.extension, getHostContext())
         await applyStoredReaderTheme(reader, openOptions.extension, getHostContext().storage.kv)
         const previousOnRenderer = reader.onRenderer
         reader.onRenderer = async (renderer) => {

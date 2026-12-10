@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getExtension } from '@foxycape/core/kernal/common/path'
-import { resourceExtensions } from '@/bookshelf/bookExtensions'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { IMPORT_PANEL_SELECTOR } from '@/bookshelf/import/importDrop'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { isDirectory } from './commands'
@@ -11,7 +11,7 @@ import { grantBookmark } from './scopedBookmarks'
 const isSupportedBook = (path: string) => {
   const name = path.split(/[/\\]/).pop() ?? path
   const extension = getExtension(name, true) || ''
-  return resourceExtensions().some((item) => item === extension)
+  return formatCatalogExtensions().some((item) => item === extension)
 }
 
 const hitsImportPanel = (position: { x: number; y: number }) => {

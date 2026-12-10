@@ -13,6 +13,7 @@ import {
 import { bindTabReader, takeTabReader } from '@/reader/tabReader'
 import { AppClient } from '@/sdk/Sdk'
 import { useSettingsStore, useWorkspaceStore } from '@/stores'
+import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { applyStoredReaderTheme, isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { EventNames, type OpenOptions, type Reader, type Theme } from '@foxycape/core/kernal'
 import { isFileSystemFileHandle, isLocalFilePath } from '@/fileVisitor'
@@ -210,10 +211,12 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
       await nextTick()
     }
     if (hasHostContext()) {
+      const context = getHostContext()
+      await registerFormatCapabilities(reader.value, openOptions.extension, context)
       await applyStoredReaderTheme(
         reader.value,
         openOptions.extension,
-        getHostContext().storage.kv,
+        context.storage.kv,
       )
     }
     if (generation !== openGeneration) {

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
-import { resourceTabIconPath } from '@/bookshelf/bookExtensions'
+import { formatCatalogTabIcon } from '@/mediaTypes/formatCatalog'
 import { joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useWorkspaceStore } from '@/stores'
@@ -114,7 +114,7 @@ const getFormatIconSrc = (tab: TabContent) => {
   if (!extension) {
     return ''
   }
-  const iconPath = resourceTabIconPath(extension)
+  const iconPath = formatCatalogTabIcon(extension)
   return iconPath ? joinHostAssetUrl(iconPath) : ''
 }
 

@@ -27,9 +27,5 @@ export const createHeadlessFileLoader = async (): Promise<FileLoader> => {
       new FilePackageProvider({ apiClient: host.apiClient }),
     ),
   })
-  const { registerAllMediaTypes } = await import('@/mediaTypes/registerAll')
-  await registerAllMediaTypes(loader, host, {
-    promptPdfPassword: false,
-  })
   return loader
 }
