@@ -15,12 +15,7 @@ import type { DirectoryHandle, FileHandle } from '@/fileVisitor'
 import { toBookshelfItem } from './bookshelfItem'
 import { ColdStartReadingStore, pickStoredColdStart } from './coldStartReading'
 import { resourceExtensions } from './bookExtensions'
-import {
-  chooseBookDirectories,
-  chooseBookFiles,
-  getBookExtension,
-  getBookFileName,
-} from './chooseBookFiles'
+import { chooseBookDirectories, chooseBookFiles, getBookFileName } from './chooseBookFiles'
 import { walkImportFolderTree } from './importFolderTree'
 import { CoverCache } from './cover/CoverCache'
 import { CoverExtractQueue } from './cover/CoverExtractQueue'
@@ -720,7 +715,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const ownerId = await getOwnerId()
     const now = Date.now()
     const existing = await store.getBySimpleId(ownerId, simpleId)
-    const extension = getBookExtension(fileName)
+    const extension = getExtension(fileName, true) || ''
     const nextFolderId = resolveImportFolderId(folderId)
     if (existing?.id != null) {
       const previousPrivatePath =
@@ -1239,14 +1234,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       }
       await openWorkspaceSource(handle, handle.name, {
         fileName: handle.name,
-        extension: getBookExtension(handle.name),
+        extension: getExtension(handle.name, true) || '',
       })
       return
     }
     const name = fileName || (await getBookFileName(handle))
     await openWorkspaceSource(handle, name, {
       fileName: name,
-      extension: getBookExtension(name),
+      extension: getExtension(name, true) || '',
     })
   }
 

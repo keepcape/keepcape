@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Plus } from '@lucide/vue'
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import logoSrc from '@/assets/logo.svg?url'
 import { useLocale } from '@/i18n'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { loadSampleEpubFile, SAMPLE_EPUB_FILE_NAME } from '@/reader/openSource'
-import { getBookExtension } from './chooseBookFiles'
 import { openWorkspaceSource } from './openBookshelfResource'
 import { useBookshelfStore } from './useBookshelfStore'
 
@@ -23,7 +23,7 @@ const onOpenSample = async () => {
     const file = await loadSampleEpubFile()
     await openWorkspaceSource(file, SAMPLE_EPUB_FILE_NAME, {
       fileName: SAMPLE_EPUB_FILE_NAME,
-      extension: getBookExtension(SAMPLE_EPUB_FILE_NAME),
+      extension: getExtension(SAMPLE_EPUB_FILE_NAME, true) || '',
     })
   } catch (error) {
     bookshelf.errorMessage = toErrorMessage(error)

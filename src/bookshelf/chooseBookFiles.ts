@@ -87,5 +87,3 @@ export const getBookFileName = async (handle: FileHandle) => {
   }
   return getHandleFileName(handle)
 }
-
-export const getBookExtension = (fileName: string) => getExtension(fileName, true) || ''

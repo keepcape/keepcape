@@ -408,7 +408,7 @@ export abstract class AppHost {
         const globalWorker = await this.createGlobalWorker();
         const fileVisitor = await this.createFileVisitor(services);
         const fileUrlParser = await this.createFileUrlParser(services, fileVisitor);
-        const { SimpleIdProvider } = await import("./mediaTypes/SimpleIdProvider");
+        const { SimpleIdProvider } = await import("./fileVisitor/SimpleIdProvider");
         const simpleIdProvider = new SimpleIdProvider(fileUrlParser, globalWorker);
         const fileImporter = await this.createFileImporter(fileVisitor, simpleIdProvider);
         const fontActivator = new FontActivator({

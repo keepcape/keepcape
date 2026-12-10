@@ -31,10 +31,6 @@ const extractResourceCover = vi.fn(async (resource: Resource) => ({
 vi.mock('@/bookshelf/chooseBookFiles', () => ({
   chooseBookFiles: (...args: unknown[]) => chooseBookFiles(...args),
   chooseBookDirectories: (...args: unknown[]) => chooseBookDirectories(...args),
-  getBookExtension: (name: string) => {
-    const index = name.lastIndexOf('.')
-    return index >= 0 ? name.slice(index) : ''
-  },
   getBookFileName: (...args: unknown[]) => getBookFileName(...args),
 }))
 

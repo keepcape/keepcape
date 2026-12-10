@@ -17,10 +17,6 @@ vi.mock('@/bookshelf/openBookshelfResource', () => ({
 vi.mock('@/bookshelf/chooseBookFiles', () => ({
   chooseBookFiles: (...args: unknown[]) => chooseBookFiles(...args),
   chooseBookDirectories: vi.fn(),
-  getBookExtension: (name: string) => {
-    const index = name.lastIndexOf('.')
-    return index >= 0 ? name.slice(index) : ''
-  },
   getBookFileName: async (handle: string) => handle,
 }))
 

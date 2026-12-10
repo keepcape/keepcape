@@ -1,7 +1,7 @@
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
-import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { getHostContext } from '@/hostContext'
 import { computeMd5 } from '@/crypto/MD5'
 import { displayCoverSrc } from './cover/coverStatus'

@@ -1,10 +1,10 @@
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
-import { getBookExtension } from '../chooseBookFiles'
 import {
   DROPBOX_LIST_FOLDER_CONTINUE_URL,
   DROPBOX_LIST_FOLDER_URL,
@@ -58,7 +58,7 @@ export const dropboxShelfHandle = (fileId: string) => {
 }
 
 export const isSupportedDropboxName = (fileName: string, extensions = resourceExtensions()) => {
-  const extension = getBookExtension(fileName).toLowerCase()
+  const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
   }
@@ -269,7 +269,7 @@ const md5OfBlob = async (blob: Blob) => {
 }
 
 export const materializeDropboxFile = async (file: DropboxPickedFile): Promise<DropboxMaterial> => {
-  const extension = getBookExtension(file.name)
+  const extension = getExtension(file.name, true) || ''
   const handle = dropboxShelfHandle(file.id)
   const provisional = provisionalRemoteMaterial('dropbox', file.id, file.size)
   if (provisional) {

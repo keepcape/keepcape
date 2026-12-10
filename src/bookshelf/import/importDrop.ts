@@ -1,5 +1,5 @@
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import type { DirectoryHandle } from '@/fileVisitor'
-import { getBookExtension } from '../chooseBookFiles'
 import { resourceExtensions } from '../bookExtensions'
 
 export const IMPORT_PANEL_SELECTOR = '[data-id="bookshelf-import-panel"]'
@@ -10,7 +10,7 @@ export type DroppedBooks = {
 }
 
 const isSupportedBookFile = (fileName: string) => {
-  const extension = getBookExtension(fileName)
+  const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
   }

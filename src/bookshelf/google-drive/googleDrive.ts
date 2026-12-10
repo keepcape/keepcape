@@ -1,11 +1,11 @@
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
-import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
-import { getBookExtension } from '../chooseBookFiles'
 import { nativeNetdiskOptions } from '../import/nativeNetdisk'
 import type { GoogleDriveCallbackFile } from './googleDriveCallback'
 import {
@@ -110,7 +110,7 @@ export const supportedGoogleDriveMimeTypes = (extensions = resourceExtensions())
 }
 
 export const isSupportedGoogleDriveName = (fileName: string, extensions = resourceExtensions()) => {
-  const extension = getBookExtension(fileName).toLowerCase()
+  const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
   }
@@ -365,7 +365,7 @@ const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
 export const materializeGoogleDriveFile = async (
   file: GoogleDrivePickedFile,
 ): Promise<GoogleDriveMaterial> => {
-  const extension = getBookExtension(file.name)
+  const extension = getExtension(file.name, true) || ''
   const handle = googleDriveMediaUrl(file.id)
   const provisional = provisionalRemoteMaterial('googledrive', file.id, file.size)
   if (provisional) {

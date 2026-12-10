@@ -1,10 +1,10 @@
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
-import { getBookExtension } from '../chooseBookFiles'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import { oneDriveAccount, type OneDriveAccountKind } from './catalog'
 import {
@@ -46,7 +46,7 @@ export const oneDriveContentUrl = (fileId: string) =>
   `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(fileId)}/content`
 
 export const isSupportedOneDriveName = (fileName: string, extensions = resourceExtensions()) => {
-  const extension = getBookExtension(fileName).toLowerCase()
+  const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
   }
@@ -192,7 +192,7 @@ export const materializeOneDriveFile = async (
   if (!account.supported) {
     throw new Error('Could not download from OneDrive')
   }
-  const extension = getBookExtension(file.name)
+  const extension = getExtension(file.name, true) || ''
   const handle = oneDriveContentUrl(file.id)
   const provisional = provisionalRemoteMaterial('onedrive', file.id, file.size)
   if (provisional) {

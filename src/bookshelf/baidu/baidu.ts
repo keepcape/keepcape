@@ -1,11 +1,11 @@
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { baiduRangeError } from '@/fileVisitor/rangedDownload'
-import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
-import { getBookExtension } from '../chooseBookFiles'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import {
   baiduDownloadUrl,
@@ -53,7 +53,7 @@ export const baiduShelfHandle = (fsId: string) =>
   `https://pan.baidu.com/rest/2.0/xpan/multimedia#${encodeURIComponent(fsId)}`
 
 export const isSupportedBaiduName = (fileName: string, extensions = resourceExtensions()) => {
-  const extension = getBookExtension(fileName).toLowerCase()
+  const extension = getExtension(fileName, true) || ''
   if (!extension) {
     return false
   }
@@ -227,7 +227,7 @@ const md5OfBlob = async (blob: Blob) => {
 }
 
 export const materializeBaiduFile = async (file: BaiduPickedFile): Promise<BaiduMaterial> => {
-  const extension = getBookExtension(file.name)
+  const extension = getExtension(file.name, true) || ''
   const handle = baiduShelfHandle(file.id)
   const provisional = provisionalRemoteMaterial('baidu', file.id, file.size)
   if (provisional) {

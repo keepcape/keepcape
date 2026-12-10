@@ -17,7 +17,7 @@ import {
   isGoogleDriveUnauthorized,
 } from '@/bookshelf/google-drive/googleDriveAuth'
 import { computeMd5 } from '@/crypto/MD5'
-import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
+import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 
 describe('google drive import', () => {
   it('builds a media url without putting the raw id in the path', () => {

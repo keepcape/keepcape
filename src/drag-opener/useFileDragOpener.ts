@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { getExtension } from '@foxycape/core/kernal/common/path'
 import { IMPORT_PANEL_SELECTOR } from '@/bookshelf/import/importDrop'
 import { resourceExtensions } from '@/bookshelf/bookExtensions'
-import { getBookExtension } from '@/bookshelf/chooseBookFiles'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
@@ -160,7 +160,7 @@ export const useFileDragOpener = () => {
     if (inImportPanel || !file) {
       return
     }
-    const extension = getBookExtension(file.name)
+    const extension = getExtension(file.name, true) || ''
     if (!isAllowedDragExtension(extension)) {
       notifier.error(
         t('reader.unsupportedDragFile', 'Unsupported file type: {extension}', { extension }),
