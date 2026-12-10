@@ -21,11 +21,14 @@ const signedIn = (overrides: Partial<User> = {}): User =>
 
 const host = {
   cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
-  cloudSynchronizer: { state: 'idle' },
+  cloudSynchronizer: {
+    state: 'idle',
+    allowsSyncPlan: (user: { isVip?: number } | undefined) => user?.isVip === 1,
+  },
   settings: { appearance: { language: 'en' } },
   storage: {},
   events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
-  passport: { updateSyncState: vi.fn() },
+  cloudAccountPrefs: { update: vi.fn() },
 }
 
 const mountSettings = () => {

@@ -9,12 +9,10 @@ import type { IAccount } from './IAccount'
 import {
   OauthAuthorizeParameters,
   type AuthorizeCallbacks,
-  type CloudSyncPrefs,
   type IPassport,
   type LogoutCallbacks,
   type OfficialAuthorizeParameters,
 } from './IPassport'
-import { SyncState } from './SyncState'
 import type { IOauthAuthorize } from './WebOauthAuthorize'
 
 export type WebPassportDeps = {
@@ -29,16 +27,7 @@ export type WebPassportDeps = {
 }
 
 export class WebPassport implements IPassport {
-  private readonly syncState: SyncState
-
-  constructor(private readonly deps: WebPassportDeps) {
-    this.syncState = new SyncState({
-      apiClient: deps.apiClient,
-      account: deps.account,
-    })
-  }
-
-  updateSyncState = (prefs: CloudSyncPrefs) => this.syncState.updateSyncState(prefs)
+  constructor(private readonly deps: WebPassportDeps) {}
 
   login = async (
     parameters: OauthAuthorizeParameters | OfficialAuthorizeParameters,

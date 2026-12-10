@@ -2,7 +2,6 @@ export type { AccountActionResult, IAccount, UserProfilePatch } from './IAccount
 export { Account, type AccountDeps } from './Account'
 export type {
   AuthorizeCallbacks,
-  CloudSyncPrefs,
   IPassport,
   LogoutCallbacks,
 } from './IPassport'
@@ -20,4 +19,3 @@ export { AccessTokenAppender, ApiAccessTokenKey } from './AccessTokenAppender'
 export { OauthBinding, type OauthBindingDeps } from './OauthBinding'
 export type { IAiQuota } from './IAiQuota'
 export { AiQuota, type AiQuotaDeps } from './AiQuota'
-export { SyncState, type SyncStateDeps } from './SyncState'

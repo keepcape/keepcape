@@ -1,6 +1,7 @@
 import { EventEmitter, EventNames } from '@foxycape/core/kernal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SyncState, type IAccount } from '@/account'
+import type { IAccount } from '@/account'
+import { CloudAccountPrefs } from '@/cloud/CloudAccountPrefs'
 import type { Resource } from '@/bookshelf/types'
 import { BookSyncResolver } from '@/cloud/BookSyncResolver'
 import { CloudAssistant } from '@/cloud/CloudAssistant'
@@ -1960,7 +1961,7 @@ describe('CloudSyncSettingsStore', () => {
   })
 })
 
-describe('SyncState', () => {
+describe('CloudAccountPrefs', () => {
   it('posts book sync scope with the user update', async () => {
     const user = {
       id: 'user-1',
@@ -1969,7 +1970,7 @@ describe('SyncState', () => {
     } as User
     const post = vi.fn(async () => ({ success: true }))
     const saveUser = vi.fn()
-    const syncState = new SyncState({
+    const prefs = new CloudAccountPrefs({
       apiClient: { post } as unknown as IApiClient,
       account: {
         getUser: async () => user,
@@ -1977,7 +1978,7 @@ describe('SyncState', () => {
       } as unknown as IAccount,
     })
 
-    expect(await syncState.updateSyncState({ bookSyncScope: 'selected' })).toBe(true)
+    expect(await prefs.update({ bookSyncScope: 'selected' })).toBe(true)
     expect(JSON.parse((post.mock.calls[0]?.[1] as { dataJson: string }).dataJson)).toEqual({
       bookSyncScope: 'selected',
     })

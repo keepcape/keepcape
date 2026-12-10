@@ -14,7 +14,7 @@ import type { IOwner } from './identity/IOwner'
 import type { IGlobalWorker } from './workers'
 import type { IOssUploader } from './oss'
 import type { IObjectBackend } from './object-store'
-import type { ICloudSyncSettings, IDataSynchronizer } from './cloud'
+import type { ICloudAccountPrefs, ICloudSyncSettings, IDataSynchronizer } from './cloud'
 import type { IAppWindow } from './window/IAppWindow'
 import type { ITextToSpeech } from './services/tts/ITextToSpeech'
 import type { AppConfigFile } from './config/appConfig'
@@ -98,6 +98,8 @@ export interface IHostContext extends IHostCoreServices {
   oss: IOssUploader
   objectBackend: IObjectBackend
   cloudSyncSettings: ICloudSyncSettings
+  /** Signed-in cloud sync preferences stored on the user record. */
+  cloudAccountPrefs: ICloudAccountPrefs
   cloudSynchronizer: IDataSynchronizer
   /**
    * Shelf update after a reading tick. Absent when this host has no bookshelf.

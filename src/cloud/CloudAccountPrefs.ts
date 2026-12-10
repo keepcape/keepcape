@@ -1,17 +1,30 @@
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
-import type { IAccount } from './IAccount'
-import type { CloudSyncPrefs } from './IPassport'
+import type { IAccount } from '@/account'
+import type { StorageBackendId } from '@/object-store'
+import type { BookSyncScope } from './bookSyncScope'
 
-export type SyncStateDeps = {
+export type CloudSyncPrefs = {
+  enableCloudDataSync?: boolean
+  enableResourceFileSync?: boolean
+  bookSyncScope?: BookSyncScope
+  storageBackend?: StorageBackendId
+}
+
+export interface ICloudAccountPrefs {
+  update: (prefs: CloudSyncPrefs) => Promise<boolean>
+}
+
+export type CloudAccountPrefsDeps = {
   apiClient: IApiClient
   account: IAccount
 }
 
-export class SyncState {
-  constructor(private readonly deps: SyncStateDeps) {}
+/** Writes cloud sync preferences onto the signed-in user. */
+export class CloudAccountPrefs implements ICloudAccountPrefs {
+  constructor(private readonly deps: CloudAccountPrefsDeps) {}
 
-  updateSyncState = async (prefs: CloudSyncPrefs) => {
+  update = async (prefs: CloudSyncPrefs) => {
     const user = await this.deps.account.getUser()
     if (!user) {
       return false

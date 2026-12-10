@@ -1,14 +1,4 @@
-import type { BookSyncScope } from '@/cloud/bookSyncScope'
-import type { StorageBackendId } from '@/object-store'
-
-export type CloudSyncPrefs = {
-  enableCloudDataSync?: boolean
-  enableResourceFileSync?: boolean
-  bookSyncScope?: BookSyncScope
-  storageBackend?: StorageBackendId
-}
-
-export type IPassport = {
+export interface IPassport {
   /**
    * login
    * @param parameters login parameters
@@ -26,8 +16,6 @@ export type IPassport = {
    * @returns logout result
    */
   logout: (callbacks?: LogoutCallbacks) => Promise<void>
-
-  updateSyncState: (prefs: CloudSyncPrefs) => Promise<boolean>
 }
 
 export type AuthorizeCallbacks = {

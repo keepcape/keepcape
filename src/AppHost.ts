@@ -411,7 +411,7 @@ export abstract class AppHost {
         await fontLoader.initialize();
         const { OssUploader } = await import("./oss");
         const { OfficialObjectBackend } = await import("./object-store");
-        const { CloudSyncSettingsStore, CloudDataSynchronizer } = await import("./cloud");
+        const { CloudSyncSettingsStore, CloudAccountPrefs, CloudDataSynchronizer } = await import("./cloud");
         const { isPaidPlanTier, resolveUserPlanTier } = await import("./user-center/plans/planTypes");
         const oss = new OssUploader({
             apiClient: services.apiClient,
@@ -419,6 +419,10 @@ export abstract class AppHost {
         });
         const objectBackend = new OfficialObjectBackend(oss);
         const cloudSyncSettings = new CloudSyncSettingsStore(services.storage.kv);
+        const cloudAccountPrefs = new CloudAccountPrefs({
+            apiClient: services.apiClient,
+            account,
+        });
         let payment: IHostContext["payment"];
         let cloudSynchronizer: InstanceType<typeof CloudDataSynchronizer> | undefined;
         const host = this;
@@ -441,6 +445,7 @@ export abstract class AppHost {
             oss,
             objectBackend,
             cloudSyncSettings,
+            cloudAccountPrefs,
             get cloudSynchronizer() {
                 cloudSynchronizer ??= new CloudDataSynchronizer({
                     events: context.events,

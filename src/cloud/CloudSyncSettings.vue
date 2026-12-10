@@ -147,8 +147,8 @@ const onEnableChange = async (value: boolean) => {
   isUpdating.value = true
   enabled.value = value
   try {
-    const { passport, events } = getHostContext()
-    const success = await passport.updateSyncState({
+    const { cloudAccountPrefs, events } = getHostContext()
+    const success = await cloudAccountPrefs.update({
       enableCloudDataSync: value,
       enableResourceFileSync: value,
     })
@@ -183,8 +183,8 @@ const onScopeChange = async (value: string) => {
   }
   isUpdating.value = true
   try {
-    const { passport, cloudSyncSettings } = getHostContext()
-    const success = await passport.updateSyncState({ bookSyncScope: next })
+    const { cloudAccountPrefs, cloudSyncSettings } = getHostContext()
+    const success = await cloudAccountPrefs.update({ bookSyncScope: next })
     if (!success) {
       scope.value = previous
       return
