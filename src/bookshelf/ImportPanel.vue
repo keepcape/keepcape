@@ -6,8 +6,7 @@ import { AppOverlay } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
 import { isExternalFileDrag } from '@/drag-opener/useFileDragOpener'
-import { OauthBinding } from '@/account'
-import { NetdiskCredentialStore } from '@/account/netdiskCredentials'
+import { NetdiskCredentialStore, removeNetdiskCredential } from '@/netdisk/netdiskCredentials'
 import { getHostContext, hasHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { toErrorMessage } from '@/lib/toErrorMessage'
@@ -279,10 +278,7 @@ const onRevokeCloud = async (entry: ImportCatalogEntry) => {
   revokingCloudId.value = entry.id
   try {
     const host = getHostContext()
-    const removed = await new OauthBinding({
-      apiClient: host.apiClient,
-      account: host.account,
-    }).removeOauth(platform, 'netdisk')
+    const removed = await removeNetdiskCredential(host.apiClient, host.storage.kv, platform)
     if (!removed) {
       notifier.error(
         t('bookshelf.importCloudRevokeFailed', 'Could not remove authorization. Try again.'),

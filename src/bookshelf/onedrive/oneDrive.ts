@@ -1,5 +1,4 @@
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
-import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
@@ -59,10 +58,10 @@ const authorizeOneDrive = async (kind: OneDriveAccountKind) => {
   if (!account.supported || !hasHostContext()) {
     return false
   }
-  const { passport } = getHostContext()
+  const { netdiskAuthorize } = getHostContext()
   return new Promise<boolean>((resolve) => {
-    void passport
-      .login(new OauthAuthorizeParameters(account.oauthName, true), {
+    void netdiskAuthorize
+      .authorize(account.oauthName, {
         success: async () => resolve(true),
         failed: async () => resolve(false),
       })

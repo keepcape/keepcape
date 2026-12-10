@@ -8,7 +8,7 @@ import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import type { IAccount, AuthorizeCallbacks } from '@/account'
 import { createAuthorizeRedirectUrl } from '@/account/authorizeRedirect'
-import { rememberNetdiskOauth, takeNetdiskHandoff } from '@/account/netdiskCredentials'
+import { rememberNetdiskOauth } from '@/netdisk/netdiskCredentials'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
@@ -21,6 +21,7 @@ import { describeGoogleDriveFiles, supportedGoogleDriveMimeTypes } from '@/books
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
 import { GOOGLE_DRIVE_PICKER_URL, splitGoogleDrivePickedIds } from '@/bookshelf/google-drive/googleDriveCallback'
 import { pickGoogleDriveInSystemBrowser } from './GoogleDriveSystemPicker'
+import { ensureGoogleSocialLogin, resetGoogleSocialLogin } from './googleSocialLogin'
 import { NativeUrlOpener } from './NativeUrlOpener'
 
 export type NativeOauthSettings = {
@@ -32,13 +33,6 @@ export type NativeOauthSettings = {
   appleClientId?: string
   appleRedirectUrl?: string
 }
-
-const GOOGLE_DRIVE_SCOPES = [
-  'email',
-  'profile',
-  'openid',
-  'https://www.googleapis.com/auth/drive.file',
-]
 
 const readSocialResultField = (payload: unknown, field: 'idToken' | 'serverAuthCode' | 'pickedFileIds') => {
   if (!payload || typeof payload !== 'object' || !('result' in payload)) {
@@ -52,17 +46,6 @@ const readSocialResultField = (payload: unknown, field: 'idToken' | 'serverAuthC
   return typeof token === 'string' && token ? token : undefined
 }
 
-const isUserCancelled = (error: unknown) => {
-  if (!error || typeof error !== 'object') {
-    return false
-  }
-  if ('code' in error && error.code === 'USER_CANCELLED') {
-    return true
-  }
-  const message = 'message' in error ? String(error.message) : ''
-  return /cancell?ed|popup closed|access_denied/i.test(message)
-}
-
 export type NativeOauthAuthorizeDeps = {
   apiClient: IApiClient
   account: IAccount
@@ -72,9 +55,6 @@ export type NativeOauthAuthorizeDeps = {
   registerDevice?: () => Promise<void>
 }
 
-type GoogleDriveNativeResult = 'authorized' | 'cancelled' | 'unavailable' | 'failed'
-type GoogleLoginMode = 'online' | 'offline'
-
 const isNativeGoogleUnavailable = (error: unknown) => {
   const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
   return /client id is not set|cannot use offline|provider is disabled|not implemented/i.test(message)
@@ -82,34 +62,14 @@ const isNativeGoogleUnavailable = (error: unknown) => {
 
 export class NativeOauthAuthorize implements IOauthAuthorize {
   private readonly urlOpener = new NativeUrlOpener()
-  private isSocialLoginReady = false
-  private googleLoginMode?: GoogleLoginMode
   private customToken?: string
-  private oauthName?: string
-  private netdisk = false
   private pendingCallbacks?: AuthorizeCallbacks
   private checkTimer?: ReturnType<typeof setTimeout>
   private listeners: Array<{ remove: () => Promise<void> }> = []
 
   constructor(private readonly deps: NativeOauthAuthorizeDeps) {}
 
-  authorize = async (oauthName: string, netdisk: boolean, callbacks?: AuthorizeCallbacks) => {
-    if (netdisk && oauthName === 'Google') {
-      const native = await this.authorizeGoogleDriveNative(callbacks)
-      if (native === 'unavailable') {
-        await this.authorizeInBrowser(oauthName, true, callbacks)
-        return
-      }
-      if (native === 'cancelled') {
-        await callbacks?.failed?.()
-      }
-      return
-    }
-    // Other netdisk consent stays in the in-app WebView.
-    if (netdisk) {
-      await this.authorizeInBrowser(oauthName, true, callbacks)
-      return
-    }
+  authorize = async (oauthName: string, callbacks?: AuthorizeCallbacks) => {
     try {
       if (oauthName === 'Weixin') {
         const token = await this.loginWeChat()
@@ -129,7 +89,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       }
       if (oauthName === 'Apple') {
         if (Capacitor.getPlatform() !== 'ios') {
-          await this.authorizeInBrowser('Apple', false, callbacks)
+          await this.authorizeInBrowser('Apple', callbacks)
           return
         }
         const result = await this.socialLogin({
@@ -142,7 +102,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
         }
         return
       }
-      await this.authorizeInBrowser(oauthName, false, callbacks)
+      await this.authorizeInBrowser(oauthName, callbacks)
     } catch {
       await callbacks?.failed?.()
     }
@@ -157,69 +117,8 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
   }
 
   private socialLogin = async (option: { provider: string; options: Record<string, unknown> }) => {
-    await this.initSocialLogin('online')
+    await ensureGoogleSocialLogin(this.deps.settings, 'online')
     return SocialLogin.login(option as never)
-  }
-
-  /** Offline mode returns a server auth code. Account login stays on the online id token. */
-  private authorizeGoogleDriveNative = async (
-    callbacks?: AuthorizeCallbacks,
-  ): Promise<GoogleDriveNativeResult> => {
-    try {
-      await this.initSocialLogin('offline')
-    } catch (error) {
-      if (isNativeGoogleUnavailable(error)) {
-        return 'unavailable'
-      }
-      return 'cancelled'
-    }
-    try {
-      const result = await SocialLogin.login({
-        provider: 'google',
-        options: {
-          scopes: GOOGLE_DRIVE_SCOPES,
-          forceRefreshToken: true,
-        },
-      })
-      const code = readSocialResultField(result, 'serverAuthCode')
-      if (!code) {
-        return 'cancelled'
-      }
-      const registered = await this.registerOauthUser(code, 'google', callbacks, true)
-      return registered ? 'authorized' : 'failed'
-    } catch (error) {
-      if (isNativeGoogleUnavailable(error)) {
-        return 'unavailable'
-      }
-      return 'cancelled'
-    } finally {
-      await this.initSocialLogin('online').catch(() => {
-        this.isSocialLoginReady = false
-        this.googleLoginMode = undefined
-      })
-    }
-  }
-
-  private initSocialLogin = async (mode: GoogleLoginMode) => {
-    if (this.isSocialLoginReady && this.googleLoginMode === mode) {
-      return
-    }
-    const isIos = Capacitor.getPlatform() === 'ios'
-    const webClientId = this.deps.settings.googleWebClientId ?? ''
-    await SocialLogin.initialize({
-      apple: {
-        clientId: this.deps.settings.appleClientId ?? '',
-        redirectUrl: isIos ? '' : (this.deps.settings.appleRedirectUrl ?? ''),
-      },
-      google: {
-        webClientId,
-        iOSClientId: this.deps.settings.googleIOSClientId ?? '',
-        iOSServerClientId: this.deps.settings.googleIOSServerClientId?.trim() || webClientId,
-        mode,
-      },
-    })
-    this.googleLoginMode = mode
-    this.isSocialLoginReady = true
   }
 
   /** Opens Google's Drive picker and stores the returned drive.file grant. */
@@ -236,7 +135,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       return null
     }
     const redirectUri = Capacitor.getPlatform() === 'ios' ? GOOGLE_DRIVE_PICKER_URL : undefined
-    const saved = await this.registerOauthUser(picked.code, 'google', undefined, true, false, redirectUri)
+    const saved = await this.registerDriveGrant(picked.code, false, redirectUri)
     if (!saved) {
       throw new GoogleDriveAuthError()
     }
@@ -248,7 +147,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
 
   private pickGoogleDriveOnAndroid = async (mimeTypes: string) => {
     try {
-      await this.initSocialLogin('offline')
+      await ensureGoogleSocialLogin(this.deps.settings, 'offline')
     } catch (error) {
       if (isNativeGoogleUnavailable(error)) {
         return null
@@ -280,9 +179,8 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       }
       throw error
     } finally {
-      await this.initSocialLogin('online').catch(() => {
-        this.isSocialLoginReady = false
-        this.googleLoginMode = undefined
+      await ensureGoogleSocialLogin(this.deps.settings, 'online').catch(() => {
+        resetGoogleSocialLogin()
       })
     }
   }
@@ -291,18 +189,40 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     accessToken: string,
     platform: string,
     callbacks?: AuthorizeCallbacks,
-    isNetdisk = false,
-    notifyOnFailure = true,
-    redirectUri?: string,
   ) => {
     await this.deps.registerDevice?.()
-    const grant = isNetdisk ? 'netdisk' : 'oauth'
     const result = asApiResult<User>(
       await this.deps.apiClient.post('/reader/passport/authorize', {
         dataJson: JSON.stringify({
-          grant,
-          [grant]: {
+          grant: 'oauth',
+          oauth: {
             platform,
+            accessToken,
+          },
+        }),
+      }),
+    )
+    if (result?.success && result.data) {
+      const user = parseUser(result.data) ?? result.data
+      await this.deps.account.saveUser(user)
+      this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
+      await callbacks?.success?.()
+      return true
+    }
+    this.deps.notifier?.error('Login failed, please try again.')
+    await callbacks?.failed?.()
+    return false
+  }
+
+  /** The Drive picker returns a server auth code that is stored as a device netdisk grant. */
+  private registerDriveGrant = async (accessToken: string, notifyOnFailure: boolean, redirectUri?: string) => {
+    await this.deps.registerDevice?.()
+    const result = asApiResult<Oauth>(
+      await this.deps.apiClient.post('/reader/passport/authorize', {
+        dataJson: JSON.stringify({
+          grant: 'netdisk',
+          netdisk: {
+            platform: 'google',
             accessToken,
             ...(redirectUri ? { redirectUri } : {}),
           },
@@ -310,48 +230,22 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       }),
     )
     if (result?.success && result.data) {
-      if (isNetdisk) {
-        const oauth = result.data as Oauth
-        const saved = await rememberNetdiskOauth({
-          ...oauth,
-          platformName: oauth.platformName || platform,
-          scopeType: 'netdisk',
-        })
-        if (!saved) {
-          if (notifyOnFailure) {
-            this.deps.notifier?.error('Could not authorize Google Drive. Try again.')
-          }
-          await callbacks?.failed?.()
-          return false
-        }
-        await callbacks?.success?.()
-        return true
-      }
-      const user = parseUser(result.data) ?? result.data
-      await this.deps.account.saveUser(user)
-      this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
-      await callbacks?.success?.()
-      return true
+      return rememberNetdiskOauth({
+        ...result.data,
+        platformName: result.data.platformName || 'google',
+        scopeType: 'netdisk',
+      })
     }
     if (notifyOnFailure) {
       this.deps.notifier?.error(
-        isNetdisk
-          ? result?.description || result?.message || 'Could not authorize Google Drive. Try again.'
-          : 'Login failed, please try again.',
+        result?.description || result?.message || 'Could not authorize Google Drive. Try again.',
       )
     }
-    await callbacks?.failed?.()
     return false
   }
 
-  private authorizeInBrowser = async (
-    oauthName: string,
-    netdisk: boolean,
-    callbacks?: AuthorizeCallbacks,
-  ) => {
+  private authorizeInBrowser = async (oauthName: string, callbacks?: AuthorizeCallbacks) => {
     await this.resetBrowser()
-    this.oauthName = oauthName
-    this.netdisk = netdisk
     this.pendingCallbacks = callbacks
     this.customToken = getUuid()
     this.listeners.push(
@@ -383,9 +277,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
     const url = await createAuthorizeRedirectUrl(this.deps.apiClient, {
       provider: oauthName,
       customToken: this.customToken,
-      netdisk,
-      picker: netdisk && oauthName.toLowerCase() === 'google',
-      ...(netdisk ? { localNetdisk: true } : {}),
+      netdisk: false,
     })
     await this.urlOpener.openUrl(url)
     this.scheduleCheck()
@@ -410,28 +302,14 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       await this.resetBrowser()
       return
     }
-    if (this.netdisk) {
-      const saved = await takeNetdiskHandoff(
-        this.deps.apiClient,
-        this.customToken!,
-        this.oauthName ?? '',
-      )
-      if (saved) {
-        this.customToken = undefined
-        await this.pendingCallbacks?.success?.()
-        await this.resetBrowser()
-        return
-      }
-    } else {
-      const user = await this.deps.account.fetchUser(this.customToken!, 'disposableToken')
-      if (user) {
-        this.customToken = undefined
-        await this.deps.account.saveUser(user)
-        this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
-        await this.pendingCallbacks?.success?.()
-        await this.resetBrowser()
-        return
-      }
+    const user = await this.deps.account.fetchUser(this.customToken!, 'disposableToken')
+    if (user) {
+      this.customToken = undefined
+      await this.deps.account.saveUser(user)
+      this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
+      await this.pendingCallbacks?.success?.()
+      await this.resetBrowser()
+      return
     }
     if (!stopTimer) {
       this.scheduleCheck()

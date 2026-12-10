@@ -4,11 +4,11 @@ import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { ArrowLeft, Check, FileText, Folder, LoaderCircle, Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useMobileHistoryStack, type HistoryTarget } from '@/composables/useMobileHistoryStack'
-import { joinHostAssetUrl } from '@/hostContext'
+import { getHostContext, hasHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatLocaleDate } from '@/lib/formatDisplayDate'
 import { toErrorMessage } from '@/lib/toErrorMessage'
-import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/account/oauthPopup'
+import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { cloudSearchCanRequest, DROPBOX_SEARCH_MAX_PAGES } from '../import/cloudSearchLimit'
@@ -336,7 +336,9 @@ const onAuthorize = async () => {
   if (isConnecting.value) {
     return
   }
-  beginNetdiskOauth()
+  beginNetdiskOauth({
+    usesEmbeddedOauth: hasHostContext() && !!getHostContext().usesEmbeddedOauth,
+  })
   isConnecting.value = true
   const force = needsScope.value
   try {

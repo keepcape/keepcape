@@ -19,6 +19,8 @@ import { DeviceService } from "./api/DeviceService";
 import { isNotLoginResponse } from "./api/ApiConstants";
 import { DomNotifier } from "./notifier/DomNotifier";
 import { Account, AccessTokenAppender, AiQuota, VerifyCode, WebOauthAuthorize, WebPassport, type IOauthAuthorize } from "./account";
+import type { INetdiskAuthorize } from "./netdisk/INetdiskAuthorize";
+import { WebNetdiskAuthorize } from "./netdisk/WebNetdiskAuthorize";
 import type { AppConfigFile } from "./config/appConfig";
 import { SimpleLocale } from "./i18n/SimpleLocale";
 import { bindUserSession } from "./user/userQueries";
@@ -254,6 +256,20 @@ export abstract class AppHost {
         });
     }
 
+    protected createNetdiskAuthorize(deps: {
+        apiClient: IHostCoreServices["apiClient"]
+        account: IHostContext["account"]
+        events: IHostCoreServices["events"]
+        notifier: DomNotifier
+        registerDevice?: () => Promise<void>
+        fileConfig: AppConfigFile
+    }): INetdiskAuthorize {
+        return new WebNetdiskAuthorize({
+            apiClient: deps.apiClient,
+            openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
+        });
+    }
+
     protected createTtsFactory(): IHostContext["createTts"] {
         return undefined;
     }
@@ -361,14 +377,16 @@ export abstract class AppHost {
             locale: services.locale,
             notifier,
         });
-        const oauthAuthorize = this.createOauthAuthorize({
+        const authorizeDeps = {
             apiClient: services.apiClient,
             account,
             events: services.events,
             notifier,
             registerDevice,
             fileConfig: services.appConfig,
-        });
+        };
+        const oauthAuthorize = this.createOauthAuthorize(authorizeDeps);
+        const netdiskAuthorize = this.createNetdiskAuthorize(authorizeDeps);
         const passport = new WebPassport({
             apiClient: services.apiClient,
             account,
@@ -431,6 +449,7 @@ export abstract class AppHost {
             account,
             owner: account,
             passport,
+            netdiskAuthorize,
             verifyCode,
             aiQuota,
             baseUrl,

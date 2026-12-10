@@ -10,7 +10,6 @@ import type { IdentityTokenType, User } from '@/user/types'
 import { isLoggedIn, parseUser, readJwtUserId, setCurrentUser } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { AccountActionResult, IAccount, UserProfilePatch } from './IAccount'
-import { omitNetdiskOauths } from './omitNetdiskOauths'
 
 export type AccountDeps = {
   apiClient: IApiClient
@@ -117,7 +116,7 @@ export class Account implements IAccount {
     if (!value) {
       return
     }
-    value = omitNetdiskOauths(value)
+    value = this.omitNetdiskOauths(value)
     const user = await this.getUser()
     if (user?.refreshToken && user.refreshTokenExpirationTime) {
       if (!value.refreshToken && !value.refreshTokenExpirationTime) {
@@ -268,6 +267,17 @@ export class Account implements IAccount {
     this.refreshTokenTimer = setTimeout(() => {
       void this.autoRefreshUser()
     }, this.checkPeriod)
+  }
+
+  /** Netdisk tickets live in their own store. Account records must not keep them. */
+  private omitNetdiskOauths = (user: User): User => {
+    if (!user.oauths?.some((item) => item.scopeType === 'netdisk')) {
+      return user
+    }
+    return {
+      ...user,
+      oauths: user.oauths.filter((item) => item.scopeType !== 'netdisk'),
+    }
   }
 
   private setCachedUser = (value: User | undefined) => {

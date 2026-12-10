@@ -13,6 +13,7 @@ import type { IClipboard, IFileVisitor } from '@/fileVisitor'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
+import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
 import type { AppConfigFile } from '@/config/appConfig'
 import type { IHostContext, IHostCoreServices } from '@/hostContext'
 import type { DomNotifier } from '@/notifier/DomNotifier'
@@ -22,6 +23,7 @@ import { NativeFileImporter } from './NativeFileImporter'
 import { NativeFileVisitor } from './NativeFileVisitor'
 import { HttpClientProxy } from './HttpClientProxy'
 import { NativeOauthAuthorize, type NativeOauthSettings } from './NativeOauthAuthorize'
+import { NativeNetdiskAuthorize } from './NativeNetdiskAuthorize'
 import type { PaymentPlatformName } from '@/payment/types'
 import { NativePay } from './NativePay'
 import { createNativeTts } from './createNativeTts'
@@ -240,6 +242,30 @@ export class NativeAppHost extends AppHost {
       registerDevice: deps.registerDevice,
     })
     return this.driveOauth
+  }
+
+  protected override createNetdiskAuthorize(deps: {
+    apiClient: IHostCoreServices['apiClient']
+    account: IHostContext['account']
+    events: IHostCoreServices['events']
+    notifier: DomNotifier
+    registerDevice?: () => Promise<void>
+    fileConfig: AppConfigFile
+  }): INetdiskAuthorize {
+    return new NativeNetdiskAuthorize({
+      apiClient: deps.apiClient,
+      notifier: deps.notifier,
+      settings: {
+        weiXinAppId: deps.fileConfig.oauth?.weixin?.appId,
+        weixinUniversalLink: deps.fileConfig.oauth?.weixin?.universalLink,
+        googleWebClientId: deps.fileConfig.oauth?.google?.webClientId,
+        googleIOSClientId: deps.fileConfig.oauth?.google?.iosClientId,
+        googleIOSServerClientId: deps.fileConfig.oauth?.google?.iosServerClientId,
+        appleClientId: deps.fileConfig.oauth?.apple?.clientId,
+        appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
+      },
+      registerDevice: deps.registerDevice,
+    })
   }
 
   protected override usesEmbeddedOauth() {

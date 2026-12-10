@@ -1,5 +1,4 @@
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
-import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
@@ -70,10 +69,10 @@ const authorizeDropbox = async () => {
   if (!hasHostContext()) {
     return false
   }
-  const { passport } = getHostContext()
+  const { netdiskAuthorize } = getHostContext()
   return new Promise<boolean>((resolve) => {
-    void passport
-      .login(new OauthAuthorizeParameters('Dropbox', true), {
+    void netdiskAuthorize
+      .authorize('Dropbox', {
         success: async () => resolve(true),
         failed: async () => resolve(false),
       })

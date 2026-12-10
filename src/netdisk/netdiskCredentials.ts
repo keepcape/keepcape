@@ -3,8 +3,6 @@ import type { IApiClient } from '@/api/IApiClient'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { Oauth, OauthPlatform } from '@/user/types'
-import { isLoggedIn } from '@/user/userQueries'
-import type { IAccount } from './IAccount'
 
 const TABLE = 'netdisk-credentials'
 
@@ -97,31 +95,6 @@ const readOauth = async (apiClient: IApiClient, payload: Record<string, string>)
   return result.data
 }
 
-const importLegacyNetdiskOauth = async (
-  store: NetdiskCredentialStore,
-  apiClient: IApiClient,
-  account: IAccount,
-  platformName: string,
-) => {
-  if (!isLoggedIn()) {
-    return undefined
-  }
-  const user = await account.getUser()
-  const refreshToken = user?.refreshToken?.trim() ?? ''
-  if (!refreshToken) {
-    return undefined
-  }
-  const oauth = await readOauth(apiClient, { refreshToken, platformName })
-  if (!oauth) {
-    return undefined
-  }
-  const saved = await rememberNetdiskOauth({ ...oauth, platformName })
-  if (!saved) {
-    return undefined
-  }
-  return store.get(platformName)
-}
-
 /** Access token from the device store. Expired tokens are refreshed with getoauth, not from user.oauths. */
 export const readNetdiskAccessToken = async (platformName: OauthPlatform, forceRefresh = false) => {
   if (!hasHostContext()) {
@@ -131,12 +104,9 @@ export const readNetdiskAccessToken = async (platformName: OauthPlatform, forceR
   if (!key) {
     return ''
   }
-  const { apiClient, account, storage } = getHostContext()
+  const { apiClient, storage } = getHostContext()
   const store = new NetdiskCredentialStore(storage.kv)
-  let current = await store.get(key)
-  if (!current?.clientToken) {
-    current = await importLegacyNetdiskOauth(store, apiClient, account, key)
-  }
+  const current = await store.get(key)
   if (!current?.clientToken) {
     return ''
   }

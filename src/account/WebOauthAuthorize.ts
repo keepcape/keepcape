@@ -1,13 +1,11 @@
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { IApiClient } from '@/api/IApiClient'
-import type { Oauth, User } from '@/user/types'
+import type { User } from '@/user/types'
 import { isLoggedIn } from '@/user/userQueries'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IAccount } from './IAccount'
 import { createAuthorizeRedirectUrl } from './authorizeRedirect'
-import { rememberNetdiskOauth } from './netdiskCredentials'
-import { takeReservedOauthPopup, watchOauthPopupClosed } from './oauthPopup'
 import type { AuthorizeCallbacks } from './IPassport'
 
 export const PublicChannelId = 'lhx-FB112DD7-AE9F-48AD-9090-E98A6F0EFF91'
@@ -21,12 +19,10 @@ type AuthorizeEntry = {
   successCallback?: () => Promise<void>
   failedCallback?: () => Promise<void>
   stopWatch?: () => void
-  netdisk: boolean
-  oauthName: string
 }
 
-export type IOauthAuthorize = {
-  authorize: (oauthName: string, netdisk: boolean, callbacks?: AuthorizeCallbacks) => Promise<void>
+export interface IOauthAuthorize {
+  authorize: (oauthName: string, callbacks?: AuthorizeCallbacks) => Promise<void>
 }
 
 export type WebOauthAuthorizeDeps = {
@@ -38,6 +34,19 @@ export type WebOauthAuthorizeDeps = {
   closeWindow?: (target: Window | null) => void
 }
 
+const watchWindowClosed = (target: Window, onClose: () => void) => {
+  if (typeof window === 'undefined') {
+    return () => undefined
+  }
+  const timer = window.setInterval(() => {
+    if (target.closed) {
+      window.clearInterval(timer)
+      onClose()
+    }
+  }, 400)
+  return () => window.clearInterval(timer)
+}
+
 export class WebOauthAuthorize implements IOauthAuthorize {
   private readonly authorizeMap = new Map<string, AuthorizeEntry>()
   private loginStatePollingTimer: ReturnType<typeof setInterval> | undefined
@@ -46,15 +55,11 @@ export class WebOauthAuthorize implements IOauthAuthorize {
     this.initialListener()
   }
 
-  authorize = async (
-    oauthName: string,
-    netdisk: boolean,
-    callbacks?: AuthorizeCallbacks,
-  ) => {
-    const reserved = takeReservedOauthPopup()
-    const targetWindow = (
-      reserved !== undefined ? reserved : this.deps.openWindow?.()
-    ) as AuthorizeWindow | null
+  authorize = (oauthName: string, callbacks?: AuthorizeCallbacks) =>
+    this.openPopup(oauthName, callbacks)
+
+  private openPopup = async (oauthName: string, callbacks?: AuthorizeCallbacks) => {
+    const targetWindow = this.deps.openWindow?.() as AuthorizeWindow | null
     if (!targetWindow) {
       await callbacks?.failed?.()
       return
@@ -71,7 +76,7 @@ export class WebOauthAuthorize implements IOauthAuthorize {
       entry?.stopWatch?.()
       await entry?.failedCallback?.()
     }
-    const stopWatch = watchOauthPopupClosed(targetWindow, () => {
+    const stopWatch = watchWindowClosed(targetWindow, () => {
       void fail()
     })
     this.authorizeMap.set(customToken, {
@@ -79,18 +84,14 @@ export class WebOauthAuthorize implements IOauthAuthorize {
       successCallback: callbacks?.success,
       failedCallback: callbacks?.failed,
       stopWatch,
-      netdisk,
-      oauthName,
     })
     let parametersReady = false
     try {
       const url = await createAuthorizeRedirectUrl(this.deps.apiClient, {
         provider: oauthName,
         customToken,
-        netdisk,
+        netdisk: false,
         message: true,
-        picker: netdisk && oauthName.toLowerCase() === 'google',
-        ...(netdisk ? { localNetdisk: true } : {}),
       })
       parametersReady = true
       if (settled || targetWindow.closed) {
@@ -120,30 +121,6 @@ export class WebOauthAuthorize implements IOauthAuthorize {
       if (message?.type === 'login-success') {
         const loginObj = this.authorizeMap.get(channelId)
         if (loginObj) {
-          if (loginObj.netdisk) {
-            const oauth = message.oauth as Oauth | undefined
-            const saved = oauth
-              ? await rememberNetdiskOauth({
-                  ...oauth,
-                  platformName: oauth.platformName || loginObj.oauthName,
-                  scopeType: 'netdisk',
-                })
-              : false
-            if (!saved) {
-              return
-            }
-            loginObj.stopWatch?.()
-            this.authorizeMap.delete(channelId)
-            event.source?.postMessage(
-              { type: 'finish', channelId },
-              { targetOrigin: event.origin },
-            )
-            this.closeAuthorizeWindow(loginObj.authorizeWindow)
-            if (loginObj.successCallback) {
-              await loginObj.successCallback()
-            }
-            return
-          }
           const user = message.user as User
           if (user) {
             await this.deps.account.saveUser(user)

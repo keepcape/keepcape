@@ -1,5 +1,3 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
-
 type ReservedPopup = {
   window: Window | null
 }
@@ -13,13 +11,19 @@ const defaultOpen = () => {
   return window.open('about:blank')
 }
 
-/** Open the blank auth window in the click turn, before any await. Native hosts use the in-app WebView instead. */
-export const beginNetdiskOauth = (open: () => Window | null = defaultOpen) => {
+export type BeginNetdiskOauthDeps = {
+  /** Native hosts open consent in an in-app WebView and must not reserve a blank window. */
+  usesEmbeddedOauth?: boolean
+  open?: () => Window | null
+}
+
+/** Open the blank auth window in the click turn, before any await. */
+export const beginNetdiskOauth = (deps: BeginNetdiskOauthDeps = {}) => {
   releaseUnusedOauthPopup()
-  if (hasHostContext() && getHostContext().usesEmbeddedOauth) {
+  if (deps.usesEmbeddedOauth) {
     return
   }
-  reserved = { window: open() }
+  reserved = { window: (deps.open ?? defaultOpen)() }
 }
 
 /** The window reserved by the click, or undefined when this attempt did not reserve one. */

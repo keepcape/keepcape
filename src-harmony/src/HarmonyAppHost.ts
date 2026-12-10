@@ -5,6 +5,7 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
+import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
 import type { IFileImporter } from '@/bookshelf/import'
 import type { AppConfigFile } from '@/config/appConfig'
 import type { IClipboard, IFileVisitor } from '@/fileVisitor'
@@ -24,6 +25,7 @@ import {
 } from './HarmonyBridge'
 import { HarmonyDevice } from './HarmonyDevice'
 import { HarmonyOauthAuthorize } from './HarmonyOauthAuthorize'
+import { HarmonyNetdiskAuthorize } from './HarmonyNetdiskAuthorize'
 import { HarmonyPay } from './HarmonyPay'
 import { HarmonyUrlOpener } from './HarmonyUrlOpener'
 import { runHarmonyBack } from './harmonyBack'
@@ -185,6 +187,19 @@ export class HarmonyAppHost extends AppHost {
       apiClient: deps.apiClient,
       account: deps.account,
       events: deps.events,
+    })
+  }
+
+  protected override createNetdiskAuthorize(deps: {
+    apiClient: IHostCoreServices['apiClient']
+    account: IHostContext['account']
+    events: IHostCoreServices['events']
+    notifier: DomNotifier
+    registerDevice?: () => Promise<void>
+    fileConfig: AppConfigFile
+  }): INetdiskAuthorize {
+    return new HarmonyNetdiskAuthorize({
+      apiClient: deps.apiClient,
     })
   }
 

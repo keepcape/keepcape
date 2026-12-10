@@ -1,5 +1,6 @@
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { toErrorMessage } from '@/lib/toErrorMessage'
-import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/account/oauthPopup'
+import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
 import { useBookshelfStore } from '../useBookshelfStore'
 import { importGoogleDriveFiles } from './importGoogleDriveFiles'
 import { pickGoogleDriveBooks, type GoogleDrivePickResult } from './googleDrive'
@@ -37,7 +38,9 @@ export const pickGoogleDriveIntoShelf = async (input: {
   if (bookshelf.isImporting || isPickingGoogle) {
     return
   }
-  beginNetdiskOauth()
+  beginNetdiskOauth({
+    usesEmbeddedOauth: hasHostContext() && !!getHostContext().usesEmbeddedOauth,
+  })
   isPickingGoogle = true
   try {
     const picked = await pickGoogleDriveBooks()

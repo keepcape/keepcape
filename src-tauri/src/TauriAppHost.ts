@@ -10,6 +10,8 @@ import {
 } from '@/bookshelf/google-drive/googleDriveCallback'
 import type { IFileVisitor } from '@/fileVisitor'
 import { WebOauthAuthorize, type IOauthAuthorize } from '@/account'
+import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
+import { WebNetdiskAuthorize } from '@/netdisk/WebNetdiskAuthorize'
 import type { AppConfigFile } from '@/config/appConfig'
 import { getHostContext, type IHostContext, type IHostCoreServices } from '@/hostContext'
 import { DomNotifier } from '@/notifier/DomNotifier'
@@ -131,6 +133,21 @@ export class TauriAppHost extends AppHost {
       apiClient: deps.apiClient,
       account: deps.account,
       events: deps.events,
+      openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
+      closeWindow: closeOwnedPopup,
+    })
+  }
+
+  protected override createNetdiskAuthorize(deps: {
+    apiClient: IHostCoreServices['apiClient']
+    account: IHostContext['account']
+    events: IHostCoreServices['events']
+    notifier: DomNotifier
+    registerDevice?: () => Promise<void>
+    fileConfig: AppConfigFile
+  }): INetdiskAuthorize {
+    return new WebNetdiskAuthorize({
+      apiClient: deps.apiClient,
       openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
       closeWindow: closeOwnedPopup,
     })

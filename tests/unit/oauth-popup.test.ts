@@ -5,7 +5,7 @@ import {
   releaseUnusedOauthPopup,
   takeReservedOauthPopup,
   watchOauthPopupClosed,
-} from '@/account/oauthPopup'
+} from '@/netdisk/oauthPopup'
 
 const fakeWindow = () => {
   const target = {
@@ -25,20 +25,27 @@ describe('netdisk oauth popup', () => {
 
   it('returns the window reserved in the click', () => {
     const target = fakeWindow()
-    beginNetdiskOauth(() => target)
+    beginNetdiskOauth({ open: () => target })
     expect(takeReservedOauthPopup()).toBe(target)
     expect(takeReservedOauthPopup()).toBeUndefined()
   })
 
+  it('skips the blank window when the host uses an embedded consent view', () => {
+    const open = vi.fn(() => fakeWindow())
+    beginNetdiskOauth({ usesEmbeddedOauth: true, open })
+    expect(open).not.toHaveBeenCalled()
+    expect(hasReservedOauthPopup()).toBe(false)
+  })
+
   it('keeps a blocked popup as null so the caller can fail', () => {
-    beginNetdiskOauth(() => null)
+    beginNetdiskOauth({ open: () => null })
     expect(hasReservedOauthPopup()).toBe(true)
     expect(takeReservedOauthPopup()).toBeNull()
   })
 
   it('closes a blank window that never became an authorization page', () => {
     const target = fakeWindow()
-    beginNetdiskOauth(() => target)
+    beginNetdiskOauth({ open: () => target })
     releaseUnusedOauthPopup()
     expect(target.closed).toBe(true)
     expect(hasReservedOauthPopup()).toBe(false)

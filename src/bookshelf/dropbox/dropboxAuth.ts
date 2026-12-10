@@ -1,5 +1,5 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { readNetdiskAccessToken } from '@/account/netdiskCredentials'
+import { readNetdiskAccessToken } from '@/netdisk/netdiskCredentials'
 import { hasHostContext } from '@/hostContext'
 import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
 

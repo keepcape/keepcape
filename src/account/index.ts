@@ -16,6 +16,5 @@ export {
   type WebOauthAuthorizeDeps,
 } from './WebOauthAuthorize'
 export { AccessTokenAppender, ApiAccessTokenKey } from './AccessTokenAppender'
-export { OauthBinding, type OauthBindingDeps } from './OauthBinding'
 export type { IAiQuota } from './IAiQuota'
 export { AiQuota, type AiQuotaDeps } from './AiQuota'

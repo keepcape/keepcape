@@ -4,7 +4,6 @@ import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IAccount, AuthorizeCallbacks } from '@/account'
 import { createAuthorizeRedirectUrl } from '@/account/authorizeRedirect'
-import { takeNetdiskHandoff } from '@/account/netdiskCredentials'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import { UserEventNames } from '@/user/UserEventNames'
 import { callHarmony, onHarmonyEvent } from './HarmonyBridge'
@@ -23,22 +22,20 @@ const readUrl = (payload: unknown) => {
   return typeof url === 'string' ? url : ''
 }
 
-/** Opens netdisk and account consent in a second Web, then polls the server for the handoff. */
+/** Opens account consent in a second Web, then polls the server for the signed-in user. */
 export class HarmonyOauthAuthorize implements IOauthAuthorize {
   private customToken?: string
-  private oauthName?: string
-  private netdisk = false
   private pendingCallbacks?: AuthorizeCallbacks
   private checkTimer?: ReturnType<typeof setTimeout>
   private stopEvents?: () => void
 
   constructor(private readonly deps: HarmonyOauthAuthorizeDeps) {}
 
-  authorize = async (oauthName: string, netdisk: boolean, callbacks?: AuthorizeCallbacks) => {
+  authorize = (oauthName: string, callbacks?: AuthorizeCallbacks) => this.openConsent(oauthName, callbacks)
+
+  private openConsent = async (oauthName: string, callbacks?: AuthorizeCallbacks) => {
     this.customToken = undefined
     await this.resetBrowser()
-    this.oauthName = oauthName
-    this.netdisk = netdisk
     this.pendingCallbacks = callbacks
     this.customToken = getUuid()
     this.stopEvents = onHarmonyEvent((event, payload) => {
@@ -48,9 +45,7 @@ export class HarmonyOauthAuthorize implements IOauthAuthorize {
       const url = await createAuthorizeRedirectUrl(this.deps.apiClient, {
         provider: oauthName,
         customToken: this.customToken,
-        netdisk,
-        picker: netdisk && oauthName.toLowerCase() === 'google',
-        ...(netdisk ? { localNetdisk: true } : {}),
+        netdisk: false,
       })
       await callHarmony('openOauth', { url, oauth: true })
       this.scheduleCheck()
@@ -109,24 +104,14 @@ export class HarmonyOauthAuthorize implements IOauthAuthorize {
       return
     }
     try {
-      if (this.netdisk) {
-        const saved = await takeNetdiskHandoff(this.deps.apiClient, this.customToken, this.oauthName ?? '')
-        if (saved) {
-          this.customToken = undefined
-          await this.pendingCallbacks?.success?.()
-          await this.resetBrowser()
-          return
-        }
-      } else {
-        const user = await this.deps.account.fetchUser(this.customToken, 'disposableToken')
-        if (user) {
-          this.customToken = undefined
-          await this.deps.account.saveUser(user)
-          this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
-          await this.pendingCallbacks?.success?.()
-          await this.resetBrowser()
-          return
-        }
+      const user = await this.deps.account.fetchUser(this.customToken, 'disposableToken')
+      if (user) {
+        this.customToken = undefined
+        await this.deps.account.saveUser(user)
+        this.deps.events.emit(UserEventNames.LoginSuccessfully, user)
+        await this.pendingCallbacks?.success?.()
+        await this.resetBrowser()
+        return
       }
     } catch {
       if (!this.customToken) {

@@ -1,8 +1,7 @@
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
-import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { releaseUnusedOauthPopup } from '@/account/oauthPopup'
+import { releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
 import { simpleIdFromByteSource } from '@/mediaTypes/simpleIdSample'
 import { provisionalRemoteMaterial } from '../provisionalSimpleId'
 import { resourceExtensions } from '../bookExtensions'
@@ -130,10 +129,10 @@ const authorizeGoogleDrive = async () => {
   if (!hasHostContext()) {
     return false
   }
-  const { passport } = getHostContext()
+  const { netdiskAuthorize } = getHostContext()
   return new Promise<boolean>((resolve) => {
-    void passport
-      .login(new OauthAuthorizeParameters('Google', true), {
+    void netdiskAuthorize
+      .authorize('Google', {
         success: async () => resolve(true),
         failed: async () => resolve(false),
       })

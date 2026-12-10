@@ -1,5 +1,4 @@
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
-import { OauthAuthorizeParameters } from '@/account/IPassport'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { baiduRangeError } from '@/fileVisitor/rangedDownload'
@@ -65,10 +64,10 @@ const authorizeBaidu = async () => {
   if (!hasHostContext()) {
     return false
   }
-  const { passport } = getHostContext()
+  const { netdiskAuthorize } = getHostContext()
   return new Promise<boolean>((resolve) => {
-    void passport
-      .login(new OauthAuthorizeParameters('Baidu', true), {
+    void netdiskAuthorize
+      .authorize('Baidu', {
         success: async () => resolve(true),
         failed: async () => resolve(false),
       })

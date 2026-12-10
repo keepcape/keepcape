@@ -34,11 +34,7 @@ export class WebPassport implements IPassport {
     callbacks?: AuthorizeCallbacks,
   ) => {
     if (parameters instanceof OauthAuthorizeParameters) {
-      await this.deps.oauthAuthorize.authorize(
-        parameters.platform,
-        parameters.netdisk ?? false,
-        callbacks,
-      )
+      await this.deps.oauthAuthorize.authorize(parameters.platform, callbacks)
       return
     }
     await this.loginOfficial(parameters, callbacks)

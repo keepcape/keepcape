@@ -153,7 +153,7 @@ export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport })
     onSuccess?: () => Promise<void> | void,
   ) => {
     await deps.passport.login(
-      new OauthAuthorizeParameters(platform, false),
+      new OauthAuthorizeParameters(platform),
       {
         success: async () => {
           await onSuccess?.()

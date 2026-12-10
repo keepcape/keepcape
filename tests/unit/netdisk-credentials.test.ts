@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { omitNetdiskOauths } from '@/account/omitNetdiskOauths'
+import { Account } from '@/account'
 import {
   NETDISK_REFRESH_LEAD_MS,
   NetdiskCredentialStore,
   netdiskAccessIsCurrent,
   readNetdiskAccessToken,
-} from '@/account/netdiskCredentials'
+} from '@/netdisk/netdiskCredentials'
 import { setHostContext, type IHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
@@ -88,16 +88,39 @@ describe('netdisk credentials', () => {
     ).toBe(false)
   })
 
-  it('keeps the netdisk ticket out of the account user', () => {
-    const user = omitNetdiskOauths({
+  it('keeps the netdisk ticket out of the account user', async () => {
+    const account = new Account({
+      apiClient: { post: vi.fn() } as never,
+      storage: new MemoryKVStorage(),
+      events: { emit: vi.fn() } as never,
+    })
+    await account.saveUser({
       oauths: [
         { platformName: 'google', scopeType: 'netdisk', accessToken: 'drive' },
         { platformName: 'google', scopeType: 'user', accessToken: 'account' },
       ],
     } as User)
-    expect(user.oauths).toEqual([
+    expect((await account.getUser())?.oauths).toEqual([
       { platformName: 'google', scopeType: 'user', accessToken: 'account' },
     ])
+  })
+
+  it('returns an empty token when the device has no client token', async () => {
+    const kv = new MemoryKVStorage()
+    const post = vi.fn()
+    setHostContext({
+      storage: { kv },
+      apiClient: { post },
+      account: { getUser: async () => ({ refreshToken: 'user-refresh' }) },
+    } as unknown as IHostContext)
+    setCurrentUser({
+      accessToken: 'access',
+      accessTokenExpirationTime: future(60 * 60 * 1000),
+      refreshToken: 'user-refresh',
+      refreshTokenExpirationTime: future(60 * 60 * 1000),
+    } as User)
+    await expect(readNetdiskAccessToken('google')).resolves.toBe('')
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('reads a fresh local ticket without calling getoauth', async () => {

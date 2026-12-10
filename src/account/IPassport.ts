@@ -30,11 +30,9 @@ export type LogoutCallbacks = {
 
 export class OauthAuthorizeParameters {
   platform: string
-  netdisk?: boolean
 
-  constructor(platform: string, netdisk?: boolean) {
+  constructor(platform: string) {
     this.platform = platform
-    this.netdisk = netdisk
   }
 }
 

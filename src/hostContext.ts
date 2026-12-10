@@ -10,6 +10,7 @@ import type { IApiClient } from './api/IApiClient'
 import type { IAppSettings } from './settings'
 import type { IStorage } from './storage/IStorage'
 import type { IAccount, IAiQuota, IPassport, IVerifyCode } from './account'
+import type { INetdiskAuthorize } from './netdisk/INetdiskAuthorize'
 import type { IOwner } from './identity/IOwner'
 import type { IGlobalWorker } from './workers'
 import type { IOssUploader } from './oss'
@@ -48,6 +49,8 @@ export interface IHostContext extends IHostCoreServices {
   /** Owner of local rows. The signed-in account, or a guest when login is absent. */
   owner: IOwner
   passport: IPassport
+  /** Netdisk consent. Independent of whether the user is signed in. */
+  netdiskAuthorize: INetdiskAuthorize
   verifyCode: IVerifyCode
   aiQuota: IAiQuota
   baseUrl: string
