@@ -9,14 +9,14 @@ import {
   type HighlightItem,
   type HighlightRelayoutScope,
   type IHighlighter,
-} from '@/mark/IHighlighter'
+} from '@/services/mark/IHighlighter'
 import {
   MARK_HIGHLIGHT_ID_ATTR,
   MARK_STYLE_ATTR,
   MARK_TYPE_ATTR,
-} from '@/mark/MarkConstants'
-import type { FindMarkTarget } from '@/mark/types'
-import { isNonPaintableMarkType } from '@/mark/types'
+} from '@/services/mark/MarkConstants'
+import type { FindMarkTarget } from '@/services/mark/types'
+import { isNonPaintableMarkType } from '@/services/mark/types'
 import {
   clientRectsToOverlayRects,
   ensureOverlayLayer,
@@ -26,8 +26,8 @@ import {
   findOverlayIdAtClientPoint,
   paintRects,
   removeOverlaysById,
-} from '@/mark/overlay'
-import { getCustomColorStyleText, resolveMarkStyleType } from '@/mark/markStyles'
+} from '@/services/mark/overlay'
+import { getCustomColorStyleText, resolveMarkStyleType } from '@/services/mark/markStyles'
 import type { WritingMode } from '@foxycape/core/kernal/types'
 import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlDocument'
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'

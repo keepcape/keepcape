@@ -1,5 +1,5 @@
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
-import { registerTranslateMarkerFactory } from '@/mediaTypes/translate/createTranslateMarker'
+import { registerTranslateMarkerFactory } from '@/services/translator/createTranslateMarker'
 import { HtmlTranslateMarker } from './HtmlTranslateMarker'
 
 let registered = false

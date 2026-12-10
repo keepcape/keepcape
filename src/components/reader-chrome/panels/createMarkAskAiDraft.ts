@@ -2,7 +2,7 @@ import { createSelectionCitation, type AiDraft } from '@/ai/chat'
 import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 
 type AskAiMark = Pick<
   Mark,

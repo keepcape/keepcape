@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { IMarker } from '@/mark/IMarker'
-import type { Mark } from '@/mark/Mark'
+import type { IMarker } from '@/services/mark/IMarker'
+import type { Mark } from '@/services/mark/Mark'
 import { cn } from '@/lib/utils'
-import { getMarkListTextStyle } from '@/mark/markStyles'
+import { getMarkListTextStyle } from '@/services/mark/markStyles'
 import ExpandableText from './ExpandableText.vue'
 
 const props = defineProps<{

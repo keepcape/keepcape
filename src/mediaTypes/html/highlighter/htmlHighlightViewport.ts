@@ -3,7 +3,7 @@ import { getElementByNameAndIndex } from '@foxycape/core/kernal/html/finder'
 import { htmlMarkRangeLookup } from '@/mediaTypes/html/marker/HtmlTextHighlighter'
 import { pickResolvableHtmlContentRange } from '@/mediaTypes/html/marker/htmlMarkLocation'
 import { intersectRect, type EdgeRect } from '@foxycape/core/kernal/html/geometry'
-import type { HighlightItem } from '@/mark/IHighlighter'
+import type { HighlightItem } from '@/services/mark/IHighlighter'
 import type { WritingMode } from '@foxycape/core/kernal/types'
 
 export type HighlightBandHit = 'paint' | 'keep' | 'outside'

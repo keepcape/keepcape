@@ -1,5 +1,5 @@
-import type { MarkStyle, MarkStyleName } from '@/mark/types'
-import { straightBackground, wavyBackground, withAlpha } from '@/mark/markStyles'
+import type { MarkStyle, MarkStyleName } from '@/services/mark/types'
+import { straightBackground, wavyBackground, withAlpha } from '@/services/mark/markStyles'
 import { DEFAULT_MARK_COLORS } from './PdfMarkConstants'
 
 export const buildMarkStylesCss = (): string => {

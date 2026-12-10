@@ -1,4 +1,4 @@
-import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/services/mark/MarkConstants'
 
 export const queryMarkOverlayElements = (
   roots: Array<Element | null | undefined>,

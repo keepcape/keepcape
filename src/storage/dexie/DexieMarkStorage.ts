@@ -1,6 +1,6 @@
 import Dexie, { type Collection, type Table } from 'dexie'
-import { markMatchesKeyword } from '@/mark/Mark'
-import type { MarkType } from '@/mark/types'
+import { markMatchesKeyword } from '@/services/mark/Mark'
+import type { MarkType } from '@/services/mark/types'
 import type { DataSearchOptions, StorageOrigin } from '../IStorage'
 import type { IMarkStorage, PagingMarks, StoredMark } from '../IMarkStorage'
 import { formatOwnerId, mergeById, ownerIdsForQuery } from '../ownerQuery'

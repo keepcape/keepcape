@@ -1,5 +1,5 @@
-import type { MarkStyle, MarkStyleName } from '@/mark/types'
-import { straightBackground, wavyBackground } from '@/mark/markStyles'
+import type { MarkStyle, MarkStyleName } from '@/services/mark/types'
+import { straightBackground, wavyBackground } from '@/services/mark/markStyles'
 import {
   DEFAULT_HTML_MARK_COLORS,
   HTML_GOTO_ANIMATION_CLASS,

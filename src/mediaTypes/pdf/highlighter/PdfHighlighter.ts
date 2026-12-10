@@ -8,21 +8,21 @@ import type {
   HighlightItem,
   HighlightRelayoutScope,
   IHighlighter,
-} from '@/mark/IHighlighter'
+} from '@/services/mark/IHighlighter'
 import {
   MARK_HIGHLIGHT_ID_ATTR,
   MARK_STYLE_ATTR,
   MARK_TYPE_ATTR,
-} from '@/mark/MarkConstants'
-import type { FindMarkTarget } from '@/mark/types'
-import { isNonPaintableMarkType } from '@/mark/types'
+} from '@/services/mark/MarkConstants'
+import type { FindMarkTarget } from '@/services/mark/types'
+import { isNonPaintableMarkType } from '@/services/mark/types'
 import {
   ensureOverlayLayer,
   findOverlayIdAtPoint,
   paintRects,
   removeOverlaysById,
   type OverlayRect,
-} from '@/mark/overlay'
+} from '@/services/mark/overlay'
 import {
   PDF_SEARCH_HIT_ACTIVE_CLASS,
   PDF_SEARCH_HIT_CLASS,
@@ -37,7 +37,7 @@ import {
   getCustomColorStyleText,
   resolveMarkStyleType,
   resolveWritingMode,
-} from '@/mark/markStyles'
+} from '@/services/mark/markStyles'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { scaleGeometryCoords } from '@foxycape/core/mediaTypes/pdf/shared/geometry/selectionToFixedContentRange'

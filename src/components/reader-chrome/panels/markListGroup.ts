@@ -1,4 +1,4 @@
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 
 export type MarkSortMode = 'progress' | 'updateDesc' | 'updateAsc'
 

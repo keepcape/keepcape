@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 import type { ReflowableContentRange } from '@foxycape/core/kernal/ContentRange'
 import { WebStorage } from '@/storage/WebStorage'
 

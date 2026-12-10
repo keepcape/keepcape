@@ -1,4 +1,4 @@
-import { registerMarkerFactory } from '@/mark/createMarker'
+import { registerMarkerFactory } from '@/services/mark/createMarker'
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
 
 let registered = false

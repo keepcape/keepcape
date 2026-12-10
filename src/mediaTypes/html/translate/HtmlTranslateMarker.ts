@@ -1,8 +1,8 @@
 import { EventNames } from '@foxycape/core/kernal'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'
 import type { ITranslateStorage } from '@/storage/ITranslateStorage'
-import { computeHtmlPositionMarkId } from '@/mark/positionMarkId'
+import { computeHtmlPositionMarkId } from '@/services/mark/positionMarkId'
 import {
   buildTranslateMark,
   buildTranslateMarkFromMark,
@@ -16,7 +16,7 @@ import {
   hydrateHtmlMarkLocation,
   playHtmlContentRangeGotoAnimation,
 } from '@/mediaTypes/html/marker/htmlMarkLocation'
-import { BaseTranslateMarker } from '@/mediaTypes/translate/BaseTranslateMarker'
+import { BaseTranslateMarker } from '@/services/translator/BaseTranslateMarker'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 
 export class HtmlTranslateMarker extends BaseTranslateMarker {

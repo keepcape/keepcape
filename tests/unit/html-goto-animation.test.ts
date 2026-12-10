@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/services/mark/MarkConstants'
 import {
   playHtmlGotoAnimation,
   resolveHtmlGotoAnimationDelayMs,

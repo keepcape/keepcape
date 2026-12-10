@@ -13,7 +13,7 @@ import { getLayoutGeometry } from '@foxycape/core/mediaTypes/html/renderer/layou
 import { getDocumentBody, getElementIndex } from '@foxycape/core/kernal/html/finder'
 import { injectCssContent } from '@foxycape/core/kernal/html/injector'
 import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
-import type { HighlightItem } from '@/mark/IHighlighter'
+import type { HighlightItem } from '@/services/mark/IHighlighter'
 import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlDocument'
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'
 import { throttle } from '@foxycape/core/kernal/web/debounce'

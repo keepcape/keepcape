@@ -1,5 +1,5 @@
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
-import { registerMarkerFactory } from '@/mark/createMarker'
+import { registerMarkerFactory } from '@/services/mark/createMarker'
 
 let registered = false
 

@@ -1,4 +1,4 @@
-import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/services/mark/MarkConstants'
 
 export const HTML_SEARCH_LAYER_CLASS = 'keepcape-html-search-layer'
 export const HTML_SEARCH_HIT_CLASS = 'keepcape-html-search-hit'

@@ -5,9 +5,9 @@ const expandedQuoteIds = new Set<string>()
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { MoreHorizontal, Pencil, Share2, Trash2 } from '@lucide/vue'
-import { getNotes, type Mark } from '@/mark/Mark'
+import { getNotes, type Mark } from '@/services/mark/Mark'
 import { highlightShareRequest, type AnnotationShareRequest } from './annotationShare'
-import type { IMarker } from '@/mark/IMarker'
+import type { IMarker } from '@/services/mark/IMarker'
 import type { Reader } from '@foxycape/core/kernal'
 import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'

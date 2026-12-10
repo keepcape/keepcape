@@ -1,8 +1,8 @@
 import { EventNames } from '@foxycape/core/kernal'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import type { ITranslateStorage } from '@/storage/ITranslateStorage'
-import { computePdfPositionMarkId } from '@/mark/positionMarkId'
+import { computePdfPositionMarkId } from '@/services/mark/positionMarkId'
 import {
   buildTranslateMark,
   buildTranslateMarkFromMark,
@@ -15,7 +15,7 @@ import {
   playPdfContentRangeGotoAnimation,
   selectionToPdfContentRange,
 } from '@/mediaTypes/pdf/marker/pdfMarkLocation'
-import { BaseTranslateMarker } from '@/mediaTypes/translate/BaseTranslateMarker'
+import { BaseTranslateMarker } from '@/services/translator/BaseTranslateMarker'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 
 export class PdfTranslateMarker extends BaseTranslateMarker {

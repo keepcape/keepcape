@@ -1,6 +1,6 @@
 import type { Language } from '@foxycape/core/kernal'
-import type { Mark } from '@/mark/Mark'
-import type { TranslateMark, TranslateRecord } from '@/services/translator/TranslateMark'
+import type { Mark } from '@/services/mark/Mark'
+import type { TranslateMark, TranslateRecord } from './TranslateMark'
 
 export type UpsertTranslateMarkerRecordInput = {
   mark: TranslateMark

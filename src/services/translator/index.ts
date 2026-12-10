@@ -17,6 +17,13 @@ export {
   type SelectionTranslateResult,
 } from './selectionTranslate'
 export { useSelectionTranslate } from './useSelectionTranslate'
+export type { ITranslateMarker, UpsertTranslateMarkerRecordInput } from './ITranslateMarker'
+export {
+  createTranslateMarker,
+  registerTranslateMarkerFactory,
+  type TranslateMarkerFactory,
+  type TranslateMarkerFactoryContext,
+} from './createTranslateMarker'
 export {
   TranslateMarkStyleName,
   TranslateMarkType,

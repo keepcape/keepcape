@@ -1,4 +1,4 @@
-import type { MarkStyleName } from '@/mark/types'
+import type { MarkStyleName } from '@/services/mark/types'
 
 export type MarkWritingMode = 'horizontal-tb' | 'horizontal-bt' | 'vertical-lr' | 'vertical-rl'
 

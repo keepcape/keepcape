@@ -1,6 +1,6 @@
-import type { IMarker } from '@/mark/IMarker'
-import { getNotes, type Mark } from '@/mark/Mark'
-import type { MarkStyleName } from '@/mark/types'
+import type { IMarker } from '@/services/mark/IMarker'
+import { getNotes, type Mark } from '@/services/mark/Mark'
+import type { MarkStyleName } from '@/services/mark/types'
 import { isSameMarkColor, normalizeMarkColor } from '@/components/reader-chrome/mark/markToolbarColors'
 
 const FALLBACK_MARK_COLOR = '#ffff00'

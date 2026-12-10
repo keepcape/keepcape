@@ -1,5 +1,5 @@
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
-import { registerTranslateMarkerFactory } from '@/mediaTypes/translate/createTranslateMarker'
+import { registerTranslateMarkerFactory } from '@/services/translator/createTranslateMarker'
 import { PdfTranslateMarker } from './PdfTranslateMarker'
 
 let registered = false

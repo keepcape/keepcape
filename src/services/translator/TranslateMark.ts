@@ -1,6 +1,6 @@
 import type { ContentRange } from '@foxycape/core/kernal/ContentRange'
 import { Language } from '@foxycape/core/kernal'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 import { computeUniqueId, getRandomId } from '@foxycape/core/kernal/common/uuid'
 
 export const TranslateMarkType = 'translate'

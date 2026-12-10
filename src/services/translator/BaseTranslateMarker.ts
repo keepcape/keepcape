@@ -1,5 +1,5 @@
 import type { ILogger } from '@foxycape/core/kernal'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 import type { ITranslateStorage } from '@/storage/ITranslateStorage'
 import {
   findTranslateRecord,
@@ -7,7 +7,7 @@ import {
   upsertTranslateRecord,
   type TranslateMark,
   type TranslateRecord,
-} from '@/services/translator/TranslateMark'
+} from './TranslateMark'
 import type { IOwner } from '@/identity/IOwner'
 import type { ITranslateMarker, UpsertTranslateMarkerRecordInput } from './ITranslateMarker'
 

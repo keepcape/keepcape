@@ -1,7 +1,7 @@
 import { getRange } from '@foxycape/core/kernal/html/selection'
 import type { FlipMode } from '@foxycape/core/kernal/types'
 import type { ToolbarPreferPosition } from '@foxycape/core/kernal/html/geometry'
-import type { MarkStyleName } from '@/mark/types'
+import type { MarkStyleName } from '@/services/mark/types'
 import {
   rendererHasVerticalLayout,
   resolveRendererFlipMode,

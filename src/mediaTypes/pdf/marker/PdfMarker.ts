@@ -1,11 +1,11 @@
-import { computePdfPositionMarkId } from '@/mark/positionMarkId'
+import { computePdfPositionMarkId } from '@/services/mark/positionMarkId'
 import { isFixedContentRange, type FixedContentRange } from '@foxycape/core/kernal/ContentRange'
 import { EventNames } from '@foxycape/core/kernal/EventNames'
 import { injectCssContent } from '@foxycape/core/kernal/html/injector'
 import type { ILogger } from '@foxycape/core/kernal'
-import type { IHighlighter } from '@/mark/IHighlighter'
-import { markToHighlightItem } from '@/mark/IHighlighter'
-import type { IMarker } from '@/mark/IMarker'
+import type { IHighlighter } from '@/services/mark/IHighlighter'
+import { markToHighlightItem } from '@/services/mark/IHighlighter'
+import type { IMarker } from '@/services/mark/IMarker'
 import {
   buildMark,
   getFixedContentRange,
@@ -13,15 +13,15 @@ import {
   markMatchesPageNumber,
   parseMarkQueryPageNumber,
   type Mark,
-} from '@/mark/Mark'
+} from '@/services/mark/Mark'
 import type {
   CreateMarkOptions,
   FindMarkTarget,
   MarkStyle,
   MarkType,
   QueryMarkOptions,
-} from '@/mark/types'
-import { isNonPaintableMarkType } from '@/mark/types'
+} from '@/services/mark/types'
+import { isNonPaintableMarkType } from '@/services/mark/types'
 import { deleteCollectedImage } from '@/image/collectedImage'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
 import type { IOwner } from '@/identity/IOwner'

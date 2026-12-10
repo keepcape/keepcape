@@ -9,7 +9,7 @@ import { getHostContext } from '@/hostContext'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
-import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
+import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import { copyToClipboard } from '@/lib/clipboard'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import {

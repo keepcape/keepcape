@@ -17,15 +17,15 @@ import {
   getReflowableContentRange,
   getReflowableFallbackContentRange,
   type Mark,
-} from '@/mark/Mark'
-import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
+} from '@/services/mark/Mark'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/services/mark/MarkConstants'
 import {
   clientRectsToOverlayRects,
   ensureOverlayLayer,
   paintRects,
   rangeTextClientRects,
   removeOverlaysById,
-} from '@/mark/overlay'
+} from '@/services/mark/overlay'
 import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlDocument'
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'
 import { getLocateClientRect, isDomRange } from '@foxycape/core/kernal/html/geometry'

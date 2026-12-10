@@ -7,7 +7,7 @@ import {
   type ElementLookupOptions,
 } from '@foxycape/core/kernal/html/finder'
 import { findAncestorMt, resolveIndexedAnchor } from '@/mediaTypes/html/fulltext/indexedAnchor'
-import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/services/mark/MarkConstants'
 import { HTML_GOTO_ANIMATION_CLASS, HTML_GOTO_ANIMATION_MS } from './HtmlMarkConstants'
 
 const gotoAnimationUntil = new Map<string, number>()

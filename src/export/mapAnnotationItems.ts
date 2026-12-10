@@ -1,5 +1,5 @@
-import type { Mark } from '@/mark/Mark'
-import { getNotes } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
+import { getNotes } from '@/services/mark/Mark'
 import type { TranslateMark } from '@/services/translator'
 import { visibleExplainRecords, type ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
 import { visibleLookupRecords, type LookupMark } from '@/fulltext-translate/unstuck/lookupMark'

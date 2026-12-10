@@ -1,6 +1,6 @@
 import { visibleExplainRecords, type ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
 import { visibleLookupRecords, type LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
-import { getNotes, type Mark } from '@/mark/Mark'
+import { getNotes, type Mark } from '@/services/mark/Mark'
 import type { ShareImageSource } from '@/services/share/card/resolveShareImage'
 import type { ShareResultKind } from '@/services/share/card/types'
 import type { TranslateMark } from '@/services/translator'

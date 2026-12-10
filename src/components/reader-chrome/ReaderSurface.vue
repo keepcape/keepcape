@@ -6,8 +6,8 @@ import {
   type Reader,
   type Theme,
 } from '@foxycape/core/kernal'
-import type { IMarker } from '@/mark/IMarker'
-import type { Mark } from '@/mark/Mark'
+import type { IMarker } from '@/services/mark/IMarker'
+import type { Mark } from '@/services/mark/Mark'
 import { ChevronLeft, X } from '@lucide/vue'
 import { computed, defineAsyncComponent, inject, markRaw, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -18,7 +18,7 @@ import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
 import { getHostContext } from '@/hostContext'
 import { setActiveMarker } from '@/image/collectedImage'
-import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
+import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import type { ISearcher } from '@/services/search'
 import { BOOK_LAYOUT_DIR_KEY, BOOK_TEXT_DIR_KEY, resolveUiTextDirection } from './textDirection'
 import { isWindowCaptionColumn } from '@/window/captionSide'
@@ -1072,7 +1072,7 @@ const attachMarker = async (reader: Reader) => {
     return
   }
   const { storage, owner } = getHostContext()
-  const { createMarker } = await import('@/mark/createMarker')
+  const { createMarker } = await import('@/services/mark/createMarker')
   const created = await createMarker({ reader, storage: storage.mark, owner })
   if (!created) {
     return
@@ -1089,7 +1089,7 @@ const attachTranslateMarker = async (reader: Reader) => {
     return
   }
   const { storage, owner } = getHostContext()
-  const { createTranslateMarker } = await import('@/mediaTypes/translate/createTranslateMarker')
+  const { createTranslateMarker } = await import('@/services/translator/createTranslateMarker')
   const created = createTranslateMarker(reader, storage.translate, owner)
   if (!created) {
     return

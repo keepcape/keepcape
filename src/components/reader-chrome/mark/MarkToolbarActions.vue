@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MarkStyleName } from '@/mark/types'
+import type { MarkStyleName } from '@/services/mark/types'
 import { computed } from 'vue'
 import { Sparkles, BookA, MessageCircleQuestionMark , Copy, Globe,SquarePen ,Highlighter,Eraser  , Volume2,Baseline,SpellCheck2  , ListX } from '@lucide/vue'
 import { cn } from '@/lib/utils'

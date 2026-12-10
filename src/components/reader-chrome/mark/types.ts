@@ -1,7 +1,7 @@
 import type { IDocument } from '@foxycape/core/kernal'
 import type { FlipMode } from '@foxycape/core/kernal/types'
 import type { ToolbarPreferPosition } from '@foxycape/core/kernal/html/geometry'
-import type { FindMarkTarget, MarkStyleName } from '@/mark/types'
+import type { FindMarkTarget, MarkStyleName } from '@/services/mark/types'
 import type { FulltextTextScope } from '@/fulltext-translate/compat/types'
 
 export type MarkReadingFont = {

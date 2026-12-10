@@ -1,6 +1,6 @@
 import { EventEmitter, EventNames } from '@foxycape/core/kernal'
-import { markMatchesKeyword } from '@/mark/Mark'
-import type { MarkType } from '@/mark/types'
+import { markMatchesKeyword } from '@/services/mark/Mark'
+import type { MarkType } from '@/services/mark/types'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IMarkStorage, PagingMarks, StoredMark } from '@/storage/IMarkStorage'
 import type {

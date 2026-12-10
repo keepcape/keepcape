@@ -1,4 +1,4 @@
-import type { MarkType } from '@/mark/types'
+import type { MarkType } from '@/services/mark/types'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { DataSearchOptions, StorageOrigin } from '@/storage/IStorage'
 import type { IMarkStorage, PagingMarks, StoredMark } from '@/storage/IMarkStorage'

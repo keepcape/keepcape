@@ -6,8 +6,8 @@ import {
   removeNote,
   upsertNote,
   type Mark,
-} from '@/mark/Mark'
-import type { IMarker } from '@/mark/IMarker'
+} from '@/services/mark/Mark'
+import type { IMarker } from '@/services/mark/IMarker'
 import { useLocale } from '@/i18n'
 import { getAppNotifier } from '@/notifier/getAppNotifier'
 import { Button } from '@/components/ui/button'

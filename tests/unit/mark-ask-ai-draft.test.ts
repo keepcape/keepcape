@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMarkAskAiDraft } from '@/components/reader-chrome/panels/createMarkAskAiDraft'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 
 const mark = (patch: Partial<Mark>): Mark => ({
   markId: 'm1',

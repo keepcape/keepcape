@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
-import type { Mark } from '@/mark/Mark'
+import type { Mark } from '@/services/mark/Mark'
 import { ArrowUpDown, Search, Share } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
@@ -12,7 +12,7 @@ import { mapTranslateItem } from '@/export/mapAnnotationItems'
 import { selectedMarkCaptureRows, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
 import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
 import { useAnnotationSelection } from '@/export/useAnnotationSelection'
-import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
+import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import {
   translateMarkMatchesKeyword,
   type TranslateMark,

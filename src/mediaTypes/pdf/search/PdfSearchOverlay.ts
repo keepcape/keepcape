@@ -1,12 +1,12 @@
 import {
   MARK_HIGHLIGHT_ID_ATTR,
   MARK_TYPE_ATTR,
-} from '@/mark/MarkConstants'
+} from '@/services/mark/MarkConstants'
 import {
   ensureOverlayLayer,
   paintRects,
   removeOverlayLayers,
-} from '@/mark/overlay'
+} from '@/services/mark/overlay'
 import {
   PDF_SEARCH_HIT_ACTIVE_CLASS,
   PDF_SEARCH_HIT_CLASS,

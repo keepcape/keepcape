@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import type { MarkStyleName } from '@/mark/types'
+import type { MarkStyleName } from '@/services/mark/types'
 import {
   Baseline,
   EllipsisVertical,

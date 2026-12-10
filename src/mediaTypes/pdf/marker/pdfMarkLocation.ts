@@ -1,13 +1,13 @@
 import type { FixedContentRange } from '@foxycape/core/kernal/ContentRange'
 import { injectCssContent } from '@foxycape/core/kernal/html/injector'
-import type { Mark } from '@/mark/Mark'
-import { getFixedContentRange } from '@/mark/Mark'
-import { MARK_HIGHLIGHT_ID_ATTR } from '@/mark/MarkConstants'
+import type { Mark } from '@/services/mark/Mark'
+import { getFixedContentRange } from '@/services/mark/Mark'
+import { MARK_HIGHLIGHT_ID_ATTR } from '@/services/mark/MarkConstants'
 import {
   ensureOverlayLayer,
   paintRects,
   removeOverlaysById,
-} from '@/mark/overlay'
+} from '@/services/mark/overlay'
 import {
   PDF_MARK_LAYER_CLASS,
   PDF_MARK_MASK_CLASS,

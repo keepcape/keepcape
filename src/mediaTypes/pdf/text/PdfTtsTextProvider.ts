@@ -8,7 +8,7 @@ import {
 import { checkRangeOrElementIsVisible } from '@foxycape/core/kernal/html/geometry'
 import { injectCssContent } from '@foxycape/core/kernal/html/injector'
 import { scrollElementIntoView } from '@foxycape/core/kernal/html/style'
-import type { HighlightItem } from '@/mark/IHighlighter'
+import type { HighlightItem } from '@/services/mark/IHighlighter'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { throttle } from '@foxycape/core/kernal/web/debounce'

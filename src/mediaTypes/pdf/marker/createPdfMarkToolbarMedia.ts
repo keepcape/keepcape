@@ -1,5 +1,5 @@
 import { getRange, getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
-import type { MarkStyleName } from '@/mark/types'
+import type { MarkStyleName } from '@/services/mark/types'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { PdfSelection } from '@foxycape/core/mediaTypes/pdf/shared/selection/PdfSelection'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
-import type { IMarker } from '@/mark/IMarker'
-import { markMatchesKeyword, type Mark } from '@/mark/Mark'
+import type { IMarker } from '@/services/mark/IMarker'
+import { markMatchesKeyword, type Mark } from '@/services/mark/Mark'
 import { ArrowUpDown, Search, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'

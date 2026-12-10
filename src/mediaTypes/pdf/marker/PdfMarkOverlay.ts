@@ -3,15 +3,15 @@ import {
   MARK_HIGHLIGHT_ID_ATTR,
   MARK_STYLE_ATTR,
   MARK_TYPE_ATTR,
-} from '@/mark/MarkConstants'
-import { getFixedContentRange, type Mark } from '@/mark/Mark'
+} from '@/services/mark/MarkConstants'
+import { getFixedContentRange, type Mark } from '@/services/mark/Mark'
 import {
   ensureOverlayLayer,
   findOverlayIdAtPoint,
   paintRects,
   removeOverlayLayers,
   removeOverlaysById,
-} from '@/mark/overlay'
+} from '@/services/mark/overlay'
 import { scaleGeometryCoords } from '@foxycape/core/mediaTypes/pdf/shared/geometry/selectionToFixedContentRange'
 import {
   PDF_MARK_LAYER_CLASS,
@@ -22,7 +22,7 @@ import {
   getCustomColorStyleText,
   resolveMarkStyleType,
   resolveWritingMode,
-} from '@/mark/markStyles'
+} from '@/services/mark/markStyles'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 
 const ensureMarkLayer = (pageEl: HTMLElement): HTMLElement =>

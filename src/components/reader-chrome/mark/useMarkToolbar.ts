@@ -4,10 +4,10 @@ import {
   type IDocument,
   type Reader,
 } from '@foxycape/core/kernal'
-import { MARK_COLORS_TABLE } from '@/mark/MarkConstants'
-import type { IMarker } from '@/mark/IMarker'
-import type { Mark } from '@/mark/Mark'
-import type { MarkStyleName } from '@/mark/types'
+import { MARK_COLORS_TABLE } from '@/services/mark/MarkConstants'
+import type { IMarker } from '@/services/mark/IMarker'
+import type { Mark } from '@/services/mark/Mark'
+import type { MarkStyleName } from '@/services/mark/types'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { SpeechLocation } from '@/services/tts/TtsSettings'
@@ -28,7 +28,7 @@ import { collectExplainContext, resolveSelectionNav } from '@/fulltext-translate
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import type { ExplainPassageBookContext } from '@/fulltext-translate/unstuck/explainPassage'
 import type { LookupWordBookContext } from '@/fulltext-translate/unstuck/lookupWord'
-import type { ITranslateMarker } from '@/mediaTypes/translate/ITranslateMarker'
+import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import type { TranslateMark } from '@/services/translator'
 import { copyToClipboard } from '@/lib/clipboard'
 import { createMarkToolbarMedia } from './media/createMarkToolbarMedia'

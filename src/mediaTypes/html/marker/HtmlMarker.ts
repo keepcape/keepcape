@@ -1,18 +1,18 @@
-import { computeHtmlPositionMarkId } from '@/mark/positionMarkId'
+import { computeHtmlPositionMarkId } from '@/services/mark/positionMarkId'
 import { convertBufferToDataUrl } from '@foxycape/core/kernal/common/buffer'
 import { isReflowableContentRange, type ReflowableContentRange } from '@foxycape/core/kernal/ContentRange'
 import { EventNames } from '@foxycape/core/kernal/EventNames'
 import { FileLocation } from '@foxycape/core/kernal'
 import type { ILogger } from '@foxycape/core/kernal'
 import { injectCssContent } from '@foxycape/core/kernal/html/injector'
-import { markToHighlightItem } from '@/mark/IHighlighter'
-import type { IMarker } from '@/mark/IMarker'
+import { markToHighlightItem } from '@/services/mark/IHighlighter'
+import type { IMarker } from '@/services/mark/IMarker'
 import {
   buildMark,
   getReflowableContentRange,
   markMatchesKeyword,
   type Mark,
-} from '@/mark/Mark'
+} from '@/services/mark/Mark'
 import {
   isNonPaintableMarkType,
   type CreateMarkOptions,
@@ -20,7 +20,7 @@ import {
   type MarkStyle,
   type MarkType,
   type QueryMarkOptions,
-} from '@/mark/types'
+} from '@/services/mark/types'
 import { deleteCollectedImage } from '@/image/collectedImage'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
 import type { IDocument } from '@foxycape/core/kernal'

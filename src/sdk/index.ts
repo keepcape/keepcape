@@ -37,6 +37,6 @@ export { registerHtmlMediaType, HtmlOptions, CustomHtmlOptions } from '../mediaT
 export { registerEpubMediaType } from '../mediaTypes/epub'
 export { registerFb2MediaType } from '../mediaTypes/fb2'
 export { registerMobiMediaType } from '../mediaTypes/mobi'
-export { registerTextMediaType } from '../mediaTypes/text'
+export { registerTextMediaType } from '../mediaTypes/txt'
 export { registerPdfMediaType, CustomPdfOptions } from '../mediaTypes/pdf'
 export type { CustomPdfRenderer } from '../mediaTypes/pdf/CustomPdfRenderer'

@@ -3,7 +3,7 @@ import { compareTagName } from '@foxycape/core/kernal/html/finder'
 import { calcCursorPosition } from '@foxycape/core/kernal/html/geometry'
 import { checkHasValidRange } from '@foxycape/core/kernal/html/selection'
 import { emitForeignPointer, shouldSuppressDismissClick } from '@/composables'
-import type { IMarker } from '@/mark/IMarker'
+import type { IMarker } from '@/services/mark/IMarker'
 import {
   ANCHOR_SELECTOR,
   FLIP_NEXT_CLASS,
