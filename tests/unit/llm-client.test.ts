@@ -1119,7 +1119,7 @@ describe('LlmModelProvider', () => {
     })
     await modelProvider.setInUseModel('p1', 'gpt-4o')
     const inUse = await modelProvider.getInuseModel()
-    expect(inUse).toEqual({ platformId: 'p1', model: 'gpt-4o' })
+    expect(inUse).toEqual({ platformId: 'p1', model: 'gpt-4o', modelLabel: 'GPT-4o' })
   })
 
   it('updateSetting accepts vue reactive provider objects', async () => {

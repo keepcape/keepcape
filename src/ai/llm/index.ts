@@ -4,11 +4,12 @@ export { createLlm, getLlm } from './createLlm'
 export type { Llm } from './createLlm'
 export { LlmClient } from './LlmClient'
 export { detectModelCapability, isMultimodalContentPart, isVisionContentPart, type ILlmClient } from './ILlmClient'
-export { LlmModelProvider } from './model/LlmModelProvider'
+export { LlmModelProvider, type LlmModelProviderDeps } from './model/LlmModelProvider'
 export {
   DefaultOfficialModelName,
   DefaultOfficialPlatformId,
   type ILlmModelProvider,
+  type InuseModel,
   type ModelCapability,
 } from './model/ILlmModelProvider'
 export { AiErrorThrower } from './AiErrorThrower'

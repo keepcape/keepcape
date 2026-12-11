@@ -1,13 +1,16 @@
-import type { IEventEmitter } from '@foxycape/core/kernal'
+import type { IEventEmitter, ILocale } from '@foxycape/core/kernal'
 import { removeAll } from '@foxycape/core/kernal/common/array'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
+import type { IAccount } from '@/account'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import { notifyOfficialQuotaExhausted } from '@/user/officialAiAccess'
 import type { IAiErrorThrower } from '../IAiErrorThrower'
-import type { LlmDeps, LlmModel, LlmSetting } from '../types'
+import type { LlmModel, LlmSetting } from '../types'
 import {
   DefaultOfficialModelName,
   DefaultOfficialPlatformId,
   type ILlmModelProvider,
+  type InuseModel,
   type ModelCapability,
 } from './ILlmModelProvider'
 import { emitInuseModelChange } from './inuseModelChange'
@@ -40,9 +43,15 @@ const cloneSetting = (setting: LlmSetting): LlmSetting => ({
   providerWebsite: setting.providerWebsite,
 })
 
+export type LlmModelProviderDeps = {
+  kv: IKVStorage
+  account: Pick<IAccount, 'getUser'>
+  locale: Pick<ILocale, 'getText'>
+}
+
 export class LlmModelProvider implements ILlmModelProvider {
   constructor(
-    private readonly deps: LlmDeps,
+    private readonly deps: LlmModelProviderDeps,
     private readonly errorThrower: IAiErrorThrower,
     private readonly events: Pick<IEventEmitter, 'emit'>,
   ) {}
@@ -141,14 +150,22 @@ export class LlmModelProvider implements ILlmModelProvider {
     emitInuseModelChange({ platformId, model })
   }
 
-  getInuseModel = async (): Promise<{ platformId: string; model: string }> => {
+  getInuseModel = async (): Promise<InuseModel> => {
     const settings = await this.getSettings()
     const setting = settings.find((x) => x.models?.find((y) => y.isInUse))
-    const model = setting?.models?.find((x) => x.isInUse)?.name
-    if (!setting || !model) {
-      return { platformId: DefaultOfficialPlatformId, model: DefaultOfficialModelName }
+    const model = setting?.models?.find((x) => x.isInUse)
+    if (!setting || !model?.name) {
+      return {
+        platformId: DefaultOfficialPlatformId,
+        model: DefaultOfficialModelName,
+        modelLabel: this.officialModelLabel(),
+      }
     }
-    return { platformId: setting.id, model }
+    return {
+      platformId: setting.id,
+      model: model.name,
+      modelLabel: this.resolveModelLabel(setting, model),
+    }
   }
 
   getModel = async (capability: ModelCapability) => {
@@ -202,6 +219,17 @@ export class LlmModelProvider implements ILlmModelProvider {
     }
     models.sort((a, b) => a.name.localeCompare(b.name))
     return models
+  }
+
+  private officialModelLabel = (): string =>
+    this.deps.locale.getText('reader.officialModel', 'Official model')
+
+  private resolveModelLabel = (setting: LlmSetting, model: LlmModel): string => {
+    const isOfficial = setting.isOfficial || setting.id === DefaultOfficialPlatformId
+    if (isOfficial) {
+      return this.officialModelLabel()
+    }
+    return model.title || model.name || ''
   }
 
   private getDefaultSetting = (setDefaultModel?: boolean): LlmSetting => ({

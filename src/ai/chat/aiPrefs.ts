@@ -1,6 +1,5 @@
 import { Language } from '@foxycape/core/kernal'
-import { DefaultOfficialPlatformId } from '@/ai/llm/model/ILlmModelProvider'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { getHostContext } from '@/hostContext'
 import { getEdgeTranslator } from '@/services/translator/createTranslator'
 import type { IKVStorage } from '@/storage/IKVStorage'
 
@@ -86,18 +85,5 @@ export const resolveInuseModelLabel = async (): Promise<string> => {
   const { getLlm } = await import('@/ai/llm')
   const llm = await getLlm()
   const inuse = await llm.modelProvider.getInuseModel()
-  const settings = await llm.modelProvider.getSettings()
-  const platform = settings.find((item) => item.id === inuse.platformId)
-  const model = platform?.models?.find((item) => item.name === inuse.model)
-  const isOfficial =
-    platform?.isOfficial
-    || platform?.id === DefaultOfficialPlatformId
-    || inuse.platformId === DefaultOfficialPlatformId
-  if (isOfficial) {
-    if (hasHostContext()) {
-      return getHostContext().locale.getText('reader.officialModel', 'Official model')
-    }
-    return 'Official model'
-  }
-  return model?.title || inuse.model || ''
+  return inuse.modelLabel
 }
