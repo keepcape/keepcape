@@ -1,7 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
-import { ReaderHub } from '@foxycape/core/ReaderHub'
-import type { IEventEmitter, INotifier } from '@foxycape/core/kernal'
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import {
   OfficialAuthorizeParameters,
   OauthAuthorizeParameters,
@@ -11,7 +10,7 @@ import {
   type IVerifyCode,
 } from '@/account'
 import { useLocale } from '@/i18n'
-import { DomNotifier } from '@/notifier/DomNotifier'
+import { getCurrentNotifier } from '@/notifier/notifierActivator'
 import { LoginErrorCode } from './types'
 import { bindUserSession, isLoggedIn as checkIsLoggedIn, setCurrentUser } from './userQueries'
 
@@ -35,22 +34,6 @@ const asVerifyCodeResult = (value: unknown): VerifyCodeResult => {
     return {}
   }
   return value as VerifyCodeResult
-}
-
-let fallbackNotifier: DomNotifier | undefined
-
-const getNotifier = (): INotifier => {
-  const fromReader =
-    ReaderHub.getFocusReader()?.notifier ??
-    ReaderHub.getActiveReader()?.notifier ??
-    ReaderHub.readers[0]?.notifier
-  if (fromReader) {
-    return fromReader
-  }
-  if (!fallbackNotifier) {
-    fallbackNotifier = new DomNotifier()
-  }
-  return fallbackNotifier
 }
 
 export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport }) => {
@@ -88,7 +71,7 @@ export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport })
     if (countdown.value > 0 || isSendingCode.value) {
       return
     }
-    const notifier = getNotifier()
+    const notifier = getCurrentNotifier()
     if (isNullOrWhiteSpace(email.value)) {
       notifier.info(t('reader.pleaseEnterEmail', 'Please enter your email'))
       return
@@ -129,7 +112,7 @@ export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport })
       return false
     }
     if (!isEmail(email.value)) {
-      getNotifier().info(t('reader.invalidEmail', 'Invalid email format'))
+      getCurrentNotifier().info(t('reader.invalidEmail', 'Invalid email format'))
       return false
     }
     isLoggingIn.value = true
