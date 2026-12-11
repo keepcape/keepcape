@@ -8,7 +8,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { SmsType } from '@/account'
 import { currentUser, isEmail, LoginErrorCode } from '@/user'
-import { getAppNotifier } from '../notifier/getAppNotifier'
+import { getCurrentNotifier } from '../notifier/notifierActivator'
 
 const props = defineProps<{
   open: boolean
@@ -75,7 +75,7 @@ const sendCode = async () => {
   if (countdown.value > 0 || isSendingCode.value) {
     return
   }
-  const notifier = getAppNotifier()
+  const notifier = getCurrentNotifier()
   if (isNullOrWhiteSpace(email.value)) {
     notifier.info(t('reader.pleaseEnterEmail', 'Please enter your email'))
     return
@@ -126,7 +126,7 @@ const onSave = async () => {
   if (isSaving.value || !canSave.value) {
     return
   }
-  const notifier = getAppNotifier()
+  const notifier = getCurrentNotifier()
   const nextEmail = email.value.trim()
   if (!isEmail(nextEmail)) {
     notifier.info(t('reader.invalidEmail', 'Invalid email format'))

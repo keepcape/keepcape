@@ -6,7 +6,7 @@ import { AppModal } from '@/components/ui/overlay'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
-import { getAppNotifier } from '../notifier/getAppNotifier'
+import { getCurrentNotifier } from '../notifier/notifierActivator'
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
@@ -34,7 +34,7 @@ const onConfirmDelete = async () => {
     }
     const result = await getHostContext().account.deleteUser()
     if (!result.success) {
-      getAppNotifier().error(
+      getCurrentNotifier().error(
         result.message ?? t('userCenter.deleteAccountFailed', 'Could not delete account'),
       )
       isDeleting.value = false
@@ -42,7 +42,7 @@ const onConfirmDelete = async () => {
     }
     await getHostContext().passport.logout()
   } catch {
-    getAppNotifier().error(t('userCenter.deleteAccountFailed', 'Could not delete account'))
+    getCurrentNotifier().error(t('userCenter.deleteAccountFailed', 'Could not delete account'))
     isDeleting.value = false
   }
 }

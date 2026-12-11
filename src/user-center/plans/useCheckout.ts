@@ -4,7 +4,7 @@ import { applyNamed } from '@foxycape/core/kernal/i18n/applyNamed'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import { isLoggedIn } from '@/user'
-import { getAppNotifier } from '../../notifier/getAppNotifier'
+import { getCurrentNotifier } from '../../notifier/notifierActivator'
 import { canCheckout } from './checkout'
 import type { PlanSku } from './planTypes'
 
@@ -25,13 +25,13 @@ export const useCheckoutStore = defineStore('checkout', () => {
 
   const startCheckout = (sku: PlanSku, catalog?: PlanSku[]) => {
     if (!canCheckout()) {
-      getAppNotifier().info(
+      getCurrentNotifier().info(
         translate('userCenter.plansPaymentUnavailable', 'Purchases are not available on this platform yet'),
       )
       return
     }
     if (!sku.id || !sku.goodsId) {
-      getAppNotifier().error(translate('userCenter.plansCheckoutFailed', 'Could not start checkout'))
+      getCurrentNotifier().error(translate('userCenter.plansCheckoutFailed', 'Could not start checkout'))
       return
     }
     pendingSku.value = sku

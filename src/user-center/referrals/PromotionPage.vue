@@ -8,7 +8,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import { getAppNotifier } from '../../notifier/getAppNotifier.ts'
+import { getCurrentNotifier } from '../../notifier/notifierActivator.ts'
 import PromotionAmountHint from './PromotionAmountHint.vue'
 import {
   buildPromotionTrend,
@@ -226,9 +226,9 @@ const copyText = async (value: string) => {
   }
   try {
     await navigator.clipboard.writeText(text)
-    getAppNotifier().success(t('userCenter.promotionCopied', 'Copied'))
+    getCurrentNotifier().success(t('userCenter.promotionCopied', 'Copied'))
   } catch {
-    getAppNotifier().error(t('userCenter.promotionCopyFailed', 'Could not copy'))
+    getCurrentNotifier().error(t('userCenter.promotionCopyFailed', 'Could not copy'))
   }
 }
 

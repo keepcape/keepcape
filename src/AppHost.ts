@@ -30,7 +30,7 @@ import type { User } from "./user/types";
 import { requestLogin } from "./user/UserEventNames";
 import type { IGlobalWorker } from "./workers";
 import type { IAppWindow } from "./window/IAppWindow";
-import { getAppNotifier } from "./notifier/getAppNotifier";
+import { getCurrentNotifier } from "./notifier/notifierActivator";
 import { FontActivator } from "./services/font/FontActivator";
 import { FontLoader, type FontLoaderDependencies } from "./services/font/FontLoader";
 import { WebPayment } from "./payment/WebPayment";
@@ -420,7 +420,7 @@ export abstract class AppHost {
         });
         const fontLoader = this.createFontLoader({
             notifier: {
-                error: (message, options) => getAppNotifier().error(message, options),
+                error: (message, options) => getCurrentNotifier().error(message, options),
             },
             locale: services.locale,
             device: services.device,

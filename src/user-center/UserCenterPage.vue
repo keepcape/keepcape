@@ -38,7 +38,7 @@ import AiUsagePage from './AiUsagePage.vue'
 import CheckoutPage from './plans/CheckoutPage.vue'
 import PlansPage from './plans/PlansPage.vue'
 import TokenPacksPurchase from './plans/TokenPacksPurchase.vue'
-import { getAppNotifier } from '../notifier/getAppNotifier.ts'
+import { getCurrentNotifier } from '../notifier/notifierActivator.ts'
 import { prepareAvatarImage } from './prepareAvatarImage'
 import { formatTokenAmount } from './aiUsage'
 import { isPaidPlanTier, resolveUserPlanTier } from './plans/planTypes'
@@ -344,7 +344,7 @@ const onAvatarSelected = (event: Event) => {
   if (!file) {
     return
   }
-  const notifier = getAppNotifier()
+  const notifier = getCurrentNotifier()
   if (!file.type.startsWith('image/')) {
     notifier.info(t('userCenter.avatarInvalidType', 'Please choose an image file'))
     return
@@ -363,7 +363,7 @@ const onAvatarCropped = async (blob: Blob) => {
     return
   }
   isUploadingAvatar.value = true
-  const notifier = getAppNotifier()
+  const notifier = getCurrentNotifier()
   try {
     const host = getHostContext()
     const prepared = await prepareAvatarImage(blob, host.globalWorker, source.name)

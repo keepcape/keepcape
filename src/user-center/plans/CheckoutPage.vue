@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import { getAppNotifier } from '../../notifier/getAppNotifier'
+import { getCurrentNotifier } from '../../notifier/notifierActivator'
 import { formatPromotionMoney, formatPromotionPercent, resolvePromotionCode } from '../referrals/promotion'
 import {
   checkoutSku,
@@ -249,7 +249,7 @@ const onPaid = async () => {
   if (hasHostContext()) {
     await getHostContext().account.refreshUser(true).catch(() => undefined)
   }
-  getAppNotifier().success(t('userCenter.plansCheckoutSuccess', 'Payment succeeded. Your plan is updated.'))
+  getCurrentNotifier().success(t('userCenter.plansCheckoutSuccess', 'Payment succeeded. Your plan is updated.'))
   checkout.completeCheckout()
 }
 
@@ -280,7 +280,7 @@ const onPayFailed = (message?: string) => {
   payStatus.value = 'failed'
   const text = message?.trim() || ''
   payError.value = text
-  getAppNotifier().error(checkoutFailedText.value)
+  getCurrentNotifier().error(checkoutFailedText.value)
 }
 
 const drawQr = async (url: string) => {

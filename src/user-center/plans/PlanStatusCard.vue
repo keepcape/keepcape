@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { getAppNotifier } from '@/notifier/getAppNotifier'
+import { getCurrentNotifier } from '@/notifier/notifierActivator'
 import { useHomeShellStore } from '@/stores'
 import { currentUser, isLoggedIn } from '@/user'
 import { formatTokenAmount } from '../aiUsage'
@@ -130,7 +130,7 @@ const onRedeem = async () => {
     await getHostContext().account.refreshUser(true).catch(() => undefined)
     redeemCode.value = ''
     isRedeemOpen.value = false
-    getAppNotifier().success(t('userCenter.plansRedeemSuccess', 'Redeemed'))
+    getCurrentNotifier().success(t('userCenter.plansRedeemSuccess', 'Redeemed'))
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
     redeemError.value = redeemErrorText(message)

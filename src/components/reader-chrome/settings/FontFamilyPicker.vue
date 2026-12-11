@@ -6,7 +6,7 @@ import { findReaderRoot, useDismissOnOutside, useHistoryLayer } from '@/composab
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { getAppNotifier } from '@/notifier/getAppNotifier.ts'
+import { getCurrentNotifier } from '@/notifier/notifierActivator.ts'
 import {
   GOOGLE_FONT_SCRIPT_OPTIONS,
   listGoogleFontsBySubsets,
@@ -83,7 +83,7 @@ const notifySuccess = (message: string) => {
     props.reader.notifier.success(message)
     return
   }
-  getAppNotifier().success(message)
+  getCurrentNotifier().success(message)
 }
 
 const notifyError = (message: string) => {
@@ -91,7 +91,7 @@ const notifyError = (message: string) => {
     props.reader.notifier.error(message)
     return
   }
-  getAppNotifier().error(message)
+  getCurrentNotifier().error(message)
 }
 
 const defaultSubset = computed(() => {
