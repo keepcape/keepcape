@@ -7,7 +7,7 @@ export {
   resetGuideQuestionRuntime,
 } from './GuideQuestionGenerator'
 export type { GuideQuestionGeneratorDeps } from './GuideQuestionGenerator'
-export { getGuideQuestionGenerator, resetGuideQuestionGenerator } from './getGuideQuestionGenerator'
+export { useGuideQuestionGenerator, resetGuideQuestionGenerator } from './useGuideQuestionGenerator'
 export type { IGuideQuestionGenerator } from './IGuideQuestionGenerator'
 export { RESOURCE_QUESTIONS_TABLE } from './tables'
 export type { ResourceQuestions } from './tables'

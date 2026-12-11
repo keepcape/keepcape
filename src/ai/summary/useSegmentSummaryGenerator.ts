@@ -1,6 +1,10 @@
-import { OpenOptions } from '@foxycape/core/kernal'
+import { OpenOptions, type IEventEmitter, type ILocale } from '@foxycape/core/kernal'
+import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import { getExtension } from '@foxycape/core/kernal/common/path'
+import type { IAccount, IAiQuota } from '@/account'
+import type { IApiClient } from '@/api/IApiClient'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IStorage } from '@/storage/IStorage'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
 import { hasOfficialCloudFile } from '@/bookshelf/syncStatus'
 import type { Resource } from '@/bookshelf/types'
@@ -18,6 +22,16 @@ import type { ISegmentSummaryGenerator } from './ISegmentSummaryGenerator'
 import type { FileParserSession } from './types'
 
 let cached: Promise<ISegmentSummaryGenerator> | undefined
+
+export type SegmentSummaryGeneratorContextDeps = {
+  apiClient: IApiClient
+  account: IAccount
+  aiQuota: IAiQuota
+  storage: IStorage
+  crypto: ICrypto
+  events: Pick<IEventEmitter, 'emit'>
+  locale: ILocale
+}
 
 const extensionFromName = (fileName?: string) => {
   const name = fileName?.trim()
@@ -149,24 +163,34 @@ export const resolveSummaryFileParser = async (simpleId: string): Promise<FilePa
   }
 }
 
-export const getSegmentSummaryGenerator = (): Promise<ISegmentSummaryGenerator> => {
+export const useSegmentSummaryGenerator = (
+  deps: SegmentSummaryGeneratorContextDeps,
+): Promise<ISegmentSummaryGenerator> => {
   if (!cached) {
     cached = (async () => {
-      const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
       const { SegmentSummaryGenerator } = await import('./SegmentSummaryGenerator')
       return new SegmentSummaryGenerator({
         client: useLlmClient(
-          { apiClient, account, aiQuota, kv: storage.kv, locale },
-          events,
+          {
+            apiClient: deps.apiClient,
+            account: deps.account,
+            aiQuota: deps.aiQuota,
+            kv: deps.storage.kv,
+            locale: deps.locale,
+          },
+          deps.events,
         ),
-        modelProvider: useModelProvider({ kv: storage.kv, account, locale }, events),
-        storage: storage.segmentSummary,
-        account,
-        crypto,
+        modelProvider: useModelProvider(
+          { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+          deps.events,
+        ),
+        storage: deps.storage.segmentSummary,
+        account: deps.account,
+        crypto: deps.crypto,
         getTextBuilder,
         resolveFileParser: resolveSummaryFileParser,
         getResponseLanguage: loadAiReplyLanguage,
-        events,
+        events: deps.events,
       })
     })()
   }

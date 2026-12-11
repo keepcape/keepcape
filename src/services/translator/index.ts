@@ -1,5 +1,5 @@
 export {
-  getAiTranslator,
+  useAiTranslator,
   getEdgeTranslator,
   getTranslator,
 } from './createTranslator'

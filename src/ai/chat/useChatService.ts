@@ -1,6 +1,10 @@
-import { getHostContext } from '@/hostContext'
+import type { IOwner } from '@/identity/IOwner'
 import { useLlmClient } from '@/ai/llm'
-import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
+import {
+  resolveSummaryFileParser,
+  useSegmentSummaryGenerator,
+  type SegmentSummaryGeneratorContextDeps,
+} from '@/ai/summary/useSegmentSummaryGenerator'
 import { ensureBooksSegmentSummaries } from '@/ai/summary/ensureBookSegmentSummaries'
 import { attachBookTools } from '@/ai/tools/attachBookTools'
 import { createChatService, type ChatService, type PreparedBookTools } from './createChatService'
@@ -10,6 +14,10 @@ import { ReaderHub } from '@foxycape/core/ReaderHub'
 
 let cached: Promise<ChatService> | undefined
 
+export type ChatServiceContextDeps = SegmentSummaryGeneratorContextDeps & {
+  owner: IOwner
+}
+
 const notify = (message: string) => {
   const notifier =
     ReaderHub.getFocusReader()?.notifier ??
@@ -18,7 +26,9 @@ const notify = (message: string) => {
   notifier?.info(message)
 }
 
-const prepareBookTools = async (input: {
+const prepareBookTools = async (
+  deps: SegmentSummaryGeneratorContextDeps,
+  input: {
   resources: ResourceRef[]
   askLongTextConsent?: (charCount: number) => Promise<boolean>
   onPreprocess?: (state: {
@@ -36,7 +46,7 @@ const prepareBookTools = async (input: {
   if (resources.length === 0) {
     return undefined
   }
-  const generator = await getSegmentSummaryGenerator()
+  const generator = await useSegmentSummaryGenerator(deps)
   let consentPromise: Promise<boolean> | undefined
   const ensured = await ensureBooksSegmentSummaries(
     resources.map((item) => item.simpleId),
@@ -97,18 +107,23 @@ const prepareBookTools = async (input: {
   }
 }
 
-export const getChatService = (): Promise<ChatService> => {
+export const useChatService = (deps: ChatServiceContextDeps): Promise<ChatService> => {
   if (!cached) {
     cached = (async () => {
-      const { apiClient, account, aiQuota, storage, locale, events, owner } = getHostContext()
       return createChatService({
         client: useLlmClient(
-          { apiClient, account, aiQuota, kv: storage.kv, locale },
-          events,
+          {
+            apiClient: deps.apiClient,
+            account: deps.account,
+            aiQuota: deps.aiQuota,
+            kv: deps.storage.kv,
+            locale: deps.locale,
+          },
+          deps.events,
         ),
-        storage: storage.llmChat,
-        getOwnerId: () => owner.getOwnerId(),
-        prepareBookTools,
+        storage: deps.storage.llmChat,
+        getOwnerId: () => deps.owner.getOwnerId(),
+        prepareBookTools: (input) => prepareBookTools(deps, input),
       })
     })()
   }

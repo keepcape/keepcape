@@ -1,7 +1,7 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { useLlmClient, useModelProvider } from '@/ai/llm'
-import { resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
+import { resolveSummaryFileParser } from '@/ai/summary/useSegmentSummaryGenerator'
 import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'

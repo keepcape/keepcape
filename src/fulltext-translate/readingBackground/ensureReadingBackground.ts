@@ -1,6 +1,6 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { useLlmClient, useModelProvider } from '@/ai/llm'
-import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
+import { resolveSummaryFileParser, useSegmentSummaryGenerator } from '@/ai/summary/useSegmentSummaryGenerator'
 import {
   buildAiMetadataDocumentSection,
   flattenNavOutlineTitles,
@@ -41,7 +41,16 @@ const readNavTitles = async (simpleId: string) => {
 }
 
 const readBookSample = async (simpleId: string) => {
-  const generator = await getSegmentSummaryGenerator()
+  const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
+  const generator = await useSegmentSummaryGenerator({
+    apiClient,
+    account,
+    aiQuota,
+    storage,
+    crypto,
+    events,
+    locale,
+  })
   const segments = await generator.getSegments(simpleId, 0.2)
   const summaries = segments.map((segment) => segment.summary?.trim() ?? '').filter(Boolean)
   if (summaries.length > 0) {

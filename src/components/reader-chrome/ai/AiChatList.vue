@@ -5,7 +5,8 @@ import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 import 'vue-virtual-scroller/index.css'
 import { resolveShelfBookTitle } from '@/ai/bookIdentity'
 import type { LlmChat } from '@/ai/chat'
-import { getChatService } from '@/ai/chat/getChatService'
+import { useChatService } from '@/ai/chat/useChatService'
+import { getHostContext } from '@/hostContext'
 import { Button } from '@/components/ui/button'
 import AnnotationDeleteConfirm from '@/components/reader-chrome/panels/AnnotationDeleteConfirm.vue'
 import { useDismissOnOutside, useHistoryLayer } from '@/composables'
@@ -13,6 +14,20 @@ import { useLocale } from '@/i18n'
 import { formatDisplayDate } from '@/lib/formatDisplayDate'
 import type { LlmMessageSearchHit } from '@/storage/ILlmChatStorage'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+
+const chatService = () => {
+  const { apiClient, account, aiQuota, storage, crypto, locale, events, owner } = getHostContext()
+  return useChatService({
+    apiClient,
+    account,
+    aiQuota,
+    storage,
+    crypto,
+    locale,
+    events,
+    owner,
+  })
+}
 
 const props = defineProps<{
   simpleId?: string
@@ -244,7 +259,7 @@ const load = async (key: ChatFilter) => {
   const keywordSnapshot = keyword.value.trim()
   const simpleId = key === 'current' ? props.simpleId : undefined
   try {
-    const service = await getChatService()
+    const service = await chatService()
     const result = await service.search({ keyword: keywordSnapshot }, simpleId)
     if (!isCurrentRequest(key, seq, keywordSnapshot)) {
       return
@@ -278,7 +293,7 @@ const showFilter = (next: ChatFilter) => {
 }
 
 const removeChat = async (chat: LlmChat) => {
-  const service = await getChatService()
+  const service = await chatService()
   await service.deleteChat(chat.id)
   const withoutChat = (list: LlmChat[] | null) => list?.filter((item) => item.id !== chat.id) ?? null
   const withoutHits = (list: LlmMessageSearchHit[]) => list.filter((item) => item.chatId !== chat.id)

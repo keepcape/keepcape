@@ -3,7 +3,7 @@ import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { extractErrorPayload } from '@/ai/llm/error'
 import { CustomError } from '@/lib/error'
-import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
+import { resolveSummaryFileParser, useSegmentSummaryGenerator } from '@/ai/summary/useSegmentSummaryGenerator'
 import { getHostContext } from '@/hostContext'
 import { isNotLoginResponse } from '@/api/ApiConstants'
 import {
@@ -123,7 +123,16 @@ const readBookText = async (
   signal: AbortSignal | undefined,
   onProgress?: (progress: ExtractAiMetadataProgress) => void,
 ) => {
-  const generator = await getSegmentSummaryGenerator()
+  const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
+  const generator = await useSegmentSummaryGenerator({
+    apiClient,
+    account,
+    aiQuota,
+    storage,
+    crypto,
+    events,
+    locale,
+  })
   throwIfAborted(signal)
   const segments = await generator.getSegments(simpleId, 0.2)
   throwIfAborted(signal)

@@ -21,7 +21,8 @@ import {
   longTextDeclinedCharCount,
   takeLongTextDeclineHint,
 } from '@/ai/summary'
-import { getChatService } from '@/ai/chat/getChatService'
+import { useChatService } from '@/ai/chat/useChatService'
+import { getHostContext } from '@/hostContext'
 import { activateWorkspaceTabForResource, findOpenedReader, gotoDocumentCitation } from '@/ai/chat/gotoCitation'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,20 @@ const props = withDefaults(
 const emit = defineEmits<{
   sheetDrag: [payload: AiSheetDrag]
 }>()
+
+const chatService = () => {
+  const { apiClient, account, aiQuota, storage, crypto, locale, events, owner } = getHostContext()
+  return useChatService({
+    apiClient,
+    account,
+    aiQuota,
+    storage,
+    crypto,
+    locale,
+    events,
+    owner,
+  })
+}
 
 const { t } = useLocale()
 const workspace = useWorkspaceStore()
@@ -287,7 +302,7 @@ const persistLast = async (next: LlmChat) => {
   if (simpleIds.length === 0) {
     return
   }
-  const service = await getChatService()
+  const service = await chatService()
   await Promise.all(simpleIds.map((simpleId) => service.saveLastChatId(simpleId, next.id)))
 }
 
@@ -458,7 +473,7 @@ const ensureChat = async (titleHint?: string) => {
   if (!simpleId) {
     throw new Error('No document to chat with')
   }
-  const service = await getChatService()
+  const service = await chatService()
   const created = await service.createChat({
     scope: { simpleIds: [simpleId] },
     title: titleHint?.trim() || inputText.value,
@@ -474,7 +489,7 @@ const loadChat = async (chatId: string, generation = followGeneration) => {
   const loadSeq = ++loadChatSeq
   isLoading.value = true
   try {
-    const service = await getChatService()
+    const service = await chatService()
     const loaded = await service.getChat(chatId)
     if (generation !== followGeneration) {
       return
@@ -519,7 +534,7 @@ const followFocusedResource = async () => {
   }
   dismissSearchNav()
   generation = followGeneration
-  const service = await getChatService()
+  const service = await chatService()
   const lastId = await service.getLastChatId(simpleId)
   if (generation !== followGeneration) {
     return
@@ -648,7 +663,7 @@ const sendMessage = async (
   const current = await ensureChat(displayInput)
   markInflight(current.id)
   try {
-    const service = await getChatService()
+    const service = await chatService()
     const simpleIds = resolveSearchSimpleIds()
     const responseLanguage = await resolveResponseLanguage()
     await service.send(
@@ -731,7 +746,7 @@ const deleteMessage = async (message: LlmMessage) => {
   if (!chat.value || isViewGenerating.value) {
     return
   }
-  const service = await getChatService()
+  const service = await chatService()
   await service.deleteMessage(chat.value.id, message.id)
   const removed = new Set([message.id])
   if (message.role === 'user') {
@@ -752,7 +767,7 @@ const regenerate = async (message: LlmMessage) => {
   const chatId = chat.value.id
   markInflight(chatId)
   try {
-    const service = await getChatService()
+    const service = await chatService()
     const responseLanguage = await resolveResponseLanguage()
     await service.regenerate(
       {
@@ -796,7 +811,7 @@ const stop = async () => {
     consentByChat.value = rest
     pending.reject(abortError())
   }
-  const service = await getChatService()
+  const service = await chatService()
   await service.cancelChat(chatId)
 }
 
@@ -815,7 +830,7 @@ const createNew = async () => {
       return
     }
     clearQuoteIfNotFor(simpleId)
-    const service = await getChatService()
+    const service = await chatService()
     const created = await service.createChat({
       scope: {
         simpleIds: [simpleId],
@@ -1087,7 +1102,7 @@ const stepSearchNav = (delta: number) => {
 }
 
 const onDeletedChat = (chatId: string) => {
-  void getChatService().then((service) => service.cancelChat(chatId))
+  void chatService().then((service) => service.cancelChat(chatId))
   clearInflight(chatId)
   if (chat.value?.id === chatId) {
     chat.value = undefined

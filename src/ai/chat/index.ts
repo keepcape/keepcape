@@ -49,7 +49,8 @@ export type { FetchRelatedQuestionsInput, RelatedQuestionsLanguage } from './rel
 export { createCitationCollector, remapLocatedCitations } from './remapLocatedCitations'
 export { compareChatMessages, lastAssistantMessage, orderChatMessages } from './orderMessages'
 export { dropConsecutiveUserMessages, messagesToChatHistory } from './chatHistory'
-export { getChatService, resetChatService } from './getChatService'
+export { useChatService, resetChatService } from './useChatService'
+export type { ChatServiceContextDeps } from './useChatService'
 export {
   AI_PREFS_KEY,
   AI_PREFS_TABLE,

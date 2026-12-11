@@ -20,7 +20,7 @@ export type {
   ResourceRef,
 } from './chat'
 export {
-  getSegmentSummaryGenerator,
+  useSegmentSummaryGenerator,
   isSegmentSummaryFinished,
   isSegmentSummaryRetryable,
   isSegmentSummaryUnusable,
@@ -42,7 +42,7 @@ export type {
 } from './summary'
 export {
   createGuideQuestionGenerator,
-  getGuideQuestionGenerator,
+  useGuideQuestionGenerator,
   GuideQuestionGenerator,
   GUIDE_QUESTION_TARGET_COUNT,
   RESOURCE_QUESTIONS_TABLE,

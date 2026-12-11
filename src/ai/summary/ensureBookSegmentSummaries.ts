@@ -4,7 +4,7 @@ import { patchResourceSettings, readResourceSettings } from '@/storage/resourceS
 import { abortError, isSummaryAbortError, throwIfAborted } from './abort'
 import type { FileParserSession, Segment } from './types'
 import type { ISegmentSummaryGenerator } from './ISegmentSummaryGenerator'
-import { getSegmentSummaryGenerator } from './getSegmentSummaryGenerator'
+import { useSegmentSummaryGenerator } from './useSegmentSummaryGenerator'
 
 export const SEGMENT_SUMMARY_TOLERANCE_RATIO = 0.2
 export const AUTO_SEGMENT_SUMMARY_MAX_BYTES = 2_000_000
@@ -166,7 +166,12 @@ const runEnsureBookSegmentSummaries = async (
     resolveFileParser,
     signal,
   } = options
-  const generator = options.generator ?? (await getSegmentSummaryGenerator())
+  const generator =
+    options.generator ??
+    (await useSegmentSummaryGenerator((() => {
+      const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
+      return { apiClient, account, aiQuota, storage, crypto, events, locale }
+    })()))
   throwIfAborted(signal)
   const existing = await generator.getSegments(simpleId, segmentToleranceRatio)
   if (existing.length > 0) {

@@ -2,9 +2,10 @@ export { resetSegmentSummaryRuntime, SegmentSummaryGenerator } from './SegmentSu
 export { hashSegmentId, SEGMENT_ID_HASH } from './hashSegmentId'
 export type { SegmentSummaryGeneratorDeps } from './SegmentSummaryGenerator'
 export {
-  getSegmentSummaryGenerator,
+  useSegmentSummaryGenerator,
   resetSegmentSummaryGenerator,
-} from './getSegmentSummaryGenerator'
+} from './useSegmentSummaryGenerator'
+export type { SegmentSummaryGeneratorContextDeps } from './useSegmentSummaryGenerator'
 export type { ISegmentSummaryGenerator } from './ISegmentSummaryGenerator'
 export {
   isSegmentSummaryFinished,

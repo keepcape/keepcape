@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summaryFileMeta } from '@/ai/summary/getSegmentSummaryGenerator'
+import { summaryFileMeta } from '@/ai/summary/useSegmentSummaryGenerator'
 import { createOpenOptions } from '@/reader/openSource'
 
 const shelf = { fileName: 'Book.epub', extension: '.epub', size: 12 }
