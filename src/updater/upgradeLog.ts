@@ -1,4 +1,5 @@
-import { asApiResult, isRecord } from '@/api'
+import { asApiResult } from '@/api'
+import { isRecord } from '@/lib/is'
 import { ResponseCode } from '@/api/ApiConstants'
 import type { IApiClient } from '@/api/IApiClient'
 import { EdgeMTPlatformName, getTranslator } from '@/services/translator'

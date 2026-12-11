@@ -7,15 +7,13 @@ import type { HttpClientOptions, IHttpClient } from '@foxycape/core/kernal/netwo
 import type { ApiSettings, FileInfo, IApiClient } from './IApiClient'
 import { IDevice } from '@foxycape/core/kernal'
 import { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
+import { isRecord } from '@/lib/is'
 import { canonicalSignQuery, ensureDeviceSignMaterial } from './deviceSignKey'
 
 type ApiResult = {
   code?: number
   [key: string]: unknown
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const recordFromMap = (map: Map<unknown, unknown>): Record<string, unknown> => {
   const record: Record<string, unknown> = {}

@@ -12,6 +12,7 @@ import {
 import { useLocale } from '@/i18n'
 import { getCurrentNotifier } from '@/notifier/notifierActivator'
 import { LoginErrorCode } from './types'
+import { isRecord } from '@/lib/is'
 import { bindUserSession, isLoggedIn as checkIsLoggedIn, setCurrentUser } from './userQueries'
 
 export const emailPattern = /^(\w)+(\.\w+)*@(\w)+((\.\w{2,3}){1,3})$/
@@ -25,9 +26,6 @@ type VerifyCodeResult = {
   message?: string
   data?: { errorCode?: number }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const asVerifyCodeResult = (value: unknown): VerifyCodeResult => {
   if (!isRecord(value)) {

@@ -1,5 +1,5 @@
 import type { HttpClientOptions } from '@foxycape/core/kernal/network/IHttpClient'
-import { isRecord } from '@/api'
+import { isRecord } from '@/lib/is'
 import type { IAccount } from './IAccount'
 
 export const ApiAccessTokenKey = 'X_Public_AccessToken'

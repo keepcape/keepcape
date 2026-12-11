@@ -1,4 +1,5 @@
 import { sanitizeFileName } from '@/fileVisitor'
+import { isRecord } from '@/lib/is'
 
 export type OpdsEntry = {
   id: string
@@ -79,9 +80,6 @@ const isCatalogMime = (type: string) => {
   const mime = mimeOf(type)
   return mime === 'application/atom+xml' || mime === 'application/opds+json'
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
 export const opdsPlainText = (value: string) =>
   value

@@ -8,6 +8,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { SmsType } from '@/account'
 import { currentUser, isEmail, LoginErrorCode } from '@/user'
+import { isRecord } from '@/lib/is'
 import { getCurrentNotifier } from '../notifier/notifierActivator'
 
 const props = defineProps<{
@@ -24,9 +25,6 @@ type VerifyCodeResult = {
   description?: string
   data?: { errorCode?: number }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const asVerifyCodeResult = (value: unknown): VerifyCodeResult => {
   if (!isRecord(value)) {

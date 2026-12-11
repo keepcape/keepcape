@@ -1,5 +1,6 @@
 import { FilePackage } from '@foxycape/core/kernal'
-import { asApiResult, isRecord } from '@/api'
+import { asApiResult } from '@/api'
+import { isRecord } from '@/lib/is'
 import { CustomError } from '@/lib/error'
 import { ResponseCode } from '@/api/ApiConstants'
 import type { IApiClient } from '@/api/IApiClient'

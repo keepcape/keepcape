@@ -1,5 +1,4 @@
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object'
+import { isRecord } from '@/lib/is'
 
 const asText = (value: unknown): string => {
   if (typeof value !== 'string') {

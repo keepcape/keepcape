@@ -1,8 +1,6 @@
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse } from '@/api/ApiConstants'
 import { CustomError, type ErrorCode } from '@/lib/error'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
+import { isRecord } from '@/lib/is'
 
 export type AIErrorCode =
   | 'no-ai-provider'

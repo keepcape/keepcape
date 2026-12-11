@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/is'
+
 export const ResponseCode = {
   InvalidApiVersion: 10,
   InvalidToken: 11,
@@ -24,9 +26,6 @@ export const ResponseCode = {
 } as const
 
 export type ResponseCodeValue = (typeof ResponseCode)[keyof typeof ResponseCode]
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const isNotLoginValue = (value: unknown) =>
   value === ResponseCode.NotLogin || value === String(ResponseCode.NotLogin)

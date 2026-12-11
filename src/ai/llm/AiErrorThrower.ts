@@ -1,6 +1,7 @@
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import { isNotLoginResponse, isRecord } from '@/api/ApiConstants'
+import { isNotLoginResponse } from '@/api/ApiConstants'
 import { CustomError } from '@/lib/error'
+import { isRecord } from '@/lib/is'
 import { requestLogin, type NeedLoginReason } from '@/user/UserEventNames'
 import type { AIErrorCode } from './error'
 import type { IAiErrorThrower } from './IAiErrorThrower'

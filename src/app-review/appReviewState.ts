@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/is'
+
 export const APP_REVIEW_STATE_KEY = 'keepcape.appReview.state'
 
 export const APP_REVIEW_DAY_MS = 86_400_000
@@ -18,9 +20,6 @@ export const DEFAULT_APP_REVIEW_STATE: AppReviewState = {
   hasClickedGoReview: false,
   promptCount: 0,
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value != null && !Array.isArray(value)
 
 const toBoolean = (value: unknown) => value === true
 
