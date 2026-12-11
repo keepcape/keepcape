@@ -1,3 +1,4 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
@@ -79,6 +80,10 @@ class MemoryKVStorage implements IKVStorage {
   async getTableNames() {
     return [...this.tables.keys()]
   }
+}
+
+const events: Pick<IEventEmitter, 'emit'> = {
+  emit: () => false,
 }
 
 const usage = { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 }
@@ -255,7 +260,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-1', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const chunks: string[] = []
     const result = await client.complete(
       {
@@ -302,7 +307,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-1', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const chunks: string[] = []
     const result = await client.complete(
       {
@@ -338,7 +343,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-1', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete({
       taskId: 't-filter-empty',
       platformId: DefaultOfficialPlatformId,
@@ -358,7 +363,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-1', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete({
       taskId: `t-filter-${finishReason}`,
       platformId: DefaultOfficialPlatformId,
@@ -376,7 +381,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-1', choices: [{ delta: { content: 'nope' }, finish_reason: 'content_filter' }] },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete({
       taskId: 't-filter-no-usage',
       platformId: DefaultOfficialPlatformId,
@@ -401,7 +406,7 @@ describe('LlmClient.complete', () => {
       }],
       usage,
     })
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete({
       taskId: 't-filter-json',
       platformId: DefaultOfficialPlatformId,
@@ -421,7 +426,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-v', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     await client.complete({
       taskId: 't-vision',
       platformId: DefaultOfficialPlatformId,
@@ -452,7 +457,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-text', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     await client.complete({
       taskId: 't-follow-up',
       platformId: DefaultOfficialPlatformId,
@@ -512,7 +517,7 @@ describe('LlmClient.complete', () => {
         ]),
       )
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete(
       {
         taskId: 't2',
@@ -575,7 +580,7 @@ describe('LlmClient.complete', () => {
       return streams.shift()
     })
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete(
       {
         taskId: 't-tool-choice',
@@ -644,7 +649,7 @@ describe('LlmClient.complete', () => {
       return streams.shift()
     })
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete(
       {
         taskId: 't-tool-loop',
@@ -715,7 +720,7 @@ describe('LlmClient.complete', () => {
     ]
     createMock.mockImplementation(async () => streams.shift())
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete(
       {
         taskId: 't-tool-markup',
@@ -791,7 +796,7 @@ describe('LlmClient.complete', () => {
     ]
     createMock.mockImplementation(async () => streams.shift())
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete(
       {
         taskId: 't-tool-mixed',
@@ -852,7 +857,7 @@ describe('LlmClient.complete', () => {
     ]
     createMock.mockImplementation(async () => streams.shift())
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const result = await client.complete(
       {
         taskId: 't-tool-markup-empty',
@@ -904,7 +909,7 @@ describe('LlmClient.complete', () => {
       }
     })
 
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     const pending = client.complete({
       taskId: 't3',
       platformId: DefaultOfficialPlatformId,
@@ -920,7 +925,7 @@ describe('LlmClient.complete', () => {
     consumePendingLoginRequest()
     const deps = createDeps()
     deps.account.getUser = async () => ({ accessToken: '' }) as User
-    const { client } = await createLlm(deps)
+    const { client } = await createLlm(deps, events)
     await expect(
       client.complete({
         taskId: 't-login',
@@ -938,7 +943,7 @@ describe('LlmClient.complete', () => {
     createMock.mockRejectedValue({
       message: JSON.stringify({ code: 34, data: 34, description: '请登录后再使用此功能' }),
     })
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     await expect(
       client.complete({
         taskId: 't-login-34',
@@ -957,7 +962,7 @@ describe('LlmClient.complete', () => {
     createMock.mockRejectedValue({
       message: JSON.stringify({ code: 420, data: 420, description: 'AI tokens have been used up' }),
     })
-    const { client } = await createLlm(deps)
+    const { client } = await createLlm(deps, events)
     await expect(
       client.complete({
         taskId: 't-quota-420',
@@ -993,7 +998,7 @@ describe('LlmClient.complete', () => {
         },
       ]),
     )
-    const { client } = await createLlm(deps)
+    const { client } = await createLlm(deps, events)
     await expect(
       client.complete({
         taskId: 't-quota-sse',
@@ -1023,7 +1028,7 @@ describe('LlmClient.complete', () => {
         },
       ],
     })
-    const { client } = await createLlm(deps)
+    const { client } = await createLlm(deps, events)
     await expect(
       client.complete({
         taskId: 't-quota-json',
@@ -1043,7 +1048,7 @@ describe('LlmClient.complete', () => {
     createMock.mockRejectedValue({
       message: JSON.stringify({ code: 420, description: 'AI tokens have been used up' }),
     })
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     await expect(
       client.complete({
         taskId: 't-quota-none',
@@ -1073,7 +1078,7 @@ describe('LlmClient.complete', () => {
         { id: 'req-1', usage },
       ]),
     )
-    const { client } = await createLlm(createDeps())
+    const { client } = await createLlm(createDeps(), events)
     await expect(
       client.complete({
         taskId: 't4',
@@ -1091,13 +1096,13 @@ describe('LlmModelProvider', () => {
     consumePendingAiQuotaNotice()
     const deps = createDeps()
     deps.account.getUser = async () => ({ availableAITokenCount: 0, accessToken: 'access-token' }) as User
-    const { modelProvider } = await createLlm(deps)
+    const { modelProvider } = await createLlm(deps, events)
     await expect(modelProvider.getModel('chat')).rejects.toMatchObject({ code: 'no-ai-token' })
     expect(consumePendingAiQuotaNotice()).toEqual({ intensity: 'dialog' })
   })
 
   it('setInUseModel persists the selected model', async () => {
-    const { modelProvider } = await createLlm(createDeps())
+    const { modelProvider } = await createLlm(createDeps(), events)
     await modelProvider.addSetting({
       id: 'p1',
       platform: 'openai',
@@ -1110,7 +1115,7 @@ describe('LlmModelProvider', () => {
   })
 
   it('updateSetting accepts vue reactive provider objects', async () => {
-    const { modelProvider } = await createLlm(createDeps())
+    const { modelProvider } = await createLlm(createDeps(), events)
     await modelProvider.addSetting({
       id: 'p1',
       platform: 'openai',

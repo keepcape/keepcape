@@ -1,4 +1,6 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getHostContext } from '@/hostContext'
+import { AiErrorThrower } from './AiErrorThrower'
 import type { ILlmClient } from './ILlmClient'
 import { LlmClient } from './LlmClient'
 import type { ILlmModelProvider } from './model/ILlmModelProvider'
@@ -10,9 +12,13 @@ export type Llm = {
   modelProvider: ILlmModelProvider
 }
 
-export const createLlm = async (deps: LlmDeps): Promise<Llm> => {
-  const modelProvider = new LlmModelProvider(deps)
-  const client = new LlmClient(deps, modelProvider)
+export const createLlm = async (
+  deps: LlmDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+): Promise<Llm> => {
+  const errorThrower = new AiErrorThrower(events)
+  const modelProvider = new LlmModelProvider(deps, errorThrower)
+  const client = new LlmClient(deps, modelProvider, errorThrower)
   return { client, modelProvider }
 }
 
@@ -20,13 +26,16 @@ let cached: Promise<Llm> | undefined
 
 export const getLlm = async (): Promise<Llm> => {
   if (!cached) {
-    const { apiClient, account, aiQuota, storage } = getHostContext()
-    cached = createLlm({
-      apiClient,
-      account,
-      aiQuota,
-      kv: storage.kv,
-    })
+    const { apiClient, account, aiQuota, storage, events } = getHostContext()
+    cached = createLlm(
+      {
+        apiClient,
+        account,
+        aiQuota,
+        kv: storage.kv,
+      },
+      events,
+    )
   }
   return cached
 }

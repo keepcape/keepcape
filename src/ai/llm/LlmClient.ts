@@ -7,7 +7,8 @@ import { detectModelCapability } from './ILlmClient'
 import type { ContentPart, LlmToolCall } from './contentParts'
 import { blockedContentMessage, isBlockedFinishReason } from './contentFilter'
 import { CustomError } from '@/lib/error'
-import { extractErrorPayload, throwError } from './error'
+import { extractErrorPayload } from './error'
+import type { IAiErrorThrower } from './IAiErrorThrower'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse, ResponseCode } from '@/api/ApiConstants'
@@ -127,6 +128,7 @@ export class LlmClient implements ILlmClient {
   constructor(
     private readonly deps: LlmDeps,
     private readonly modelProvider: ILlmModelProvider,
+    private readonly errorThrower: IAiErrorThrower,
   ) { }
 
   resolveModel = async (
@@ -144,16 +146,16 @@ export class LlmClient implements ILlmClient {
   ): Promise<LlmCompleteResult> => {
     const { taskId, platformId, model } = request
     if (!taskId) {
-      throwError('Missing taskId')
+      this.errorThrower.throw('Missing taskId')
     }
     if (!platformId) {
-      throwError('no ai provider', 'no-ai-provider')
+      this.errorThrower.throw('no ai provider', 'no-ai-provider')
     }
     if (!model) {
-      throwError('no model')
+      this.errorThrower.throw('no model')
     }
     if (!request.messages) {
-      throwError('Missing messages')
+      this.errorThrower.throw('Missing messages')
     }
 
     this.cancelByRequestId(taskId)
@@ -318,7 +320,7 @@ export class LlmClient implements ILlmClient {
         }
 
         if (!executeToolCall) {
-          throwError(
+          this.errorThrower.throw(
             'The model requested tool_calls, but executeToolCall is not configured.',
             'tool-call-not-handled',
           )
@@ -333,7 +335,7 @@ export class LlmClient implements ILlmClient {
         })
         toolTripCount++
         if (toolTripCount > maxTrips) {
-          throwError(`Tool call round trips exceeded the limit (${maxTrips}).`, 'tool-round-limit')
+          this.errorThrower.throw(`Tool call round trips exceeded the limit (${maxTrips}).`, 'tool-round-limit')
         }
 
         body.messages.push({
@@ -507,7 +509,7 @@ export class LlmClient implements ILlmClient {
       if (intensity !== 'none') {
         notifyOfficialQuotaExhausted(undefined, { intensity })
       }
-      throwError(JSON.stringify(quotaExhaustedPayload()), 'no-ai-token')
+      this.errorThrower.throw(JSON.stringify(quotaExhaustedPayload()), 'no-ai-token')
     }
     throw error
   }
@@ -516,7 +518,7 @@ export class LlmClient implements ILlmClient {
     if (request.loginNotice === 'none') {
       throw new CustomError(getLoginRequiredDescription(), String(LOGIN_REQUIRED_CODE))
     }
-    throw throwError(JSON.stringify(payload))
+    this.errorThrower.throw(JSON.stringify(payload))
   }
 
   private mergeTokenUsage = (
@@ -638,9 +640,9 @@ export class LlmClient implements ILlmClient {
     if (record.usage || record?.choices) {
       const finishReason = record?.choices?.[0]?.finish_reason as string | undefined
       if (finishReason === 'lhx_custom_error') {
-        throwError(readChoiceText(record.choices?.[0]) ?? 'Unknown error')
+        this.errorThrower.throw(readChoiceText(record.choices?.[0]) ?? 'Unknown error')
       } else if (record.error) {
-        throwError(record.error.message ?? 'Unknown error')
+        this.errorThrower.throw(record.error.message ?? 'Unknown error')
       }
       const tokenUsage = this.parseCompletionTokenUsage(record)
       const msg = record.choices?.[0]?.message as Record<string, unknown> | undefined
@@ -690,9 +692,9 @@ export class LlmClient implements ILlmClient {
       const ch0 = (chunk.choices as Array<Record<string, unknown>> | undefined)?.[0]
       const chunkFinish = ch0?.finish_reason as string | undefined
       if (chunkFinish === 'lhx_custom_error') {
-        throwError(readChoiceText(ch0) ?? 'Unknown error')
+        this.errorThrower.throw(readChoiceText(ch0) ?? 'Unknown error')
       } else if ((chunk as { error?: { message?: string } }).error) {
-        throwError((chunk as { error?: { message?: string } }).error?.message ?? 'Unknown error')
+        this.errorThrower.throw((chunk as { error?: { message?: string } }).error?.message ?? 'Unknown error')
       }
       if (Array.isArray(chunk.choices) && chunk.choices.length > 0) {
         if (isBlockedFinishReason(chunkFinish)) {

@@ -1,16 +1,8 @@
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse } from '@/api/ApiConstants'
 import { CustomError, type ErrorCode } from '@/lib/error'
-import { requestLogin, type NeedLoginReason } from '@/user/UserEventNames'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const readNeedLoginReason = (payload: unknown): NeedLoginReason | undefined => {
-  if (isRecord(payload) && payload.reason === 'officialAi') {
-    return 'officialAi'
-  }
-  return undefined
-}
 
 export type AIErrorCode =
   | 'no-ai-provider'
@@ -58,32 +50,4 @@ export const isAiAccessDeniedError = (error: unknown): boolean => {
   }
   const payload = extractErrorPayload(error)
   return isNotLoginResponse(error) || isNotLoginResponse(payload)
-}
-
-export const notifyNeedLoginIf = (
-  payload: unknown,
-  options?: { reason?: NeedLoginReason },
-) => {
-  if (isNotLoginResponse(payload)) {
-    const reason = options?.reason ?? readNeedLoginReason(payload)
-    requestLogin(undefined, reason ? { reason } : undefined)
-    return true
-  }
-  return false
-}
-
-export const throwError = (errorContent: string, code?: AIErrorCode): never => {
-  let errorMessage: string = errorContent
-  let errorCode: AIErrorCode | undefined = code
-  try {
-    const json = JSON.parse(errorContent)
-    if (json) {
-      notifyNeedLoginIf(json)
-      errorMessage = json.description || json.message
-      errorCode = code ?? json.code
-    }
-  } catch {
-    notifyNeedLoginIf(errorContent)
-  }
-  throw new CustomError(errorMessage, errorCode)
 }

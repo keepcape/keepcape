@@ -1,3 +1,5 @@
+import { isRecord } from './ApiConstants'
+
 export type ApiResult<T = unknown> = {
   success?: boolean
   code?: number
@@ -6,8 +8,7 @@ export type ApiResult<T = unknown> = {
   data?: T
 }
 
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
+export { isRecord }
 
 export const asApiResult = <T>(value: unknown): ApiResult<T> | undefined => {
   if (!isRecord(value)) {

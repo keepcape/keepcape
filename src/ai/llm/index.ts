@@ -11,11 +11,11 @@ export {
   type ILlmModelProvider,
   type ModelCapability,
 } from './model/ILlmModelProvider'
+export { AiErrorThrower } from './AiErrorThrower'
+export type { IAiErrorThrower } from './IAiErrorThrower'
 export {
-  throwError,
   extractErrorPayload,
   isAiAccessDeniedError,
-  notifyNeedLoginIf,
   type AIErrorCode,
 } from './error'
 export { contentPartsToChatParams, messagesContainImageUrl } from './contentPartsToChatParams'

@@ -1,7 +1,7 @@
 import { removeAll } from '@foxycape/core/kernal/common/array'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { notifyOfficialQuotaExhausted } from '@/user/officialAiAccess'
-import { throwError } from '../error'
+import type { IAiErrorThrower } from '../IAiErrorThrower'
 import type { LlmDeps, LlmModel, LlmSetting } from '../types'
 import {
   DefaultOfficialModelName,
@@ -40,7 +40,10 @@ const cloneSetting = (setting: LlmSetting): LlmSetting => ({
 })
 
 export class LlmModelProvider implements ILlmModelProvider {
-  constructor(private readonly deps: LlmDeps) {}
+  constructor(
+    private readonly deps: LlmDeps,
+    private readonly errorThrower: IAiErrorThrower,
+  ) {}
 
   addSetting = async (setting: LlmSetting): Promise<LlmSetting> => {
     const next = cloneSetting(setting)
@@ -123,7 +126,7 @@ export class LlmModelProvider implements ILlmModelProvider {
     const settings = await this.getSettings()
     const setting = settings.find((x) => x.id === platformId)
     if (!setting) {
-      throwError('Not found ai platform: ' + (platformId ?? ''), 'no-ai-provider')
+      this.errorThrower.throw('Not found ai platform: ' + (platformId ?? ''), 'no-ai-provider')
     }
     for (const item of settings) {
       for (const m of item.models ?? []) {
@@ -153,7 +156,7 @@ export class LlmModelProvider implements ILlmModelProvider {
       removeAll(settings, (x) => x.isOfficial)
       if (settings.length === 0) {
         notifyOfficialQuotaExhausted(undefined, { intensity: 'dialog' })
-        throwError('Official AI quota used up', 'no-ai-token')
+        this.errorThrower.throw('Official AI quota used up', 'no-ai-token')
       }
     }
 
