@@ -43,13 +43,11 @@ vi.mock('@/reader/openSource', async () => {
 
 vi.mock('@/ai/llm', () => ({
   DefaultOfficialPlatformId: 'official',
-  getLlm: vi.fn(async () => ({
-    modelProvider: {
-      getSettings: vi.fn(async () => []),
-      setInUseModel: vi.fn(),
-      removeSetting: vi.fn(),
-      removeModel: vi.fn(),
-    },
+  useModelProvider: vi.fn(() => ({
+    getSettings: vi.fn(async () => []),
+    setInUseModel: vi.fn(),
+    removeSetting: vi.fn(),
+    removeModel: vi.fn(),
   })),
 }))
 

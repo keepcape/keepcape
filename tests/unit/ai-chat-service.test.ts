@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { createChatService } from '@/ai/chat/createChatService'
 import { parseCitedIds } from '@/ai/chat/citations'
 import { detectModelCapability, type ILlmClient } from '@/ai/llm/ILlmClient'
-import type { ILlmModelProvider } from '@/ai/llm/model/ILlmModelProvider'
 import type {
   ILlmChatStorage,
   StoredLlmChat,
@@ -173,7 +172,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
     })
@@ -237,7 +236,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
     })
@@ -323,7 +322,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
       prepareBookTools,
@@ -362,7 +361,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
       prepareBookTools,
@@ -391,7 +390,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
     })
@@ -445,7 +444,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
     })
@@ -486,7 +485,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
       prepareBookTools: async () => ({ resources: [], getCitations: () => [] }),
@@ -512,7 +511,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => '',
     })
@@ -544,7 +543,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
     })
@@ -572,7 +571,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => ownerId,
     })
@@ -608,7 +607,7 @@ describe('createChatService', () => {
       cancelAll: async () => {},
     }
     const service = createChatService({
-      llm: { client, modelProvider: {} as ILlmModelProvider },
+      client,
       storage,
       getOwnerId: async () => 'user-a',
     })
@@ -629,14 +628,11 @@ describe('createChatService', () => {
       return { success: true, content: 'Answer' }
     })
     const service = createChatService({
-      llm: {
-        client: {
+      client: {
           resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
           complete,
           cancel: async () => {},
           cancelAll: async () => {},
-        },
-        modelProvider: {} as ILlmModelProvider,
       },
       storage,
       getOwnerId: async () => 'user-a',
@@ -660,14 +656,11 @@ describe('createChatService', () => {
       return { success: true, content: reply }
     })
     const service = createChatService({
-      llm: {
-        client: {
+      client: {
           resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
           complete,
           cancel: async () => {},
           cancelAll: async () => {},
-        },
-        modelProvider: {} as ILlmModelProvider,
       },
       storage,
       getOwnerId: async () => 'user-a',
@@ -698,14 +691,11 @@ describe('createChatService', () => {
       return { success: true, content: 'Answer' }
     })
     const service = createChatService({
-      llm: {
-        client: {
+      client: {
           resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
           complete,
           cancel: async () => {},
           cancelAll: async () => {},
-        },
-        modelProvider: {} as ILlmModelProvider,
       },
       storage,
       getOwnerId: async () => 'user-a',
@@ -733,14 +723,11 @@ describe('createChatService', () => {
       return { success: true, content: 'ok' }
     })
     const service = createChatService({
-      llm: {
-        client: {
+      client: {
           resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
           complete,
           cancel: async () => {},
           cancelAll: async () => {},
-        },
-        modelProvider: {} as ILlmModelProvider,
       },
       storage,
       getOwnerId: async () => 'user-a',
@@ -765,14 +752,11 @@ describe('createChatService', () => {
   it('deletes a message from storage without needing chat.messageIds', async () => {
     const storage = new MemoryLlmChatStorage()
     const service = createChatService({
-      llm: {
-        client: {
+      client: {
           resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
           complete: async () => ({ success: true, content: 'ok' }),
           cancel: async () => {},
           cancelAll: async () => {},
-        },
-        modelProvider: {} as ILlmModelProvider,
       },
       storage,
       getOwnerId: async () => 'user-a',
@@ -787,14 +771,11 @@ describe('createChatService', () => {
   it('deletes an unfinished reply with its user message and keeps a done reply', async () => {
     const storage = new MemoryLlmChatStorage()
     const service = createChatService({
-      llm: {
-        client: {
+      client: {
           resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
           complete: async () => ({ success: true, content: 'ok' }),
           cancel: async () => {},
           cancelAll: async () => {},
-        },
-        modelProvider: {} as ILlmModelProvider,
       },
       storage,
       getOwnerId: async () => 'user-a',

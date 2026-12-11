@@ -1,6 +1,7 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient, useModelProvider } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import type { ShareResultKind } from './types'
 
 const clip = (text: string, max: number) => {
@@ -39,8 +40,8 @@ export type ShareCommentRequest = {
 }
 
 export const generateShareComment = async (input: ShareCommentRequest): Promise<string> => {
-  const llm = await getLlm()
-  const inuseModel = await llm.modelProvider.getInuseModel()
+  const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+  const inuseModel = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
   const language = await loadAiReplyLanguage()
   const lines = [`Passage:\n${clip(input.sourceText, 1600)}`]
   const result = input.resultText?.trim()
@@ -53,7 +54,10 @@ export const generateShareComment = async (input: ShareCommentRequest): Promise<
   }
   lines.push(`Reply language: ${language.title} (${language.code})`)
 
-  const response = await llm.client.complete({
+  const response = await useLlmClient(
+    { apiClient, account, aiQuota, kv: storage.kv, locale },
+    events,
+  ).complete({
     taskId: getRandomId(true),
     platformId: inuseModel.platformId,
     model: inuseModel.model,

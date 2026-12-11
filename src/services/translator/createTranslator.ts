@@ -27,13 +27,17 @@ export const getEdgeTranslator = (): EdgeTranslator => {
 
 export const getAiTranslator = async (): Promise<AITranslator> => {
   if (!cache.ai) {
-    const [{ AITranslator }, { getLlm }] = await Promise.all([
+    const [{ AITranslator }, { useLlmClient, useModelProvider }] = await Promise.all([
       import('@/ai/translator'),
       import('@/ai/llm'),
     ])
-    const llm = await getLlm()
+    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
     cache.ai = new AITranslator({
-      llm,
+      client: useLlmClient(
+        { apiClient, account, aiQuota, kv: storage.kv, locale },
+        events,
+      ),
+      modelProvider: useModelProvider({ kv: storage.kv, account, locale }, events),
       languages: getEdgeTranslator(),
     })
   }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Check, ChevronLeft, LoaderCircle, Plus, Trash2, X } from '@lucide/vue'
-import { DefaultOfficialPlatformId, getLlm, type LlmModel, type LlmSetting } from '@/ai/llm'
+import { DefaultOfficialPlatformId, useModelProvider, type LlmModel, type LlmSetting } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -52,8 +53,8 @@ const load = async (options?: { silent?: boolean }) => {
     isLoading.value = true
   }
   try {
-    const llm = await getLlm()
-    platforms.value = await llm.modelProvider.getSettings()
+    const { account, storage, locale, events } = getHostContext()
+    platforms.value = await useModelProvider({ kv: storage.kv, account, locale }, events).getSettings()
   } finally {
     isLoading.value = false
   }
@@ -72,8 +73,8 @@ const useModel = async (platform: LlmSetting, model: LlmModel) => {
     return
   }
   applyInUse(platform.id, model.name)
-  const llm = await getLlm()
-  await llm.modelProvider.setInUseModel(platform.id, model.name)
+  const { account, storage, locale, events } = getHostContext()
+  await useModelProvider({ kv: storage.kv, account, locale }, events).setInUseModel(platform.id, model.name)
   await load({ silent: true })
 }
 
@@ -96,8 +97,8 @@ const confirmRemovePlatform = async () => {
   }
   isDeleting.value = true
   try {
-    const llm = await getLlm()
-    await llm.modelProvider.removeSetting(platform.id)
+    const { account, storage, locale, events } = getHostContext()
+    await useModelProvider({ kv: storage.kv, account, locale }, events).removeSetting(platform.id)
     pendingDelete.value = null
     await load()
   } finally {
@@ -109,8 +110,8 @@ const removeModel = async (platform: LlmSetting, model: LlmModel) => {
   if (platform.isOfficial) {
     return
   }
-  const llm = await getLlm()
-  await llm.modelProvider.removeModel(platform.id, model.name)
+  const { account, storage, locale, events } = getHostContext()
+  await useModelProvider({ kv: storage.kv, account, locale }, events).removeModel(platform.id, model.name)
   await load()
 }
 

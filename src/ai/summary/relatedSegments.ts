@@ -2,7 +2,7 @@ import { JSONParser } from '@streamparser/json'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IAccount } from '@/account'
-import type { Llm } from '../llm/createLlm'
+import type { ILlmClient, ILlmModelProvider } from '../llm'
 import type { AiReplyLanguage } from '../chat/aiPrefs'
 import type { RelatedSegmentGeneratingCallback, Segment } from './types'
 import { assertOfficialTokenAvailable } from './generateSummary'
@@ -11,7 +11,8 @@ export const RELATED_SEGMENTS_BATCH_TOKEN_BUDGET = 30000
 export const RELATED_SEGMENTS_MAX_BATCHES = 5
 
 export type RelatedSegmentsDeps = {
-  llm: Llm
+  client: ILlmClient
+  modelProvider: ILlmModelProvider
   getUser?: IAccount['getUser']
   getResponseLanguage: () => Promise<AiReplyLanguage>
   events?: Pick<IEventEmitter, 'emit'>
@@ -205,7 +206,7 @@ const requestRelatedSegmentIdsOneBatch = async (
   batchTotal: number,
   generatingCallback?: RelatedSegmentGeneratingCallback,
 ): Promise<{ ids: string[]; raw: string; thinking: string | null }> => {
-  const inuseModel = await deps.llm.modelProvider.getInuseModel()
+  const inuseModel = await deps.modelProvider.getInuseModel()
   await assertOfficialTokenAvailable(inuseModel.platformId, deps.getUser, deps.events)
   const system = buildRelatedSegmentsSystemContent(
     batchSegments,
@@ -218,7 +219,7 @@ const requestRelatedSegmentIdsOneBatch = async (
   const thinkingStream = useStream ? createThinkingJsonStreamState() : null
 
   const runOnce = async (maxOut: number) =>
-    deps.llm.client.complete(
+    deps.client.complete(
       {
         taskId: getRandomId(true),
         platformId: inuseModel.platformId,

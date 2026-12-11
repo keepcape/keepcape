@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EventNames, Language, type Reader } from '@foxycape/core/kernal'
 import { ChevronLeft, ChevronsUpDown, Copy, Languages, RefreshCw, Settings, Share2 } from '@lucide/vue'
 import { resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
-import { getLlm } from '@/ai/llm'
+import { useModelProvider } from '@/ai/llm'
 import { useLocale } from '@/i18n'
 import { getHostContext } from '@/hostContext'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
@@ -84,8 +84,8 @@ const {
     getTranslator,
     getUiLanguage: () => locale.getCurrentLanguage() || 'en',
     getInuseModel: async () => {
-      const llm = await getLlm()
-      return llm.modelProvider.getInuseModel()
+      const { account, storage, events } = getHostContext()
+      return useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
     },
   },
   historyHandlers,

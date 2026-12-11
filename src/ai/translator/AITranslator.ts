@@ -10,7 +10,7 @@ import {
   type TranslateProgressCallback,
   throwIfTranslateAborted,
 } from '@/services/translator/ITranslator'
-import type { Llm, LlmCompleteCallbacks, LlmCompleteRequest } from '../llm'
+import type { ILlmClient, ILlmModelProvider, LlmCompleteCallbacks, LlmCompleteRequest } from '../llm'
 import {
   assembleOutputsById,
   createTranslationOutputsStreamProgress,
@@ -27,7 +27,8 @@ type TranslateSlot = {
 }
 
 export type AITranslatorDeps = {
-  llm: Llm
+  client: ILlmClient
+  modelProvider: ILlmModelProvider
   languages: Pick<ITranslator, 'getLanguages' | 'getLanguage'>
 }
 
@@ -107,7 +108,7 @@ export class AITranslator implements ITranslator {
     let platformId = options?.platformId || ''
     let model = options?.model || ''
     if (!platformId || !model) {
-      const inuse = await this.deps.llm.modelProvider.getInuseModel()
+      const inuse = await this.deps.modelProvider.getInuseModel()
       platformId = platformId || inuse.platformId
       model = model || inuse.model
     }
@@ -159,7 +160,7 @@ export class AITranslator implements ITranslator {
 
     try {
       progressCallback?.(0)
-      const aiResult = await this.deps.llm.client.complete(request, callbacks)
+      const aiResult = await this.deps.client.complete(request, callbacks)
 
       if (!aiResult?.success || !aiResult?.content) {
         throw new Error(aiResult?.content ?? 'AI translation failed')

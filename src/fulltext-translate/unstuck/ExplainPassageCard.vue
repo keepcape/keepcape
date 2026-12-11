@@ -5,7 +5,8 @@ import { ChevronDown, ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Ref
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { DocumentCitation } from '@/ai/chat'
 import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
-import { getLlm } from '@/ai/llm'
+import { useModelProvider } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import { CustomError } from '@/lib/error'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
@@ -111,8 +112,8 @@ const resolveReplyLanguage = async () => {
 
 const readModelKey = async () => {
   try {
-    const llm = await getLlm()
-    const inuse = await llm.modelProvider.getInuseModel()
+    const { account, storage, locale, events } = getHostContext()
+    const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
     return `${inuse.platformId}\0${inuse.model}`
   } catch {
     return appliedModelKey

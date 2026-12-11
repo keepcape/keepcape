@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { LoaderCircle } from '@lucide/vue'
-import { getLlm, type LlmSetting } from '@/ai/llm'
+import { useModelProvider, type LlmSetting } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 
@@ -46,9 +47,10 @@ const save = async () => {
   }
   isSaving.value = true
   try {
-    const llm = await getLlm()
+    const { account, storage, locale, events } = getHostContext()
+    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
     if (isAdd.value) {
-      const added = await llm.modelProvider.addSetting({
+      const added = await modelProvider.addSetting({
         id: '',
         platform: name,
         baseUrl: url,
@@ -61,7 +63,7 @@ const save = async () => {
     if (!props.platform) {
       return
     }
-    await llm.modelProvider.updateSetting({
+    await modelProvider.updateSetting({
       ...props.platform,
       platform: name,
       baseUrl: url,

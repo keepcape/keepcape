@@ -5,7 +5,7 @@ import { APIConnectionError, APIError, APIUserAbortError } from 'openai'
 import type { ISegmentSummaryStorage } from '@/storage/ISegmentSummaryStorage'
 import type { ITextBuilder, SpineTextFormatOptions } from '@/services/texts/ITextBuilder'
 import type { IAccount } from '@/account'
-import type { Llm } from '../llm/createLlm'
+import type { ILlmClient, ILlmModelProvider } from '../llm'
 import { CustomError } from '@/lib/error'
 import { isSummaryAbortError, throwIfAborted } from './abort'
 import { collectNavSummaryJobs, splitContent, type NavSummaryJobMeta } from './collectNavJobs'
@@ -28,7 +28,8 @@ const summariesInflight = new Map<string, Promise<Segment[]>>()
 const summariesProgressListeners = new Map<string, Set<(progress: number) => void>>()
 
 export type SegmentSummaryGeneratorDeps = {
-  llm: Llm
+  client: ILlmClient
+  modelProvider: ILlmModelProvider
   storage: ISegmentSummaryStorage
   account: IAccount
   crypto: ICrypto
@@ -93,7 +94,8 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
     }
     return selectRelatedSegments(
       {
-        llm: this.deps.llm,
+        client: this.deps.client,
+        modelProvider: this.deps.modelProvider,
         getUser: () => this.deps.account.getUser(),
         getResponseLanguage,
         events: this.deps.events,
@@ -271,7 +273,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
 
   /** Fail before any empty segment row is written, so a later retry still hits the byte threshold. */
   private assertTokensBeforeNewSummaries = async () => {
-    const inuseModel = await this.deps.llm.modelProvider.getInuseModel()
+    const inuseModel = await this.deps.modelProvider.getInuseModel()
     await assertOfficialTokenAvailable(inuseModel.platformId, this.deps.account.getUser, this.deps.events)
   }
 
@@ -364,8 +366,8 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
             throw new Error('empty segment')
           }
           const generated = await generateSummary(
-            this.deps.llm.client,
-            this.deps.llm.modelProvider,
+            this.deps.client,
+            this.deps.modelProvider,
             text,
             this.deps.account.getUser,
             signal,
@@ -505,8 +507,8 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
       const identity = await this.newSegmentIdentity(simpleId, prev)
       try {
         const generated = await generateSummary(
-          this.deps.llm.client,
-          this.deps.llm.modelProvider,
+          this.deps.client,
+          this.deps.modelProvider,
           job.text,
           this.deps.account.getUser,
           signal,

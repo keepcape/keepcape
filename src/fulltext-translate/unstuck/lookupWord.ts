@@ -1,5 +1,6 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient, useModelProvider } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import {
   clipUnstuckBlurb,
   clipUnstuckPassage,
@@ -236,9 +237,12 @@ export const lookupWord = async (input: LookupWordInput): Promise<string> => {
     return ''
   }
   const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
-  const llm = await getLlm()
-  const inuse = await llm.modelProvider.getInuseModel()
-  const result = await llm.client.complete({
+  const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+  const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+  const result = await useLlmClient(
+    { apiClient, account, aiQuota, kv: storage.kv, locale },
+    events,
+  ).complete({
     taskId: getRandomId(true),
     platformId: inuse.platformId,
     model: inuse.model,

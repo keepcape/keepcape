@@ -1,5 +1,6 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { DefaultOfficialPlatformId, getLlm } from '@/ai/llm'
+import { DefaultOfficialPlatformId, useLlmClient, useModelProvider } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import { isLoggedIn } from '@/user'
 
 export const UNSTUCK_MAX_SOURCE_CHARS = 1600
@@ -423,17 +424,18 @@ export const needsExplainAccessChoice = async (): Promise<boolean> => {
   if (isLoggedIn()) {
     return false
   }
-  const llm = await getLlm()
-  const customSettings = await llm.modelProvider.getSettings(true)
+  const { account, storage, locale, events } = getHostContext()
+  const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+  const customSettings = await modelProvider.getSettings(true)
   const hasCustomKey = customSettings.some((item) => !!item.apiKey?.trim())
   if (!hasCustomKey) {
     return true
   }
-  const inuse = await llm.modelProvider.getInuseModel()
+  const inuse = await modelProvider.getInuseModel()
   if (inuse.platformId === DefaultOfficialPlatformId) {
     return true
   }
-  const settings = await llm.modelProvider.getSettings()
+  const settings = await modelProvider.getSettings()
   const setting = settings.find((item) => item.id === inuse.platformId)
   return !setting || !!setting.isOfficial
 }
@@ -444,9 +446,12 @@ export const explainPassage = async (input: ExplainPassageInput): Promise<string
     return ''
   }
   const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
-  const llm = await getLlm()
-  const inuse = await llm.modelProvider.getInuseModel()
-  const result = await llm.client.complete({
+  const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+  const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+  const result = await useLlmClient(
+    { apiClient, account, aiQuota, kv: storage.kv, locale },
+    events,
+  ).complete({
     taskId: getRandomId(true),
     platformId: inuse.platformId,
     model: inuse.model,

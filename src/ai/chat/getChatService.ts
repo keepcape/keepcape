@@ -1,5 +1,5 @@
 import { getHostContext } from '@/hostContext'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient } from '@/ai/llm'
 import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
 import { ensureBooksSegmentSummaries } from '@/ai/summary/ensureBookSegmentSummaries'
 import { attachBookTools } from '@/ai/tools/attachBookTools'
@@ -100,10 +100,12 @@ const prepareBookTools = async (input: {
 export const getChatService = (): Promise<ChatService> => {
   if (!cached) {
     cached = (async () => {
-      const { storage, owner } = getHostContext()
-      const llm = await getLlm()
+      const { apiClient, account, aiQuota, storage, locale, events, owner } = getHostContext()
       return createChatService({
-        llm,
+        client: useLlmClient(
+          { apiClient, account, aiQuota, kv: storage.kv, locale },
+          events,
+        ),
         storage: storage.llmChat,
         getOwnerId: () => owner.getOwnerId(),
         prepareBookTools,

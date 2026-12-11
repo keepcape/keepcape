@@ -1,5 +1,5 @@
 import { getHostContext } from '@/hostContext'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { loadAiReplyLanguage } from '../chat/aiPrefs'
 import { getSegmentSummaryGenerator } from '../summary/getSegmentSummaryGenerator'
 import { createGuideQuestionGenerator } from './GuideQuestionGenerator'
@@ -10,11 +10,14 @@ let cached: Promise<IGuideQuestionGenerator> | undefined
 export const getGuideQuestionGenerator = (): Promise<IGuideQuestionGenerator> => {
   if (!cached) {
     cached = (async () => {
-      const { storage, account, events } = getHostContext()
-      const llm = await getLlm()
+      const { apiClient, account, aiQuota, storage, events, locale } = getHostContext()
       const summaries = await getSegmentSummaryGenerator()
       return createGuideQuestionGenerator({
-        llm,
+        client: useLlmClient(
+          { apiClient, account, aiQuota, kv: storage.kv, locale },
+          events,
+        ),
+        modelProvider: useModelProvider({ kv: storage.kv, account, locale }, events),
         kv: storage.kv,
         summaryGenerator: summaries,
         getResponseLanguage: loadAiReplyLanguage,

@@ -1,6 +1,6 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { extractErrorPayload } from '@/ai/llm/error'
 import { CustomError } from '@/lib/error'
 import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
@@ -150,10 +150,11 @@ const readBookText = async (
 
 export const resolveUsableAiModel = async () => {
   try {
-    const llm = await getLlm()
-    const customSettings = await llm.modelProvider.getSettings(true)
+    const { account, storage, locale, events } = getHostContext()
+    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const customSettings = await modelProvider.getSettings(true)
     const hasCustomModel = customSettings.some((setting) => (setting.models ?? []).some((model) => model.name.trim()))
-    const user = await getHostContext().account.getUser()
+    const user = await account.getUser()
     return resolveAiModelAvailability({
       hasCustomModel,
       isLoggedIn: !!user?.accessToken,
@@ -185,10 +186,14 @@ export const extractAiMetadata = async (options: {
     onProgress?.({ phase: 'enriching', percent: 48 })
     const language = await loadAiReplyLanguage()
     throwIfAborted(signal)
-    const llm = await getLlm()
-    const model = await llm.modelProvider.getInuseModel()
+    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const model = await modelProvider.getInuseModel()
     const taskId = getRandomId(true)
-    const response = await llm.client.complete({
+    const response = await useLlmClient(
+      { apiClient, account, aiQuota, kv: storage.kv, locale },
+      events,
+    ).complete({
       taskId,
       platformId: model.platformId,
       model: model.model,

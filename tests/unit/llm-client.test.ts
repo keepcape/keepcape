@@ -6,8 +6,10 @@ import type { AiQuota, IAccount } from '@/account'
 import type { User } from '@/user/types'
 import { reactive } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AiErrorThrower } from '@/ai/llm/AiErrorThrower'
+import { LlmClient } from '@/ai/llm/LlmClient'
 import { DefaultOfficialModelName, DefaultOfficialPlatformId } from '@/ai/llm/model/ILlmModelProvider'
-import { createLlm } from '@/ai/llm/createLlm'
+import { LlmModelProvider } from '@/ai/llm/model/LlmModelProvider'
 import { contentPartsToChatParams } from '@/ai/llm/contentPartsToChatParams'
 import { detectModelCapability } from '@/ai/llm/ILlmClient'
 import { isBlockedFinishReason } from '@/ai/llm/contentFilter'
@@ -84,6 +86,17 @@ class MemoryKVStorage implements IKVStorage {
 
 const events: Pick<IEventEmitter, 'emit'> = {
   emit: () => false,
+}
+
+const createLlm = (deps: LlmDeps, emitter: Pick<IEventEmitter, 'emit'>) => {
+  const errorThrower = new AiErrorThrower(emitter)
+  const modelProvider = new LlmModelProvider(
+    { kv: deps.kv, account: deps.account, locale: deps.locale },
+    errorThrower,
+    emitter,
+  )
+  const client = new LlmClient(deps, modelProvider, errorThrower, emitter)
+  return { client, modelProvider }
 }
 
 const usage = { prompt_tokens: 12, completion_tokens: 4, total_tokens: 16 }

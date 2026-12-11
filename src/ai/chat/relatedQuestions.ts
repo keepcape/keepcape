@@ -1,6 +1,6 @@
 import type { ChatCompletionMessageParam } from 'openai/resources'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import type { Llm } from '../llm/createLlm'
+import type { ILlmClient } from '../llm'
 
 export const RELATED_QUESTIONS_HISTORY_COUNT = 8
 export const RELATED_QUESTIONS_MAX = 3
@@ -110,7 +110,7 @@ export const buildRelatedQuestionsSystemPrompt = (language?: RelatedQuestionsLan
 }
 
 export type FetchRelatedQuestionsInput = {
-  llm: Llm
+  client: ILlmClient
   platformId: string
   model: string
   history: ChatCompletionMessageParam[]
@@ -122,7 +122,7 @@ const completeRelatedQuestions = async (
   input: FetchRelatedQuestionsInput,
   useJsonObject: boolean,
 ) =>
-  input.llm.client.complete({
+  input.client.complete({
     taskId: getRandomId(true),
     platformId: input.platformId,
     model: input.model,

@@ -1,5 +1,5 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { getSegmentSummaryGenerator, resolveSummaryFileParser } from '@/ai/summary/getSegmentSummaryGenerator'
 import {
   buildAiMetadataDocumentSection,
@@ -136,9 +136,13 @@ const runReadingBackground = async (simpleId: string) => {
     return
   }
   try {
-    const llm = await getLlm()
-    const model = await llm.modelProvider.getInuseModel()
-    const response = await llm.client.complete({
+    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const model = await modelProvider.getInuseModel()
+    const response = await useLlmClient(
+      { apiClient, account, aiQuota, kv: storage.kv, locale },
+      events,
+    ).complete({
       taskId: getRandomId(true),
       platformId: model.platformId,
       model: model.model,

@@ -10,7 +10,7 @@ import {
   type Segment,
 } from '@/ai/summary'
 import { parseRelatedSegmentIdsFromModelText } from '@/ai/summary/relatedSegments'
-import { DefaultOfficialPlatformId, type Llm, type LlmCompleteCallbacks, type LlmCompleteRequest, type LlmCompleteResult } from '@/ai/llm'
+import { DefaultOfficialPlatformId, type ILlmClient, type ILlmModelProvider, type LlmCompleteCallbacks, type LlmCompleteRequest, type LlmCompleteResult } from '@/ai/llm'
 import type {
   ISegmentSummaryStorage,
   SegmentSummaryStatusFilter,
@@ -120,17 +120,15 @@ const createLlm = (
   const completeMock = vi.fn(complete)
   return {
     completeMock,
-    llm: {
-      client: {
-        complete: completeMock,
-        cancel: vi.fn(),
-        cancelAll: vi.fn(),
-        resolveModel: vi.fn(),
-      },
-      modelProvider: {
-        getInuseModel: vi.fn(async () => ({ platformId, model: 'm1' })),
-      },
-    } as unknown as Llm,
+    client: {
+      complete: completeMock,
+      cancel: vi.fn(),
+      cancelAll: vi.fn(),
+      resolveModel: vi.fn(),
+    } as unknown as ILlmClient,
+    modelProvider: {
+      getInuseModel: vi.fn(async () => ({ platformId, model: 'm1' })),
+    } as unknown as ILlmModelProvider,
   }
 }
 
@@ -155,7 +153,7 @@ const createGenerator = (options?: {
   availableAITokenCount?: number
 }) => {
   const segmentSummary = options?.segmentSummary ?? new MemorySegmentSummaryStorage()
-  const { llm, completeMock } = createLlm(
+  const { client, modelProvider, completeMock } = createLlm(
     options?.complete ??
       (async () => ({
         success: true,
@@ -166,7 +164,8 @@ const createGenerator = (options?: {
   )
   const release = options?.release ?? vi.fn(async () => undefined)
   const generator = new SegmentSummaryGenerator({
-    llm,
+    client,
+    modelProvider,
     storage: segmentSummary,
     account: {
       getOwnerId: async () => OWNER,
@@ -185,7 +184,7 @@ const createGenerator = (options?: {
       release,
     }),
   })
-  return { generator, llm, segmentSummary, completeMock, release }
+  return { generator, client, modelProvider, segmentSummary, completeMock, release }
 }
 
 describe('hashSegmentId', () => {
@@ -351,7 +350,7 @@ describe('SegmentSummaryGenerator', () => {
         }),
       ),
     )
-    const { generator, llm, completeMock } = createGenerator({
+    const { generator, client, modelProvider, completeMock } = createGenerator({
       segmentSummary,
       complete: async () => ({
         success: true,
@@ -361,7 +360,8 @@ describe('SegmentSummaryGenerator', () => {
     const segments = await generator.getSegments(BOOK, 0.2)
     const related = await selectRelatedSegments(
       {
-        llm,
+        client,
+        modelProvider,
         getResponseLanguage: async () => ({ code: 'zh-Hans', title: 'Chinese' }),
         getUser: async () => ({ availableAITokenCount: 100 }),
       },

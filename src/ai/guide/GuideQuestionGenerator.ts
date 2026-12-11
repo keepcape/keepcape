@@ -6,7 +6,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import { notifyOfficialQuotaExhausted } from '@/user/officialAiAccess'
 import type { AiReplyLanguage } from '../chat/aiPrefs'
 import { CustomError } from '@/lib/error'
-import type { Llm } from '../llm/createLlm'
+import type { ILlmClient, ILlmModelProvider } from '../llm'
 import { DefaultOfficialPlatformId } from '../llm/model/ILlmModelProvider'
 import type { ISegmentSummaryGenerator } from '../summary/ISegmentSummaryGenerator'
 import type { Segment } from '../summary/types'
@@ -20,7 +20,8 @@ const questionsInflight = new Map<string, Promise<string[]>>()
 const questionsProgressListeners = new Map<string, Set<(progress: number) => void>>()
 
 export type GuideQuestionGeneratorDeps = {
-  llm: Llm
+  client: ILlmClient
+  modelProvider: ILlmModelProvider
   kv: IKVStorage
   summaryGenerator: ISegmentSummaryGenerator
   getResponseLanguage: () => Promise<AiReplyLanguage>
@@ -227,7 +228,7 @@ export class GuideQuestionGenerator implements IGuideQuestionGenerator {
     simpleId: string,
     notify: (progress: number) => void,
   ): Promise<string[]> => {
-    const inuseModel = await this.deps.llm.modelProvider.getInuseModel()
+    const inuseModel = await this.deps.modelProvider.getInuseModel()
     if (inuseModel.platformId === DefaultOfficialPlatformId) {
       const user = await this.deps.getUser?.()
       if (!user?.accessToken) {
@@ -271,7 +272,7 @@ export class GuideQuestionGenerator implements IGuideQuestionGenerator {
     const { feed } = createQuestionStreamCountParser(notify, GUIDE_QUESTION_TARGET_COUNT)
 
     try {
-      const response = await this.deps.llm.client.complete(
+      const response = await this.deps.client.complete(
         {
           taskId: getRandomId(true),
           platformId: inuseModel.platformId,

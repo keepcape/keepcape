@@ -5,7 +5,7 @@ import {
   fetchRelatedQuestions,
   parseRelatedQuestionsFromModelText,
 } from '@/ai/chat/relatedQuestions'
-import type { Llm } from '@/ai/llm/createLlm'
+import type { ILlmClient } from '@/ai/llm'
 
 describe('parseRelatedQuestionsFromModelText', () => {
   it('parses a questions object', () => {
@@ -56,15 +56,12 @@ describe('fetchRelatedQuestions', () => {
       .mockRejectedValueOnce(new Error('response_format is not supported'))
       .mockResolvedValueOnce({ success: true, content: '{"questions":["Retry?"]}' })
     const questions = await fetchRelatedQuestions({
-      llm: {
-        client: {
-          complete,
-          cancel: async () => {},
-          cancelAll: async () => {},
-          resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
-        },
-        modelProvider: {} as Llm['modelProvider'],
-      },
+      client: {
+        complete,
+        cancel: async () => {},
+        cancelAll: async () => {},
+        resolveModel: async () => ({ platformId: 'p1', model: 'm1', capability: 'text' }),
+      } as ILlmClient,
       platformId: 'p1',
       model: 'm1',
       history: [

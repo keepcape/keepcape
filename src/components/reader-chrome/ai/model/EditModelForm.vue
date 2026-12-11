@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { Check, LoaderCircle, X } from '@lucide/vue'
-import { getLlm, type LlmModel, type LlmSetting } from '@/ai/llm'
+import { useModelProvider, type LlmModel, type LlmSetting } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -181,8 +182,8 @@ const listRemote = async () => {
   errorMessage.value = ''
   listError.value = ''
   try {
-    const llm = await getLlm()
-    remoteModels.value = await llm.modelProvider.listModels(
+    const { account, storage, locale, events } = getHostContext()
+    remoteModels.value = await useModelProvider({ kv: storage.kv, account, locale }, events).listModels(
       props.platform.baseUrl,
       props.platform.apiKey ?? '',
     )
@@ -238,8 +239,8 @@ const saveManual = async () => {
   isSaving.value = true
   errorMessage.value = ''
   try {
-    const llm = await getLlm()
-    await llm.modelProvider.addModel(props.platform.id, {
+    const { account, storage, locale, events } = getHostContext()
+    await useModelProvider({ kv: storage.kv, account, locale }, events).addModel(props.platform.id, {
       name: modelName,
       title: title.value.trim() || modelName,
     })
@@ -259,10 +260,11 @@ const saveSelected = async () => {
   isSaving.value = true
   errorMessage.value = ''
   try {
-    const llm = await getLlm()
+    const { account, storage, locale, events } = getHostContext()
+    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
     const adding = remoteModels.value.filter((model) => selectedNames.value.includes(model.name))
     for (const model of adding) {
-      await llm.modelProvider.addModel(props.platform.id, {
+      await modelProvider.addModel(props.platform.id, {
         name: model.name,
         title: model.title || model.name,
       })

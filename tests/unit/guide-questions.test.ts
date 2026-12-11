@@ -7,7 +7,7 @@ import {
   RESOURCE_QUESTIONS_TABLE,
 } from '@/ai/guide'
 import type { ISegmentSummaryGenerator, Segment } from '@/ai/summary'
-import type { Llm, LlmCompleteCallbacks, LlmCompleteRequest, LlmCompleteResult } from '@/ai/llm'
+import type { ILlmClient, ILlmModelProvider, LlmCompleteCallbacks, LlmCompleteRequest, LlmCompleteResult } from '@/ai/llm'
 import type { IKVStorage } from '@/storage/IKVStorage'
 
 class MemoryStorage implements IKVStorage {
@@ -57,17 +57,15 @@ const createLlm = (
   const completeMock = vi.fn(complete)
   return {
     completeMock,
-    llm: {
-      client: {
-        complete: completeMock,
-        cancel: vi.fn(),
-        cancelAll: vi.fn(),
-        resolveModel: vi.fn(),
-      },
-      modelProvider: {
-        getInuseModel: vi.fn(async () => ({ platformId: 'p1', model: 'm1' })),
-      },
-    } as unknown as Llm,
+    client: {
+      complete: completeMock,
+      cancel: vi.fn(),
+      cancelAll: vi.fn(),
+      resolveModel: vi.fn(),
+    } as unknown as ILlmClient,
+    modelProvider: {
+      getInuseModel: vi.fn(async () => ({ platformId: 'p1', model: 'm1' })),
+    } as unknown as ILlmModelProvider,
   }
 }
 
@@ -94,14 +92,15 @@ describe('createGuideQuestionGenerator', () => {
   })
 
   it('does not call the LLM when there are no usable summaries', async () => {
-    const { llm, completeMock } = createLlm(async () => ({ success: true, content: '' }))
+    const { client, modelProvider, completeMock } = createLlm(async () => ({ success: true, content: '' }))
     const summaries: ISegmentSummaryGenerator = {
       getSegments: async () => [],
       listStoredSegments: async () => [],
       generateSummaries: async () => [],
     }
     const generator = createGuideQuestionGenerator({
-      llm,
+      client,
+      modelProvider,
       kv: new MemoryStorage(),
       summaryGenerator: summaries,
       getResponseLanguage: async () => ({ code: 'en', title: 'English' }),
@@ -113,13 +112,14 @@ describe('createGuideQuestionGenerator', () => {
 
   it('stores generated questions and reuses getQuestions cache', async () => {
     const kv = new MemoryStorage()
-    const { llm, completeMock } = createLlm(async (_request, callbacks) => {
+    const { client, modelProvider, completeMock } = createLlm(async (_request, callbacks) => {
       const content = '{"questions":["Q1","Q2"]}'
       await callbacks?.onChunk?.({ chunk: content, content, done: true })
       return { success: true, content }
     })
     const generator = createGuideQuestionGenerator({
-      llm,
+      client,
+      modelProvider,
       kv,
       summaryGenerator: {
         getSegments: async () => [{ id: '1', title: 'Ch1', summary: 'Hello', isFinished: true }],
@@ -140,14 +140,15 @@ describe('createGuideQuestionGenerator', () => {
 
   it('shares one inflight generateQuestions per resource', async () => {
     let resolveComplete: ((value: LlmCompleteResult) => void) | undefined
-    const { llm, completeMock } = createLlm(
+    const { client, modelProvider, completeMock } = createLlm(
       () =>
         new Promise<LlmCompleteResult>((resolve) => {
           resolveComplete = resolve
         }),
     )
     const generator = createGuideQuestionGenerator({
-      llm,
+      client,
+      modelProvider,
       kv: new MemoryStorage(),
       summaryGenerator: {
         getSegments: async () => [{ id: '1', summary: 'x', isFinished: true }],

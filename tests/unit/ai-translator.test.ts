@@ -1,6 +1,6 @@
 import { Language } from '@foxycape/core/kernal'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Llm, LlmCompleteCallbacks, LlmCompleteRequest, LlmCompleteResult } from '@/ai/llm'
+import type { ILlmClient, ILlmModelProvider, LlmCompleteCallbacks, LlmCompleteRequest, LlmCompleteResult } from '@/ai/llm'
 import {
   AITranslator,
   assembleOutputsById,
@@ -33,19 +33,16 @@ const createTranslator = (
 ) => {
   const completeMock = vi.fn(complete)
   const getInuseModel = vi.fn(async () => ({ platformId: 'p1', model: 'm1' }))
-  const llm = {
+  const translator = new AITranslator({
     client: {
       complete: completeMock,
       cancel: vi.fn(),
       cancelAll: vi.fn(),
       resolveModel: vi.fn(),
-    },
+    } as unknown as ILlmClient,
     modelProvider: {
       getInuseModel,
-    },
-  } as unknown as Llm
-  const translator = new AITranslator({
-    llm,
+    } as unknown as ILlmModelProvider,
     languages: {
       getLanguages: async () => [zh],
       getLanguage: async () => zh,

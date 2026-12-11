@@ -82,8 +82,8 @@ export const saveAiReplyLanguage = async (code: string): Promise<AiReplyLanguage
 }
 
 export const resolveInuseModelLabel = async (): Promise<string> => {
-  const { getLlm } = await import('@/ai/llm')
-  const llm = await getLlm()
-  const inuse = await llm.modelProvider.getInuseModel()
+  const { useModelProvider } = await import('@/ai/llm')
+  const { account, storage, locale, events } = getHostContext()
+  const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
   return inuse.modelLabel
 }

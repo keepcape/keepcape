@@ -8,7 +8,7 @@ import { createOpenOptions, openFileMetaFrom } from '@/reader/openSource'
 import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
 import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
-import { getLlm } from '@/ai/llm'
+import { useLlmClient, useModelProvider } from '@/ai/llm'
 import type { ResourceTabPayload } from '@/tabs/types'
 import { tabBookIds } from '../bookIdentity'
 import { findOpenedReader } from '../chat/gotoCitation'
@@ -152,11 +152,14 @@ export const resolveSummaryFileParser = async (simpleId: string): Promise<FilePa
 export const getSegmentSummaryGenerator = (): Promise<ISegmentSummaryGenerator> => {
   if (!cached) {
     cached = (async () => {
-      const { storage, account, crypto, events } = getHostContext()
-      const llm = await getLlm()
+      const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
       const { SegmentSummaryGenerator } = await import('./SegmentSummaryGenerator')
       return new SegmentSummaryGenerator({
-        llm,
+        client: useLlmClient(
+          { apiClient, account, aiQuota, kv: storage.kv, locale },
+          events,
+        ),
+        modelProvider: useModelProvider({ kv: storage.kv, account, locale }, events),
         storage: storage.segmentSummary,
         account,
         crypto,

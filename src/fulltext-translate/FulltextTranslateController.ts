@@ -1,7 +1,7 @@
 import { EventNames, type IDocument, type Reader } from '@foxycape/core/kernal'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { getSimpleId } from '@/mediaTypes/relatedId'
-import { getLlm } from '@/ai/llm'
+import { useModelProvider } from '@/ai/llm'
 import { isAiAccessDeniedError } from '@/ai/llm/error'
 import { CustomError } from '@/lib/error'
 import { DefaultOfficialPlatformId } from '@/ai/llm/model/ILlmModelProvider'
@@ -193,17 +193,18 @@ export class FulltextTranslateController {
     if (!hasHostContext()) {
       return false
     }
-    const user = await getHostContext().account.getUser()
+    const { account, storage, locale, events } = getHostContext()
+    const user = await account.getUser()
     if (!user?.accessToken) {
       return false
     }
     if (this.prefs.type !== AiPlatformName) {
       return true
     }
-    const llm = await getLlm()
-    const inuse = await llm.modelProvider.getInuseModel()
+    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const inuse = await modelProvider.getInuseModel()
     if (inuse.platformId !== DefaultOfficialPlatformId) {
-      const settings = await llm.modelProvider.getSettings()
+      const settings = await modelProvider.getSettings()
       const setting = settings.find((item) => item.id === inuse.platformId)
       if (setting && !setting.isOfficial) {
         return true

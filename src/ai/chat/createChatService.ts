@@ -2,7 +2,7 @@ import type { ChatCompletionContentPart, ChatCompletionMessageParam, ChatComplet
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { DeeperKind, LlmToolCall } from '../llm/contentParts'
 import { isBlockedFinishReason } from '../llm/contentFilter'
-import type { Llm } from '../llm/createLlm'
+import type { ILlmClient } from '../llm'
 import type { ILlmChatStorage, PagingLlmChats, StoredLlmChat, StoredLlmMessage } from '@/storage/ILlmChatStorage'
 import type { DataSearchOptions } from '@/storage/IStorage'
 import { isSummaryAbortError, SUMMARY_CANCELLED_MESSAGE, throwIfAborted } from '../summary/abort'
@@ -54,7 +54,7 @@ export type PrepareBookToolsInput = {
 }
 
 export type ChatServiceDeps = {
-  llm: Llm
+  client: ILlmClient
   storage: ILlmChatStorage
   getOwnerId: () => Promise<string>
   prepareBookTools?: (input: PrepareBookToolsInput) => Promise<PreparedBookTools | undefined>
@@ -335,8 +335,8 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
       })
       .join('\n')
     try {
-      const resolved = await deps.llm.client.resolveModel(seed)
-      const result = await deps.llm.client.complete({
+      const resolved = await deps.client.resolveModel(seed)
+      const result = await deps.client.complete({
         taskId: getRandomId(true),
         platformId: resolved.platformId,
         model: resolved.model,
@@ -457,10 +457,10 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
 
       taskId = getRandomId(true)
       taskByChat.set(chat.id, taskId)
-      const resolved = await deps.llm.client.resolveModel(userContent, messages)
+      const resolved = await deps.client.resolveModel(userContent, messages)
       resolvedModel = { platformId: resolved.platformId, model: resolved.model }
       assistantMessage.model = resolved.model
-      const result = await deps.llm.client.complete(
+      const result = await deps.client.complete(
         {
           taskId,
           platformId: resolved.platformId,
@@ -557,7 +557,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     callbacks?: SendChatCallbacks
   }) => {
     const questions = await fetchRelatedQuestions({
-      llm: deps.llm,
+      client: deps.client,
       platformId: input.platformId,
       model: input.model,
       history: [
@@ -750,7 +750,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
           abortChat(chatId)
         }
       }
-      await deps.llm.client.cancel(taskId)
+      await deps.client.cancel(taskId)
       forgetTask(taskId)
       return
     }
@@ -759,11 +759,11 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     }
     if (taskByChat.size === 1) {
       const only = [...taskByChat.values()][0]
-      await deps.llm.client.cancel(only)
+      await deps.client.cancel(only)
       taskByChat.clear()
       return
     }
-    await deps.llm.client.cancelAll()
+    await deps.client.cancelAll()
     taskByChat.clear()
   }
 
@@ -773,7 +773,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     if (!taskId) {
       return
     }
-    await deps.llm.client.cancel(taskId)
+    await deps.client.cancel(taskId)
     taskByChat.delete(chatId)
   }
 
