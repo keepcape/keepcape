@@ -1,5 +1,6 @@
 import { EventNames } from '@foxycape/core/kernal'
 import { PdfOptions } from '@foxycape/core/mediaTypes/pdf/PdfOptions'
+import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ISpineTextsFileStore } from '@/services/texts/ISpineTextsFileStore'
 import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
@@ -39,6 +40,8 @@ export type RegisterPdfMediaTypeOptions = {
   spineTextsFileStore?: ISpineTextsFileStore
   /** Worker canvas encode. Omitted callers use an in-page canvas. */
   encodeCover?: PdfCoverEncoder
+  share?: ImageViewerShare
+  chrome?: ImageViewerChromeSource
 }
 
 const passwordPromptBound = new WeakSet<MediaTypeHost>()
@@ -168,7 +171,14 @@ export const registerPdfMediaType = async (
     },
     async (owner, fileParser, readerContainer) => {
       const { CustomPdfRenderer } = await import('./CustomPdfRenderer')
-      return new CustomPdfRenderer(owner, fileParser, readerContainer, pdfOptions)
+      return new CustomPdfRenderer(
+        owner,
+        fileParser,
+        readerContainer,
+        pdfOptions,
+        config.share,
+        config.chrome,
+      )
     },
   )
 

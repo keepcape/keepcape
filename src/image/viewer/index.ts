@@ -1,5 +1,6 @@
 export { ImageViewer } from './ImageViewer'
 export { shouldNotifyImageLoadError } from './shouldNotifyImageLoadError'
+export type { ImageViewerChromeSource } from './imageViewerChrome'
 export type {
   ImageViewerAction,
   ImageViewerCallbacks,
@@ -9,5 +10,6 @@ export type {
   ImageViewerItem,
   ImageViewerOptions,
   ImageViewerResolveResult,
+  ImageViewerShare,
   ImageViewerTexts,
 } from './types'

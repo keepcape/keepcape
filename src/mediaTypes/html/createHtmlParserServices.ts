@@ -6,6 +6,7 @@ import type { HtmlFileParserOptions } from '@foxycape/core/mediaTypes/html/fileP
 import type { HtmlOptions } from '@foxycape/core/mediaTypes/html/HtmlOptions'
 import type { IHtmlImageLoader } from '@foxycape/core/mediaTypes/html/renderer/image/IHtmlImageLoader'
 import type { ILanguageHighlighter } from '@foxycape/core/mediaTypes/html/renderer/style/ILanguageHighlighter'
+import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
 import type { IFontActivator } from '@/services/font/IFontActivator'
 import { IDocumentFontProvider } from '@/services/font/IDocumentFontProvider'
 import type { IImageSizeStorage } from '@/storage/IImageSizeStorage'
@@ -30,6 +31,8 @@ export type FlowRendererServices = {
   fontActivator: IFontActivator
   kv: IKVStorage
   probeImageSize: ProbeImageSize
+  share?: ImageViewerShare
+  chrome?: ImageViewerChromeSource
   imageSize?: IImageSizeStorage
   getOwnerId?: HtmlImageSizeOwnerIdSource
 }
@@ -98,7 +101,13 @@ export const createHtmlRenderer = async (
       this.mediaLoader = new HtmlMediaLoader(owner)
       this.videoFullscreenHistory = new HtmlVideoFullscreenHistory(owner)
       this.addDocumentPreprocess(this.mediaLoader.preprocessObjects)
-      this.imageController = new HtmlImageController(this, htmlOptions, services.probeImageSize)
+      this.imageController = new HtmlImageController(
+        this,
+        htmlOptions,
+        services.probeImageSize,
+        services.share,
+        services.chrome,
+      )
       this.fontProvider = new HtmlFontProvider(
         this,
         services.fontLoader,

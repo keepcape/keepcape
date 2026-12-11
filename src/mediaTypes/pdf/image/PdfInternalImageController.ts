@@ -20,7 +20,12 @@ import { parseNumber } from '@foxycape/core/kernal/common/number'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import type * as pdfjsLib from '@foxycape/core/pdfjs/legacy/build/pdf.mjs'
 import type { FixedContentRange } from '@foxycape/core/kernal/ContentRange'
-import { ImageViewer, type ImageViewerItem } from '@/image/viewer'
+import {
+  ImageViewer,
+  type ImageViewerChromeSource,
+  type ImageViewerItem,
+  type ImageViewerShare,
+} from '@/image/viewer'
 import { IMAGE_ICONS } from '@/image/imageIcons'
 import {
   isImageCollected,
@@ -113,6 +118,8 @@ export class PdfInternalImageController implements IDisposable {
     private readonly renderer: CustomPdfRenderer,
     private readonly options: CustomPdfOptions,
     private readonly reader: Reader,
+    private readonly share?: ImageViewerShare,
+    private readonly chrome?: ImageViewerChromeSource,
   ) {
     this.extractor = new PdfImageExtractor({
       get numberOfPages() {
@@ -1179,6 +1186,8 @@ export class PdfInternalImageController implements IDisposable {
           back: historyBack,
         },
       },
+      this.share,
+      this.chrome,
     )
     return this.imageViewer
   }

@@ -1,5 +1,4 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
-import type { CaptionSide } from '@/window/IAppWindow'
+import type { CaptionSide, IAppWindow } from '@/window/IAppWindow'
 import { MACOS_TRAFFIC_LIGHT_INSET_PX } from '@/window/macosCaption'
 
 /** Marks a PhotoSwipe root that should keep side arrows visible on a touch-capable desktop. */
@@ -26,6 +25,11 @@ export type ImageViewerCaptionPadding = {
   right: number
 }
 
+export type ImageViewerChromeSource = {
+  isMacOs: boolean
+  appWindow?: Pick<IAppWindow, 'queryFullscreen' | 'queryCaptionSide' | 'subscribeBoundsChange'>
+}
+
 export const shouldShowImageViewerArrows = (input: ImageViewerArrowVisibilityInput) =>
   input.imageCount > 1 && input.canHover
 
@@ -48,12 +52,13 @@ export const resolveImageViewerCaptionPadding = (
 const hasElementFullscreen = () =>
   typeof document !== 'undefined' && document.fullscreenElement != null
 
-export const readImageViewerCaptionPadding = async (): Promise<ImageViewerCaptionPadding> => {
-  if (!hasHostContext()) {
+export const readImageViewerCaptionPadding = async (
+  source?: ImageViewerChromeSource,
+): Promise<ImageViewerCaptionPadding> => {
+  if (!source) {
     return { left: 0, right: 0 }
   }
-  const host = getHostContext()
-  const appWindow = host.appWindow
+  const appWindow = source.appWindow
   let nativeFullscreen = false
   if (appWindow) {
     try {
@@ -71,14 +76,17 @@ export const readImageViewerCaptionPadding = async (): Promise<ImageViewerCaptio
     }
   }
   return resolveImageViewerCaptionPadding({
-    isMacOs: host.device.getOS(true) === 'macos',
+    isMacOs: source.isMacOs,
     hasNativeWindow: !!appWindow,
     isFullscreen: nativeFullscreen || hasElementFullscreen(),
     captionSide,
   })
 }
 
-export const subscribeImageViewerCaptionChanges = (onChange: () => void) => {
+export const subscribeImageViewerCaptionChanges = (
+  onChange: () => void,
+  source?: ImageViewerChromeSource,
+) => {
   if (typeof document === 'undefined') {
     return () => undefined
   }
@@ -86,9 +94,7 @@ export const subscribeImageViewerCaptionChanges = (onChange: () => void) => {
     onChange()
   }
   document.addEventListener('fullscreenchange', onFullscreenChange)
-  const unsubscribeBounds = hasHostContext()
-    ? getHostContext().appWindow?.subscribeBoundsChange(onChange)
-    : undefined
+  const unsubscribeBounds = source?.appWindow?.subscribeBoundsChange(onChange)
   return () => {
     document.removeEventListener('fullscreenchange', onFullscreenChange)
     unsubscribeBounds?.()

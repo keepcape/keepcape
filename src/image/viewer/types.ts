@@ -71,6 +71,11 @@ export type ImageViewerCallbacks = {
   onError?: (message: string) => void
 }
 
+export type ImageViewerShare = {
+  share: (data: Blob, fileName: string) => Promise<void>
+  prepareShare?: (data: Blob, fileName: string) => Promise<void>
+}
+
 export type ImageViewerHistoryTarget = {
   closed?: boolean
   layer?: string

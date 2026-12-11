@@ -9,6 +9,7 @@ import { EventNames } from '@foxycape/core/kernal'
 import type { PDFDocumentProxy } from '@foxycape/core/pdfjs/types/src/display/api'
 import type { MultiPDFViewer } from '@foxycape/core/mediaTypes/pdf/renderer/MultiPdfViewer'
 import { PdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/PdfRenderer'
+import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
 import { asAugmentedCanvasContext } from './canvasContextHooks'
 import { CustomPdfOptions, isPdfImagePreviewEnabled, type PdfViewPreferencePatch } from './CustomPdfOptions'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
@@ -53,6 +54,8 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
     fileParser: IFileParser,
     readerContainer: HTMLElement,
     options: CustomPdfOptions,
+    private readonly share?: ImageViewerShare,
+    private readonly chrome?: ImageViewerChromeSource,
   ) {
     super(owner, fileParser, readerContainer, options)
     this.customOptions = options
@@ -69,6 +72,8 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
         this,
         this.customOptions,
         this.owner,
+        this.share,
+        this.chrome,
       )
     }
   }
@@ -142,6 +147,8 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
           this,
           this.customOptions,
           this.owner,
+          this.share,
+          this.chrome,
         )
       }
     } else {

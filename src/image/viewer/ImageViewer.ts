@@ -5,7 +5,6 @@ import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { compareTagName } from '@foxycape/core/kernal/html/finder'
 import { getBlob } from '@foxycape/core/kernal/html/image'
 import { copyExportedImage } from '@/image/saveImage'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useWindowDrag } from '@/window/windowDrag'
 import { existsElement, injectCssContent, removeElement } from '@foxycape/core/kernal/html/injector'
 import type PhotoSwipe from 'photoswipe'
@@ -19,6 +18,7 @@ import {
   IMAGE_VIEWER_CAPTION_INSET_LEFT_VAR,
   IMAGE_VIEWER_CAPTION_INSET_RIGHT_VAR,
   IMAGE_VIEWER_DESKTOP_ARROWS_CLASS,
+  type ImageViewerChromeSource,
   readImageViewerCaptionPadding,
   shouldShowImageViewerArrows,
   subscribeImageViewerCaptionChanges,
@@ -29,6 +29,7 @@ import type {
   ImageViewerHistoryTarget,
   ImageViewerItem,
   ImageViewerOptions,
+  ImageViewerShare,
 } from './types'
 
 const ICONS = {
@@ -94,6 +95,8 @@ export class ImageViewer {
     rootElement: HTMLElement | null,
     private readonly callbacks: ImageViewerCallbacks,
     private readonly viewerOptions: ImageViewerOptions = {},
+    private readonly share?: ImageViewerShare,
+    private readonly chrome?: ImageViewerChromeSource,
   ) {
     this.isFullscreen = viewerOptions.fullscreen ?? true
     this.target =
@@ -471,7 +474,7 @@ export class ImageViewer {
     this.lightbox.init()
     this.unsubscribeCaptionInset = subscribeImageViewerCaptionChanges(() => {
       void this.syncCaptionInset()
-    })
+    }, this.chrome)
     this.initialized = true
   }
 
@@ -485,7 +488,9 @@ export class ImageViewer {
     const generation = ++this.captionInsetGeneration
     const element = this.lightbox?.pswp?.element
     if (!element) return
-    const padding = this.isFullscreen ? await readImageViewerCaptionPadding() : { left: 0, right: 0 }
+    const padding = this.isFullscreen
+      ? await readImageViewerCaptionPadding(this.chrome)
+      : { left: 0, right: 0 }
     if (generation !== this.captionInsetGeneration) return
     element.style.setProperty(IMAGE_VIEWER_CAPTION_INSET_LEFT_VAR, `${padding.left}px`)
     element.style.setProperty(IMAGE_VIEWER_CAPTION_INSET_RIGHT_VAR, `${padding.right}px`)
@@ -652,9 +657,8 @@ export class ImageViewer {
     typeof document !== 'undefined' && document.documentElement.classList.contains('is-mobile')
 
   private canUseSystemShare = () => {
-    if (!hasHostContext()) return false
-    const visitor = getHostContext().fileVisitor
-    if (visitor.prepareShare) return true
+    if (!this.share) return false
+    if (this.share.prepareShare) return true
     return typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   }
 
@@ -695,7 +699,7 @@ export class ImageViewer {
       const fileName = getFileName(
         (current.item.fileName ?? current.item.src ?? 'image') + blobObject.extension,
       )
-      const prepare = hasHostContext() ? getHostContext().fileVisitor.prepareShare : undefined
+      const prepare = this.share?.prepareShare
       if (prepare) {
         await prepare(blobObject.data, fileName)
       }
@@ -712,10 +716,10 @@ export class ImageViewer {
 
   private shareCurrentImage = () => {
     const ready = this.shareReady
-    if (!ready || !hasHostContext()) return
+    if (!ready || !this.share) return
     let pending: Promise<void>
     try {
-      pending = getHostContext().fileVisitor.share(ready.blob, ready.fileName)
+      pending = this.share.share(ready.blob, ready.fileName)
     } catch (error) {
       if (!this.isShareAbort(error)) {
         this.notifyError(this.callbacks.texts.share)

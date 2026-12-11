@@ -22,6 +22,11 @@ export type RegisteredFormatCapabilities = {
   contentTextColorAlpha?: number
 }
 
+const imageViewerChromeFrom = (context: IHostContext) => ({
+  isMacOs: context.device.getOS(true) === 'macos',
+  appWindow: context.appWindow,
+})
+
 const flowOptionsFrom = (context: IHostContext, options: RegisterFormatCapabilitiesOptions) => ({
   htmlOptions: options.htmlOptions,
   defaultContentCssVariables: options.defaultContentCssVariables,
@@ -31,6 +36,8 @@ const flowOptionsFrom = (context: IHostContext, options: RegisterFormatCapabilit
     fontActivator: context.fontActivator,
     kv: context.storage.kv,
     probeImageSize: (source: ImageSource) => context.globalWorker.getImageSize(source),
+    share: context.fileVisitor,
+    chrome: imageViewerChromeFrom(context),
     imageSize: context.storage.imageSize,
     getOwnerId: () => context.owner.getOwnerId(),
   },
@@ -106,6 +113,8 @@ const registerFormatById = async (
       baseUrl: context.baseUrl,
       spineTextsFileStore: await createSpineTextsFileStore(context),
       encodeCover: (source, encodeOptions) => context.globalWorker.canvasToBlob(source, encodeOptions),
+      share: context.fileVisitor,
+      chrome: imageViewerChromeFrom(context),
     })
     return {}
   }

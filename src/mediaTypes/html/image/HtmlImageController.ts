@@ -17,7 +17,12 @@ import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtm
 import { getElementByNameAndIndex } from '@foxycape/core/kernal/html/finder'
 import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import { rangeToReflowableContentRange } from '@/mediaTypes/html/marker/HtmlTextHighlighter'
-import { ImageViewer, type ImageViewerItem } from '@/image/viewer'
+import {
+  ImageViewer,
+  type ImageViewerChromeSource,
+  type ImageViewerItem,
+  type ImageViewerShare,
+} from '@/image/viewer'
 import { IMAGE_ICONS } from '@/image/imageIcons'
 import {
   isImageCollected,
@@ -92,6 +97,8 @@ export class HtmlImageController implements IDisposable {
     private readonly renderer: IHtmlRenderer,
     private readonly options: CustomHtmlOptions,
     private readonly probeImageSize: ProbeImageSize,
+    private readonly share?: ImageViewerShare,
+    private readonly chrome?: ImageViewerChromeSource,
   ) {
     this.surface = this.renderer.getRendererContainer()
     if (getComputedStyle(this.surface).position === 'static') {
@@ -1165,6 +1172,8 @@ export class HtmlImageController implements IDisposable {
           back: historyBack,
         },
       },
+      this.share,
+      this.chrome,
     )
     return this.imageViewer
   }
