@@ -1,15 +1,19 @@
 import type { PDFPageProxy } from '@foxycape/core/pdfjs/types/src/display/api'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { bitmapToOffscreenCanvas, convertToBlob } from '@/image/canvas'
+
+export type PdfCoverEncoder = (
+  source: OffscreenCanvas | ImageBitmap,
+  options?: { type?: string; quality?: number },
+) => Promise<Blob>
 
 const JPEG_ENCODE_OPTIONS = {
   type: 'image/jpeg',
   quality: 0.9,
 } as const
 
-const encodeCoverBitmap = (bitmap: ImageBitmap) => {
-  if (hasHostContext()) {
-    return getHostContext().globalWorker.canvasToBlob(bitmap, JPEG_ENCODE_OPTIONS)
+const encodeCoverBitmap = (bitmap: ImageBitmap, encodeCover?: PdfCoverEncoder) => {
+  if (encodeCover) {
+    return encodeCover(bitmap, JPEG_ENCODE_OPTIONS)
   }
   const canvas = bitmapToOffscreenCanvas(bitmap)
   bitmap.close()
@@ -71,7 +75,12 @@ export const computePdfCoverScale = (
 }
 
 export class PdfImageBuilder {
-  static async build(page: PDFPageProxy, maxWidth?: number, maxHeight?: number) {
+  static async build(
+    page: PDFPageProxy,
+    maxWidth?: number,
+    maxHeight?: number,
+    encodeCover?: PdfCoverEncoder,
+  ) {
     const base = page.getViewport({ scale: 1 })
     const scale = computePdfCoverScale(base.width, base.height, maxWidth, maxHeight)
     const viewport = page.getViewport({ scale })
@@ -81,6 +90,6 @@ export class PdfImageBuilder {
     if (!bitmap) {
       return new Blob()
     }
-    return encodeCoverBitmap(bitmap)
+    return encodeCoverBitmap(bitmap, encodeCover)
   }
 }

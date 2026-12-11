@@ -1,4 +1,4 @@
-import type { IDocument, IFileParser, IFontProvider, Reader } from '@foxycape/core/kernal'
+import type { IDocument, IFileParser, IFontLoader, Reader } from '@foxycape/core/kernal'
 import { getHostService, type MediaTypeHost } from '../MediaTypeHost'
 import type { IHtmlContentNormalizer } from '@foxycape/core/mediaTypes/html/IHtmlContentNormalizer'
 import type { IHtmlSymbolMeasure } from '@foxycape/core/mediaTypes/html/IHtmlSymbolMeasure'
@@ -6,11 +6,15 @@ import type { HtmlFileParserOptions } from '@foxycape/core/mediaTypes/html/fileP
 import type { HtmlOptions } from '@foxycape/core/mediaTypes/html/HtmlOptions'
 import type { IHtmlImageLoader } from '@foxycape/core/mediaTypes/html/renderer/image/IHtmlImageLoader'
 import type { ILanguageHighlighter } from '@foxycape/core/mediaTypes/html/renderer/style/ILanguageHighlighter'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IFontActivator } from '@/services/font/IFontActivator'
+import { IDocumentFontProvider } from '@/services/font/IDocumentFontProvider'
+import type { IImageSizeStorage } from '@/storage/IImageSizeStorage'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import { applyBookFlowFormat, FlowFormatStore } from './format/flowFormat'
 import type { CustomHtmlOptions } from './CustomHtmlOptions'
 import { HtmlFontProvider } from './font/HtmlFontProvider'
-import { IDocumentFontProvider } from '@/services/font/IDocumentFontProvider'
+import type { ProbeImageSize } from './image/collectHtmlImages'
+import type { HtmlImageSizeOwnerIdSource } from './image/StoredHtmlImageLoader'
 import { HtmlMediaLoader } from './renderer/HtmlMediaLoader'
 import { HtmlVideoFullscreenHistory } from './renderer/HtmlVideoFullscreenHistory'
 
@@ -21,8 +25,19 @@ export type HtmlParserHooks = {
 
 export const createHtmlParserOptions = (_htmlOptions: HtmlOptions): HtmlFileParserOptions => ({})
 
+export type FlowRendererServices = {
+  fontLoader: IFontLoader
+  fontActivator: IFontActivator
+  kv: IKVStorage
+  probeImageSize: ProbeImageSize
+  imageSize?: IImageSizeStorage
+  getOwnerId?: HtmlImageSizeOwnerIdSource
+}
+
 export type CreateHtmlRendererOptions = {
   defaultContentCssVariables?: Map<string, string> | Record<string, string>
+  storage?: IKVStorage
+  rendererServices?: FlowRendererServices
 }
 
 export const toVariableMap = (
@@ -37,14 +52,18 @@ export const toVariableMap = (
   return new Map(Object.entries(vars))
 }
 
-const applyStoredBookFlowFormat = async (owner: Reader, htmlOptions: CustomHtmlOptions) => {
+const applyStoredBookFlowFormat = async (
+  owner: Reader,
+  htmlOptions: CustomHtmlOptions,
+  storage?: IKVStorage,
+) => {
   applyBookFlowFormat(htmlOptions)
   const simpleId = owner.context?.id
-  if (!simpleId || !hasHostContext()) {
+  if (!simpleId || !storage) {
     return
   }
-  const stored = await new FlowFormatStore(getHostContext().storage.kv).getBookFlowFormat({
-    simpleId
+  const stored = await new FlowFormatStore(storage).getBookFlowFormat({
+    simpleId,
   })
   applyBookFlowFormat(htmlOptions, stored)
 }
@@ -56,12 +75,16 @@ export const createHtmlRenderer = async (
   htmlOptions: CustomHtmlOptions,
   extras?: CreateHtmlRendererOptions,
 ) => {
+  const services = extras?.rendererServices
+  if (!services) {
+    throw new Error('Keepcape reader: HTML renderer services are unavailable')
+  }
   const [{ HtmlRenderer }, { HtmlImageController }, { StoredHtmlImageLoader }] = await Promise.all([
     import('@foxycape/core/mediaTypes/html/renderer/HtmlRenderer'),
     import('./image/HtmlImageController'),
     import('./image/StoredHtmlImageLoader'),
   ])
-  await applyStoredBookFlowFormat(owner, htmlOptions)
+  await applyStoredBookFlowFormat(owner, htmlOptions, extras?.storage)
 
   class CustomHtmlRenderer extends HtmlRenderer {
     private readonly imageController: InstanceType<typeof HtmlImageController>
@@ -75,13 +98,13 @@ export const createHtmlRenderer = async (
       this.mediaLoader = new HtmlMediaLoader(owner)
       this.videoFullscreenHistory = new HtmlVideoFullscreenHistory(owner)
       this.addDocumentPreprocess(this.mediaLoader.preprocessObjects)
-      this.imageController = new HtmlImageController(
+      this.imageController = new HtmlImageController(this, htmlOptions, services.probeImageSize)
+      this.fontProvider = new HtmlFontProvider(
         this,
-        htmlOptions,
-        (source) => getHostContext().globalWorker.getImageSize(source),
+        services.fontLoader,
+        services.kv,
+        services.fontActivator,
       )
-      const { fontLoader, storage, fontActivator } = getHostContext()
-      this.fontProvider = new HtmlFontProvider(this, fontLoader, storage.kv, fontActivator)
       this.addDocumentPreprocess(this.activateCurrentFont)
     }
 
@@ -97,16 +120,15 @@ export const createHtmlRenderer = async (
     }
 
     protected override createImageLoader(): IHtmlImageLoader {
-      if (!hasHostContext()) {
+      if (!services.imageSize || !services.getOwnerId) {
         return super.createImageLoader()
       }
-      const { storage, owner } = getHostContext()
       return new StoredHtmlImageLoader(
         this,
         this.rendererViewport,
         htmlOptions,
-        storage.imageSize,
-        () => owner.getOwnerId(),
+        services.imageSize,
+        services.getOwnerId,
       )
     }
 
@@ -114,8 +136,8 @@ export const createHtmlRenderer = async (
       this.imageController.tryOpenFromTarget(target, doc)
 
     private activateCurrentFont = async (doc: IDocument) => {
-      if (htmlOptions.enableLocalFonts && hasHostContext()) {
-        await getHostContext().fontLoader.loadLocalFonts(false)
+      if (htmlOptions.enableLocalFonts) {
+        await services.fontLoader.loadLocalFonts(false)
       }
       await this.fontProvider.activateFont(doc)
     }

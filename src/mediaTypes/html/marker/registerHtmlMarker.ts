@@ -8,12 +8,12 @@ export const registerHtmlMarker = () => {
     return
   }
   registered = true
-  registerMarkerFactory(async ({ reader, storage, owner }) => {
+  registerMarkerFactory(async ({ reader, storage, owner, resizeImage }) => {
     const renderer = reader.getRenderer()
     if (!isHtmlRenderer(renderer)) {
       return null
     }
     const { HtmlMarker } = await import('./HtmlMarker')
-    return new HtmlMarker(renderer, storage, owner)
+    return new HtmlMarker(renderer, storage, owner, resizeImage)
   })
 }

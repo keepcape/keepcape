@@ -1071,9 +1071,14 @@ const attachMarker = async (reader: Reader) => {
   if (!renderer) {
     return
   }
-  const { storage, owner } = getHostContext()
+  const { storage, owner, globalWorker } = getHostContext()
   const { createMarker } = await import('@/services/mark/createMarker')
-  const created = await createMarker({ reader, storage: storage.mark, owner })
+  const created = await createMarker({
+    reader,
+    storage: storage.mark,
+    owner,
+    resizeImage: globalWorker.resizeImage.bind(globalWorker),
+  })
   if (!created) {
     return
   }

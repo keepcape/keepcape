@@ -1,13 +1,13 @@
 import { EventNames } from '@foxycape/core/kernal'
 import { PdfOptions } from '@foxycape/core/mediaTypes/pdf/PdfOptions'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
-import { SpineTextsFileStore } from '@/services/texts/SpineTextsFileStore'
+import type { ISpineTextsFileStore } from '@/services/texts/ISpineTextsFileStore'
 import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
 import { claimHostExtensions } from '../claimHostExtensions'
 import { getHostService, isReaderMediaHost, type MediaTypeHost } from '../MediaTypeHost'
 import { PDF_EXTENSIONS } from './catalog'
 import { applyHandheldPdfDecodeLimits, CustomPdfOptions } from './CustomPdfOptions'
+import type { PdfCoverEncoder } from './fileParser/PdfImageBuilder'
 import { applyPdfFormat, PdfFormatStore } from './format/pdfFormat'
 import { registerPdfInteraction } from './interaction/registerPdfInteraction'
 import { registerPdfSearcher } from './search/registerPdfSearcher'
@@ -36,6 +36,9 @@ export type RegisterPdfMediaTypeOptions = {
   /** When omitted, a Reader prompts and a headless loader does not. */
   promptPdfPassword?: boolean
   baseUrl?: string
+  spineTextsFileStore?: ISpineTextsFileStore
+  /** Worker canvas encode. Omitted callers use an in-page canvas. */
+  encodeCover?: PdfCoverEncoder
 }
 
 const passwordPromptBound = new WeakSet<MediaTypeHost>()
@@ -66,19 +69,8 @@ const bindPdfPasswordPrompt = (host: MediaTypeHost) => {
   )
 }
 
-const ensurePdfCapabilities = () => {
-  if (hasHostContext()) {
-    const context = getHostContext()
-    registerPdfTextBuilder(
-      new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
-        const ownerId = await context.owner.getOwnerId()
-        const row = await context.storage.resource.getBySimpleId(ownerId, simpleId)
-        return row != null
-      }),
-    )
-  } else {
-    registerPdfTextBuilder()
-  }
+const ensurePdfCapabilities = (spineTextsFileStore?: ISpineTextsFileStore) => {
+  registerPdfTextBuilder(spineTextsFileStore)
   registerPdfSearcher()
   registerPdfTtsTextProvider()
   registerPdfInteraction()
@@ -99,14 +91,14 @@ export const registerPdfMediaType = async (
       ? { pdfOptions: options }
       : options
 
-  ensurePdfCapabilities()
-  const storage = config.storage ?? (hasHostContext() ? getHostContext().storage.kv : undefined)
+  ensurePdfCapabilities(config.spineTextsFileStore)
+  const storage = config.storage
   const stored = storage ? await new PdfFormatStore(storage).getPdf() : undefined
   const pdfOptions = applyPdfFormat(stored)
   if (config.pdfOptions) {
     Object.assign(pdfOptions, config.pdfOptions)
   }
-  const baseUrl = config.baseUrl ?? (hasHostContext() ? getHostContext().baseUrl : undefined)
+  const baseUrl = config.baseUrl
   if (baseUrl) {
     pdfOptions.cMapUrl = joinAssetUrl(baseUrl, 'pdfjs/cmaps/')
     pdfOptions.standardFontDataUrl = joinAssetUrl(baseUrl, 'pdfjs/standard_fonts/')
@@ -152,7 +144,7 @@ export const registerPdfMediaType = async (
       ])
       await ensurePdfWebWorker()
 
-      return new CustomPdfFileParser(
+      const parser = new CustomPdfFileParser(
         fileDecrypter,
         fileProvider,
         fileUrlParser,
@@ -171,6 +163,8 @@ export const registerPdfMediaType = async (
           documentInitParametersCallback: pdfOptions.documentInitParametersCallback,
         },
       )
+      parser.coverEncoder = config.encodeCover
+      return parser
     },
     async (owner, fileParser, readerContainer) => {
       const { CustomPdfRenderer } = await import('./CustomPdfRenderer')

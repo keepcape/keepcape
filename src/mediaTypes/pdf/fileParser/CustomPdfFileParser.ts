@@ -1,6 +1,6 @@
 import { PdfFileParser } from '@foxycape/core/mediaTypes/pdf/fileParser/PdfFileParser'
 import { getPageText } from '@foxycape/core/mediaTypes/pdf/shared/text/pageText'
-import { PdfImageBuilder } from './PdfImageBuilder'
+import { PdfImageBuilder, type PdfCoverEncoder } from './PdfImageBuilder'
 
 const COVER_TEXT_OPTIONS = {
   removeCJWhitespace: true,
@@ -11,6 +11,8 @@ const COVER_TEXT_OPTIONS = {
 }
 
 export class CustomPdfFileParser extends PdfFileParser {
+  coverEncoder?: PdfCoverEncoder
+
   override async getCover(width: number, height: number): Promise<Blob> {
     width = width || 250
     height = height || 250
@@ -20,7 +22,7 @@ export class CustomPdfFileParser extends PdfFileParser {
     const numberOfPages = doc.numPages
     for (let i = 1; i <= numberOfPages; i++) {
       const page = await doc.getPage(i)
-      const destBlob = await PdfImageBuilder.build(page, width, height)
+      const destBlob = await PdfImageBuilder.build(page, width, height, this.coverEncoder)
       if (destBlob.size > 10 * 1024) {
         return destBlob
       }
@@ -38,7 +40,7 @@ export class CustomPdfFileParser extends PdfFileParser {
       .map((item) => ('str' in item ? item.str : ''))
       .join('')
     if (text) {
-      return PdfImageBuilder.build(page, width, height)
+      return PdfImageBuilder.build(page, width, height, this.coverEncoder)
     }
     return null
   }

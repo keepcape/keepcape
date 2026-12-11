@@ -31,7 +31,7 @@ import {
   type EdgeRect,
 } from '@foxycape/core/kernal/html/geometry'
 import { getLayoutGeometry } from '@foxycape/core/mediaTypes/html/renderer/layout/resolveLayoutRoute'
-import { getHostContext } from '@/hostContext'
+import type { IImage } from '@/image/IImage'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import type { IOwner } from '@/identity/IOwner'
 import { clampRangeToVisibleText, getHtmlSelectionText } from '@/mediaTypes/html/getHtmlSelectionText'
@@ -80,7 +80,12 @@ export class HtmlMarker implements IMarker {
   private readonly cache = new Map<string, Mark>()
   private isInitialized = false
 
-  constructor(renderer: IHtmlRenderer, storage: IMarkStorage, owner: IOwner) {
+  constructor(
+    renderer: IHtmlRenderer,
+    storage: IMarkStorage,
+    owner: IOwner,
+    private readonly resizeImage: IImage['resizeImage'],
+  ) {
     this.renderer = renderer
     this.storage = storage
     this.owner = owner
@@ -312,7 +317,7 @@ export class HtmlMarker implements IMarker {
       if (!source) {
         return undefined
       }
-      const resized = await getHostContext().globalWorker.resizeImage(source, 150, 150, {
+      const resized = await this.resizeImage(source, 150, 150, {
         quality: 0.9,
         mimetype: 'image/jpeg',
       })

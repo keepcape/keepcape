@@ -7,6 +7,7 @@ import {
   createHtmlParserOptions,
   createHtmlRenderer,
   resolveHtmlParserServices,
+  type FlowRendererServices,
   type HtmlParserHooks,
 } from './createHtmlParserServices'
 import type { CustomHtmlOptions } from './CustomHtmlOptions'
@@ -19,6 +20,7 @@ export type FlowFileParserOptions = HtmlParserHooks & {
   /** Injected default content-area CSS variables; overrides ContentCssVariables defaults */
   defaultContentCssVariables?: Map<string, string> | Record<string, string>
   storage?: IKVStorage
+  rendererServices?: FlowRendererServices
 }
 
 type ResolvedHtmlParserServices = Awaited<ReturnType<typeof resolveHtmlParserServices>>
@@ -70,6 +72,8 @@ export const registerFlowFileParser = async (
       async (owner, fileParser, readerContainer) =>
         createHtmlRenderer(owner, fileParser, readerContainer, htmlOptions, {
           defaultContentCssVariables,
+          storage: options.storage,
+          rendererServices: options.rendererServices,
         }),
     )
   }

@@ -1,4 +1,5 @@
 import type { IHostContext } from '@/IHostContext'
+import type { ImageSource } from '@/image/IImage'
 import {
   formatCatalogIds,
   formatIdForExtension,
@@ -25,20 +26,28 @@ const flowOptionsFrom = (context: IHostContext, options: RegisterFormatCapabilit
   htmlOptions: options.htmlOptions,
   defaultContentCssVariables: options.defaultContentCssVariables,
   storage: context.storage.kv,
+  rendererServices: {
+    fontLoader: context.fontLoader,
+    fontActivator: context.fontActivator,
+    kv: context.storage.kv,
+    probeImageSize: (source: ImageSource) => context.globalWorker.getImageSize(source),
+    imageSize: context.storage.imageSize,
+    getOwnerId: () => context.owner.getOwnerId(),
+  },
 })
 
+const createSpineTextsFileStore = async (context: IHostContext) => {
+  const { SpineTextsFileStore } = await import('@/services/texts/SpineTextsFileStore')
+  return new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
+    const ownerId = await context.owner.getOwnerId()
+    const row = await context.storage.resource.getBySimpleId(ownerId, simpleId)
+    return row != null
+  })
+}
+
 const registerFlowSpineTexts = async (context: IHostContext) => {
-  const [{ registerFlowTextBuilder }, { SpineTextsFileStore }] = await Promise.all([
-    import('./html/text/registerFlowTextBuilder'),
-    import('@/services/texts/SpineTextsFileStore'),
-  ])
-  registerFlowTextBuilder(
-    new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
-      const ownerId = await context.owner.getOwnerId()
-      const row = await context.storage.resource.getBySimpleId(ownerId, simpleId)
-      return row != null
-    }),
-  )
+  const { registerFlowTextBuilder } = await import('./html/text/registerFlowTextBuilder')
+  registerFlowTextBuilder(await createSpineTextsFileStore(context))
 }
 
 const registerFlowFormat = async (
@@ -95,6 +104,8 @@ const registerFormatById = async (
       storage: context.storage.kv,
       promptPdfPassword: options.promptPdfPassword,
       baseUrl: context.baseUrl,
+      spineTextsFileStore: await createSpineTextsFileStore(context),
+      encodeCover: (source, encodeOptions) => context.globalWorker.canvasToBlob(source, encodeOptions),
     })
     return {}
   }

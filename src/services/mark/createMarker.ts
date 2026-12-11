@@ -1,4 +1,5 @@
 import type { Reader } from '@foxycape/core/kernal'
+import type { IImage } from '@/image/IImage'
 import type { IOwner } from '@/identity/IOwner'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
 import type { IMarker } from './IMarker'
@@ -7,6 +8,7 @@ export type MarkerFactoryContext = {
   reader: Reader
   storage: IMarkStorage
   owner: IOwner
+  resizeImage: IImage['resizeImage']
 }
 
 export type MarkerFactory = (
