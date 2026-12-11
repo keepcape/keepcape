@@ -1,4 +1,4 @@
-import type { IEventEmitter } from '@foxycape/core/kernal'
+import type { IEventEmitter, ILocale } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
@@ -134,7 +134,15 @@ const createDeps = (): LlmDeps => {
     updateAvailableAITokenCount: vi.fn(async () => {}),
     markExhausted: vi.fn(async () => {}),
   } as unknown as AiQuota
-  return { apiClient, account, aiQuota, kv: new MemoryKVStorage() }
+  const locale: ILocale = {
+    getText: (_key, fallback) => fallback,
+    onLanguageChange: () => () => undefined,
+    changeLanguage: async () => undefined,
+    getCurrentLanguage: () => 'en',
+    getSupportedLanguages: () => [],
+    dispose: async () => undefined,
+  }
+  return { apiClient, account, aiQuota, kv: new MemoryKVStorage(), locale }
 }
 
 describe('contentPartsToChatParams', () => {

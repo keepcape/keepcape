@@ -1,5 +1,6 @@
 import OpenAI from 'openai'
 import type { ChatCompletionMessageParam } from 'openai/resources'
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { combineUrlSegments } from '@foxycape/core/kernal/common/url'
 import { parseNumber } from '@foxycape/core/kernal/common/number'
 import type { ILlmClient } from './ILlmClient'
@@ -10,7 +11,6 @@ import { CustomError } from '@/lib/error'
 import { extractErrorPayload } from './error'
 import type { IAiErrorThrower } from './IAiErrorThrower'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse, ResponseCode } from '@/api/ApiConstants'
 import { notifyOfficialQuotaExhausted } from '@/user/officialAiAccess'
 import type { NeedLoginReason } from '@/user/UserEventNames'
@@ -39,33 +39,8 @@ type StreamToolCallSlot = {
 
 const OFFICIAL_BASE_URL = '/reader/ai/generate'
 const LOGIN_REQUIRED_CODE = 34
-
-const getLoginRequiredDescription = () => {
-  const fallback = 'Please log in to use this feature'
-  if (!hasHostContext()) {
-    return fallback
-  }
-  return getHostContext().locale.getText('share_require_login', fallback)
-}
-
-const loginRequiredPayload = (reason?: NeedLoginReason) => ({
-  code: LOGIN_REQUIRED_CODE,
-  description: getLoginRequiredDescription(),
-  ...(reason ? { reason } : {}),
-})
-
-const getQuotaExhaustedDescription = () => {
-  const fallback = 'Official quota is used up'
-  if (!hasHostContext()) {
-    return fallback
-  }
-  return getHostContext().locale.getText('share_insufficient_ai_tokens', fallback)
-}
-
-const quotaExhaustedPayload = () => ({
-  code: ResponseCode.OutofAvailableAITokenCount,
-  description: getQuotaExhaustedDescription(),
-})
+const LOGIN_REQUIRED_FALLBACK = 'Please log in to use this feature'
+const QUOTA_EXHAUSTED_FALLBACK = 'Official quota is used up'
 
 const ANSWER_AFTER_SEARCH =
   'The book search for this turn is finished. Reply to the user in prose now. Do not emit tool calls, XML tags, or function syntax.'
@@ -129,7 +104,25 @@ export class LlmClient implements ILlmClient {
     private readonly deps: LlmDeps,
     private readonly modelProvider: ILlmModelProvider,
     private readonly errorThrower: IAiErrorThrower,
+    private readonly events: Pick<IEventEmitter, 'emit'>,
   ) { }
+
+  private getLoginRequiredDescription = () =>
+    this.deps.locale.getText('share_require_login', LOGIN_REQUIRED_FALLBACK)
+
+  private loginRequiredPayload = (reason?: NeedLoginReason) => ({
+    code: LOGIN_REQUIRED_CODE,
+    description: this.getLoginRequiredDescription(),
+    ...(reason ? { reason } : {}),
+  })
+
+  private getQuotaExhaustedDescription = () =>
+    this.deps.locale.getText('share_insufficient_ai_tokens', QUOTA_EXHAUSTED_FALLBACK)
+
+  private quotaExhaustedPayload = () => ({
+    code: ResponseCode.OutofAvailableAITokenCount,
+    description: this.getQuotaExhaustedDescription(),
+  })
 
   resolveModel = async (
     input?: ResolveModelInput,
@@ -433,7 +426,7 @@ export class LlmClient implements ILlmClient {
     if (isOfficial) {
       const accessToken = (await this.deps.account.getUser())?.accessToken ?? ''
       if (isNullOrWhiteSpace(accessToken)) {
-        this.throwLoginRequired(request, loginRequiredPayload('officialAi'))
+        this.throwLoginRequired(request, this.loginRequiredPayload('officialAi'))
       }
     }
     let completion: Awaited<ReturnType<typeof openai.chat.completions.create>>
@@ -497,9 +490,9 @@ export class LlmClient implements ILlmClient {
         payload !== null && typeof payload === 'object' && !Array.isArray(payload)
           ? { ...payload, reason: 'officialAi' as const }
           : {
-              ...loginRequiredPayload('officialAi'),
+              ...this.loginRequiredPayload('officialAi'),
               description:
-                typeof payload === 'string' ? payload : loginRequiredPayload().description,
+                typeof payload === 'string' ? payload : this.loginRequiredPayload().description,
             }
       this.throwLoginRequired(request, loginError)
     }
@@ -507,16 +500,16 @@ export class LlmClient implements ILlmClient {
       await this.deps.aiQuota.markExhausted?.()
       const intensity = request.quotaNotice ?? 'dialog'
       if (intensity !== 'none') {
-        notifyOfficialQuotaExhausted(undefined, { intensity })
+        notifyOfficialQuotaExhausted(this.events, { intensity })
       }
-      this.errorThrower.throw(JSON.stringify(quotaExhaustedPayload()), 'no-ai-token')
+      this.errorThrower.throw(JSON.stringify(this.quotaExhaustedPayload()), 'no-ai-token')
     }
     throw error
   }
 
   private throwLoginRequired = (request: LlmCompleteRequest, payload: unknown): never => {
     if (request.loginNotice === 'none') {
-      throw new CustomError(getLoginRequiredDescription(), String(LOGIN_REQUIRED_CODE))
+      throw new CustomError(this.getLoginRequiredDescription(), String(LOGIN_REQUIRED_CODE))
     }
     this.errorThrower.throw(JSON.stringify(payload))
   }
@@ -654,7 +647,7 @@ export class LlmClient implements ILlmClient {
       let tool_calls = this.normalizeToolCallsFromApi(msg?.tool_calls)
       const blocked = isBlockedFinishReason(finishReason)
       if (blocked) {
-        content = content.trim() || blockedContentMessage()
+        content = content.trim() || blockedContentMessage(this.deps.locale)
         reasoningContent = ''
         tool_calls = undefined
       }
@@ -704,7 +697,7 @@ export class LlmClient implements ILlmClient {
           if (reasonText) {
             blockedReason = reasonText
           }
-          content = blockedReason || blockedContentMessage()
+          content = blockedReason || blockedContentMessage(this.deps.locale)
           reasoningContent = ''
           toolCallAcc.clear()
         } else if (!blocked) {
@@ -740,7 +733,7 @@ export class LlmClient implements ILlmClient {
     }
     const tool_calls = blocked ? undefined : this.streamToolCallAccToLlmCalls(toolCallAcc)
     if (blocked) {
-      content = blockedReason || blockedContentMessage()
+      content = blockedReason || blockedContentMessage(this.deps.locale)
       reasoningContent = ''
     }
     if (onChunk) {

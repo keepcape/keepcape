@@ -1,3 +1,4 @@
+import type { ILocale } from '@foxycape/core/kernal'
 import type { ChatCompletionContentPart, ChatCompletionCreateParams } from 'openai/resources'
 import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
@@ -107,6 +108,7 @@ export type LlmDeps = {
   account: IAccount
   aiQuota: IAiQuota
   kv: IKVStorage
+  locale: ILocale
 }
 
 export type HistoryToChatParamsOptions = {

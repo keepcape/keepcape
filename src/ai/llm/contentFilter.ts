@@ -1,4 +1,4 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { ILocale } from '@foxycape/core/kernal'
 
 const BLOCKED_FINISH_REASONS = new Set([
   'content_filter',
@@ -25,9 +25,5 @@ export const isBlockedFinishReason = (reason: string | null | undefined) => {
   return BLOCKED_FINISH_REASONS.has(normalized)
 }
 
-export const blockedContentMessage = () => {
-  if (!hasHostContext()) {
-    return CONTENT_FILTER_FALLBACK
-  }
-  return getHostContext().locale.getText('reader.aiContentFiltered', CONTENT_FILTER_FALLBACK)
-}
+export const blockedContentMessage = (locale: Pick<ILocale, 'getText'>) =>
+  locale.getText('reader.aiContentFiltered', CONTENT_FILTER_FALLBACK)

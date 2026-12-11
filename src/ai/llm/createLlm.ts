@@ -18,7 +18,7 @@ export const createLlm = async (
 ): Promise<Llm> => {
   const errorThrower = new AiErrorThrower(events)
   const modelProvider = new LlmModelProvider(deps, errorThrower)
-  const client = new LlmClient(deps, modelProvider, errorThrower)
+  const client = new LlmClient(deps, modelProvider, errorThrower, events)
   return { client, modelProvider }
 }
 
@@ -26,13 +26,14 @@ let cached: Promise<Llm> | undefined
 
 export const getLlm = async (): Promise<Llm> => {
   if (!cached) {
-    const { apiClient, account, aiQuota, storage, events } = getHostContext()
+    const { apiClient, account, aiQuota, storage, events, locale } = getHostContext()
     cached = createLlm(
       {
         apiClient,
         account,
         aiQuota,
         kv: storage.kv,
+        locale,
       },
       events,
     )
