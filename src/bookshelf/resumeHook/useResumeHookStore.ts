@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { deriveReadStatus } from '../readStatus'
 import type { BookshelfItem } from '../types'
+import type { ResumeHookDeps } from './generateResumeHook'
 import { resumeGapAnchor, shouldShowResumeHook } from './sessionSpan'
 import type { ResumeHookText } from './types'
 
@@ -45,7 +46,7 @@ export const useResumeHookStore = defineStore('resume-hook', () => {
     hooks.value = next
   }
 
-  const ensure = async (simpleId?: string) => {
+  const ensure = async (deps: ResumeHookDeps, simpleId?: string) => {
     const id = simpleId?.trim()
     if (!id) {
       return
@@ -58,7 +59,7 @@ export const useResumeHookStore = defineStore('resume-hook', () => {
     const run = (async () => {
       try {
         const { loadOrGenerateResumeHook } = await import('./generateResumeHook')
-        const next = await loadOrGenerateResumeHook(id)
+        const next = await loadOrGenerateResumeHook(deps, id)
         if (next) {
           hooks.value = { ...hooks.value, [id]: next }
         } else {

@@ -16,7 +16,7 @@ import {
   throwIfTranslateAborted,
 } from '@/services/translator/ITranslator'
 import { getSimpleId } from '@/mediaTypes/relatedId'
-import { getTranslator } from '@/services/translator/createTranslator'
+import { useTranslator } from '@/services/translator/useTranslator'
 import { validateTranslateResult } from '@/services/translator/validator'
 import {
   buildFulltextCacheKey,
@@ -47,6 +47,14 @@ import {
   type TextTranslateResult,
   type TextTranslateSegment,
 } from './types'
+
+const translatorFor = (type: string) => {
+  const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
+  return useTranslator(
+    { apiClient, account, aiQuota, storage, locale, events, httpClient },
+    type,
+  )
+}
 
 const TRANSLATE_CHUNK_BYTE_LIMIT = 6000
 /** Edge can handle ~50000 chars per request; use a safer 20000-char / 40000-byte cap (CJK counts as 2 bytes). */
@@ -198,7 +206,14 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     to: string,
     abortController?: AbortController,
   ): Promise<void> {
-    await extractBookGlossary(this.reader, simpleId, to, abortController)
+    const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
+    await extractBookGlossary(
+      { apiClient, account, aiQuota, storage, locale, events, httpClient },
+      this.reader,
+      simpleId,
+      to,
+      abortController,
+    )
   }
 
   async applyLockedGlossaryToOpenDocuments(): Promise<void> {
@@ -321,7 +336,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       return ''
     }
 
-    const edgeTranslator = await getTranslator(EdgeMTPlatformName)
+    const edgeTranslator = await translatorFor(EdgeMTPlatformName)
     const targetLang = await edgeTranslator.getLanguage(to)
     const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
     const client = useLlmClient({ apiClient, account, aiQuota, kv: storage.kv, locale }, events)
@@ -517,7 +532,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       currentOptions.type === EdgeMTPlatformName
         ? this.groupBlockParagraphsByCharBudget(blockParagraphs, EDGE_TRANSLATE_CHUNK_BYTE_LIMIT)
         : await this.groupBlockParagraphsByAi(blockParagraphs, currentOptions, abortController)
-    const translator = await getTranslator(
+    const translator = await translatorFor(
       currentOptions.type === EdgeMTPlatformName ? EdgeMTPlatformName : AiPlatformName,
     )
     const translateOpts: TranslateOptions = {
@@ -705,7 +720,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     translateOpts: TranslateOptions,
     abortController?: AbortController,
   ): Promise<TranslateResult[]> {
-    const translator = await getTranslator(
+    const translator = await translatorFor(
       translateOpts.type === EdgeMTPlatformName ? EdgeMTPlatformName : AiPlatformName,
     )
     const batchResults: TranslateResult[] = []

@@ -66,7 +66,7 @@ import { useFlipPageButtons } from './composables/useFlipPageButtons'
 import { usePanelResize } from './composables/usePanelResize'
 import type { AiDraft } from '@/ai/chat/types'
 import type { AnnotationShareRequest } from './panels/annotationShare'
-import { generateShareComment } from '@/services/share/card/generateShareComment'
+import { generateShareComment, type ShareCommentRequest } from '@/services/share/card/generateShareComment'
 import { resolveShareImage } from '@/services/share/card/resolveShareImage'
 import type { ShareCardDraft } from '@/services/share/card/types'
 import { ASK_AI_IMAGE_EVENT } from '@/image/askAi/askAiImage'
@@ -1446,6 +1446,28 @@ const openAi = (draft?: AiDraft) => {
   workspace.openAi(draft)
 }
 
+const translatorDeps = computed(() => {
+  const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
+  return { apiClient, account, aiQuota, storage, locale, events, httpClient }
+})
+
+const shareComment = (input: ShareCommentRequest) => {
+  const deps = translatorDeps.value
+  return generateShareComment(
+    {
+      apiClient: deps.apiClient,
+      account: deps.account,
+      aiQuota: deps.aiQuota,
+      kv: deps.storage.kv,
+      locale: deps.locale,
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+      events: deps.events,
+    },
+    input,
+  )
+}
+
 const shareOpen = ref(false)
 const shareDraft = ref<ShareCardDraft | null>(null)
 
@@ -1856,6 +1878,7 @@ onBeforeUnmount(async () => {
     </div>
     <AdaptiveReaderMenu
       v-if="!isEmpty && !chrome.isCompact.value"
+      :translator-deps="translatorDeps"
       :is-compact="false"
       :visible="true"
       :is-ready="isReady"
@@ -2050,6 +2073,7 @@ onBeforeUnmount(async () => {
         />
         <MarkToolbar
           v-if="reader && marker && hostEl"
+          :translator-deps="translatorDeps"
           :reader="reader"
           :get-marker="getMarker"
           :get-translate-marker="getTranslateMarker"
@@ -2168,6 +2192,7 @@ onBeforeUnmount(async () => {
         >
           <MarksPanel
             class="min-h-0 flex-1"
+            :translator-deps="translatorDeps"
             :reader="reader"
             :marker="marker"
             :translate-marker="translateMarker"
@@ -2266,6 +2291,7 @@ onBeforeUnmount(async () => {
         >
           <TtsSettingsPanel
             class="min-h-0 flex-1"
+            :translator-deps="translatorDeps"
             :tts="tts"
             :is-compact="true"
             :can-fulltext="!!fulltextController?.canUse"
@@ -2347,6 +2373,7 @@ onBeforeUnmount(async () => {
           <div :class="floatPanelInnerClass">
             <MarksPanel
               class="min-h-0 flex-1"
+              :translator-deps="translatorDeps"
               :reader="reader"
               :marker="marker"
               :translate-marker="translateMarker"
@@ -2372,6 +2399,7 @@ onBeforeUnmount(async () => {
         </div>
         <AdaptiveReaderMenu
           v-if="!isEmpty && chrome.isCompact.value"
+          :translator-deps="translatorDeps"
           :is-compact="true"
           :visible="chrome.showFloatMenus.value"
           :is-ready="isReady"
@@ -2503,6 +2531,7 @@ onBeforeUnmount(async () => {
         :style="dockedRightStyle"
       >
         <MarksPanel
+          :translator-deps="translatorDeps"
           :reader="reader"
           :marker="marker"
           :translate-marker="translateMarker"
@@ -2529,7 +2558,7 @@ onBeforeUnmount(async () => {
       :result-text="shareDraft.resultText"
       :initial-comment="shareDraft.comment"
       :image-url="shareDraft.imageUrl"
-      :generate-comment="generateShareComment"
+      :generate-comment="shareComment"
       @close="shareOpen = false"
       @open-model-settings="workspace.openAiModelSettings()"
       @open-language-settings="workspace.openAiLanguageSettings()"

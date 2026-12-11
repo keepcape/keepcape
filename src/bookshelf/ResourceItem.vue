@@ -22,10 +22,12 @@ import { isUnsyncedResource } from './syncStatus'
 import type { BookshelfDisplayMode, BookshelfItem, ResourceItemMenuAnchor } from './types'
 import { usableBookTitle } from './bibliographicMetadata'
 import { useBookshelfStore } from './useBookshelfStore'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { useResumeHookStore } from './resumeHook/useResumeHookStore'
 
 const props = withDefaults(
   defineProps<{
+    summaryDeps: SegmentSummaryGeneratorContextDeps
     resource: BookshelfItem
     mode?: BookshelfDisplayMode
     isEditing?: boolean
@@ -110,7 +112,7 @@ watch(
   () => {
     bookshelf.prepareCover(props.resource)
     if (deriveReadStatus(props.resource) === 'reading') {
-      void resumeHook.ensure(props.resource.simpleId)
+      void resumeHook.ensure(props.summaryDeps, props.resource.simpleId)
     }
   },
   { immediate: true },

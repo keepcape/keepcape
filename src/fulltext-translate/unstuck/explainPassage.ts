@@ -1,6 +1,12 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { DefaultOfficialPlatformId, useLlmClient, useModelProvider } from '@/ai/llm'
-import { getHostContext } from '@/hostContext'
+import {
+  DefaultOfficialPlatformId,
+  useLlmClient,
+  useModelProvider,
+  type LlmDeps,
+  type LlmModelProviderDeps,
+} from '@/ai/llm'
 import { isLoggedIn } from '@/user'
 
 export const UNSTUCK_MAX_SOURCE_CHARS = 1600
@@ -420,12 +426,14 @@ export const normalizeExplainPassage = (
   return joinBriefSentences(splitSentences(text).slice(0, BRIEF_SENTENCE_LIMIT))
 }
 
-export const needsExplainAccessChoice = async (): Promise<boolean> => {
+export const needsExplainAccessChoice = async (
+  deps: LlmModelProviderDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+): Promise<boolean> => {
   if (isLoggedIn()) {
     return false
   }
-  const { account, storage, locale, events } = getHostContext()
-  const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+  const modelProvider = useModelProvider(deps, events)
   const customSettings = await modelProvider.getSettings(true)
   const hasCustomKey = customSettings.some((item) => !!item.apiKey?.trim())
   if (!hasCustomKey) {
@@ -440,18 +448,21 @@ export const needsExplainAccessChoice = async (): Promise<boolean> => {
   return !setting || !!setting.isOfficial
 }
 
-export const explainPassage = async (input: ExplainPassageInput): Promise<string> => {
+export const explainPassage = async (
+  deps: LlmDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+  input: ExplainPassageInput,
+): Promise<string> => {
   const passage = clipUnstuckPassage(input.passage)
   if (!passage) {
     return ''
   }
   const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
-  const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
-  const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
-  const result = await useLlmClient(
-    { apiClient, account, aiQuota, kv: storage.kv, locale },
+  const inuse = await useModelProvider(
+    { kv: deps.kv, account: deps.account, locale: deps.locale },
     events,
-  ).complete({
+  ).getInuseModel()
+  const result = await useLlmClient(deps, events).complete({
     taskId: getRandomId(true),
     platformId: inuse.platformId,
     model: inuse.model,

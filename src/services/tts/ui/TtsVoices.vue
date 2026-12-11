@@ -4,12 +4,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import type { TtsVoice } from '../TtsSettings'
 import { groupTtsVoices } from './groupTtsVoices'
 import { getLocaleNameForTranslate, translateVoiceMeta } from './translateVoiceMeta'
 import { formatVoiceTitle, getVoiceGender, isMultilingualVoice } from './voiceDisplay'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   voices: TtsVoice[]
   currentVoiceName?: string
   pendingVoiceName?: string
@@ -42,7 +44,7 @@ watch(
       return
     }
     try {
-      const nextMap = await translateVoiceMeta(voices, to)
+      const nextMap = await translateVoiceMeta(props.translatorDeps, voices, to)
       if (token === translateToken) {
         metaTranslateMap.value = nextMap
       }

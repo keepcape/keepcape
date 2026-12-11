@@ -1,12 +1,16 @@
 import { getHostContext } from '@/hostContext'
-import { getTranslator } from '@/services/translator/createTranslator'
+import { useTranslator } from '@/services/translator/useTranslator'
 import type { FulltextTranslatePrefsDeps } from './prefs'
 
 export const createFulltextPrefsHostDeps = (): FulltextTranslatePrefsDeps => {
-  const { storage, locale } = getHostContext()
+  const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
   return {
     kv: storage.kv,
-    getTranslator,
+    getTranslator: (type) =>
+      useTranslator(
+        { apiClient, account, aiQuota, storage, locale, events, httpClient },
+        type,
+      ),
     getUiLanguage: () => locale.getCurrentLanguage() || 'en',
   }
 }

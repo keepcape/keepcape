@@ -13,6 +13,7 @@ import { useLocale } from '@/i18n'
 import { BOOK_LAYOUT_DIR_KEY } from '../textDirection'
 import type { AnnotationShareRequest } from './annotationShare'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import ExplainListPanel from './ExplainListPanel.vue'
 import LookupListPanel from './LookupListPanel.vue'
 import MarkListPanel from './MarkListPanel.vue'
@@ -24,6 +25,7 @@ import 'swiper/css'
 type MarksTab = 'notes' | 'highlights' | 'translates' | 'explains' | 'lookups'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   reader: Reader | null
   marker?: IMarker | null
   translateMarker?: ITranslateMarker | null
@@ -443,6 +445,7 @@ watch(tabs, () => {
         >
           <ExplainListPanel
             class="h-full min-h-0 px-1"
+            :translator-deps="translatorDeps"
             :reader="props.reader"
             :active="currentTab === 'explains'"
             @navigated="emit('navigated')"
@@ -456,6 +459,7 @@ watch(tabs, () => {
         >
           <LookupListPanel
             class="h-full min-h-0 px-1"
+            :translator-deps="translatorDeps"
             :reader="props.reader"
             :active="currentTab === 'lookups'"
             @navigated="emit('navigated')"

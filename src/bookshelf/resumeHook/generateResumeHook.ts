@@ -1,9 +1,13 @@
+import type { IEventEmitter, ILocale } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IAccount, IAiQuota } from '@/account'
+import type { IApiClient } from '@/api/IApiClient'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { resolveSummaryFileParser } from '@/ai/summary/useSegmentSummaryGenerator'
 import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IStorage } from '@/storage/IStorage'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
 import { ResumeHookCacheStore } from '@/storage/ResumeHookCacheStore'
 import { ReadingSessionStore } from '@/storage/ReadingSessionStore'
@@ -40,15 +44,13 @@ const parseHookJson = (raw: string): { recap: string; hook: string } | null => {
   }
 }
 
-const fallbackFromSession = (session: ReadingSessionSpan): ResumeHookText => {
+const fallbackFromSession = (session: ReadingSessionSpan, locale: ILocale): ResumeHookText => {
   const chapter = session.endChapterTitle?.trim() || session.startChapterTitle?.trim() || ''
-  const locale = hasHostContext() ? getHostContext().locale : undefined
   const recap = chapter
-    ? locale?.getText('bookshelf.resumeHookChapter', 'Last time you left off at {chapter}.', {
+    ? locale.getText('bookshelf.resumeHookChapter', 'Last time you left off at {chapter}.', {
         chapter,
-      }) ?? `Last time you left off at ${chapter}.`
-    : locale?.getText('bookshelf.resumeHookFallback', 'You can continue from where you stopped.') ??
-      'You can continue from where you stopped.'
+      })
+    : locale.getText('bookshelf.resumeHookFallback', 'You can continue from where you stopped.')
   return {
     recap,
     hook: '',
@@ -77,14 +79,26 @@ const loadSessionRangeTexts = async (simpleId: string, session: ReadingSessionSp
   }
 }
 
-export const loadOrGenerateResumeHook = async (simpleId: string): Promise<ResumeHookText | null> => {
+export type ResumeHookDeps = {
+  apiClient: IApiClient
+  account: IAccount
+  aiQuota: IAiQuota
+  storage: IStorage
+  locale: ILocale
+  events: Pick<IEventEmitter, 'emit'>
+  httpClient: IHttpClient
+}
+
+export const loadOrGenerateResumeHook = async (
+  deps: ResumeHookDeps,
+  simpleId: string,
+): Promise<ResumeHookText | null> => {
   const id = simpleId.trim()
-  if (!id || !hasHostContext()) {
+  if (!id) {
     return null
   }
-  const { storage } = getHostContext()
-  const sessionStore = new ReadingSessionStore(storage.kv)
-  const cacheStore = new ResumeHookCacheStore(storage.kv)
+  const sessionStore = new ReadingSessionStore(deps.storage.kv)
+  const cacheStore = new ResumeHookCacheStore(deps.storage.kv)
   const record = await sessionStore.get(id)
   const session = record?.lastSession
   if (!session || !shouldShowResumeHook(session.endedAt, Date.now())) {
@@ -103,25 +117,40 @@ export const loadOrGenerateResumeHook = async (simpleId: string): Promise<Resume
     texts = null
   }
   if (!texts?.recap) {
-    const fallback = fallbackFromSession(session)
+    const fallback = fallbackFromSession(session, deps.locale)
     await cacheStore.save(id, fallback)
     return fallback
   }
 
-  if (!(await hasUsableAiModel())) {
-    const fallback = fallbackFromSession(session)
+  if (!(await hasUsableAiModel(
+    { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+    deps.events,
+  ))) {
+    const fallback = fallbackFromSession(session, deps.locale)
     await cacheStore.save(id, fallback)
     return fallback
   }
 
   try {
-    const language = await loadAiReplyLanguage()
-    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
-    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const language = await loadAiReplyLanguage({
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+      locale: deps.locale,
+    })
+    const modelProvider = useModelProvider(
+      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+      deps.events,
+    )
     const model = await modelProvider.getInuseModel()
     const response = await useLlmClient(
-      { apiClient, account, aiQuota, kv: storage.kv, locale },
-      events,
+      {
+        apiClient: deps.apiClient,
+        account: deps.account,
+        aiQuota: deps.aiQuota,
+        kv: deps.storage.kv,
+        locale: deps.locale,
+      },
+      deps.events,
     ).complete({
       taskId: getRandomId(true),
       platformId: model.platformId,
@@ -151,7 +180,7 @@ export const loadOrGenerateResumeHook = async (simpleId: string): Promise<Resume
     })
     const parsed = response.success ? parseHookJson(response.content) : null
     const next: ResumeHookText = {
-      recap: parsed?.recap || fallbackFromSession(session).recap,
+      recap: parsed?.recap || fallbackFromSession(session, deps.locale).recap,
       hook: parsed?.hook || '',
       endedAt: session.endedAt,
       locationKey: key,
@@ -159,7 +188,7 @@ export const loadOrGenerateResumeHook = async (simpleId: string): Promise<Resume
     await cacheStore.save(id, next)
     return next
   } catch {
-    const fallback = fallbackFromSession(session)
+    const fallback = fallbackFromSession(session, deps.locale)
     await cacheStore.save(id, fallback)
     return fallback
   }

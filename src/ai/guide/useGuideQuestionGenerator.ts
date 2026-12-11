@@ -32,7 +32,12 @@ export const useGuideQuestionGenerator = (
         ),
         kv: deps.storage.kv,
         summaryGenerator: summaries,
-        getResponseLanguage: loadAiReplyLanguage,
+        getResponseLanguage: () =>
+          loadAiReplyLanguage({
+            httpClient: deps.httpClient,
+            storage: deps.storage,
+            locale: deps.locale,
+          }),
         getUser: () => deps.account.getUser(),
         events: deps.events,
       })

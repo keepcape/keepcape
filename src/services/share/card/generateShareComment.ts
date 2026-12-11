@@ -1,7 +1,9 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
-import { getHostContext } from '@/hostContext'
+import { useLlmClient, useModelProvider, type LlmDeps } from '@/ai/llm'
+import type { IStorage } from '@/storage/IStorage'
 import type { ShareResultKind } from './types'
 
 const clip = (text: string, max: number) => {
@@ -31,6 +33,12 @@ const SYSTEM_PROMPT = [
   'Output the comment only.',
 ].join('\n')
 
+export type ShareCommentDeps = LlmDeps & {
+  httpClient: IHttpClient
+  storage: IStorage
+  events: Pick<IEventEmitter, 'emit'>
+}
+
 export type ShareCommentRequest = {
   sourceText: string
   bookTitle?: string
@@ -39,10 +47,19 @@ export type ShareCommentRequest = {
   signal?: AbortSignal
 }
 
-export const generateShareComment = async (input: ShareCommentRequest): Promise<string> => {
-  const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
-  const inuseModel = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
-  const language = await loadAiReplyLanguage()
+export const generateShareComment = async (
+  deps: ShareCommentDeps,
+  input: ShareCommentRequest,
+): Promise<string> => {
+  const inuseModel = await useModelProvider(
+    { kv: deps.kv, account: deps.account, locale: deps.locale },
+    deps.events,
+  ).getInuseModel()
+  const language = await loadAiReplyLanguage({
+    httpClient: deps.httpClient,
+    storage: deps.storage,
+    locale: deps.locale,
+  })
   const lines = [`Passage:\n${clip(input.sourceText, 1600)}`]
   const result = input.resultText?.trim()
   if (input.resultKind && result) {
@@ -55,8 +72,14 @@ export const generateShareComment = async (input: ShareCommentRequest): Promise<
   lines.push(`Reply language: ${language.title} (${language.code})`)
 
   const response = await useLlmClient(
-    { apiClient, account, aiQuota, kv: storage.kv, locale },
-    events,
+    {
+      apiClient: deps.apiClient,
+      account: deps.account,
+      aiQuota: deps.aiQuota,
+      kv: deps.kv,
+      locale: deps.locale,
+    },
+    deps.events,
   ).complete({
     taskId: getRandomId(true),
     platformId: inuseModel.platformId,

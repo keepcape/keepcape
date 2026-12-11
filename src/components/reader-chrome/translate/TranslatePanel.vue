@@ -5,7 +5,6 @@ import { ChevronLeft, ChevronsUpDown, Copy, Languages, RefreshCw, Settings, Shar
 import { resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { useModelProvider } from '@/ai/llm'
 import { useLocale } from '@/i18n'
-import { getHostContext } from '@/hostContext'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
@@ -15,15 +14,17 @@ import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import {
   AiPlatformName,
   EdgeMTPlatformName,
-  getTranslator,
   useSelectionTranslate,
+  useTranslator,
   type TranslateMark,
   type TranslateQuality,
+  type AiTranslatorContextDeps,
 } from '@/services/translator'
 import TranslateLanguagePanel from './TranslateLanguagePanel.vue'
 import { formatStoredReadingBackground } from '@/fulltext-translate/readingBackground/readingBackground'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   reader: Reader
   sourceText: string
   anchor?: TranslateMark | null
@@ -61,7 +62,7 @@ const historyHandlers: {
   loadHistory: async () => undefined,
 }
 
-const { storage, locale } = getHostContext()
+const { storage, locale } = props.translatorDeps
 
 const {
   type,
@@ -81,11 +82,14 @@ const {
 } = useSelectionTranslate(
   {
     kv: storage.kv,
-    getTranslator,
+    getTranslator: (engine) => useTranslator(props.translatorDeps, engine),
     getUiLanguage: () => locale.getCurrentLanguage() || 'en',
     getInuseModel: async () => {
-      const { account, storage, events } = getHostContext()
-      return useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+      const deps = props.translatorDeps
+      return useModelProvider(
+        { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+        deps.events,
+      ).getInuseModel()
     },
   },
   historyHandlers,
@@ -144,7 +148,11 @@ const refreshModelLabel = async () => {
     return
   }
   try {
-    inuseModelLabel.value = await resolveInuseModelLabel()
+    const deps = props.translatorDeps
+    inuseModelLabel.value = await resolveInuseModelLabel(
+      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+      deps.events,
+    )
   } catch {
     inuseModelLabel.value = inuseModel.value?.model || ''
   }

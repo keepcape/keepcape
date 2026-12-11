@@ -2,12 +2,15 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter, EventNames } from '@foxycape/core/kernal'
 import { UserEventNames } from '@/user'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import type { Resource } from '@/bookshelf/types'
 import { getHostContext, setHostContext } from '@/hostContext'
 import { TableNames } from '@/stores/TableNames'
 import { RESOURCE_SETTINGS_TABLE } from '@/storage/resourceSettings'
 import { toSpineTextsFilePath } from '@/services/texts/SpineTextsFileStore'
+
+const summaryDeps = {} as SegmentSummaryGeneratorContextDeps
 
 const extractResourceCover = vi.fn(async (resource: Resource) => ({
   resource: { ...resource, coverStatus: 'done' as const },
@@ -231,7 +234,7 @@ describe('bookshelf sync list', () => {
     })
     const bookshelf = useBookshelfStore()
     await bookshelf.loadResources()
-    bookshelf.openResourceDetail(existing)
+    bookshelf.openResourceDetail(summaryDeps, existing)
     bookshelf.toggleSelected(existing)
     await Promise.resolve()
 
@@ -353,7 +356,7 @@ describe('bookshelf sync list', () => {
     } as never)
 
     const bookshelf = useBookshelfStore()
-    bookshelf.openResourceDetail({ simpleId: 'guest-book', fileName: 'guest.epub' })
+    bookshelf.openResourceDetail(summaryDeps, { simpleId: 'guest-book', fileName: 'guest.epub' })
     bookshelf.toggleEditing()
     bookshelf.toggleSelected({ simpleId: 'guest-book', fileName: 'guest.epub' })
     await bookshelf.loadResources()

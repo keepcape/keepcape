@@ -1,7 +1,8 @@
 import {
   EdgeMTPlatformName,
   TranslateInput,
-  getTranslator,
+  useTranslator,
+  type AiTranslatorContextDeps,
 } from '@/services/translator'
 import type { TtsVoice } from '../TtsSettings'
 
@@ -41,12 +42,16 @@ export const buildVoiceMetaTranslateMap = (
   return translateMap
 }
 
-export const translateVoiceMeta = async (voices: TtsVoice[], to: string) => {
+export const translateVoiceMeta = async (
+  deps: AiTranslatorContextDeps,
+  voices: TtsVoice[],
+  to: string,
+) => {
   const texts = collectVoiceMetaTexts(voices)
   if (texts.length === 0 || !to) {
     return new Map<string, string>()
   }
-  const translator = await getTranslator(EdgeMTPlatformName)
+  const translator = await useTranslator(deps, EdgeMTPlatformName)
   const input = new TranslateInput()
   input.to = to
   input.texts = texts

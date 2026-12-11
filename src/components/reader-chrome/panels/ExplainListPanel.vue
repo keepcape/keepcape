@@ -22,6 +22,7 @@ import AnnotationExportDialog from './AnnotationExportDialog.vue'
 import AnnotationSelectHeader from './AnnotationSelectHeader.vue'
 import AnnotationSelectRow from './AnnotationSelectRow.vue'
 import type { AnnotationShareRequest } from './annotationShare'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import ExplainListItem from './ExplainListItem.vue'
 import MarkListSearchBar from './MarkListSearchBar.vue'
 import { hasNavInfo, navGroupKey, navGroupTitle, type MarkSortMode } from './markListGroup'
@@ -38,6 +39,7 @@ type ExplainGroup = {
 }
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   reader: Reader | null
   active?: boolean
 }>()
@@ -523,6 +525,7 @@ onBeforeUnmount(() => {
             @toggle="selection.toggle(item.markId)"
           >
             <ExplainListItem
+              :translator-deps="translatorDeps"
               :mark="item"
               :reader="props.reader"
               :hide-divider="index === group.items.length - 1"
@@ -548,6 +551,7 @@ onBeforeUnmount(() => {
           {{ group.title }}
         </h3>
         <ExplainListItem
+          :translator-deps="translatorDeps"
           v-for="(item, index) in group.items"
           :key="item.markId"
           :mark="item"

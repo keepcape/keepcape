@@ -489,11 +489,26 @@ export abstract class AppHost {
             aiMetadata: {
                 resolveUsableModel: () =>
                     import("./bookshelf/aiMetadata/extractAiMetadata").then(({ resolveUsableAiModel }) =>
-                        resolveUsableAiModel(),
+                        resolveUsableAiModel(
+                            { kv: context.storage.kv, account: context.account, locale: context.locale },
+                            context.events,
+                        ),
                     ),
                 extract: (options) =>
                     import("./bookshelf/aiMetadata/extractAiMetadata").then(({ extractAiMetadata }) =>
-                        extractAiMetadata(options),
+                        extractAiMetadata(
+                            {
+                                apiClient: context.apiClient,
+                                account: context.account,
+                                aiQuota: context.aiQuota,
+                                storage: context.storage,
+                                crypto: context.crypto,
+                                events: context.events,
+                                locale: context.locale,
+                                httpClient: context.httpClient,
+                            },
+                            options,
+                        ),
                     ),
             },
             supportChooseDirectories: () => this.supportChooseDirectories(),

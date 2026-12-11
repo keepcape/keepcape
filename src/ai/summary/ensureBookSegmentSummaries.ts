@@ -4,7 +4,10 @@ import { patchResourceSettings, readResourceSettings } from '@/storage/resourceS
 import { abortError, isSummaryAbortError, throwIfAborted } from './abort'
 import type { FileParserSession, Segment } from './types'
 import type { ISegmentSummaryGenerator } from './ISegmentSummaryGenerator'
-import { useSegmentSummaryGenerator } from './useSegmentSummaryGenerator'
+import {
+  useSegmentSummaryGenerator,
+  type SegmentSummaryGeneratorContextDeps,
+} from './useSegmentSummaryGenerator'
 
 export const SEGMENT_SUMMARY_TOLERANCE_RATIO = 0.2
 export const AUTO_SEGMENT_SUMMARY_MAX_BYTES = 2_000_000
@@ -117,6 +120,7 @@ export type EnsureBookExtractProgress = {
 export type EnsureBookSegmentSummariesOptions = {
   simpleId: string
   generator?: ISegmentSummaryGenerator
+  summaryDeps?: SegmentSummaryGeneratorContextDeps
   segmentToleranceRatio?: number
   onExtractProgress?: (progress: EnsureBookExtractProgress) => void
   onSummarizeProgress?: (progress: number) => void
@@ -168,10 +172,10 @@ const runEnsureBookSegmentSummaries = async (
   } = options
   const generator =
     options.generator ??
-    (await useSegmentSummaryGenerator((() => {
-      const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
-      return { apiClient, account, aiQuota, storage, crypto, events, locale }
-    })()))
+    (options.summaryDeps ? await useSegmentSummaryGenerator(options.summaryDeps) : undefined)
+  if (!generator) {
+    throw new Error('segment summary generator is required')
+  }
   throwIfAborted(signal)
   const existing = await generator.getSegments(simpleId, segmentToleranceRatio)
   if (existing.length > 0) {

@@ -10,6 +10,7 @@ import BookshelfLoadingHint from './BookshelfLoadingHint.vue'
 import { NARROW_TOOLBAR_MAX_WIDTH } from './bookshelfLayout'
 import type { ImportScrollerRow } from './importGroups'
 import { stickyImportGroup } from './importGroups'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import ResourceItem from './ResourceItem.vue'
 import type { BookshelfItem, ResourceItemMenuAnchor } from './types'
 import { ALL_FOLDER_ID, resourceKey } from './types'
@@ -20,6 +21,7 @@ const SCROLL_BUFFER = 200
 
 const props = withDefaults(
   defineProps<{
+    summaryDeps: SegmentSummaryGeneratorContextDeps
     source?: BookshelfListSource
     openMenuKey?: string
     hasContinueReading?: boolean
@@ -211,6 +213,7 @@ const filterEmptyMessage = computed(() => {
           }"
         >
           <ResourceItem
+            :summary-deps="summaryDeps"
             v-for="(resource, columnIndex) in row.items"
             :key="columnIndex"
             :resource="resource"
@@ -238,6 +241,7 @@ const filterEmptyMessage = computed(() => {
           }"
         >
           <ResourceItem
+            :summary-deps="summaryDeps"
             v-for="(resource, columnIndex) in row.items"
             :key="columnIndex"
             :resource="resource"
@@ -293,6 +297,7 @@ const filterEmptyMessage = computed(() => {
           }"
         >
           <ResourceItem
+            :summary-deps="summaryDeps"
             v-for="(resource, columnIndex) in row.items"
             :key="columnIndex"
             :resource="resource"
@@ -347,6 +352,7 @@ const filterEmptyMessage = computed(() => {
           }"
         >
           <ResourceItem
+            :summary-deps="summaryDeps"
             v-for="(resource, columnIndex) in row.items"
             :key="columnIndex"
             :resource="resource"

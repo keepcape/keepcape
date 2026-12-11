@@ -6,7 +6,7 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import type { DocumentCitation } from '@/ai/chat'
 import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { useModelProvider } from '@/ai/llm'
-import { getHostContext } from '@/hostContext'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import { CustomError } from '@/lib/error'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
@@ -25,6 +25,7 @@ import { findCachedExplanation, upsertExplainPassage } from './explainStore'
 import { loadExplainPassagePrefs, saveExplainPassagePrefs } from './prefs'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   sourceText: string
   markId?: string
   simpleId?: string
@@ -91,9 +92,32 @@ const detailLabel = () =>
 const inuseModelLabel = ref('')
 const replyLanguageTitle = ref('')
 
+const modelDeps = () => {
+  const deps = props.translatorDeps
+  return {
+    deps: { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+    events: deps.events,
+  }
+}
+
+const llmDeps = () => {
+  const deps = props.translatorDeps
+  return {
+    deps: {
+      apiClient: deps.apiClient,
+      account: deps.account,
+      aiQuota: deps.aiQuota,
+      kv: deps.storage.kv,
+      locale: deps.locale,
+    },
+    events: deps.events,
+  }
+}
+
 const refreshModelLabel = async () => {
   try {
-    inuseModelLabel.value = await resolveInuseModelLabel()
+    const { deps, events } = modelDeps()
+    inuseModelLabel.value = await resolveInuseModelLabel(deps, events)
   } catch {
     inuseModelLabel.value = ''
   }
@@ -101,7 +125,12 @@ const refreshModelLabel = async () => {
 
 const resolveReplyLanguage = async () => {
   try {
-    const replyLanguage = await loadAiReplyLanguage()
+    const deps = props.translatorDeps
+    const replyLanguage = await loadAiReplyLanguage({
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+      locale: deps.locale,
+    })
     replyLanguageTitle.value = replyLanguage.title || replyLanguage.code
     return replyLanguage.code || language.value || 'zh-cn'
   } catch {
@@ -112,8 +141,8 @@ const resolveReplyLanguage = async () => {
 
 const readModelKey = async () => {
   try {
-    const { account, storage, locale, events } = getHostContext()
-    const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+    const { deps, events } = modelDeps()
+    const inuse = await useModelProvider(deps, events).getInuseModel()
     return `${inuse.platformId}\0${inuse.model}`
   } catch {
     return appliedModelKey
@@ -208,7 +237,8 @@ const runExplain = async (options?: { bypassCache?: boolean }) => {
     if (seq !== requestSeq || abort.signal.aborted) {
       return
     }
-    const result = await explainPassage({
+    const { deps, events } = llmDeps()
+    const result = await explainPassage(deps, events, {
       passage: props.sourceText,
       responseLanguage,
       detail: detail.value,

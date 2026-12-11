@@ -2,7 +2,7 @@ import { asApiResult } from '@/api'
 import { isRecord } from '@/lib/is'
 import { ResponseCode } from '@/api/ApiConstants'
 import type { IApiClient } from '@/api/IApiClient'
-import { EdgeMTPlatformName, getTranslator } from '@/services/translator'
+import { EdgeMTPlatformName, useTranslator, type AiTranslatorContextDeps } from '@/services/translator'
 
 export const UPGRADE_POPUP_DELAY_MS = 1000
 export const UPGRADE_LIST_COUNT = 10
@@ -36,7 +36,8 @@ export type FetchUpgradeLogsInput = {
 }
 
 export type TranslateUpgradeLogsDeps = {
-  translate: (to: string, texts: string[]) => Promise<string[]>
+  translate?: (to: string, texts: string[]) => Promise<string[]>
+  translator?: AiTranslatorContextDeps
 }
 
 const translationCache = new Map<string, string>()
@@ -193,8 +194,12 @@ export const fetchUpgradeLogs = async (
 
 const translationCacheKey = (version: string, language: string) => `${version}\0${language}`
 
-const defaultTranslate = async (to: string, texts: string[]) => {
-  const translator = await getTranslator(EdgeMTPlatformName)
+const defaultTranslate = async (
+  deps: AiTranslatorContextDeps,
+  to: string,
+  texts: string[],
+) => {
+  const translator = await useTranslator(deps, EdgeMTPlatformName)
   const result = await translator.translate(to, texts, { reserveBlankLine: true })
   if (result.outputs?.length !== texts.length) {
     return texts
@@ -224,7 +229,14 @@ export const translateUpgradeLogs = async (
     return next
   }
   try {
-    const translate = deps?.translate ?? defaultTranslate
+    const translate =
+      deps?.translate ??
+      ((to: string, texts: string[]) => {
+        if (!deps?.translator) {
+          return Promise.resolve(texts)
+        }
+        return defaultTranslate(deps.translator, to, texts)
+      })
     const translated = await translate(
       language,
       pending.map((item) => item.text),

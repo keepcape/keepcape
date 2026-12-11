@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { nextTick, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
-import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
+import { loadAiReplyLanguage, resolveInuseModelLabel, type AiReplyLanguageDeps } from '@/ai/chat/aiPrefs'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
+import type { LlmModelProviderDeps } from '@/ai/llm'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
@@ -12,6 +15,10 @@ import { useBookshelfStore } from './useBookshelfStore'
 const props = withDefaults(
   defineProps<{
     open?: boolean
+    summaryDeps: SegmentSummaryGeneratorContextDeps
+    modelDeps: LlmModelProviderDeps
+    events: Pick<IEventEmitter, 'emit'>
+    replyLanguageDeps: AiReplyLanguageDeps
   }>(),
   { open: true },
 )
@@ -28,7 +35,10 @@ const replyLanguageTitle = ref('')
 
 const refreshLabels = async () => {
   try {
-    const [model, language] = await Promise.all([resolveInuseModelLabel(), loadAiReplyLanguage()])
+    const [model, language] = await Promise.all([
+      resolveInuseModelLabel(props.modelDeps, props.events),
+      loadAiReplyLanguage(props.replyLanguageDeps),
+    ])
     modelLabel.value = model
     replyLanguageTitle.value = language.title || language.code
   } catch {
@@ -63,7 +73,7 @@ const close = () => {
 }
 
 const toggleAutoEnrich = () => {
-  bookshelf.setAutoEnrichBookDetails(!bookshelf.autoEnrichBookDetails)
+  bookshelf.setAutoEnrichBookDetails(props.summaryDeps, !bookshelf.autoEnrichBookDetails)
 }
 
 const originFromEvent = (event: MouseEvent) => {

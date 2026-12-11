@@ -37,6 +37,7 @@ import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } fr
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, resourceKey } from './types'
 import { collectOfficialCloudTargets } from './syncStatus'
 import { clearShelfSwipeClaim, markShelfSwipeClaim } from './shelfSwipeClaim'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useBookshelfPageLayout } from './useBookshelfPageLayout'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -71,6 +72,18 @@ const { beginResourceDetailResize } = useResourceDetailResize({
 const isShelfEmpty = computed(
   () => !bookshelf.isInitialLoading && bookshelf.resources.length === 0,
 )
+const autoEnrichDeps = computed(() => {
+  const { account, storage, locale, events, httpClient } = getHostContext()
+  return {
+    modelDeps: { kv: storage.kv, account, locale },
+    events,
+    replyLanguageDeps: { httpClient, storage, locale },
+  }
+})
+const summaryDeps = computed((): SegmentSummaryGeneratorContextDeps => {
+  const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = getHostContext()
+  return { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient }
+})
 
 const heldExternalOffer = ref<{ fileName?: string } | null>(null)
 watch(
@@ -476,7 +489,7 @@ const onSheetMove = () => {
 const onItemDetail = (resource: BookshelfItem) => {
   sheetResource.value = null
   closeMoreMenu()
-  bookshelf.openResourceDetail(resource)
+  bookshelf.openResourceDetail(summaryDeps.value, resource)
 }
 
 const onContinueReadingDetail = () => {
@@ -504,7 +517,7 @@ const continueFromHook = () => {
 const onSheetDetail = () => {
   const resource = sheetResource.value
   if (resource) {
-    bookshelf.openResourceDetail(resource)
+    bookshelf.openResourceDetail(summaryDeps.value, resource)
   }
 }
 
@@ -807,6 +820,7 @@ watch(
         <div class="relative min-h-0 flex-1">
           <BookshelfResourceList
             v-if="bookshelf.isShelfSearchOpen"
+            :summary-deps="summaryDeps"
             :open-menu-key="menuKey"
             :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
             :hook-spotlight-id="hookSpotlightId"
@@ -840,6 +854,7 @@ watch(
             >
               <BookshelfResourceList
                 source="library"
+                :summary-deps="summaryDeps"
                 :open-menu-key="menuKey"
                 :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
                 :hook-spotlight-id="hookSpotlightId"
@@ -858,6 +873,7 @@ watch(
             >
               <BookshelfResourceList
                 source="imported"
+                :summary-deps="summaryDeps"
                 :open-menu-key="menuKey"
                 :has-continue-reading="!!continueReading || showFolderBrowseCapsule"
                 :hook-spotlight-id="hookSpotlightId"
@@ -886,6 +902,7 @@ watch(
           >
             <ContinueReadingStrip
               class="pointer-events-auto"
+              :summary-deps="summaryDeps"
               :pick="continueReading"
               @open="onContinueReading"
               @detail="onContinueReadingDetail"
@@ -963,6 +980,7 @@ watch(
       <Transition name="pop-overlay">
         <ResourceDetailSidebar
           v-if="detailResource && isDetailFloating && canDockDetail"
+          :summary-deps="summaryDeps"
           :resource="detailResource"
           floating
           show-pin
@@ -979,6 +997,7 @@ watch(
       </Transition>
       <ResourceDetailSidebar
         v-if="detailResource && !(isDetailFloating && canDockDetail)"
+        :summary-deps="summaryDeps"
         :resource="detailResource"
         :floating="isDetailFloating"
         :show-pin="canDockDetail"
@@ -1009,6 +1028,10 @@ watch(
     />
     <AutoEnrichSettingsDialog
       :open="isAutoEnrichSettingsOpen"
+      :summary-deps="summaryDeps"
+      :model-deps="autoEnrichDeps.modelDeps"
+      :events="autoEnrichDeps.events"
+      :reply-language-deps="autoEnrichDeps.replyLanguageDeps"
       @close="bookshelf.closeAutoEnrichSettings()"
     />
     <ImportPanel />

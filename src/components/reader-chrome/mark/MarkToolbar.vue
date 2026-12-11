@@ -24,9 +24,12 @@ import LookupWordCard from '@/fulltext-translate/unstuck/LookupWordCard.vue'
 import ShareCardEditor from '@/services/share/card/ShareCardEditor.vue'
 import { generateShareComment } from '@/services/share/card/generateShareComment'
 import type { ShareCardDraft, ShareFontChoice } from '@/services/share/card/types'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import { needsExplainAccessChoice } from '@/fulltext-translate/unstuck/explainPassage'
+import type { ShareCommentRequest } from '@/services/share/card/generateShareComment'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   reader: Reader
   getMarker: () => IMarker | undefined
   getTranslateMarker?: () => ITranslateMarker | undefined
@@ -34,6 +37,31 @@ const props = defineProps<{
   getTtsTextScope?: () => FulltextTextScope
   hostEl: HTMLElement
 }>()
+
+const explainAccessChoice = () => {
+  const deps = props.translatorDeps
+  return needsExplainAccessChoice(
+    { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+    deps.events,
+  )
+}
+
+const shareComment = (input: ShareCommentRequest) => {
+  const deps = props.translatorDeps
+  return generateShareComment(
+    {
+      apiClient: deps.apiClient,
+      account: deps.account,
+      aiQuota: deps.aiQuota,
+      kv: deps.storage.kv,
+      locale: deps.locale,
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+      events: deps.events,
+    },
+    input,
+  )
+}
 
 const emit = defineEmits<{
   openTranslates: []
@@ -422,7 +450,7 @@ const onOpenExplain = async () => {
   if (state.panelMode === 'explain') {
     return
   }
-  if (await needsExplainAccessChoice()) {
+  if (await explainAccessChoice()) {
     hide(true)
     emit('needAiAccess')
     return
@@ -461,7 +489,7 @@ const onOpenLookup = async () => {
   if (state.panelMode === 'lookup') {
     return
   }
-  if (await needsExplainAccessChoice()) {
+  if (await explainAccessChoice()) {
     hide(true)
     emit('needAiAccess')
     return
@@ -539,6 +567,7 @@ watch(toolbarVisibilityKey, async () => {
         v-if="hasOpenedTranslate && state.translateSourceText"
         v-show="state.panelMode === 'translate'"
         :key="state.translateSourceText"
+        :translator-deps="translatorDeps"
         :reader="reader"
         :source-text="state.translateSourceText"
         :anchor="state.translateAnchor"
@@ -555,6 +584,7 @@ watch(toolbarVisibilityKey, async () => {
         v-if="hasOpenedExplain && state.explainSourceText"
         v-show="state.panelMode === 'explain'"
         :key="`${state.explainMarkId}|${state.explainSourceText}`"
+        :translator-deps="translatorDeps"
         :source-text="state.explainSourceText"
         :mark-id="state.explainMarkId"
         :simple-id="state.explainSimpleId"
@@ -580,6 +610,7 @@ watch(toolbarVisibilityKey, async () => {
         v-if="hasOpenedLookup && state.lookupSourceText"
         v-show="state.panelMode === 'lookup'"
         :key="`${state.lookupMarkId}|${state.lookupSourceText}`"
+        :translator-deps="translatorDeps"
         :source-text="state.lookupSourceText"
         :mark-id="state.lookupMarkId"
         :simple-id="state.lookupSimpleId"
@@ -697,7 +728,7 @@ watch(toolbarVisibilityKey, async () => {
     :result-kind="shareDraft.resultKind"
     :result-text="shareDraft.resultText"
     :initial-font="shareInitialFont"
-    :generate-comment="generateShareComment"
+    :generate-comment="shareComment"
     @close="shareOpen = false"
     @open-model-settings="emit('openModelSettings')"
     @open-language-settings="emit('openLanguageSettings')"

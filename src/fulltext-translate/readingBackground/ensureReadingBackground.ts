@@ -41,7 +41,7 @@ const readNavTitles = async (simpleId: string) => {
 }
 
 const readBookSample = async (simpleId: string) => {
-  const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
+  const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = getHostContext()
   const generator = await useSegmentSummaryGenerator({
     apiClient,
     account,
@@ -50,6 +50,7 @@ const readBookSample = async (simpleId: string) => {
     crypto,
     events,
     locale,
+    httpClient,
   })
   const segments = await generator.getSegments(simpleId, 0.2)
   const summaries = segments.map((segment) => segment.summary?.trim() ?? '').filter(Boolean)
@@ -110,7 +111,7 @@ const runReadingBackground = async (simpleId: string) => {
   if (isEnrichingBook(simpleId)) {
     return
   }
-  const { storage, owner } = getHostContext()
+  const { storage, owner, account, locale, events } = getHostContext()
   const ownerId = await owner.getOwnerId()
   const resource = await storage.resource.getBySimpleId(ownerId, simpleId)
   if (!resource) {
@@ -126,7 +127,7 @@ const runReadingBackground = async (simpleId: string) => {
   if ((stored?.errorCount ?? 0) >= READING_BACKGROUND_MAX_ERRORS) {
     return
   }
-  if (!(await hasUsableAiModel())) {
+  if (!(await hasUsableAiModel({ kv: storage.kv, account, locale }, events))) {
     return
   }
   if (isEnrichingBook(simpleId)) {

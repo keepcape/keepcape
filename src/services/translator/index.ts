@@ -1,8 +1,6 @@
-export {
-  useAiTranslator,
-  getEdgeTranslator,
-  getTranslator,
-} from './createTranslator'
+export { useEdgeTranslator, type EdgeTranslatorContextDeps } from './useEdgeTranslator'
+export { useAiTranslator, type AiTranslatorContextDeps } from './useAiTranslator'
+export { resetTranslatorCache, useTranslator } from './useTranslator'
 export { EdgeTranslator, type EdgeTranslatorDeps } from './EdgeTranslator'
 export {
   loadSelectionTranslatePrefs,

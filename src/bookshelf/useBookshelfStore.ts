@@ -93,6 +93,11 @@ import {
   type AiMetadataJob,
   type AiMetadataJobPhase,
 } from './aiMetadata/aiMetadata'
+import {
+  extractAiMetadata,
+  resolveUsableAiModel,
+  type ExtractAiMetadataDeps,
+} from './aiMetadata/extractAiMetadata'
 import { isReadingBackgroundBusy } from '@/fulltext-translate/readingBackground/flight'
 
 const PREFS_KEY = migratePrefKey('foxycape.bookshelf.prefs', 'keepcape.bookshelf.prefs')
@@ -2110,6 +2115,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   }
 
   const maybeStartAiMetadataExtract = async (
+    deps: ExtractAiMetadataDeps,
     resource: Resource,
     options?: { ignoreErrorLimit?: boolean; force?: boolean },
   ) => {
@@ -2151,18 +2157,16 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return
     }
 
-    const aiMetadata = hasHostContext() ? getHostContext().aiMetadata : undefined
-    if (!aiMetadata) {
-      return
-    }
-
     const reportError = force
     const abort = new AbortController()
     aiMetadataAbort?.abort()
     aiMetadataAbort = abort
     aiMetadataJob.value = { key, phase: 'reading', percent: 4, reportError }
 
-    const availability = await aiMetadata.resolveUsableModel()
+    const availability = await resolveUsableAiModel(
+      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+      deps.events,
+    )
     if (!ownsAiMetadataAbort(abort)) {
       return
     }
@@ -2186,7 +2190,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       aiMetadataJob.value = { key, phase: 'failed', percent: 0, errorKind: 'empty', reportError }
       return
     }
-    const result = await aiMetadata.extract({
+    const result = await extractAiMetadata(deps, {
       simpleId: extractId,
       signal: abort.signal,
       onProgress: (progress) => {
@@ -2255,8 +2259,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     void cancelAiMetadataExtract(true)
   }
 
-  const retryAiMetadataExtract = async (resource: Resource) => {
-    await maybeStartAiMetadataExtract(resource, { force: true })
+  const retryAiMetadataExtract = async (deps: ExtractAiMetadataDeps, resource: Resource) => {
+    await maybeStartAiMetadataExtract(deps, resource, { force: true })
   }
 
   const openAutoEnrichSettings = () => {
@@ -2267,7 +2271,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isAutoEnrichSettingsOpen.value = false
   }
 
-  const setAutoEnrichBookDetails = (value: boolean) => {
+  const setAutoEnrichBookDetails = (deps: ExtractAiMetadataDeps, value: boolean) => {
     autoEnrichBookDetails.value = value
     persistPrefs()
     if (!value) {
@@ -2284,17 +2288,17 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     stoppedAiMetadataKeys.delete(resourceKey(current))
     void loadFullResource(current).then((full) => {
       if (full && resourceKey(full) === detailKey.value) {
-        void maybeStartAiMetadataExtract(full)
+        void maybeStartAiMetadataExtract(deps, full)
       }
     })
   }
 
-  const openResourceDetail = (resource: BookshelfItem) => {
+  const openResourceDetail = (deps: ExtractAiMetadataDeps, resource: BookshelfItem) => {
     detailKey.value = resourceKey(resource)
     pinDetailCover(resource)
     void loadFullResource(resource).then((full) => {
       if (full && resourceKey(full) === detailKey.value) {
-        void maybeStartAiMetadataExtract(full)
+        void maybeStartAiMetadataExtract(deps, full)
       }
     })
   }

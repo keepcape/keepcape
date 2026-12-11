@@ -13,12 +13,14 @@ import {
   resolveFulltextTextSource,
 } from '@/fulltext-translate/compat/types'
 import type { TranslationDisplayMode } from '@/fulltext-translate/types'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import type { ITextToSpeech } from '../ITextToSpeech'
 import type { TtsVoice } from '../TtsSettings'
 import TtsVoices from './TtsVoices.vue'
 import { formatVoiceTitle } from './voiceDisplay'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   tts: ITextToSpeech
   isCompact?: boolean
   canFulltext?: boolean
@@ -160,6 +162,7 @@ const onCloseTts = async () => {
     >
       <TtsVoices
         v-if="showVoices"
+        :translator-deps="translatorDeps"
         :voices="voices"
         :current-voice-name="currentVoiceName"
         :pending-voice-name="pendingVoiceName"

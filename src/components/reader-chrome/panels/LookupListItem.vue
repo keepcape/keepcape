@@ -2,6 +2,7 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, ref } from 'vue'
 import { Sparkles, MoreHorizontal, Share2, Trash2 } from '@lucide/vue'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { gotoDocumentCitation, getReaderRelatedId } from '@/ai/chat/gotoCitation'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,7 @@ import AnnotationDeleteConfirm from './AnnotationDeleteConfirm.vue'
 import ExpandableText from './ExpandableText.vue'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   mark: LookupMark
   reader: Reader | null
   hideDivider?: boolean
@@ -119,7 +121,12 @@ const gotoMark = async () => {
 
 const resolveReplyLanguage = async () => {
   try {
-    const replyLanguage = await loadAiReplyLanguage()
+    const deps = props.translatorDeps
+    const replyLanguage = await loadAiReplyLanguage({
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+      locale: deps.locale,
+    })
     return replyLanguage.code || language.value || 'zh-cn'
   } catch {
     return language.value || 'zh-cn'

@@ -1,10 +1,14 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
+import { useLlmClient, useModelProvider, type LlmModelProviderDeps } from '@/ai/llm'
 import { extractErrorPayload } from '@/ai/llm/error'
 import { CustomError } from '@/lib/error'
-import { resolveSummaryFileParser, useSegmentSummaryGenerator } from '@/ai/summary/useSegmentSummaryGenerator'
-import { getHostContext } from '@/hostContext'
+import {
+  resolveSummaryFileParser,
+  useSegmentSummaryGenerator,
+  type SegmentSummaryGeneratorContextDeps,
+} from '@/ai/summary/useSegmentSummaryGenerator'
 import { isNotLoginResponse } from '@/api/ApiConstants'
 import {
   buildAiMetadataDocumentSection,
@@ -16,6 +20,8 @@ import {
   type ExtractAiMetadataProgress,
   type ExtractAiMetadataResult,
 } from './aiMetadata'
+
+export type ExtractAiMetadataDeps = SegmentSummaryGeneratorContextDeps
 
 export type {
   ExtractAiMetadataFailReason,
@@ -119,20 +125,12 @@ const readNavOutline = async (simpleId: string) => {
 }
 
 const readBookText = async (
+  deps: SegmentSummaryGeneratorContextDeps,
   simpleId: string,
   signal: AbortSignal | undefined,
   onProgress?: (progress: ExtractAiMetadataProgress) => void,
 ) => {
-  const { apiClient, account, aiQuota, storage, crypto, events, locale } = getHostContext()
-  const generator = await useSegmentSummaryGenerator({
-    apiClient,
-    account,
-    aiQuota,
-    storage,
-    crypto,
-    events,
-    locale,
-  })
+  const generator = await useSegmentSummaryGenerator(deps)
   throwIfAborted(signal)
   const segments = await generator.getSegments(simpleId, 0.2)
   throwIfAborted(signal)
@@ -157,13 +155,15 @@ const readBookText = async (
   return { text: fulltext, fromSummaries: false, partCount: 0, tocTitles }
 }
 
-export const resolveUsableAiModel = async () => {
+export const resolveUsableAiModel = async (
+  deps: LlmModelProviderDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+) => {
   try {
-    const { account, storage, locale, events } = getHostContext()
-    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const modelProvider = useModelProvider(deps, events)
     const customSettings = await modelProvider.getSettings(true)
     const hasCustomModel = customSettings.some((setting) => (setting.models ?? []).some((model) => model.name.trim()))
-    const user = await account.getUser()
+    const user = await deps.account.getUser()
     return resolveAiModelAvailability({
       hasCustomModel,
       isLoggedIn: !!user?.accessToken,
@@ -174,13 +174,19 @@ export const resolveUsableAiModel = async () => {
   }
 }
 
-export const hasUsableAiModel = async () => (await resolveUsableAiModel()).ok
+export const hasUsableAiModel = async (
+  deps: LlmModelProviderDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+) => (await resolveUsableAiModel(deps, events)).ok
 
-export const extractAiMetadata = async (options: {
-  simpleId: string
-  signal?: AbortSignal
-  onProgress?: (progress: ExtractAiMetadataProgress) => void
-}): Promise<ExtractAiMetadataResult> => {
+export const extractAiMetadata = async (
+  deps: ExtractAiMetadataDeps,
+  options: {
+    simpleId: string
+    signal?: AbortSignal
+    onProgress?: (progress: ExtractAiMetadataProgress) => void
+  },
+): Promise<ExtractAiMetadataResult> => {
   const { simpleId, signal, onProgress } = options
   if (!simpleId.trim()) {
     return { ok: false, reason: 'empty' }
@@ -188,20 +194,32 @@ export const extractAiMetadata = async (options: {
   try {
     throwIfAborted(signal)
     onProgress?.({ phase: 'reading', percent: 4 })
-    const source = await readBookText(simpleId, signal, onProgress)
+    const source = await readBookText(deps, simpleId, signal, onProgress)
     if (!source.text.trim()) {
       return { ok: false, reason: 'empty' }
     }
     onProgress?.({ phase: 'enriching', percent: 48 })
-    const language = await loadAiReplyLanguage()
+    const language = await loadAiReplyLanguage({
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+      locale: deps.locale,
+    })
     throwIfAborted(signal)
-    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
-    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const modelProvider = useModelProvider(
+      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+      deps.events,
+    )
     const model = await modelProvider.getInuseModel()
     const taskId = getRandomId(true)
     const response = await useLlmClient(
-      { apiClient, account, aiQuota, kv: storage.kv, locale },
-      events,
+      {
+        apiClient: deps.apiClient,
+        account: deps.account,
+        aiQuota: deps.aiQuota,
+        kv: deps.storage.kv,
+        locale: deps.locale,
+      },
+      deps.events,
     ).complete({
       taskId,
       platformId: model.platformId,

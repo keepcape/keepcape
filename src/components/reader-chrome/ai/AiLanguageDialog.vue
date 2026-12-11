@@ -5,7 +5,11 @@ import { Search, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import { loadAiReplyLanguage, loadAiReplyLanguages, saveAiReplyLanguage } from '@/ai/chat/aiPrefs'
+import { loadAiReplyLanguage, loadAiReplyLanguages, saveAiReplyLanguage, type AiReplyLanguageDeps } from '@/ai/chat/aiPrefs'
+
+const props = defineProps<{
+  replyLanguageDeps: AiReplyLanguageDeps
+}>()
 
 const emit = defineEmits<{
   close: []
@@ -66,7 +70,10 @@ const scrollSelectedIntoView = async () => {
 const load = async () => {
   isLoading.value = true
   try {
-    const [items, current] = await Promise.all([loadAiReplyLanguages(), loadAiReplyLanguage()])
+    const [items, current] = await Promise.all([
+      loadAiReplyLanguages(props.replyLanguageDeps),
+      loadAiReplyLanguage(props.replyLanguageDeps),
+    ])
     languages.value = items
     currentCode.value = current.code
   } finally {
@@ -76,7 +83,7 @@ const load = async () => {
 }
 
 const pick = async (code: string) => {
-  const next = await saveAiReplyLanguage(code)
+  const next = await saveAiReplyLanguage(code, props.replyLanguageDeps)
   currentCode.value = next.code
   emit('close')
 }

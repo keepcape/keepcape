@@ -44,9 +44,11 @@ import {
 } from './types'
 import { useWorkspaceStore } from '@/stores'
 import { useBookshelfStore } from './useBookshelfStore'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { useResumeHookStore } from './resumeHook/useResumeHookStore'
 
 const props = defineProps<{
+  summaryDeps: SegmentSummaryGeneratorContextDeps
   resource: BookshelfItem
 }>()
 
@@ -105,7 +107,7 @@ watch(
     bookshelf.prepareCover(props.resource)
     await loadFull()
     if (identityChanged && fullResource.value) {
-      void bookshelf.maybeStartAiMetadataExtract(fullResource.value)
+      void bookshelf.maybeStartAiMetadataExtract(props.summaryDeps, fullResource.value)
     }
   },
   { immediate: true },
@@ -173,7 +175,7 @@ const hasResumeHook = computed(() => Boolean(resumeRecap.value || resumeNext.val
 watch(
   () => props.resource.simpleId,
   (simpleId) => {
-    void resumeHook.ensure(simpleId)
+    void resumeHook.ensure(props.summaryDeps, simpleId)
   },
   { immediate: true },
 )
@@ -233,7 +235,7 @@ const onEnrichStatusClick = () => {
   }
   if (fullResource.value) {
     isManualRetry.value = true
-    void bookshelf.retryAiMetadataExtract(fullResource.value)
+    void bookshelf.retryAiMetadataExtract(props.summaryDeps, fullResource.value)
   }
 }
 

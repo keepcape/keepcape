@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { AppConstants } from '@/AppConstants'
 import type { IApiClient } from '@/api/IApiClient'
+import { getHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { readConfirmedVersion, writeConfirmedVersion } from './upgradeConfirmedVersion'
 import {
@@ -33,7 +34,12 @@ export const useUpgradeLog = (apiClient: IApiClient) => {
       })
       const limited = mode === 'unread' ? limitUnreadLogs(raw.logs, confirmed) : raw.logs
       const translated = shouldMachineTranslateUpgradeLogs(raw.translateState)
-        ? await translateUpgradeLogs(limited, language.value)
+        ? await translateUpgradeLogs(limited, language.value, {
+            translator: (() => {
+              const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
+              return { apiClient, account, aiQuota, storage, locale, events, httpClient }
+            })(),
+          })
         : limited
       logs.value = translated
       return translated

@@ -32,6 +32,7 @@ import { HEADER_BAR_PX } from './constants'
 import type { BookTextDirection } from './textDirection'
 import FulltextTranslateButton from '@/fulltext-translate/ui/FulltextTranslateButton.vue'
 import FulltextTranslateSettings from '@/fulltext-translate/ui/FulltextTranslateSettings.vue'
+import type { AiTranslatorContextDeps } from '@/services/translator'
 import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
 import TtsSessionControls from '@/services/tts/ui/TtsSessionControls.vue'
 import TtsSettingsPanel from '@/services/tts/ui/TtsSettingsPanel.vue'
@@ -40,6 +41,7 @@ import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 
 const props = defineProps<{
+  translatorDeps: AiTranslatorContextDeps
   isCompact: boolean
   visible: boolean
   isReady?: boolean
@@ -504,6 +506,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
         :dir="chromeTextDir"
       >
         <TtsSettingsPanel
+          :translator-deps="translatorDeps"
           :tts="tts"
           :can-fulltext="canFulltext"
           :fulltext-enabled="fulltextEnabled"

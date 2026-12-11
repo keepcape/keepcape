@@ -1,10 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import ResourceItem from '@/bookshelf/ResourceItem.vue'
 import type { BookshelfItem } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 
+const summaryDeps = {} as SegmentSummaryGeneratorContextDeps
 const COVER = 'data:image/jpeg;base64,abc'
 
 const createItem = (): BookshelfItem => ({
@@ -22,7 +24,7 @@ const mountItem = (coverSrc = COVER) => {
   vi.spyOn(bookshelf, 'prepareCover').mockImplementation(() => undefined)
   vi.spyOn(bookshelf, 'coverSrc').mockReturnValue(coverSrc)
   return mount(ResourceItem, {
-    props: { resource: createItem() },
+    props: { summaryDeps, resource: createItem() },
     global: { plugins: [pinia] },
   })
 }

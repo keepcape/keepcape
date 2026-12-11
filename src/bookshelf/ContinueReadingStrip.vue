@@ -10,9 +10,11 @@ import { formatRelativeLastRead, type ContinueReadingPick } from './continueRead
 import { formatCatalogCover } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from './useBookshelfStore'
 import { formatResumeHookTitle } from './resumeHook/formatResumeHookTitle'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { useResumeHookStore } from './resumeHook/useResumeHookStore'
 
 const props = defineProps<{
+  summaryDeps: SegmentSummaryGeneratorContextDeps
   pick: ContinueReadingPick
 }>()
 
@@ -68,7 +70,7 @@ const showDetail = computed(() => Boolean(hookTitle.value))
 watch(
   () => resource.value.simpleId,
   (simpleId) => {
-    void resumeHook.ensure(simpleId)
+    void resumeHook.ensure(props.summaryDeps, simpleId)
   },
   { immediate: true },
 )

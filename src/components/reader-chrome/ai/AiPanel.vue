@@ -21,8 +21,7 @@ import {
   longTextDeclinedCharCount,
   takeLongTextDeclineHint,
 } from '@/ai/summary'
-import { useChatService } from '@/ai/chat/useChatService'
-import { getHostContext } from '@/hostContext'
+import { useChatService, type ChatServiceContextDeps } from '@/ai/chat/useChatService'
 import { activateWorkspaceTabForResource, findOpenedReader, gotoDocumentCitation } from '@/ai/chat/gotoCitation'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { Button } from '@/components/ui/button'
@@ -43,6 +42,7 @@ import { useAiSheetSwipe, type AiSheetDrag } from './useAiSheetSwipe'
 
 const props = withDefaults(
   defineProps<{
+    chatDeps: ChatServiceContextDeps
     hideClose?: boolean
     showBack?: boolean
     scrollHeader?: boolean
@@ -60,19 +60,7 @@ const emit = defineEmits<{
   sheetDrag: [payload: AiSheetDrag]
 }>()
 
-const chatService = () => {
-  const { apiClient, account, aiQuota, storage, crypto, locale, events, owner } = getHostContext()
-  return useChatService({
-    apiClient,
-    account,
-    aiQuota,
-    storage,
-    crypto,
-    locale,
-    events,
-    owner,
-  })
-}
+const chatService = () => useChatService(props.chatDeps)
 
 const { t } = useLocale()
 const workspace = useWorkspaceStore()
@@ -367,8 +355,10 @@ const runAnalyzeCurrentBook = async () => {
   analyzeAbort = abort
   try {
     await allowLongTextAnalysis(simpleId)
+    const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = props.chatDeps
     await ensureBookSegmentSummaries({
       simpleId,
+      summaryDeps: { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient },
       askLongTextConsent: async () => true,
       signal: abort.signal,
       onExtractProgress: (progress) => {
@@ -550,7 +540,8 @@ const followFocusedResource = async () => {
 
 const resolveResponseLanguage = async () => {
   try {
-    const replyLanguage = await loadAiReplyLanguage()
+    const { httpClient, storage, locale } = props.chatDeps
+    const replyLanguage = await loadAiReplyLanguage({ httpClient, storage, locale })
     return replyLanguage.code
   } catch {
     return ''
@@ -1368,6 +1359,7 @@ onMounted(() => {
             class="pop-scale pop-origin-top-end absolute end-0 top-full z-40 mt-1"
           >
             <AiMoreMenu
+              :chat-deps="chatDeps"
               :show-analyze-book="analysisDeclined"
               :history-open="historyOpen"
               @new-chat="createNew"
@@ -1486,6 +1478,7 @@ onMounted(() => {
       ref="historyListRef"
       v-show="historyOpen"
       class="min-h-0 flex-1"
+      :chat-deps="chatDeps"
       :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
       :current-chat-id="chat?.id"
       :visible="historyOpen"
@@ -1520,6 +1513,7 @@ onMounted(() => {
         v-if="historyAlive"
         ref="historyListRef"
         class="min-h-0 flex-1"
+        :chat-deps="chatDeps"
         :simple-id="panelResource?.simpleId || focusedResource?.simpleId"
         :current-chat-id="chat?.id"
         :visible="historyOpen"

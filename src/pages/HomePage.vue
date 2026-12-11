@@ -42,6 +42,17 @@ const { overlay: fileDragOverlay } = useFileDragOpener()
 const isWorkspaceSessionOpen = computed(() => workspace.hasOpenedWorkspace)
 const isModelSettingsOpen = computed(() => workspace.showAiModelSettings)
 const isLanguageSettingsOpen = computed(() => workspace.showAiLanguageSettings)
+const modelSettingsDeps = computed(() => {
+  const { account, storage, locale, events } = getHostContext()
+  return {
+    modelDeps: { kv: storage.kv, account, locale },
+    events,
+  }
+})
+const replyLanguageDeps = computed(() => {
+  const { httpClient, storage, locale } = getHostContext()
+  return { httpClient, storage, locale }
+})
 const isAiAccessChoiceOpen = computed(() => workspace.showAiAccessChoice)
 const isStorageFullOpen = ref(false)
 const privacyConsentPending = ref(hasHostContext() && getHostContext().privacyConsent != null)
@@ -278,6 +289,8 @@ onBeforeUnmount(() => {
     >
       <ModelSettingsDialog
         v-if="isModelSettingsOpen"
+        :model-deps="modelSettingsDeps.modelDeps"
+        :events="modelSettingsDeps.events"
         @close="workspace.closeAiModelSettings()"
       />
     </AiSettingsOverlay>
@@ -288,6 +301,7 @@ onBeforeUnmount(() => {
     >
       <AiLanguageDialog
         v-if="isLanguageSettingsOpen"
+        :reply-language-deps="replyLanguageDeps"
         @close="workspace.closeAiLanguageSettings()"
       />
     </AiSettingsOverlay>

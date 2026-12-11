@@ -5,12 +5,14 @@ import { Button } from '@/components/ui/button'
 import PanelPinButtons from '@/components/reader-chrome/panels/PanelPinButtons.vue'
 import { useLocale } from '@/i18n'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import ResourceDetail from './ResourceDetail.vue'
 import type { BookshelfItem, ResourceDetailEditType } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
 
 const props = withDefaults(
   defineProps<{
+    summaryDeps: SegmentSummaryGeneratorContextDeps
     resource: BookshelfItem
     floating?: boolean
     width: number
@@ -71,6 +73,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
     </template>
     <ResourceDetail
       class="min-h-0 flex-1"
+      :summary-deps="summaryDeps"
       :resource="resource"
       @open="emit('open')"
       @edit="emit('edit')"
@@ -128,6 +131,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
       </header>
       <div class="min-h-0 min-w-0 flex-1">
         <ResourceDetail
+          :summary-deps="summaryDeps"
           :resource="resource"
           @open="emit('open')"
           @edit="emit('edit')"

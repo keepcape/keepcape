@@ -2,11 +2,14 @@ import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import ResourceDetail from '@/bookshelf/ResourceDetail.vue'
 import ResourceItem from '@/bookshelf/ResourceItem.vue'
 import { useResumeHookStore } from '@/bookshelf/resumeHook/useResumeHookStore'
 import type { BookshelfItem } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+
+const summaryDeps = {} as SegmentSummaryGeneratorContextDeps
 
 const createItem = (): BookshelfItem => ({
   id: 1,
@@ -24,7 +27,7 @@ const mountItem = () => {
   vi.spyOn(bookshelf, 'prepareCover').mockImplementation(() => undefined)
   vi.spyOn(bookshelf, 'coverSrc').mockReturnValue('')
   const wrapper = mount(ResourceItem, {
-    props: { resource: createItem() },
+    props: { summaryDeps, resource: createItem() },
     global: { plugins: [pinia] },
   })
   return { wrapper, bookshelf }
@@ -87,7 +90,7 @@ describe('bookshelf item gestures', () => {
       },
     }
     const wrapper = mount(ResourceItem, {
-      props: { resource: { ...createItem(), author: 'Ada' }, isHookSpotlight: true },
+      props: { summaryDeps, resource: { ...createItem(), author: 'Ada' }, isHookSpotlight: true },
       global: { plugins: [pinia] },
     })
     const spark = wrapper.get('[data-id="bookshelf-item-resume-hook"]')
@@ -127,7 +130,7 @@ describe('bookshelf item gestures', () => {
       },
     }
     const wrapper = mount(ResourceItem, {
-      props: { resource: createItem(), isHookSpotlight: false },
+      props: { summaryDeps, resource: createItem(), isHookSpotlight: false },
       global: { plugins: [pinia] },
     })
     expect(wrapper.find('[data-id="bookshelf-item-resume-hook"]').exists()).toBe(false)
@@ -154,7 +157,7 @@ describe('bookshelf item gestures', () => {
       },
     }
     const wrapper = mount(ResourceItem, {
-      props: { mode: 'list', resource: createItem(), isHookSpotlight: true },
+      props: { summaryDeps, mode: 'list', resource: createItem(), isHookSpotlight: true },
       global: { plugins: [pinia] },
     })
     const spark = wrapper.get('[data-id="bookshelf-item-resume-hook"]')
@@ -182,6 +185,7 @@ describe('bookshelf item gestures', () => {
     vi.spyOn(bookshelf, 'coverSrc').mockReturnValue('')
     const wrapper = mount(ResourceItem, {
       props: {
+        summaryDeps,
         mode: 'list',
         resource: { ...createItem(), author: 'Hemingway' },
       },
@@ -205,7 +209,7 @@ describe('bookshelf item gestures', () => {
     vi.spyOn(bookshelf, 'prepareCover').mockImplementation(() => undefined)
     vi.spyOn(bookshelf, 'coverSrc').mockReturnValue('')
     const wrapper = mount(ResourceItem, {
-      props: { mode: 'list', resource: createItem() },
+      props: { summaryDeps, mode: 'list', resource: createItem() },
       global: { plugins: [pinia] },
     })
     const line = wrapper.get('[data-id="bookshelf-item-author"]')
@@ -283,7 +287,7 @@ describe('resource detail actions', () => {
     vi.spyOn(bookshelf, 'coverSrc').mockReturnValue('')
     vi.spyOn(bookshelf, 'loadFullResource').mockResolvedValue(undefined)
     const wrapper = mount(ResourceDetail, {
-      props: { resource: createItem() },
+      props: { summaryDeps, resource: createItem() },
       global: { plugins: [pinia] },
     })
     await nextTick()

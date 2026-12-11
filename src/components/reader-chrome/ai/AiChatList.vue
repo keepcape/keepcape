@@ -5,8 +5,7 @@ import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 import 'vue-virtual-scroller/index.css'
 import { resolveShelfBookTitle } from '@/ai/bookIdentity'
 import type { LlmChat } from '@/ai/chat'
-import { useChatService } from '@/ai/chat/useChatService'
-import { getHostContext } from '@/hostContext'
+import { useChatService, type ChatServiceContextDeps } from '@/ai/chat/useChatService'
 import { Button } from '@/components/ui/button'
 import AnnotationDeleteConfirm from '@/components/reader-chrome/panels/AnnotationDeleteConfirm.vue'
 import { useDismissOnOutside, useHistoryLayer } from '@/composables'
@@ -15,25 +14,14 @@ import { formatDisplayDate } from '@/lib/formatDisplayDate'
 import type { LlmMessageSearchHit } from '@/storage/ILlmChatStorage'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 
-const chatService = () => {
-  const { apiClient, account, aiQuota, storage, crypto, locale, events, owner } = getHostContext()
-  return useChatService({
-    apiClient,
-    account,
-    aiQuota,
-    storage,
-    crypto,
-    locale,
-    events,
-    owner,
-  })
-}
-
 const props = defineProps<{
+  chatDeps: ChatServiceContextDeps
   simpleId?: string
   currentChatId?: string
   visible?: boolean
 }>()
+
+const chatService = () => useChatService(props.chatDeps)
 
 const emit = defineEmits<{
   select: [chat: LlmChat]

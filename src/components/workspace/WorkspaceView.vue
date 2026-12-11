@@ -13,6 +13,8 @@ const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
 import ColumnHost from './ColumnHost.vue'
 import ColumnResizer from './ColumnResizer.vue'
 import { migratePrefKey } from '@/lib/prefKeys'
+import { getHostContext } from '@/hostContext'
+import type { ChatServiceContextDeps } from '@/ai/chat/useChatService'
 
 const MIN_RATIO = 0.12
 const DEFAULT_AI_WIDTH = 360
@@ -22,6 +24,12 @@ const AI_PANEL_WIDTH_KEY = migratePrefKey(
   'foxycape.workspace.aiPanelWidth',
   'keepcape.workspace.aiPanelWidth',
 )
+
+const chatDeps = computed((): ChatServiceContextDeps => {
+  const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient, owner } =
+    getHostContext()
+  return { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient, owner }
+})
 
 const readAiWidth = () => {
   try {
@@ -297,6 +305,7 @@ onBeforeUnmount(() => {
     >
       <AiPanel
         class="min-h-0 flex-1"
+        :chat-deps="chatDeps"
         hide-close
         show-back
         @sheet-drag="onAiSheetDrag"
@@ -320,7 +329,7 @@ onBeforeUnmount(() => {
         data-id="workspace-ai-panel"
       >
         <AppDrawer side="end">
-          <AiPanel :scroll-header="isNarrow" />
+          <AiPanel :chat-deps="chatDeps" :scroll-header="isNarrow" />
         </AppDrawer>
       </aside>
     </template>

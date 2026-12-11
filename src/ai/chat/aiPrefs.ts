@@ -1,7 +1,15 @@
-import { Language } from '@foxycape/core/kernal'
-import { getHostContext } from '@/hostContext'
-import { getEdgeTranslator } from '@/services/translator/createTranslator'
+import type { IEventEmitter, ILocale, Language } from '@foxycape/core/kernal'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { LlmModelProviderDeps } from '@/ai/llm'
+import { useEdgeTranslator } from '@/services/translator/useEdgeTranslator'
 import type { IKVStorage } from '@/storage/IKVStorage'
+import type { IStorage } from '@/storage/IStorage'
+
+export type AiReplyLanguageDeps = {
+  httpClient: IHttpClient
+  storage: IStorage
+  locale: ILocale
+}
 
 export const AI_PREFS_TABLE = 'ai-prefs'
 export const AI_PREFS_KEY = 'chat'
@@ -42,27 +50,31 @@ export const saveAiChatPrefs = async (kv: IKVStorage, prefs: AiChatPrefs): Promi
   })
 }
 
-export const loadAiReplyLanguages = async (): Promise<Language[]> => {
-  const { locale } = getHostContext()
-  const uiLanguage = locale.getCurrentLanguage() || 'en'
+export const loadAiReplyLanguages = async (deps: AiReplyLanguageDeps): Promise<Language[]> => {
+  const uiLanguage = deps.locale.getCurrentLanguage() || 'en'
   try {
-    const languages = await getEdgeTranslator().getLanguages(uiLanguage)
+    const languages = await useEdgeTranslator({
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+    }).getLanguages(uiLanguage)
     if (languages.length > 0) {
       return languages
     }
   } catch {
     // fall through to UI languages
   }
-  return locale.getSupportedLanguages()
+  return deps.locale.getSupportedLanguages()
 }
 
-export const loadAiReplyLanguage = async (): Promise<AiReplyLanguage> => {
-  const { storage, locale } = getHostContext()
-  const uiLanguage = locale.getCurrentLanguage() || 'en'
-  const prefs = await loadAiChatPrefs(storage.kv, uiLanguage)
+export const loadAiReplyLanguage = async (deps: AiReplyLanguageDeps): Promise<AiReplyLanguage> => {
+  const uiLanguage = deps.locale.getCurrentLanguage() || 'en'
+  const prefs = await loadAiChatPrefs(deps.storage.kv, uiLanguage)
   try {
-    const languages = await loadAiReplyLanguages()
-    const language = await getEdgeTranslator().getLanguage(prefs.responseLanguage || uiLanguage, languages)
+    const languages = await loadAiReplyLanguages(deps)
+    const language = await useEdgeTranslator({
+      httpClient: deps.httpClient,
+      storage: deps.storage,
+    }).getLanguage(prefs.responseLanguage || uiLanguage, languages)
     return {
       code: language.code || prefs.responseLanguage || uiLanguage,
       title: language.title || language.code || prefs.responseLanguage || uiLanguage,
@@ -75,15 +87,19 @@ export const loadAiReplyLanguage = async (): Promise<AiReplyLanguage> => {
   }
 }
 
-export const saveAiReplyLanguage = async (code: string): Promise<AiReplyLanguage> => {
-  const { storage } = getHostContext()
-  await saveAiChatPrefs(storage.kv, { responseLanguage: code })
-  return loadAiReplyLanguage()
+export const saveAiReplyLanguage = async (
+  code: string,
+  deps: AiReplyLanguageDeps,
+): Promise<AiReplyLanguage> => {
+  await saveAiChatPrefs(deps.storage.kv, { responseLanguage: code })
+  return loadAiReplyLanguage(deps)
 }
 
-export const resolveInuseModelLabel = async (): Promise<string> => {
+export const resolveInuseModelLabel = async (
+  deps: LlmModelProviderDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+): Promise<string> => {
   const { useModelProvider } = await import('@/ai/llm')
-  const { account, storage, locale, events } = getHostContext()
-  const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+  const inuse = await useModelProvider(deps, events).getInuseModel()
   return inuse.modelLabel
 }

@@ -1,4 +1,5 @@
 import { OpenOptions, type IEventEmitter, type ILocale } from '@foxycape/core/kernal'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import type { IAccount, IAiQuota } from '@/account'
@@ -31,6 +32,7 @@ export type SegmentSummaryGeneratorContextDeps = {
   crypto: ICrypto
   events: Pick<IEventEmitter, 'emit'>
   locale: ILocale
+  httpClient: IHttpClient
 }
 
 const extensionFromName = (fileName?: string) => {
@@ -189,7 +191,12 @@ export const useSegmentSummaryGenerator = (
         crypto: deps.crypto,
         getTextBuilder,
         resolveFileParser: resolveSummaryFileParser,
-        getResponseLanguage: loadAiReplyLanguage,
+        getResponseLanguage: () =>
+          loadAiReplyLanguage({
+            httpClient: deps.httpClient,
+            storage: deps.storage,
+            locale: deps.locale,
+          }),
         events: deps.events,
       })
     })()

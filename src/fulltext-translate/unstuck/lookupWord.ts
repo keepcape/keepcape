@@ -1,6 +1,6 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
-import { getHostContext } from '@/hostContext'
+import { useLlmClient, useModelProvider, type LlmDeps } from '@/ai/llm'
 import {
   clipUnstuckBlurb,
   clipUnstuckPassage,
@@ -231,18 +231,21 @@ export const normalizeLookupWord = (
   return joinBriefSentences(splitSentences(text).slice(0, limit))
 }
 
-export const lookupWord = async (input: LookupWordInput): Promise<string> => {
+export const lookupWord = async (
+  deps: LlmDeps,
+  events: Pick<IEventEmitter, 'emit'>,
+  input: LookupWordInput,
+): Promise<string> => {
   const passage = clipUnstuckPassage(input.passage)
   if (!passage) {
     return ''
   }
   const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
-  const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
-  const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
-  const result = await useLlmClient(
-    { apiClient, account, aiQuota, kv: storage.kv, locale },
+  const inuse = await useModelProvider(
+    { kv: deps.kv, account: deps.account, locale: deps.locale },
     events,
-  ).complete({
+  ).getInuseModel()
+  const result = await useLlmClient(deps, events).complete({
     taskId: getRandomId(true),
     platformId: inuse.platformId,
     model: inuse.model,
