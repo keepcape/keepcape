@@ -152,7 +152,7 @@ export const resolveSummaryFileParser = async (simpleId: string): Promise<FilePa
 export const getSegmentSummaryGenerator = (): Promise<ISegmentSummaryGenerator> => {
   if (!cached) {
     cached = (async () => {
-      const { storage, account, crypto } = getHostContext()
+      const { storage, account, crypto, events } = getHostContext()
       const llm = await getLlm()
       const { SegmentSummaryGenerator } = await import('./SegmentSummaryGenerator')
       return new SegmentSummaryGenerator({
@@ -163,6 +163,7 @@ export const getSegmentSummaryGenerator = (): Promise<ISegmentSummaryGenerator> 
         getTextBuilder,
         resolveFileParser: resolveSummaryFileParser,
         getResponseLanguage: loadAiReplyLanguage,
+        events,
       })
     })()
   }

@@ -1,4 +1,5 @@
 import { JSONParser } from '@streamparser/json'
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IAccount } from '@/account'
 import type { IKVStorage } from '@/storage/IKVStorage'
@@ -25,6 +26,7 @@ export type GuideQuestionGeneratorDeps = {
   getResponseLanguage: () => Promise<AiReplyLanguage>
   getBookTitle?: (simpleId: string) => Promise<string | undefined>
   getUser?: IAccount['getUser']
+  events?: Pick<IEventEmitter, 'emit'>
 }
 
 export const resetGuideQuestionRuntime = () => {
@@ -229,11 +231,11 @@ export class GuideQuestionGenerator implements IGuideQuestionGenerator {
     if (inuseModel.platformId === DefaultOfficialPlatformId) {
       const user = await this.deps.getUser?.()
       if (!user?.accessToken) {
-        notifyOfficialQuotaExhausted(undefined, { intensity: 'dialog' })
+        notifyOfficialQuotaExhausted(this.deps.events, { intensity: 'dialog' })
         throw new CustomError('not login', 'no-ai-token')
       }
       if ((user.availableAITokenCount ?? 0) <= 0) {
-        notifyOfficialQuotaExhausted(undefined, { intensity: 'dialog' })
+        notifyOfficialQuotaExhausted(this.deps.events, { intensity: 'dialog' })
         throw new CustomError('no ai token', 'no-ai-token')
       }
     }

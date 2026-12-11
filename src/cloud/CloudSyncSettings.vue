@@ -166,7 +166,7 @@ const onEnableChange = async (value: boolean) => {
     }
     events.emit(CloudSyncEvents.EnableCloudDataSyncChange, value)
     if (value && isOfficialStorageFull(currentUser.value)) {
-      requestStorageFullNotice()
+      requestStorageFullNotice(events)
     }
   } finally {
     isUpdating.value = false

@@ -1,4 +1,5 @@
 import { JSONParser } from '@streamparser/json'
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IAccount } from '@/account'
 import type { Llm } from '../llm/createLlm'
@@ -13,6 +14,7 @@ export type RelatedSegmentsDeps = {
   llm: Llm
   getUser?: IAccount['getUser']
   getResponseLanguage: () => Promise<AiReplyLanguage>
+  events?: Pick<IEventEmitter, 'emit'>
 }
 
 const effectiveSummaryTokenCount = (segment: Segment): number => {
@@ -204,7 +206,7 @@ const requestRelatedSegmentIdsOneBatch = async (
   generatingCallback?: RelatedSegmentGeneratingCallback,
 ): Promise<{ ids: string[]; raw: string; thinking: string | null }> => {
   const inuseModel = await deps.llm.modelProvider.getInuseModel()
-  await assertOfficialTokenAvailable(inuseModel.platformId, deps.getUser)
+  await assertOfficialTokenAvailable(inuseModel.platformId, deps.getUser, deps.events)
   const system = buildRelatedSegmentsSystemContent(
     batchSegments,
     query,

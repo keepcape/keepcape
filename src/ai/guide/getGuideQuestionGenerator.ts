@@ -10,7 +10,7 @@ let cached: Promise<IGuideQuestionGenerator> | undefined
 export const getGuideQuestionGenerator = (): Promise<IGuideQuestionGenerator> => {
   if (!cached) {
     cached = (async () => {
-      const { storage, account } = getHostContext()
+      const { storage, account, events } = getHostContext()
       const llm = await getLlm()
       const summaries = await getSegmentSummaryGenerator()
       return createGuideQuestionGenerator({
@@ -19,6 +19,7 @@ export const getGuideQuestionGenerator = (): Promise<IGuideQuestionGenerator> =>
         summaryGenerator: summaries,
         getResponseLanguage: loadAiReplyLanguage,
         getUser: () => account.getUser(),
+        events,
       })
     })()
   }

@@ -1,4 +1,4 @@
-import type { IFileParser, TextFormatOptions } from '@foxycape/core/kernal'
+import type { IEventEmitter, IFileParser, TextFormatOptions } from '@foxycape/core/kernal'
 import { containValues } from '@foxycape/core/kernal/common/array'
 import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import { APIConnectionError, APIError, APIUserAbortError } from 'openai'
@@ -35,6 +35,7 @@ export type SegmentSummaryGeneratorDeps = {
   getTextBuilder: (fileParser: IFileParser, options?: { simpleId?: string }) => Promise<ITextBuilder>
   resolveFileParser: (simpleId: string) => Promise<FileParserSession>
   getResponseLanguage?: RelatedSegmentsDeps['getResponseLanguage']
+  events?: Pick<IEventEmitter, 'emit'>
 }
 
 type SummaryJob = {
@@ -95,6 +96,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
         llm: this.deps.llm,
         getUser: () => this.deps.account.getUser(),
         getResponseLanguage,
+        events: this.deps.events,
       },
       segments,
       trimmed,
@@ -270,7 +272,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
   /** Fail before any empty segment row is written, so a later retry still hits the byte threshold. */
   private assertTokensBeforeNewSummaries = async () => {
     const inuseModel = await this.deps.llm.modelProvider.getInuseModel()
-    await assertOfficialTokenAvailable(inuseModel.platformId, this.deps.account.getUser)
+    await assertOfficialTokenAvailable(inuseModel.platformId, this.deps.account.getUser, this.deps.events)
   }
 
   private executeGenerateSummariesWork = async (
@@ -367,6 +369,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
             text,
             this.deps.account.getUser,
             signal,
+            this.deps.events,
           )
           results[index] = {
             ...segment,
@@ -507,6 +510,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
           job.text,
           this.deps.account.getUser,
           signal,
+          this.deps.events,
         )
         results[index] = {
           ...identity,

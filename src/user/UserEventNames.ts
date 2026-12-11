@@ -1,5 +1,4 @@
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import { getHostContext, hasHostContext } from '@/hostContext'
 
 export class UserEventNames {
   static readonly LoginSuccessfully = 'loginSuccessfully'
@@ -57,8 +56,7 @@ export const requestLogin = (
   if (reason === 'officialAi') {
     accessDialogShownCycle = accessNoticeCycle
   }
-  const target = events ?? (hasHostContext() ? getHostContext().events : undefined)
-  target?.emit(UserEventNames.NeedLogin)
+  events?.emit(UserEventNames.NeedLogin)
 }
 
 export const consumePendingLoginRequest = () => {
@@ -105,8 +103,7 @@ export const requestAiQuotaNotice = (
   if (prev && prev.intensity === nextIntensity) {
     return
   }
-  const target = events ?? (hasHostContext() ? getHostContext().events : undefined)
-  target?.emit(UserEventNames.AiQuotaExhausted)
+  events?.emit(UserEventNames.AiQuotaExhausted)
 }
 
 export const consumePendingAiQuotaNotice = () => {
@@ -122,8 +119,7 @@ export const requestStorageFullNotice = (events?: Pick<IEventEmitter, 'emit'>) =
     return
   }
   pendingStorageFullNotice = true
-  const target = events ?? (hasHostContext() ? getHostContext().events : undefined)
-  target?.emit(UserEventNames.StorageFull)
+  events?.emit(UserEventNames.StorageFull)
 }
 
 export const consumePendingStorageFullNotice = () => {

@@ -17,7 +17,7 @@ export const createLlm = async (
   events: Pick<IEventEmitter, 'emit'>,
 ): Promise<Llm> => {
   const errorThrower = new AiErrorThrower(events)
-  const modelProvider = new LlmModelProvider(deps, errorThrower)
+  const modelProvider = new LlmModelProvider(deps, errorThrower, events)
   const client = new LlmClient(deps, modelProvider, errorThrower, events)
   return { client, modelProvider }
 }

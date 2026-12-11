@@ -375,6 +375,7 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
         account: this.deps.account,
         fileVisitor: this.deps.fileVisitor,
         globalWorker: this.deps.globalWorker,
+        events: this.deps.events,
       })
     }
     return this.cloudAssistant

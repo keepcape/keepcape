@@ -1,3 +1,4 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { removeAll } from '@foxycape/core/kernal/common/array'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { notifyOfficialQuotaExhausted } from '@/user/officialAiAccess'
@@ -43,6 +44,7 @@ export class LlmModelProvider implements ILlmModelProvider {
   constructor(
     private readonly deps: LlmDeps,
     private readonly errorThrower: IAiErrorThrower,
+    private readonly events: Pick<IEventEmitter, 'emit'>,
   ) {}
 
   addSetting = async (setting: LlmSetting): Promise<LlmSetting> => {
@@ -155,7 +157,7 @@ export class LlmModelProvider implements ILlmModelProvider {
     if (user && (user.availableAITokenCount ?? 0) <= 0) {
       removeAll(settings, (x) => x.isOfficial)
       if (settings.length === 0) {
-        notifyOfficialQuotaExhausted(undefined, { intensity: 'dialog' })
+        notifyOfficialQuotaExhausted(this.events, { intensity: 'dialog' })
         this.errorThrower.throw('Official AI quota used up', 'no-ai-token')
       }
     }

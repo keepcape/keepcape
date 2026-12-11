@@ -1,3 +1,4 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { formatText } from '@foxycape/core/kernal/common/text'
 import type { IAccount } from '@/account'
@@ -25,17 +26,18 @@ const SUMMARY_SYSTEM = [
 export const assertOfficialTokenAvailable = async (
   platformId: string,
   getUser?: IAccount['getUser'],
+  events?: Pick<IEventEmitter, 'emit'>,
 ) => {
   if (platformId !== DefaultOfficialPlatformId) {
     return
   }
   const user = await getUser?.()
   if (!user?.accessToken) {
-    notifyOfficialQuotaExhausted(undefined, { intensity: 'dialog' })
+    notifyOfficialQuotaExhausted(events, { intensity: 'dialog' })
     throw new CustomError('not login', 'no-ai-token')
   }
   if ((user.availableAITokenCount ?? 0) <= 0) {
-    notifyOfficialQuotaExhausted(undefined, { intensity: 'dialog' })
+    notifyOfficialQuotaExhausted(events, { intensity: 'dialog' })
     throw new CustomError('no ai token', 'no-ai-token')
   }
 }
@@ -46,10 +48,11 @@ export const generateSummary = async (
   content: string,
   getUser?: IAccount['getUser'],
   signal?: AbortSignal,
+  events?: Pick<IEventEmitter, 'emit'>,
 ): Promise<SummaryLlmResult> => {
   throwIfAborted(signal)
   const inuseModel = await modelProvider.getInuseModel()
-  await assertOfficialTokenAvailable(inuseModel.platformId, getUser)
+  await assertOfficialTokenAvailable(inuseModel.platformId, getUser, events)
 
   const formattedContent = formatText(content?.trim(), {
     removeCJWhitespace: true,

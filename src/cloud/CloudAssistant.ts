@@ -1,3 +1,4 @@
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getFileNameWithoutExtension } from '@foxycape/core/kernal/common/path'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
@@ -18,6 +19,7 @@ export type CloudAssistantDeps = {
   account: IAccount
   fileVisitor: IFileVisitor
   globalWorker?: IGlobalWorker
+  events?: Pick<IEventEmitter, 'emit'>
 }
 
 const revokeContentBatchSize = 1000
@@ -122,7 +124,7 @@ export class CloudAssistant {
     if (!isOfficialStorageFull(user)) {
       return false
     }
-    requestStorageFullNotice()
+    requestStorageFullNotice(this.deps.events)
     return true
   }
 
@@ -144,7 +146,7 @@ export class CloudAssistant {
       timeout: 600 * 1000,
     })
     if (uploadResult.code === OSS_STORAGE_FULL_CODE) {
-      requestStorageFullNotice()
+      requestStorageFullNotice(this.deps.events)
       throw new Error(
         `Your storage space has been used up,Used:${formatFileSize(userLength(await this.deps.account.getUser()))}`,
       )
@@ -176,7 +178,7 @@ export class CloudAssistant {
       resource.simpleId?.trim() || undefined,
     )
     if (uploadResult.code === OSS_STORAGE_FULL_CODE) {
-      requestStorageFullNotice()
+      requestStorageFullNotice(this.deps.events)
       const user = await this.deps.account.getUser()
       throw new Error(
         `Your storage space has been used up,Used:${formatFileSize(userLength(user))}`,
