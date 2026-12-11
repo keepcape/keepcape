@@ -1,5 +1,5 @@
 import { HarmonyClipboard } from './HarmonyClipboard'
-import { getCurrentNotifier } from '@/notifier/notifierActivator'
+import { useNotifier } from '@/notifier/useNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
@@ -320,7 +320,7 @@ export class HarmonyAppHost extends AppHost {
       },
       exitApp: () => callHarmony('exitApp').catch(() => undefined),
       notifyExit: () => {
-        getCurrentNotifier().info(context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'))
+        useNotifier().info(context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'))
       },
       now: () => Date.now(),
       readLast,

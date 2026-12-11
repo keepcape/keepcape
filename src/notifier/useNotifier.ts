@@ -4,7 +4,7 @@ import { DomNotifier } from '@/notifier/DomNotifier'
 
 let fallbackNotifier: DomNotifier | undefined
 
-export const getCurrentNotifier = (): INotifier => {
+export const useNotifier = (): INotifier => {
   const fromReaderNotifier =
     ReaderHub.getFocusReader()?.notifier ??
     ReaderHub.getActiveReader()?.notifier ??

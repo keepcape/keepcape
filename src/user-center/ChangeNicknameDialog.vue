@@ -6,7 +6,7 @@ import { AppModal } from '@/components/ui/overlay'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { currentUser } from '@/user'
-import { getCurrentNotifier } from '../notifier/notifierActivator'
+import { useNotifier } from '../notifier/useNotifier'
 
 const props = defineProps<{
   open: boolean
@@ -43,7 +43,7 @@ const onSave = async () => {
     return
   }
   const value = nickName.value.trim()
-  const notifier = getCurrentNotifier()
+  const notifier = useNotifier()
   if (value.length < 2 || value.length > 32) {
     notifier.info(t('userCenter.nicknameInvalid', 'Nickname must be 2–32 characters'))
     return

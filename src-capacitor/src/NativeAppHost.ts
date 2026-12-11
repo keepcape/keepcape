@@ -5,7 +5,7 @@ import { StatusBar } from '@capacitor/status-bar'
 import { SafeArea, SystemBarsStyle } from '@capacitor-community/safe-area'
 import { NativeClipboard } from './NativeClipboard'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
-import { getCurrentNotifier } from '@/notifier/notifierActivator'
+import { useNotifier } from '@/notifier/useNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IFileImporter } from '@/bookshelf/import'
 import type { IClipboard, IFileVisitor } from '@/fileVisitor'
@@ -334,7 +334,7 @@ export class NativeAppHost extends AppHost {
         return
       }
       lastBack = now
-      getCurrentNotifier().info(
+      useNotifier().info(
         context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'),
       )
     })

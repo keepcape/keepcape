@@ -9,7 +9,7 @@ import { useLocale } from '@/i18n'
 import { SmsType } from '@/account'
 import { currentUser, isEmail, LoginErrorCode } from '@/user'
 import { isRecord } from '@/lib/is'
-import { getCurrentNotifier } from '../notifier/notifierActivator'
+import { useNotifier } from '../notifier/useNotifier'
 
 const props = defineProps<{
   open: boolean
@@ -73,7 +73,7 @@ const sendCode = async () => {
   if (countdown.value > 0 || isSendingCode.value) {
     return
   }
-  const notifier = getCurrentNotifier()
+  const notifier = useNotifier()
   if (isNullOrWhiteSpace(email.value)) {
     notifier.info(t('reader.pleaseEnterEmail', 'Please enter your email'))
     return
@@ -124,7 +124,7 @@ const onSave = async () => {
   if (isSaving.value || !canSave.value) {
     return
   }
-  const notifier = getCurrentNotifier()
+  const notifier = useNotifier()
   const nextEmail = email.value.trim()
   if (!isEmail(nextEmail)) {
     notifier.info(t('reader.invalidEmail', 'Invalid email format'))

@@ -8,7 +8,7 @@ import { useAdaptiveChrome } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import { getCurrentNotifier } from '../../notifier/notifierActivator'
+import { useNotifier } from '../../notifier/useNotifier'
 import {
   fetchCommissionBalances,
   fetchPayoutAccount,
@@ -179,7 +179,7 @@ const onSave = async () => {
   if (isSaving.value) {
     return
   }
-  const notifier = getCurrentNotifier()
+  const notifier = useNotifier()
   const isAlipay = platform.value === 'alipay'
   const isAlipayBiz = platform.value === 'alipaybiz'
   const isBank = platform.value === 'bank'

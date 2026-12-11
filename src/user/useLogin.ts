@@ -10,7 +10,7 @@ import {
   type IVerifyCode,
 } from '@/account'
 import { useLocale } from '@/i18n'
-import { getCurrentNotifier } from '@/notifier/notifierActivator'
+import { useNotifier } from '@/notifier/useNotifier'
 import { LoginErrorCode } from './types'
 import { isRecord } from '@/lib/is'
 import { bindUserSession, isLoggedIn as checkIsLoggedIn, setCurrentUser } from './userQueries'
@@ -69,7 +69,7 @@ export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport })
     if (countdown.value > 0 || isSendingCode.value) {
       return
     }
-    const notifier = getCurrentNotifier()
+    const notifier = useNotifier()
     if (isNullOrWhiteSpace(email.value)) {
       notifier.info(t('reader.pleaseEnterEmail', 'Please enter your email'))
       return
@@ -110,7 +110,7 @@ export const useLogin = (deps: { verifyCode: IVerifyCode; passport: IPassport })
       return false
     }
     if (!isEmail(email.value)) {
-      getCurrentNotifier().info(t('reader.invalidEmail', 'Invalid email format'))
+      useNotifier().info(t('reader.invalidEmail', 'Invalid email format'))
       return false
     }
     isLoggingIn.value = true

@@ -1,5 +1,5 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { getCurrentNotifier } from '@/notifier/notifierActivator'
+import { useNotifier } from '@/notifier/useNotifier'
 
 const hostText = (key: string, fallback: string) =>
   hasHostContext() ? getHostContext().locale.getText(key, fallback) : fallback
@@ -7,15 +7,15 @@ const hostText = (key: string, fallback: string) =>
 /** One line: the image was saved, or it was not. */
 export const notifyImageSaved = (saved: boolean) => {
   if (saved) {
-    getCurrentNotifier().success(hostText('reader.fileSaved', 'Saved.'))
+    useNotifier().success(hostText('reader.fileSaved', 'Saved.'))
     return
   }
-  getCurrentNotifier().error(hostText('reader.fileSaveFailed', 'Could not save.'))
+  useNotifier().error(hostText('reader.fileSaveFailed', 'Could not save.'))
 }
 
 /** One line when the browser starts a download and no path is available. */
 export const notifyDownloadStarted = () => {
-  getCurrentNotifier().success(hostText('reader.fileDownloadStarted', 'Download started.'))
+  useNotifier().success(hostText('reader.fileDownloadStarted', 'Download started.'))
 }
 
 export type SavedDocumentNotice = {
@@ -40,16 +40,16 @@ export const notifySavedDocument = (openUrl: string, displayPath = openUrl, noti
     duration: 8000,
   }
   if (!includeView || !showFile) {
-    getCurrentNotifier().success(hostText('reader.fileSaved', 'Saved.'), saved)
+    useNotifier().success(hostText('reader.fileSaved', 'Saved.'), saved)
     return
   }
-  getCurrentNotifier().success(hostText('reader.fileSaved', 'Saved.'), {
+  useNotifier().success(hostText('reader.fileSaved', 'Saved.'), {
     ...saved,
     action: {
       label: hostText('reader.annotationExportView', 'View'),
       onClick: () => {
         void showFile(openUrl).catch(() => {
-          getCurrentNotifier().error(hostText('reader.fileOpenFailed', 'Could not open the file.'))
+          useNotifier().error(hostText('reader.fileOpenFailed', 'Could not open the file.'))
         })
       },
     },

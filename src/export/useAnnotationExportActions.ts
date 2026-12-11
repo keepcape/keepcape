@@ -2,7 +2,7 @@ import type { Reader } from '@foxycape/core/kernal'
 import { nextTick, ref } from 'vue'
 import { useLocale } from '@/i18n'
 import { copyToClipboard } from '@/lib/clipboard'
-import { getCurrentNotifier } from '@/notifier/notifierActivator'
+import { useNotifier } from '@/notifier/useNotifier'
 import { useSettingsStore } from '@/stores'
 import { annotationCopyPayload, copyAnnotationText } from './annotationCopy'
 import {
@@ -69,11 +69,11 @@ export const useAnnotationExportActions = (input: {
         return
       }
       if (outcome === 'copied') {
-        getCurrentNotifier().success(t('reader.shareCopied', 'Image copied'))
+        useNotifier().success(t('reader.shareCopied', 'Image copied'))
       }
       finish()
     } catch {
-      getCurrentNotifier().error(t('reader.shareFailed', 'Could not share this card'))
+      useNotifier().error(t('reader.shareFailed', 'Could not share this card'))
     } finally {
       imageBusy.value = false
       busy.value = false
@@ -95,7 +95,7 @@ export const useAnnotationExportActions = (input: {
         finish()
       }
     } catch {
-      getCurrentNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
+      useNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
     } finally {
       imageBusy.value = false
       busy.value = false
@@ -123,13 +123,13 @@ export const useAnnotationExportActions = (input: {
       if (!copied) {
         throw new Error(t('reader.annotationExportFailed', 'Could not export'))
       }
-      getCurrentNotifier().success(t('reader.annotationExportCopied', 'Copied'))
+      useNotifier().success(t('reader.annotationExportCopied', 'Copied'))
       if (mode === 'markdown') {
         exportOpen.value = false
       }
       finish()
     } catch (error) {
-      getCurrentNotifier().error(
+      useNotifier().error(
         error instanceof Error && error.message
           ? error.message
           : t('reader.annotationExportFailed', 'Could not export'),
@@ -156,7 +156,7 @@ export const useAnnotationExportActions = (input: {
       exportOpen.value = false
       finish()
     } catch {
-      getCurrentNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
+      useNotifier().error(t('reader.fileSaveFailed', 'Could not save.'))
     } finally {
       busy.value = false
     }

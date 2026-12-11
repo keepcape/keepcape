@@ -9,7 +9,7 @@ import {
 } from '@/services/mark/Mark'
 import type { IMarker } from '@/services/mark/IMarker'
 import { useLocale } from '@/i18n'
-import { getCurrentNotifier } from '@/notifier/notifierActivator'
+import { useNotifier } from '@/notifier/useNotifier'
 import { Button } from '@/components/ui/button'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 
@@ -211,7 +211,7 @@ const saveEdit = async () => {
   if (status === 'busy' || status === 'tooLong') {
     return
   }
-  const notifier = getCurrentNotifier()
+  const notifier = useNotifier()
   if (status === 'failed') {
     notifier.error(t('reader.noteSaveFailed', 'Couldn’t save the note'))
     return

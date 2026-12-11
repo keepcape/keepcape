@@ -1,6 +1,6 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { isLoggedIn } from '@/user'
-import { getCurrentNotifier } from '../notifier/notifierActivator'
+import { useNotifier } from '../notifier/useNotifier'
 import { resolvePlanRequestLanguage, searchVipPlans } from './plans/fetchPlans'
 import { toIapProducts } from './plans/toIapProducts'
 
@@ -24,7 +24,7 @@ export const restoreApplePurchases = async (t: (key: string, fallback: string) =
   if (!restore) {
     return false
   }
-  const notifier = getCurrentNotifier()
+  const notifier = useNotifier()
   try {
     const catalog = await searchVipPlans(host.apiClient, resolvePlanRequestLanguage())
     const success = await restore(toIapProducts(catalog.skus))
