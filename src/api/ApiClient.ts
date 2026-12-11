@@ -318,7 +318,7 @@ export class ApiClient implements IApiClient {
       X_Public_ApiVersion: this.apiSettings.apiVersion ?? '1.0',
       X_Public_AppVersion: this.apiSettings.appVersion ?? '1.0.0',
       X_Public_DeviceToken: deviceToken,
-      X_Public_Nonce: getUuid(),
+      X_Public_Nonce: getUuid(true),
       X_Public_TimeStamp: formatDate(new Date(), true),
       camelcase: !!this.apiSettings.camelcase,
     }
