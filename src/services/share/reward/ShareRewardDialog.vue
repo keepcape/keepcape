@@ -151,7 +151,7 @@ const copyDraft = async () => {
   const sentence = draft.value.trim()
   const text = sentence ? `${sentence} ${SHARE_PAGE_URL}` : SHARE_PAGE_URL
   try {
-    await globalThis.navigator.clipboard.writeText(text)
+    await getHostContext().clipboard.writeText(text)
   } catch {
     return
   }

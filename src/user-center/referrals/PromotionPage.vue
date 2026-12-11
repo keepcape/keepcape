@@ -225,7 +225,7 @@ const copyText = async (value: string) => {
     return
   }
   try {
-    await navigator.clipboard.writeText(text)
+    await getHostContext().clipboard.writeText(text)
     useNotifier().success(t('userCenter.promotionCopied', 'Copied'))
   } catch {
     useNotifier().error(t('userCenter.promotionCopyFailed', 'Could not copy'))

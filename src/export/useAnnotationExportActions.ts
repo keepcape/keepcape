@@ -1,7 +1,7 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { nextTick, ref } from 'vue'
 import { useLocale } from '@/i18n'
-import { copyToClipboard } from '@/lib/clipboard'
+import { getHostContext } from '@/hostContext'
 import { useNotifier } from '@/notifier/useNotifier'
 import { useSettingsStore } from '@/stores'
 import { annotationCopyPayload, copyAnnotationText } from './annotationCopy'
@@ -119,7 +119,10 @@ export const useAnnotationExportActions = (input: {
         ? await renderAnnotationMarkdown(payload)
         : ''
       const text = annotationCopyPayload({ mode, plain, markdown })
-      const copied = await copyAnnotationText(text, copyToClipboard)
+      const copied = await copyAnnotationText(text, async (value) => {
+        await getHostContext().clipboard.writeText(value)
+        return true
+      })
       if (!copied) {
         throw new Error(t('reader.annotationExportFailed', 'Could not export'))
       }

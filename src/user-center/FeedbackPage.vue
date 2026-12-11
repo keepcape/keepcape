@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { copyToClipboard } from '@/lib/clipboard'
 import { asApiResult } from '@/api'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -52,12 +51,12 @@ watch(
 )
 
 const onCopy = async (value: string) => {
-  const ok = await copyToClipboard(value)
-  if (ok) {
+  try {
+    await getHostContext().clipboard.writeText(value)
     notifier.success(t('userCenter.feedbackCopied', 'Copied'))
-    return
+  } catch {
+    notifier.error(t('userCenter.feedbackCopyFailed', 'Could not copy'))
   }
-  notifier.error(t('userCenter.feedbackCopyFailed', 'Could not copy'))
 }
 
 const onOpenChannel = (channel: ContactChannel) => {

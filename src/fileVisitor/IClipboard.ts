@@ -1,4 +1,5 @@
 export interface IClipboard {
-  writeText: (text: string) => Promise<void>
+  /** `doc` is the content document used by the web execCommand fallback. */
+  writeText: (text: string, doc?: Document) => Promise<void>
   writeImage: (data: Blob) => Promise<void>
 }

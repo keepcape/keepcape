@@ -9,7 +9,7 @@ import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoi
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
-import { copyToClipboard } from '@/lib/clipboard'
+import { getHostContext } from '@/hostContext'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import {
   AiPlatformName,
@@ -359,8 +359,9 @@ const copyText = async () => {
   if (!text) {
     return
   }
-  const ok = await copyToClipboard(text)
-  if (!ok) {
+  try {
+    await getHostContext().clipboard.writeText(text)
+  } catch {
     return
   }
   props.reader.notifier?.info(t('reader.copySuccess', 'Copied to clipboard'))

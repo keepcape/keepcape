@@ -4,8 +4,8 @@ import type { ChatCompletionContentPart } from 'openai/resources'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import type { DocumentCitation, LlmMessage } from '@/ai/chat'
+import { getHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { copyToClipboard } from '@/lib/clipboard'
 import { getElementPlainText, toCopyableMarkdown } from './copyableContent'
 import ExpandableText from '../panels/ExpandableText.vue'
 import MarkdownContent from './MarkdownContent.vue'
@@ -153,21 +153,23 @@ const copyAsText = async () => {
   const text = bodyEl.value
     ? getElementPlainText(bodyEl.value)
     : displayText.value
-  const ok = await copyToClipboard(text)
-  notify(
-    ok
-      ? t('reader.copySuccess', 'Copied to clipboard')
-      : t('reader.copyFailed', 'Failed to copy'),
-  )
+  try {
+    await getHostContext().clipboard.writeText(text)
+    notify(t('reader.copySuccess', 'Copied to clipboard'))
+  } catch {
+    notify(t('reader.copyFailed', 'Failed to copy'))
+  }
 }
 
 const copyAsMarkdown = async () => {
-  const ok = await copyToClipboard(toCopyableMarkdown(props.message.content || displayText.value))
-  notify(
-    ok
-      ? t('reader.copySuccess', 'Copied to clipboard')
-      : t('reader.copyFailed', 'Failed to copy'),
-  )
+  try {
+    await getHostContext().clipboard.writeText(
+      toCopyableMarkdown(props.message.content || displayText.value),
+    )
+    notify(t('reader.copySuccess', 'Copied to clipboard'))
+  } catch {
+    notify(t('reader.copyFailed', 'Failed to copy'))
+  }
 }
 </script>
 

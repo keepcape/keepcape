@@ -30,7 +30,6 @@ import type { ExplainPassageBookContext } from '@/fulltext-translate/unstuck/exp
 import type { LookupWordBookContext } from '@/fulltext-translate/unstuck/lookupWord'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import type { TranslateMark } from '@/services/translator'
-import { copyToClipboard } from '@/lib/clipboard'
 import { createMarkToolbarMedia } from './media/createMarkToolbarMedia'
 import {
   buildQuickColorList,
@@ -1243,11 +1242,13 @@ export const useMarkToolbar = (options: {
       if (!text) {
         return
       }
-      const ok = await copyToClipboard(text, media.getHostDocument() ?? document)
-      if (ok) {
-        options.reader.notifier?.info(options.t('reader.copySuccess', 'Copied to clipboard'))
-        hide(true)
+      try {
+        await getHostContext().clipboard.writeText(text, media.getHostDocument() ?? document)
+      } catch {
+        return
       }
+      options.reader.notifier?.info(options.t('reader.copySuccess', 'Copied to clipboard'))
+      hide(true)
     } finally {
       isCopying = false
     }

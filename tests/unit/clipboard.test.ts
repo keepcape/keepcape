@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { copyToClipboard } from '@/lib/clipboard'
+import { WebClipboard } from '@/fileVisitor/WebClipboard'
 
-describe('copyToClipboard', () => {
+describe('WebClipboard', () => {
   it('writes text through the clipboard API', async () => {
     const writeText = vi.fn(async () => {})
     vi.stubGlobal('navigator', { clipboard: { writeText } })
-    await expect(copyToClipboard('hello')).resolves.toBe(true)
+    await new WebClipboard().writeText('hello')
     expect(writeText).toHaveBeenCalledWith('hello')
     vi.unstubAllGlobals()
   })

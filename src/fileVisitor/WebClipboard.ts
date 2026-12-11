@@ -1,10 +1,9 @@
-import { copyToClipboard } from '@/lib/clipboard'
 import type { IClipboard } from './IClipboard'
 
 /** Web Clipboard API. Image writes require `ClipboardItem` (PNG). */
 export class WebClipboard implements IClipboard {
-  writeText = async (text: string) => {
-    const copied = await copyToClipboard(text)
+  writeText = async (text: string, doc?: Document) => {
+    const copied = await this.copyToClipboard(text, doc)
     if (!copied) {
       throw new Error('Unable to copy text')
     }
@@ -16,5 +15,38 @@ export class WebClipboard implements IClipboard {
     }
     const mimeType = data.type || 'image/png'
     await navigator.clipboard.write([new ClipboardItem({ [mimeType]: data })])
+  }
+
+  private copyToClipboard = async (text: string, doc: Document = document): Promise<boolean> => {
+    if (!text) {
+      return false
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      const body = doc.body
+      if (!body) {
+        return false
+      }
+      const textarea = doc.createElement('textarea')
+      textarea.value = text
+      textarea.setAttribute('readonly', '')
+      textarea.style.position = 'fixed'
+      textarea.style.left = '-9999px'
+      body.appendChild(textarea)
+      textarea.focus({ preventScroll: true })
+      textarea.select()
+      try {
+        try {
+          await navigator.clipboard.writeText(text)
+          return true
+        } catch {
+          return doc.execCommand('copy')
+        }
+      } finally {
+        textarea.remove()
+      }
+    }
   }
 }
