@@ -1,4 +1,3 @@
-import type { StoredLlmChat } from '@/storage/ILlmChatStorage'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IReadingProgressStore } from '@/storage/IReadingProgressStore'
 import type { IFulltextTranslationStorage } from '@/storage/IFulltextTranslationStorage'

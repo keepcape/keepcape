@@ -75,6 +75,22 @@ const fileMetaText = computed(() =>
   joinMetaParts([extensionText.value, sizeText.value, sourceText.value]),
 )
 const progressText = computed(() => formatProgress(props.resource.progress))
+const progressToneClass = computed(() => {
+  const progress = props.resource.progress
+  if (typeof progress !== 'number' || !Number.isFinite(progress) || progress <= 0) {
+    return 'text-muted-foreground'
+  }
+  if (progress >= 0.99) {
+    return 'text-brand-primary font-medium'
+  }
+  if (progress > 0.5) {
+    return 'text-brand-primary/95'
+  }
+  if (progress > 0.3) {
+    return 'text-brand-primary/80'
+  }
+  return 'text-muted-foreground'
+})
 const resumeHookItem = computed(() => resumeHook.cardHookItem(props.resource))
 const hookText = computed(() => resumeHookItem.value?.hook?.trim() ?? '')
 const canOpenHook = computed(() => Boolean(hookText.value || resumeHookItem.value?.recap?.trim()))
@@ -100,7 +116,6 @@ const syncBadgeText = computed(() =>
 const resourceIdentity = computed(
   () => props.resource.simpleId || props.resource.id || '',
 )
-
 const defaultCoverSrc = computed(() => {
   const name = props.resource.fileName || props.resource.title || ''
   const extension = (props.resource.extension || getExtension(name, true) || '').toLowerCase()
@@ -126,11 +141,81 @@ const onMoreClick = (event: MouseEvent) => {
   emit('actions', { type: 'more', rect: target.getBoundingClientRect() })
 }
 
+const COVER_LIFT_MS = 280
+const coverFaceRef = ref<HTMLElement | null>(null)
+const coverTilt = ref(0)
+let coverLiftGhost: HTMLElement | null = null
+let coverLiftTimer: ReturnType<typeof setTimeout> | undefined
+
+const prefersReducedMotion = () => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const coverFaceStyle = computed(() =>
+  coverTilt.value === 0 ? undefined : { '--cover-tilt': `${coverTilt.value}deg` },
+)
+
+const clearCoverLift = () => {
+  if (coverLiftTimer) {
+    clearTimeout(coverLiftTimer)
+    coverLiftTimer = undefined
+  }
+  coverLiftGhost?.remove()
+  coverLiftGhost = null
+}
+
+const playCoverLift = () => {
+  if (prefersReducedMotion()) {
+    return
+  }
+  const face = coverFaceRef.value
+  if (!face || typeof document === 'undefined') {
+    return
+  }
+  const rect = face.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) {
+    return
+  }
+  clearCoverLift()
+  const ghost = face.cloneNode(true) as HTMLElement
+  ghost.classList.add('bookshelf-cover-lift')
+  ghost.style.left = `${rect.left}px`
+  ghost.style.top = `${rect.top}px`
+  ghost.style.width = `${rect.width}px`
+  ghost.style.height = `${rect.height}px`
+  document.body.appendChild(ghost)
+  coverLiftGhost = ghost
+  requestAnimationFrame(() => {
+    ghost.classList.add('is-lifted')
+  })
+  coverLiftTimer = setTimeout(clearCoverLift, COVER_LIFT_MS + 40)
+}
+
+const onCoverPointerMove = (event: PointerEvent) => {
+  if (event.pointerType !== 'mouse' || prefersReducedMotion()) {
+    return
+  }
+  const face = coverFaceRef.value
+  if (!face) {
+    return
+  }
+  const rect = face.getBoundingClientRect()
+  coverTilt.value = event.clientX < rect.left + rect.width / 2 ? -2 : 2
+}
+
+const onCoverPointerLeave = () => {
+  coverTilt.value = 0
+}
+
 const onActivate = () => {
   if (props.isEditing) {
     emit('toggle')
     return
   }
+  playCoverLift()
   emit('open')
 }
 
@@ -237,6 +322,7 @@ watch(resourceIdentity, () => {
 
 onBeforeUnmount(() => {
   cancelPress()
+  clearCoverLift()
 })
 
 const onHookClick = () => {
@@ -272,8 +358,12 @@ const onHookClick = () => {
     @click="onActivate"
   >
     <div
-      class="relative shrink-0 overflow-hidden rounded-[3px]"
+      ref="coverFaceRef"
+      class="bookshelf-cover__face relative shrink-0 overflow-hidden rounded-[3px]"
       :class="isListMode ? 'h-33 w-25' : 'aspect-[3/4] w-full'"
+      :style="coverFaceStyle"
+      @pointermove="onCoverPointerMove"
+      @pointerleave="onCoverPointerLeave"
     >
       <div class="flex h-full w-full items-center justify-center p-1">
         <div
@@ -404,8 +494,9 @@ const onHookClick = () => {
           {{ hookLineText }}
         </span>
         <span
-          class="tabular-nums text-[12px] leading-6 text-muted-foreground min-w-8 text-center"
+          class="tabular-nums text-[12px] leading-6 min-w-8 text-center"
           :class="[
+            progressToneClass,
             isMenuOpen ? '[@media(hover:hover)]:invisible' : '[@media(hover:hover)]:group-hover:invisible',
             isListMode ? '[@media(hover:none)]:hidden' : '',
           ]"
@@ -433,11 +524,15 @@ const onHookClick = () => {
           data-id="bookshelf-item-author"
         >
           <span class="[@media(hover:none)]:hidden">{{ authorText }}</span>
-          <span class="[@media(hover:hover)]:hidden">{{ progressText }} · {{ authorText }}</span>
+          <span class="[@media(hover:hover)]:hidden">
+            <span :class="progressToneClass">{{ progressText }}</span>
+            · {{ authorText }}
+          </span>
         </div>
         <div
           v-else
-          class="col-span-2 min-w-0 truncate text-[12px] leading-4 text-muted-foreground [@media(hover:hover)]:hidden"
+          class="col-span-2 min-w-0 truncate text-[12px] leading-4 [@media(hover:hover)]:hidden"
+          :class="progressToneClass"
           data-id="bookshelf-item-author"
         >
           {{ progressText }}
@@ -467,3 +562,45 @@ const onHookClick = () => {
     </div>
   </article>
 </template>
+
+<style scoped>
+.bookshelf-cover__face {
+  transform: translateY(0) rotate(var(--cover-tilt, 0deg));
+  transition: transform 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .bookshelf-cover__face {
+    transform: translateY(-2px) rotate(var(--cover-tilt, 2deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookshelf-cover__face,
+  .group:hover .bookshelf-cover__face {
+    transform: none;
+    transition: none;
+  }
+}
+</style>
+
+<style>
+.bookshelf-cover-lift {
+  position: fixed;
+  z-index: 80;
+  margin: 0;
+  pointer-events: none;
+  transform-origin: center center;
+}
+
+.bookshelf-cover-lift.is-lifted {
+  animation: bookshelf-cover-lift 280ms ease-out forwards;
+}
+
+@keyframes bookshelf-cover-lift {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+</style>
