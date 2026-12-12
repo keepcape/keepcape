@@ -114,14 +114,18 @@ const showFooter = computed(() => showMenu.value || isAssistantError.value)
 const relatedQuestions = computed(() =>
   props.showRelatedQuestions && isAssistantDone.value ? (props.message.relatedQuestions ?? []) : [],
 )
+const showUserContent = computed(
+  () =>
+    isUser.value &&
+    (imageUrls.value.length > 0 || !!quotePreview.value || !!displayText.value),
+)
 const showBubble = computed(
   () =>
-    isUser.value ||
-    isAssistantError.value ||
-    hasReply.value ||
-    imageUrls.value.length > 0 ||
-    displayReasoningContent.value ||
-    !!quotePreview.value,
+    !isUser.value &&
+    (isAssistantError.value ||
+      hasReply.value ||
+      imageUrls.value.length > 0 ||
+      displayReasoningContent.value),
 )
 
 const notify = (message: string) => {
@@ -196,12 +200,46 @@ const copyAsMarkdown = async () => {
       <span v-else :class="{ 'thinking-shimmer': isThinking }">{{ thinkingLabel }}</span>
     </div>
     <div
-      v-if="showBubble"
+      v-if="showUserContent"
+      class="flex w-full max-w-full flex-col items-end gap-1.5"
+    >
+      <div v-if="imageUrls.length" class="flex flex-wrap justify-end gap-1.5">
+        <img
+          v-for="(url, index) in imageUrls"
+          :key="`${url}-${index}`"
+          :src="url"
+          alt=""
+          class="max-h-24 max-w-24 rounded-md object-contain"
+        >
+      </div>
+      <div
+        v-if="quote && quotePreview"
+        class="flex w-fit max-w-[90%] items-stretch gap-1"
+      >
+        <span class="w-0.75 shrink-0 rounded-full bg-brand-primary/60" aria-hidden="true" />
+        <ExpandableText
+          :persist-id="`ai-quote:${message.id}`"
+          :text="quotePreview"
+          :clamp-lines="2"
+          class="m-0 min-w-0 max-w-full cursor-pointer rounded-md bg-brand-primary/5 px-1.5 py-0.5 text-start text-[13px] font-normal leading-[1.65] text-muted-foreground"
+          @click="onQuoteClick"
+        />
+      </div>
+      <div
+        v-if="displayText"
+        class="max-w-full break-words whitespace-pre-wrap rounded-2xl bg-muted px-3 py-2 text-foreground"
+      >
+        <div data-ai-search-text>
+          <span v-if="leadingSearchText" class="sr-only">{{ leadingSearchText }}</span>
+          <p>{{ displayText }}</p>
+          <span v-if="trailingSearchText" class="sr-only">{{ trailingSearchText }}</span>
+        </div>
+      </div>
+    </div>
+    <div
+      v-else-if="showBubble"
       ref="bodyEl"
-      :class="[
-        'max-w-[100%] break-words text-foreground',
-        isUser ? 'whitespace-pre-wrap rounded-2xl bg-muted px-3 py-2' : 'px-0.5 py-1',
-      ]"
+      class="max-w-[100%] break-words px-0.5 py-1 text-foreground"
     >
       <div v-if="imageUrls.length" class="mb-1.5 flex flex-wrap gap-1.5">
         <img
@@ -223,17 +261,10 @@ const copyAsMarkdown = async () => {
         >
           <MarkdownContent :content="message.reasoningContent" is-reasoning />
         </div>
-        <ExpandableText
-          v-if="isUser && quote && quotePreview"
-          :persist-id="`ai-quote:${message.id}`"
-          :text="quotePreview"
-          class="max-w-full rounded-md py-1 text-start text-sm"
-        />
         <div data-ai-search-text>
           <span v-if="leadingSearchText" class="sr-only">{{ leadingSearchText }}</span>
-          <p v-if="isUser && displayText">{{ displayText }}</p>
           <MarkdownContent
-            v-else-if="displayText"
+            v-if="displayText"
             :content="displayText"
             @cite="onCite"
           />
