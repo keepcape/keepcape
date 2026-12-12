@@ -3,6 +3,7 @@ import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtm
 import {
   collectHtmlDocImages,
   getHtmlImageAccessibleUrl,
+  getHtmlImageUrl,
   isPreviewableHtmlImage,
   isTinyDisplayedHtmlImage,
 } from '@/mediaTypes/html/image/collectHtmlImages'
@@ -34,6 +35,15 @@ describe('tiny html image filter', () => {
     expect(isTinyDisplayedHtmlImage(sizedImage('img', 200, 40, 'rule.png'))).toBe(true)
     expect(isTinyDisplayedHtmlImage(sizedImage('img', 200, 160, 'photo.jpg'))).toBe(false)
     expect(isTinyDisplayedHtmlImage(sizedImage('img', 0, 0, 'pending.jpg'))).toBe(false)
+  })
+
+  it('does not reuse a display-sized bitmap as the original image', () => {
+    const image = document.createElement('img')
+    image.setAttribute('src', 'blob:display-sized')
+    image.setAttribute('data-src', 'images/photo.jpg')
+    image.setAttribute('data-display-bitmap', 'true')
+    expect(getHtmlImageAccessibleUrl(image)).toBe('')
+    expect(getHtmlImageUrl(image)).toBe('images/photo.jpg')
   })
 
   it('prefers a ready blob href on SVG image elements', () => {

@@ -19,16 +19,25 @@ export const isHtmlImageElement = (element: Element | null): element is HtmlImag
   return compareTagName(element.tagName, 'IMG') || compareTagName(element.tagName, 'IMAGE')
 }
 
+const isDisplayBitmap = (element: Element) => element.getAttribute('data-display-bitmap') === 'true'
+
 export const getHtmlImageUrl = (element: Element) => {
   if (compareTagName(element.tagName, 'IMAGE')) {
     return (
       element.getAttribute('data-src') ??
-      element.getAttribute('xlink:href') ??
-      element.getAttribute('href') ??
-      ''
+      (isDisplayBitmap(element)
+        ? ''
+        : element.getAttribute('xlink:href') ?? element.getAttribute('href') ?? '')
     )
   }
-  return element.getAttribute('data-src') ?? element.getAttribute('src') ?? ''
+  const dataSrc = element.getAttribute('data-src')
+  if (dataSrc) {
+    return dataSrc
+  }
+  if (isDisplayBitmap(element)) {
+    return ''
+  }
+  return element.getAttribute('src') ?? ''
 }
 
 export const isReadyImageUrl = (url: string) =>
@@ -45,6 +54,9 @@ const pickReadyImageUrl = (...candidates: Array<string | null | undefined>) => {
 }
 
 export const getHtmlImageAccessibleUrl = (element: Element) => {
+  if (isDisplayBitmap(element)) {
+    return ''
+  }
   if (compareTagName(element.tagName, 'IMAGE')) {
     const svgImage = element as SVGImageElement
     return pickReadyImageUrl(
