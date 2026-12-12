@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
@@ -109,6 +109,9 @@ useHistoryLayer(
 )
 
 const canShowInlineTree = computed(() => props.shellWidth >= FOLDER_TREE_BREAKPOINT)
+const isFoldersOpen = computed(() =>
+  canShowInlineTree.value ? bookshelf.isFolderDrawerOpen : bookshelf.isMobileFolderSheetOpen,
+)
 const hasShelf = computed(() => !bookshelf.isInitialLoading && bookshelf.resources.length > 0)
 
 const onStartEdit = () => {
@@ -168,7 +171,7 @@ const onSort = (field: BookshelfSortField) => {
         align="end"
         :side-offset="6"
         :class="[
-          'z-50 max-h-[calc(100vh-6rem)] min-w-60 max-w-[min(22rem,90vw)] gap-1 overflow-y-auto overscroll-contain rounded-md border bg-popover px-3 py-4 text-popover-foreground shadow-md',
+          'z-50 max-h-[calc(100vh-6rem)] min-w-60 max-w-[min(16rem,90vw)] gap-1 overflow-y-auto overscroll-contain rounded-md border bg-popover px-3 py-4 text-popover-foreground shadow-md',
           THIN_SCROLLBAR_CLASS,
         ]"
         data-id="bookshelf-more-menu"
@@ -181,9 +184,16 @@ const onSort = (field: BookshelfSortField) => {
               :class="moreItemClass"
               type="button"
               data-id="bookshelf-folder-menu"
+              :aria-pressed="isFoldersOpen"
               @click="onOpenFolders"
             >
-              {{ t('bookshelf.folders', 'Folders') }}
+              <span>{{ t('bookshelf.folders', 'Folders') }}</span>
+              <Check
+                v-if="isFoldersOpen"
+                class="ms-auto size-3.5 shrink-0 text-primary"
+                :stroke-width="2.75"
+                data-id="bookshelf-folder-menu-check"
+              />
             </button>
             <button
               :class="moreItemClass"
