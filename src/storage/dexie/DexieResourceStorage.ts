@@ -1,5 +1,5 @@
 import type { Table } from 'dexie'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { IResourceStorage } from '../IResourceStorage'
 import { formatOwnerId, mergeById, ownerIdsForQuery } from '../ownerQuery'
 import { omitEmpty } from '@/lib/stringFormatter'

@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { LlmChat, LlmMessage } from '@/ai/chat/types'
-import type { BookshelfFolder, Resource, ResourceCover } from '@/bookshelf/types'
+import type { BookshelfFolder } from '@/bookshelf/types'
+import type { Resource, ResourceCover } from '@/resource'
 import type { ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
 import type { LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
 import type { Mark } from '@/services/mark/Mark'

@@ -1,4 +1,4 @@
-import type { ResourceCover } from '@/bookshelf/types'
+import type { ResourceCover } from '@/resource'
 
 export type { ResourceCover }
 

@@ -1,4 +1,4 @@
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import { TableNames } from '@/stores/TableNames'
 import { needsOfficialFileUpload, type CloudAssistant } from './CloudAssistant'
 import type { BookSyncResolver } from './BookSyncResolver'

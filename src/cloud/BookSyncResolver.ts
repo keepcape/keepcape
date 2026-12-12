@@ -1,5 +1,5 @@
 import type { IOwner } from '@/identity/IOwner'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { IStorage } from '@/storage/IStorage'
 import { indexAllowSync, lookupAllowSync } from '@/storage/resourceSettings'
 import { isBookInSyncSet, type BookSyncScope } from './bookSyncScope'

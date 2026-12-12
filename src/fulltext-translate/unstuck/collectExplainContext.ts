@@ -3,7 +3,7 @@ import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import { createSelectionCitation, type DocumentCitation } from '@/ai/chat'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { getSimpleId } from '@/mediaTypes/relatedId'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import { loadReadingOrientation } from '@/fulltext-translate/readingBackground/readingBackground'
 import { clipNearbyText, type ExplainPassageBookContext } from './explainPassage'
 

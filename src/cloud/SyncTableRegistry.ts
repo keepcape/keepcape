@@ -1,7 +1,7 @@
 import type { IAccount } from '@/account'
 import type { IStorage, StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { StoredMark } from '@/storage/IMarkStorage'
 import type { StoredTranslateMark } from '@/storage/ITranslateStorage'
 import type { StoredExplainMark } from '@/storage/IExplainStorage'

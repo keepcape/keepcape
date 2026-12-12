@@ -1,4 +1,4 @@
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IResourceStorage } from '@/storage/IResourceStorage'
 import type { StorageOrigin } from '@/storage/IStorage'

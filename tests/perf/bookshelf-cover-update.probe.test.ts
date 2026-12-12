@@ -12,7 +12,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { computed, defineComponent, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ResourceItem from '@/bookshelf/ResourceItem.vue'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 
 const TINY_JPEG =

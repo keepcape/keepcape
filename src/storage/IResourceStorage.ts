@@ -1,4 +1,4 @@
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { StorageOrigin } from './IStorage'
 
 export type { Resource }

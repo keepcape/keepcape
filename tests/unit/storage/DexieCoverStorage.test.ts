@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ResourceCover } from '@/bookshelf/types'
+import type { ResourceCover } from '@/resource'
 import { WebStorage } from '@/storage/WebStorage'
 
 let dbSeq = 0

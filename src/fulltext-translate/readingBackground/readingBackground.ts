@@ -1,5 +1,5 @@
 import { getHostContext, hasHostContext } from '@/hostContext'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { ReadingBackground } from '@/storage/IReadingBackgroundStorage'
 
 export const READING_BACKGROUND_MAX_ERRORS = 3

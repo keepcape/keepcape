@@ -1,6 +1,6 @@
 import type { OpenOptions } from '@foxycape/core/kernal'
 import type { IFileUrlProvider } from '@foxycape/core/kernal/services/file/IFileUrlProvider'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type { IFilePackageProvider } from './IFilePackageProvider'
 import { lookupBookshelfResource } from './lookupBookshelfResource'
 

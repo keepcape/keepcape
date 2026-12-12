@@ -21,7 +21,7 @@ import type {
   StoredLlmMessage,
 } from '@/storage/ILlmChatStorage'
 import { VueResourceStorage } from '@/stores/vue/VueResourceStorage'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import type {
   ISegmentSummaryStorage,
   SegmentSummaryStatusFilter,

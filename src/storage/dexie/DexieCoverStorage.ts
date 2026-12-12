@@ -1,5 +1,5 @@
 import type { Table } from 'dexie'
-import type { ResourceCover } from '@/bookshelf/types'
+import type { ResourceCover } from '@/resource'
 import type { ICoverStorage } from '../ICoverStorage'
 import { formatOwnerId, ownerIdsForQuery } from '../ownerQuery'
 import { omitEmpty } from '@/lib/stringFormatter'

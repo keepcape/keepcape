@@ -1,7 +1,7 @@
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { readerMatchesBookId } from '@/ai/bookIdentity'
 import { formatAuthors, usableBookTitle } from '@/bookshelf/bibliographicMetadata'
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import { clipUnstuckBlurb } from '@/fulltext-translate/unstuck/explainPassage'
 import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
 import type { UnanalyzedBookPrompt } from './buildChatSystemPrompt'

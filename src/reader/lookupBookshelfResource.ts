@@ -1,4 +1,4 @@
-import type { Resource } from '@/bookshelf/types'
+import type { Resource } from '@/resource'
 import { getHostContext, hasHostContext } from '@/hostContext'
 
 export type BookshelfResourceIds = {

@@ -5,7 +5,7 @@ import 'vue-virtual-scroller/index.css'
 import FolderTree from '@/bookshelf/FolderTree.vue'
 import ResourceItem from '@/bookshelf/ResourceItem.vue'
 import { SMALL_SCROLLBAR_CLASS } from '@/styles/thinScrollbar.ts'
-import { resourceKey, type Resource } from '@/bookshelf/types'
+import { resourceKey, type Resource } from '@/resource'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useBookshelfViewport } from '@/bookshelf/useBookshelfViewport'
 
