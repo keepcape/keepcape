@@ -34,6 +34,7 @@ const isShelfEmpty = computed(
 const isNarrowShell = computed(
   () => props.shellWidth > 0 && props.shellWidth < IMPORT_LABEL_MIN_WIDTH,
 )
+const showImportLabel = computed(() => !isNarrowShell.value)
 const readViewportWidth = () => {
   if (typeof window === 'undefined') {
     return 0
@@ -249,6 +250,24 @@ onMounted(() => {
       :class="isNativeShelfOs ? '[&_button]:text-foreground/60' : '[&_button]:text-foreground/80'"
     >
       <Button
+        v-if="showShelfActions && showShelfTools"
+        type="button"
+        size="xs"
+        variant="default"
+        class="me-1 shrink-0 bg-brand-primary/90 !text-brand-primary-foreground shadow-none hover:bg-brand-primary/90 hover:!text-brand-primary-foreground"
+        :class="showImportLabel ? ['h-7 rounded-full !px-3', isNativeShelfOs ? 'h-10' : ''] : 'size-6 rounded-full p-0'"
+        v-bind="noDragAttrs"
+        data-id="bookshelf-import"
+        :disabled="bookshelf.isImporting"
+        :title="t('bookshelf.import', 'Import')"
+        aria-haspopup="dialog"
+        :aria-expanded="bookshelf.isImportPanelOpen"
+        @click="bookshelf.openImportPanel()"
+      >
+        <Plus :class="showImportLabel ? shelfIconClass : 'size-4'" />
+        <span v-if="showImportLabel">{{ t('bookshelf.import', 'Import') }}</span>
+      </Button>
+      <Button
         v-if="showShelfActions && showSearch"
         type="button"
         :size="shelfActionSize"
@@ -260,21 +279,6 @@ onMounted(() => {
         @click="openSearch"
       >
         <Search :class="shelfIconSmClass" />
-      </Button>
-      <Button
-        v-if="showShelfActions && showShelfTools"
-        type="button"
-        :size="shelfActionSize"
-        variant="ghost"
-        v-bind="noDragAttrs"
-        data-id="bookshelf-import"
-        :disabled="bookshelf.isImporting"
-        :title="t('bookshelf.import', 'Import')"
-        aria-haspopup="dialog"
-        :aria-expanded="bookshelf.isImportPanelOpen"
-        @click="bookshelf.openImportPanel()"
-      >
-        <Plus :class="shelfIconClass" />
       </Button>
       <BookshelfMoreMenu
         v-if="showShelfActions && showShelfTools"
