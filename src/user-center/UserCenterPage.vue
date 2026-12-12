@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound } from '@lucide/vue'
+import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, ShoppingBag, Crown , Trash2, UserRound, UserRoundPen } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
@@ -598,7 +598,7 @@ const onAvatarCropped = async (blob: Blob) => {
           data-id="user-center-account-settings"
           @click="onOpenChild('accountSettings')"
         >
-          <Settings class="size-4 shrink-0 text-muted-foreground" />
+          <UserRoundPen class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.accountSettings', 'Account settings') }}</span>
         </button>
         <PopoverRoot
