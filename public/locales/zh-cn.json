@@ -1316,6 +1316,7 @@
   "reader.shareIntro": "点击卡片，可以更换字体、写下点评，也可以调整主题和二维码。",
   "reader.shareIntroGotIt": "我知道了",
   "reader.annotationShare": "分享",
+  "reader.annotationSelect": "多选",
   "reader.annotationMore": "更多",
   "reader.annotationCopy": "复制",
   "reader.annotationCopyMarkdown": "复制 Markdown",

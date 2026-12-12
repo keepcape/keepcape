@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
-import { ArrowUpDown, Search, Share } from '@lucide/vue'
+import { ArrowUpDown, ListChecks, Search } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
@@ -403,12 +403,12 @@ onBeforeUnmount(() => {
             :variant="selection.selecting.value ? 'secondary' : 'ghost'"
             type="button"
             class="size-7 text-muted-foreground"
-            :title="t('reader.annotationShare', 'Share')"
-            :aria-label="t('reader.annotationShare', 'Share')"
+            :title="t('reader.annotationSelect', 'Select')"
+            :aria-label="t('reader.annotationSelect', 'Select')"
             :aria-pressed="selection.selecting.value"
             @click="beginSelect"
           >
-            <Share class="size-3.5" />
+            <ListChecks class="size-3.5" />
           </Button>
           <Button
             size="icon-sm"

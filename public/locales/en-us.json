@@ -1316,6 +1316,7 @@
   "reader.shareIntro": "Tap the card to change the font, write a note, or adjust the theme and QR code.",
   "reader.shareIntroGotIt": "Got it",
   "reader.annotationShare": "Share",
+  "reader.annotationSelect": "Select",
   "reader.annotationMore": "More",
   "reader.annotationCopy": "Copy",
   "reader.annotationCopyMarkdown": "Copy Markdown",

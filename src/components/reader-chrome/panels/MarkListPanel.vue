@@ -9,8 +9,8 @@ import {
   Check,
   Highlighter,
   Image,
+  ListChecks,
   ListFilter,
-  Share,
   SpellCheck2,
   SquarePen,
 } from '@lucide/vue'
@@ -518,12 +518,12 @@ onBeforeUnmount(() => {
             :variant="selection.selecting.value ? 'secondary' : 'ghost'"
             type="button"
             class="size-7 text-muted-foreground"
-            :title="t('reader.annotationShare', 'Share')"
-            :aria-label="t('reader.annotationShare', 'Share')"
+            :title="t('reader.annotationSelect', 'Select')"
+            :aria-label="t('reader.annotationSelect', 'Select')"
             :aria-pressed="selection.selecting.value"
             @click="beginSelect"
           >
-            <Share class="size-3.5" />
+            <ListChecks class="size-3.5" />
           </Button>
           <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
             :title="t('reader.filterMarks', 'Filter highlights')" :aria-label="t('reader.filterMarks', 'Filter highlights')"

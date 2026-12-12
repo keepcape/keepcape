@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Search, Share } from '@lucide/vue'
+import { ListChecks, Search } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
@@ -79,12 +79,12 @@ onMounted(() => {
       :variant="selecting ? 'secondary' : 'ghost'"
       type="button"
       class="size-7 shrink-0 text-muted-foreground"
-      :title="t('reader.annotationShare', 'Share')"
-      :aria-label="t('reader.annotationShare', 'Share')"
+      :title="t('reader.annotationSelect', 'Select')"
+      :aria-label="t('reader.annotationSelect', 'Select')"
       :aria-pressed="selecting"
       @click="emit('share')"
     >
-      <Share class="size-3.5" />
+      <ListChecks class="size-3.5" />
     </Button>
   </div>
 </template>
