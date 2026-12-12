@@ -4,7 +4,7 @@ import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { baiduRangeError } from '@/fileVisitor/rangedDownload'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
-import { provisionalRemoteMaterial } from '../provisionalSimpleId'
+import { provisionalRemoteMaterial } from '@/resource'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { abortControllerFrom, isNativeHost } from '../import/nativeNetdisk'
 import {

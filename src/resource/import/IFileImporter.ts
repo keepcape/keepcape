@@ -1,4 +1,4 @@
-import type { FileHandle } from '@/fileVisitor'
+import type { FileHandle } from '@/fileVisitor/IFileVisitor'
 
 export type FileImportResult = {
   simpleId: string

@@ -4,7 +4,7 @@ import {
   formatAuthors,
   needsMetadataExtract,
   usableBookTitle,
-} from '@/bookshelf/bibliographicMetadata'
+} from '@/resource'
 
 describe('formatAuthors', () => {
   it('joins authors with a Chinese pause mark', () => {

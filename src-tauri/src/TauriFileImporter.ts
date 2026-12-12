@@ -1,6 +1,6 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
-import { FileImporter, type FileImportOptions, type PersistImportResult } from '@/bookshelf/import'
+import { FileImporter, type FileImportOptions, type PersistImportResult } from '@/resource'
 import { getHandleFileName, type FileHandle } from '@/fileVisitor'
 
 /** Desktop paths stay put unless the user asks for a private copy. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deriveReadStatus, matchesReadStatus } from '@/bookshelf/readStatus'
+import { matchesReadStatus } from '@/bookshelf/readStatus'
+import { deriveReadStatus } from '@/resource'
 import type { BookshelfItem } from '@/bookshelf/types'
 
 const book = (overrides: Partial<BookshelfItem> = {}): BookshelfItem => ({

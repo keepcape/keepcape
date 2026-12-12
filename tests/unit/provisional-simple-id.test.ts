@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { resourceLocalKey } from '@/cloud/resourceSyncKey'
-import { isProvisionalSimpleId, provisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId, provisionalSimpleId } from '@/resource'
 
 describe('provisional simpleId', () => {
   it('builds a source prefix that is not a content hash', () => {

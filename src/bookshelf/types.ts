@@ -1,4 +1,4 @@
-import type { CoverExtractStatus, ManualReadStatus, ResourceSource } from '@/resource'
+import type { CoverExtractStatus, DerivedReadStatus, ManualReadStatus, ResourceSource } from '@/resource'
 
 export type {
   CoverExtractStatus,
@@ -80,7 +80,7 @@ export type BookshelfSortField =
 
 export type BookshelfSortType = 'asc' | 'desc'
 
-export type BookshelfReadStatus = 'all' | 'unread' | 'reading' | 'read'
+export type BookshelfReadStatus = DerivedReadStatus | 'all'
 
 export type BookshelfShelfFilter = BookshelfReadStatus | 'synced' | 'unsynced' | 'recent'
 

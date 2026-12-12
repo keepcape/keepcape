@@ -25,7 +25,7 @@ import {
   isExtractingCover,
   needsCoverExtract,
   needsResourceExtract,
-} from './cover/coverStatus'
+} from '@/resource'
 import { blobToDataUrl } from './cover/blobToDataUrl'
 import type { CoverExtractResult } from './cover/extractResourceCover'
 import { deleteCollectedImage } from '@/image/collectedImage'
@@ -42,7 +42,7 @@ import { composeRemoteCachePath } from '@/reader/remoteCachePath'
 import { isShelfAddableSource } from './fileHandle'
 import { openBookshelfResource, openWorkspaceSource } from './openBookshelfResource'
 import { restoreDownloadedUrlBook } from './import/importBookFromUrl'
-import { isProvisionalSimpleId } from './provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 import {
   adoptProvisionalBookData,
   discardProvisionalBookData,

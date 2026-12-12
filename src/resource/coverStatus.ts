@@ -1,5 +1,5 @@
-import { needsMetadataExtract } from '../bibliographicMetadata'
-import type { CoverExtractStatus, Resource } from '../types'
+import { needsMetadataExtract } from './bibliographicMetadata'
+import type { CoverExtractStatus, Resource } from './types'
 
 export const COVER_EXTRACT_MAX_ERRORS = 3
 export const COVER_IMAGE_SIZE = 250

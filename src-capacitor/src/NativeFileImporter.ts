@@ -1,5 +1,4 @@
-import { FileImporter } from '@/bookshelf/import'
-import type { FileImportOptions, PersistImportResult } from '@/bookshelf/import'
+import { FileImporter, type FileImportOptions, type PersistImportResult } from '@/resource'
 import { getHandleFileName, isContentUri, type FileHandle } from '@/fileVisitor'
 import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'
 import { isCapacitorIos } from './iosLibraryCache'

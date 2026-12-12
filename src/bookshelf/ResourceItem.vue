@@ -20,7 +20,7 @@ import {
 import { deriveReadStatus } from './readStatus'
 import { isUnsyncedResource } from './syncStatus'
 import type { BookshelfDisplayMode, BookshelfItem, ResourceItemMenuAnchor } from './types'
-import { usableBookTitle } from './bibliographicMetadata'
+import { usableBookTitle } from '@/resource'
 import { useBookshelfStore } from './useBookshelfStore'
 import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { useResumeHookStore } from './resumeHook/useResumeHookStore'

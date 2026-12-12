@@ -3,7 +3,7 @@ import {
   bindAppUpdateInstaller,
   showDownloadedUpdate,
 } from '@/app-shell/appUpdatePrompt'
-import type { IFileImporter } from '@/bookshelf/import'
+import type { IFileImporter } from '@/resource'
 import type { IFileVisitor } from '@/fileVisitor'
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
 import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'

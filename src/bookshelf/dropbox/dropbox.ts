@@ -3,7 +3,7 @@ import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
 import { computeMd5 } from '@/crypto/MD5'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
-import { provisionalRemoteMaterial } from '../provisionalSimpleId'
+import { provisionalRemoteMaterial } from '@/resource'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import {
   DROPBOX_LIST_FOLDER_CONTINUE_URL,

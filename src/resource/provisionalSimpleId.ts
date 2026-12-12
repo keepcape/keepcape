@@ -2,7 +2,7 @@ const PROVISIONAL_SOURCES = ['baidu', 'googledrive', 'onedrive', 'dropbox', 'opd
 
 export type ProvisionalSource = (typeof PROVISIONAL_SOURCES)[number]
 
-/** Shelf identity used before the file bytes have been sampled. */
+/** Identity used before the file bytes have been sampled. */
 export const provisionalSimpleId = (from: ProvisionalSource, customFileId: string) =>
   `${from}:${customFileId.trim()}`
 

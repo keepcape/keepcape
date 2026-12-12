@@ -2,7 +2,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IReadingBackgroundStorage, ReadingBackground } from '@/storage/IReadingBackgroundStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
-import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,

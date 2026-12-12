@@ -4,7 +4,7 @@ import type { StorageOrigin } from '@/storage/IStorage'
 import type { IReadingProgressStore } from '@/storage/IReadingProgressStore'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import { TableNames } from '../TableNames'
-import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,
   emitTableChange,

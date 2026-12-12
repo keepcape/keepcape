@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FileImporter } from '@/bookshelf/import/FileImporter'
+import { FileImporter, WebFileImporter } from '@/resource'
 import { NativeFileImporter } from '../../src-capacitor/src/NativeFileImporter'
 import { ElectronFileImporter } from '../../src-electron/src/ElectronFileImporter'
-import { WebFileImporter } from '@/bookshelf/import/WebFileImporter'
 import type { IFileVisitor } from '@/fileVisitor'
 
 const { iosRuntime } = vi.hoisted(() => ({

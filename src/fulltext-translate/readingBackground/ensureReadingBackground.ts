@@ -6,7 +6,7 @@ import {
   flattenNavOutlineTitles,
 } from '@/bookshelf/aiMetadata/aiMetadata'
 import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
-import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import {

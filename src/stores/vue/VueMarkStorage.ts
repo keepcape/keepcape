@@ -3,7 +3,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import type { DataSearchOptions, StorageOrigin } from '@/storage/IStorage'
 import type { IMarkStorage, PagingMarks, StoredMark } from '@/storage/IMarkStorage'
 import { TableNames } from '../TableNames'
-import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,
   emitTableChange,

@@ -1,4 +1,4 @@
-import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 
 type ResourceIdentity = {
   simpleId?: string

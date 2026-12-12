@@ -7,7 +7,7 @@ import {
   isExtractingCover,
   needsCoverExtract,
   needsResourceExtract,
-} from '@/bookshelf/cover/coverStatus'
+} from '@/resource'
 
 describe('cover extract status', () => {
   it('treats missing status as pending until done or failed', () => {

@@ -1,10 +1,12 @@
-export { CloudUrlFileImporter } from './CloudUrlFileImporter'
-export { FileImporter } from './FileImporter'
-export { WebFileImporter } from './WebFileImporter'
+export {
+  CloudUrlFileImporter,
+  FileImporter,
+  WebFileImporter,
+} from '@/resource/import'
 export type {
   FileIdentity,
   FileImportOptions,
   FileImportResult,
   IFileImporter,
   PersistImportResult,
-} from './IFileImporter'
+} from '@/resource/import'

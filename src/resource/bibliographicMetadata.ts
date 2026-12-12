@@ -1,7 +1,7 @@
 import type { Metadata } from '@foxycape/core/kernal'
 import { isUriLikeBookTitle } from '@foxycape/core/kernal/pipelines/metadata'
-import type { Resource } from './types'
 import { omitEmpty } from '@/lib/stringFormatter'
+import type { Resource } from './types'
 
 export const formatAuthors = (authors?: string[]) => {
   if (!authors?.length) {

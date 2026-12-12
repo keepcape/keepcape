@@ -1,7 +1,7 @@
 import { getBundleType } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { platform } from '@tauri-apps/plugin-os'
-import type { IFileImporter } from '@/bookshelf/import'
+import type { IFileImporter } from '@/resource'
 import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
 import {

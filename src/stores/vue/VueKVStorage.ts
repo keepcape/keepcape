@@ -1,7 +1,7 @@
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '../TableNames'
-import { isProvisionalSimpleId } from '@/bookshelf/provisionalSimpleId'
+import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,
   emitTableChange,

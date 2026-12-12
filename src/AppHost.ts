@@ -8,7 +8,7 @@ import { initializeCustomHtmlOptionDefaults } from "./mediaTypes/html/CustomHtml
 import { initializeCustomPdfOptionDefaults } from "./mediaTypes/pdf/CustomPdfOptions";
 import { AppConstants } from "./AppConstants";
 import { createRuntimeApiSettings, loadAppConfig } from "./config/appConfig";
-import type { IFileImporter } from "./bookshelf/import";
+import type { IFileImporter } from "@/resource";
 import type { IClipboard, IFileVisitor, IOPFSWorker } from "./fileVisitor";
 import { supportFilePicker, WebClipboard } from "./fileVisitor";
 import { getHostContext, hasHostContext, setHostContext } from "./hostContext";
@@ -151,7 +151,7 @@ export abstract class AppHost {
         fileVisitor: IFileVisitor,
         simpleIdProvider: ISimpleIdProvider,
     ): Promise<IFileImporter> {
-        const { WebFileImporter } = await import("./bookshelf/import");
+        const { WebFileImporter } = await import("@/resource/import");
         return new WebFileImporter(fileVisitor, simpleIdProvider);
     }
 

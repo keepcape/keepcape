@@ -4,7 +4,7 @@ import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
 import { getHostContext } from '@/hostContext'
 import { computeMd5 } from '@/crypto/MD5'
-import { displayCoverSrc } from './cover/coverStatus'
+import { displayCoverSrc } from '@/resource'
 import {
   deleteResourceSettings,
   patchResourceSettings,

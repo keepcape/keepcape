@@ -4,16 +4,21 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { createOpenOptions } from '@/reader/openSource'
 import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
-import { bibliographicFromMetadata, needsMetadataExtract } from '../bibliographicMetadata'
+import {
+  applyCoverExtractError,
+  bibliographicFromMetadata,
+  COVER_IMAGE_SIZE,
+  needsCoverExtract,
+  needsMetadataExtract,
+} from '@/resource'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
 import { resolveBookshelfSource } from '../openBookshelfResource'
 import { hasOfficialCloudFile } from '../syncStatus'
 import type { Resource, ResourceCover } from '../types'
 import { blobToDataUrl } from './blobToDataUrl'
 import { finishCoverOnlyCache, noteMissingCoverCache } from './coverOnlyCache'
-import { applyCoverExtractError, COVER_IMAGE_SIZE, needsCoverExtract } from './coverStatus'
 
-export { COVER_IMAGE_SIZE } from './coverStatus'
+export { COVER_IMAGE_SIZE } from '@/resource'
 
 export type CoverExtractResult = {
   resource: Resource
