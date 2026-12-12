@@ -43,7 +43,9 @@ import { createDiv, setCssStyles } from '@/image/dom'
 import { copyExportedImage, saveExportedImage } from '@/image/saveImage'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
 import { requestAskAiAboutImage } from '@/image/askAi/askAiImage'
+import { createImageCitation } from '@/ai/chat'
 import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
+import { getSimpleId } from '@/mediaTypes/relatedId'
 import { clipNearbyText } from '@/fulltext-translate/unstuck/explainPassage'
 import lensCss from '@/image/toolbar/lens.css?raw'
 import { isHtmlPlaceholderImageUrl } from '@foxycape/core/mediaTypes/html/renderer/image/htmlImagePlaceholderUrl'
@@ -772,9 +774,17 @@ export class HtmlImageController implements IDisposable {
         this.imageViewer.close()
       }
       this.hideLensNow()
+      const citation = createImageCitation({
+        simpleId: getSimpleId(this.reader),
+        resourceTitle: this.reader.context?.getTitle?.() ?? '',
+        url: descriptor.docUrl,
+        tagName: descriptor.tagName,
+        tagIndex: descriptor.tagIndex,
+      })
       requestAskAiAboutImage(this.reader, {
         images: [prepared.dataUrl],
         imageContext: imageContext || undefined,
+        ...(citation ? { citation } : {}),
       })
     } catch {
       const template = this.reader.locale.getText(

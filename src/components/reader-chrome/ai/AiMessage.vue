@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { ChatCompletionContentPart } from 'openai/resources'
 import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import type { DocumentCitation, LlmMessage } from '@/ai/chat'
+import { isImageCitation, type DocumentCitation, type LlmMessage } from '@/ai/chat'
 import { getHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { getElementPlainText, toCopyableMarkdown } from './copyableContent'
@@ -81,6 +81,7 @@ const trailingSearchText = computed(() => {
 
 const quote = computed(() => (isUser.value ? props.message.citations?.[0] : undefined))
 const quotePreview = computed(() => (quote.value?.snippet ?? '').replace(/\s+/g, ' ').trim())
+const imageCitation = computed(() => (isImageCitation(quote.value) ? quote.value : undefined))
 
 const imageUrls = computed(() => {
   const input = props.message.input
@@ -204,13 +205,31 @@ const copyAsMarkdown = async () => {
       class="flex w-full max-w-full flex-col items-end gap-1.5"
     >
       <div v-if="imageUrls.length" class="flex flex-wrap justify-end gap-1.5">
-        <img
-          v-for="(url, index) in imageUrls"
-          :key="`${url}-${index}`"
-          :src="url"
-          alt=""
-          class="max-h-24 max-w-24 rounded-md object-contain"
-        >
+        <template v-if="imageCitation">
+          <button
+            v-for="(url, index) in imageUrls"
+            :key="`${url}-${index}`"
+            type="button"
+            class="cursor-pointer border-0 bg-transparent p-0"
+            :title="t('reader.jumpToOriginal', 'Go to original')"
+            @click="onQuoteClick"
+          >
+            <img
+              :src="url"
+              alt=""
+              class="max-h-24 max-w-24 rounded-md object-contain"
+            >
+          </button>
+        </template>
+        <template v-else>
+          <img
+            v-for="(url, index) in imageUrls"
+            :key="`${url}-${index}`"
+            :src="url"
+            alt=""
+            class="max-h-24 max-w-24 rounded-md object-contain"
+          >
+        </template>
       </div>
       <div
         v-if="quote && quotePreview"

@@ -44,7 +44,9 @@ import { createEl, setCssStyles } from '@/image/dom'
 import { copyExportedImage, saveExportedImage } from '@/image/saveImage'
 import { collectNearbyPdfText, mapPdfTextItem } from '@/image/askAi/imageAskContext'
 import { requestAskAiAboutImage } from '@/image/askAi/askAiImage'
+import { createImageCitation } from '@/ai/chat'
 import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
+import { getSimpleId } from '@/mediaTypes/relatedId'
 import { getFlipOnlyMatrix } from '@/image/matrix'
 import lensCss from '@/image/toolbar/lens.css?raw'
 import { asAugmentedCanvasContext } from '../canvasContextHooks'
@@ -769,9 +771,19 @@ export class PdfInternalImageController implements IDisposable {
         this.imageViewer.close()
       }
       this.hideLensNow()
+      const citation = createImageCitation({
+        simpleId: getSimpleId(this.reader),
+        resourceTitle: this.reader.context?.getTitle?.() ?? '',
+        url: doc.url,
+        pageNumber: doc.pageNumber,
+        tagName: descriptor.tagName,
+        tagIndex: descriptor.tagIndex,
+        pdfDest: descriptor.pdfDest,
+      })
       requestAskAiAboutImage(this.reader, {
         images: [prepared.dataUrl],
         imageContext: imageContext || undefined,
+        ...(citation ? { citation } : {}),
       })
     } catch {
       const template = this.reader.locale.getText(

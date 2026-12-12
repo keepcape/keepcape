@@ -25,6 +25,12 @@ export type DocumentCitation = {
   navPointTitle?: string
   /** TOC entry href, such as `chapter.xhtml#anchor`. Distinct from the spine {@link url}. */
   navUrl?: string
+  /** Element name used to jump back to a quoted image. */
+  tagName?: string
+  /** Element index used with {@link tagName} to jump back to a quoted image. */
+  tagIndex?: number
+  /** PDF destination for a quoted image, same shape as the image viewer uses. */
+  pdfDest?: string
 }
 
 export type LlmChatType = 'chat' | (string & {})

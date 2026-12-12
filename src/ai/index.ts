@@ -5,7 +5,9 @@ export type { ILlmClient, ILlmModelProvider, LlmDeps } from './llm'
 export {
   collectChatSimpleIds,
   createChatService,
+  createImageCitation,
   createSelectionCitation,
+  isImageCitation,
   formatCitationContext,
   resolveMessageCitations,
   splitCitationText,

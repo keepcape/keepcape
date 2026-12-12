@@ -46,6 +46,22 @@ export const buildHtmlCitationLocation = (
   return { location, range }
 }
 
+const gotoHtmlImageCitation = async (
+  reader: Reader,
+  citation: DocumentCitation,
+  url: string,
+) => {
+  const location = new FileLocation(url)
+  location.tagName = citation.tagName
+  location.tagIndex = citation.tagIndex
+  location.offsetTop = 10
+  location.precise = true
+  location.storeCurrent = true
+  location.from = 'search'
+  await reader.goto(location)
+  return true
+}
+
 export const gotoHtmlCitation = async (
   reader: Reader,
   citation: DocumentCitation,
@@ -53,6 +69,9 @@ export const gotoHtmlCitation = async (
 ): Promise<boolean> => {
   if (!url) {
     return false
+  }
+  if (citation.tagName) {
+    return gotoHtmlImageCitation(reader, citation, url)
   }
   const renderer = reader.getRenderer()
   if (!isHtmlRenderer(renderer)) {

@@ -1,4 +1,4 @@
-import { createSelectionCitation, type AiDraft } from '@/ai/chat'
+import { createImageCitation, createSelectionCitation, type AiDraft } from '@/ai/chat'
 import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
@@ -6,7 +6,17 @@ import type { Mark } from '@/services/mark/Mark'
 
 type AskAiMark = Pick<
   Mark,
-  'simpleId' | 'text' | 'url' | 'navTitle' | 'navUrl' | 'pageNumber' | 'filePath' | 'thumbnail' | 'imageUrl'
+  | 'simpleId'
+  | 'text'
+  | 'url'
+  | 'navTitle'
+  | 'navUrl'
+  | 'pageNumber'
+  | 'filePath'
+  | 'thumbnail'
+  | 'imageUrl'
+  | 'contentRange'
+  | 'pdfDest'
 >
 
 const dataUrl = (value: string | undefined) => {
@@ -33,7 +43,7 @@ const preparedImage = async (blob: Blob) => {
   }
 }
 
-/** Highlight text becomes a visible citation. A collected image becomes an attachment. Notes stay out. */
+/** Highlight text becomes a visible citation. A collected image becomes an attachment plus its location. Notes stay out. */
 export const createMarkAskAiDraft = async (
   mark: AskAiMark,
   resourceTitle: string,
@@ -53,9 +63,25 @@ export const createMarkAskAiDraft = async (
   }
   if (image) {
     const imageContext = composeImageAskContext({ alt: text })
+    const reflowable = mark.contentRange.kind === 'reflowable' ? mark.contentRange : undefined
+    const fixedPage = mark.contentRange.kind === 'fixed'
+      ? mark.contentRange.geometries[0]?.pageNumber
+      : undefined
+    const citation = createImageCitation({
+      simpleId: mark.simpleId,
+      resourceTitle,
+      url: mark.url,
+      pageNumber: mark.pageNumber ?? fixedPage,
+      tagName: reflowable?.start.tagName,
+      tagIndex: reflowable?.start.tagIndex,
+      pdfDest: mark.pdfDest,
+      navPointTitle: mark.navTitle,
+      navUrl: mark.navUrl,
+    })
     return {
       images: [image],
       ...(imageContext ? { imageContext } : {}),
+      ...(citation ? { citation } : {}),
     }
   }
   if (!text) {

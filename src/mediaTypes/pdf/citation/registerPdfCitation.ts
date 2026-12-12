@@ -2,6 +2,7 @@ import { FileLocation, type Reader } from '@foxycape/core/kernal'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { buildPdfXyzDestAtTextOffset } from '@foxycape/core/mediaTypes/pdf/shared/text/pageText'
 import { registerCitationGoto } from '@/ai/chat/gotoCitation'
+import { isImageCitation } from '@/ai/chat/citations'
 import type { DocumentCitation } from '@/ai/chat/types'
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
 import { waitForPageRendered } from '@/mediaTypes/pdf/marker/PdfGotoAnimation'
@@ -101,23 +102,45 @@ export const gotoPdfCitation = async (
   }
   const pageNumber = location.current ?? 0
   const renderer = reader.getRenderer()
+  const imageLocated = isImageCitation(citation)
   if (!isPdfRenderer(renderer) || pageNumber < 1) {
+    if (citation.pdfDest) {
+      location.pdfDest = citation.pdfDest
+    }
+    if (citation.tagName) {
+      location.tagName = citation.tagName
+      location.tagIndex = citation.tagIndex
+    }
     await reader.goto(location)
     return true
   }
-  const page = await renderer.getPdfPage(pageNumber)
-  if (page) {
-    location.pdfDest = await buildPdfXyzDestAtTextOffset(
-      page,
-      citation.startTextOffset ?? 0,
-      citation.snippet,
-    )
+  if (citation.pdfDest) {
+    location.pdfDest = citation.pdfDest
+  } else if (!imageLocated) {
+    const page = await renderer.getPdfPage(pageNumber)
+    if (page) {
+      location.pdfDest = await buildPdfXyzDestAtTextOffset(
+        page,
+        citation.startTextOffset ?? 0,
+        citation.snippet,
+      )
+    }
+  }
+  if (citation.tagName) {
+    location.tagName = citation.tagName
+    location.tagIndex = citation.tagIndex
+  }
+  if (imageLocated) {
+    location.offsetTop = 10
+    location.precise = true
   }
   const hasDest = !!location.pdfDest
   await reader.goto(location)
-  const pageEl = await waitForPdfPageText(renderer, pageNumber)
-  if (pageEl) {
-    highlightPdfCitation(renderer, citation, pageNumber, pageEl, !hasDest)
+  if (!imageLocated) {
+    const pageEl = await waitForPdfPageText(renderer, pageNumber)
+    if (pageEl) {
+      highlightPdfCitation(renderer, citation, pageNumber, pageEl, !hasDest)
+    }
   }
   return true
 }

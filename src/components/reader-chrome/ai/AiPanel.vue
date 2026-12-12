@@ -7,6 +7,7 @@ import {
   loadAiReplyLanguage,
   orderChatMessages,
   type ChatPreprocessState,
+  isImageCitation,
   type DocumentCitation,
   type LlmChat,
   type LlmMessage,
@@ -692,10 +693,13 @@ const applyDraft = () => {
   aiDraft.value = null
   const citation = draft.citation
   if (draft.images?.length) {
-    pendingQuote.value = undefined
+    pendingQuote.value = citation
     imageSeed.value = draft.images
     pendingImageContext.value = draft.imageContext?.trim() ?? ''
     imageSeedRevision.value += 1
+    if (citation?.simpleId && citation.simpleId !== focusedResource.value?.simpleId) {
+      activateWorkspaceTabForResource(workspace, citation.simpleId)
+    }
   } else if (citation) {
     pendingQuote.value = citation
     imageSeed.value = []
@@ -709,6 +713,13 @@ const applyDraft = () => {
     const quote = citation ?? pendingQuote.value
     pendingQuote.value = undefined
     void sendMessage(draft.text.trim(), [], quote, draft.displayInput, undefined, draft.deeperKind)
+  }
+}
+
+const onBookImageCleared = () => {
+  pendingImageContext.value = ''
+  if (isImageCitation(pendingQuote.value)) {
+    pendingQuote.value = undefined
   }
 }
 
@@ -1471,7 +1482,7 @@ onMounted(() => {
       @stop="stop"
       @clear-quote="pendingQuote = undefined"
       @goto-quote="onCite"
-      @book-image-cleared="pendingImageContext = ''"
+      @book-image-cleared="onBookImageCleared"
     />
     <AiChatList
       v-if="historyAlive && !showBack"
