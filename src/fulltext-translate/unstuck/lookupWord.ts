@@ -5,6 +5,7 @@ import {
   clipUnstuckBlurb,
   clipUnstuckPassage,
 } from './explainPassage'
+import { plainVoice, pronunciationForm, scenarioChoice } from './replyScenario'
 
 export type LookupWordDetail = 'brief' | 'detailed'
 
@@ -40,37 +41,23 @@ export type DeeperLookupPromptInput = {
   detailedLookup?: string
 } & LookupWordBookContext
 
-export const LOOKUP_PROMPT_REVISION = 6
+export const LOOKUP_PROMPT_REVISION = 7
 
 const BRIEF_WORD_SENTENCE_LIMIT = 1
 const BRIEF_SENTENCE_LIMIT = 2
 const DETAILED_LINE_LIMIT = 3
 
-const plainVoice =
-  'Talk as if you are sitting beside the reader, and speak about the text, not about the reader. Do not say that anyone is stuck, blocked, confused, or unable to read. Never open with, or use, phrases like "what is blocking you", "the hard part is", "卡住你的是", "让你读不下去的是", or "难懂的是". Say the plain meaning directly. Do not open with a stock phrase in the reply language, such as "this passage means", "the word means", "according to the context", or "in conclusion".'
-
-const pronunciationForm =
-  'When you give a pronunciation, use the source word\'s own language: IPA for English, tone-marked pinyin for Chinese, kana for Japanese, and the usual phonetic guide or IPA for other languages. Do not rewrite the pronunciation in the reply language. Omit it when unsure. Do not invent one. Do not place it at the end of the line or repeat it later.'
-
-const scenarioChoice = (replyLanguage: string, uiLanguage: string) =>
-  [
-    `Reply language: ${replyLanguage}. Interface language: ${uiLanguage}.`,
-    'Compare the languages themselves, not the code strings. zh-CN and zh-cn are the same language. en-US and en are the same language.',
-    'Judge the selection\'s language from the selection, the nearby text, and the book. Do not name that language. Do not say which situation you chose.',
-    'Stop at the first match.',
-    'First: the selection\'s language differs from the reply language. The reader needs the meaning in the reply language.',
-    'Second: the selection\'s language, the reply language, and the interface language are the same. The reader does not know this word or this sense.',
-    `Third: the selection\'s language matches the reply language, and the interface language does not. The reader is staying inside the reply language. Use the same emphasis as the first match, in simple ${replyLanguage}. Do not translate into ${uiLanguage}.`,
-  ].join(' ')
+const selectionShape =
+  'A selection with no sentence-ending punctuation that is one word or a short phrase is a word. A selection that is a clause or a sentence is a sentence.'
 
 const briefEmphasis =
-  'When the first or third match applies: for a word or short phrase, give only its sense in this sentence, plus the part of speech when that is clear. Put the pronunciation immediately after the word and before the sense. For a sentence, the first sentence says what the sentence means, and the second points at most one hard word, with the pronunciation beside that word. Do not add collocations, examples, related words, or other senses. When the second match applies: for a word or short phrase, restate only its sense in this sentence in plainer words. Give the pronunciation only for a proper name, or when the pronunciation itself blocks understanding. For a sentence, the first sentence says what the sentence means, and the second points at most one hard word. Do not add collocations, examples, related words, or other senses.'
+  `${selectionShape} When the first or third match applies and the selection is a word: one sentence. Put the pronunciation immediately after the word, add the part of speech when that is clear, then give only its sense in this sentence. Do not add collocations, examples, or other senses. When the second match applies and the selection is a word: restate only its sense in this sentence in plainer words. Give the pronunciation only for a proper name, or when the pronunciation itself blocks understanding. When the first or third match applies and the selection is a sentence: at most two sentences. The first says what the sentence means in the reply language. The second points at most one hard word, with the pronunciation beside that word and its sense here. Do not explain grammar, omitted subjects, honorifics, or allusions. When the second match applies and the selection is a sentence: the first sentence says what the sentence is doing in plainer words, and the second points at most one hard word.`
 
 const detailedEmphasis =
-  'When the first or third match applies: Line 1 is the sense in this sentence. Put the pronunciation immediately after the word and before the sense. For a sentence, keep the pronunciation beside the hard word. Line 2 is how it is used here: one collocation, or the part of speech and its role in the sentence. Line 3 is one short example fitted to this book. Mention the register only when it changes what the word means here. Do not repeat the pronunciation on a later line. Do not list every sense, the etymology, or confusable words. When the second match applies: Line 1 restates the sense in plainer words. Give the pronunciation only for a proper name, or when the pronunciation itself blocks understanding. Line 2 is its role in this sentence. Line 3 is the register or era, archaic, technical, or ironic, when that is what makes the sense. Skip the example unless the sense depends on a collocation. Do not list every sense, the etymology, or confusable words.'
+  `${selectionShape} When the first or third match applies and the selection is a word: Line 1 is the sense in this sentence, with the pronunciation immediately after the word. Line 2 is its role in this sentence, or one collocation. Line 3 is one short example fitted to this book. Mention the register only when it changes the sense. Do not repeat the pronunciation on a later line. When the second match applies and the selection is a word: Line 1 restates the sense in plainer words. Line 2 is its role in this sentence. Line 3 is the register or era only when that is what makes the sense. Skip the example unless the sense depends on a collocation. When the selection is a sentence: Line 1 is what the sentence means. Line 2 is the one hard word, with its pronunciation and its sense. Line 3 is one short example of that word fitted to this book. Do not explain grammar or allusions. Do not list every sense or the etymology.`
 
 const deeperEmphasis =
-  'When the first or third match applies, add only the next layer: one or two related or easily confused words, with the difference; one or two words derived from this word, with the difference, such as noun against verb or a positive sense against a negative one; how this word is used elsewhere in this chapter, which you may look up; if another sense is easy to mix in, one sentence on why this is not that sense. Do not lay out the whole word family. Do not give the etymology. When you mark a new word, put the pronunciation immediately after that word. When the second match applies, say why this is this sense and not the usual one. Mention a related word only when mixing them up would misread this sentence. Do not list derived words unless mixing one up with this sense would misread the sentence. Give a pronunciation only for a proper name, or when the pronunciation itself blocks understanding.'
+  'Do not repeat the card\'s sense, its example, or its pronunciation. When the first or third match applies: say why this is this sense and not a nearby one; name at most one easily confused word, with the difference; say how this word is used elsewhere in the book, including later chapters. If a later event fixes this sense, state that fact. Do not lay out the whole word family. Do not give the etymology. Mention the word\'s form in one sentence only when mixing up the form would misread this sentence. When you mark a new word, put the pronunciation immediately after that word. When the second match applies, say why this is this sense and not the usual one. Mention a related word only when mixing them up would misread this sentence.'
 
 const selectionIsSentence = (passage: string | undefined) => {
   const text = passage?.trim() ?? ''
@@ -84,8 +71,8 @@ const selectionIsSentence = (passage: string | undefined) => {
   if (words.length >= 6) {
     return true
   }
-  const cjk = text.match(/[\u4e00-\u9fff]/g)?.length ?? 0
-  return cjk >= 12
+  const cjk = text.match(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/g)?.length ?? 0
+  return cjk >= 8
 }
 
 const splitSentences = (text: string) =>
@@ -157,7 +144,7 @@ const appendBookContext = (lines: string[], context: LookupWordBookContext) => {
     lines.push(
       '',
       '### Nearby text',
-      'Use this only to choose the right sense. Do not define this block. Do not spoil later text.',
+      'Use nearby text and later events to choose the right sense. Do not define this block. If a later event is why this sense is the one, say that event.',
       nearby,
     )
   }
@@ -174,8 +161,8 @@ export const buildLookupWordPrompt = (input: LookupWordPromptInput) => {
     scenarioChoice(input.language, input.uiLanguage),
     detail === 'detailed' ? detailedEmphasis : briefEmphasis,
     pronunciationForm,
-    'Book blurb, era, and nearby text are for choosing the sense only. Do not recap them.',
-    'Stay inside this excerpt. Do not spoil later plot, later chapters, or unseen outcomes.',
+    'Book blurb and nearby text are for choosing the sense. Do not recap them. Do not write a separate explanation of the nearby block.',
+    'If a later event fixes this sense, state that fact in half a sentence.',
     plainVoice,
     'No headings, lists, or translator notes.',
   ]
@@ -194,8 +181,7 @@ export const buildDeeperLookupPrompt = (input: DeeperLookupPromptInput) => {
     deeperEmphasis,
     pronunciationForm,
     'Do not turn this into a literary reading of the passage.',
-    'Do not spoil later plot, later chapters, or unseen outcomes.',
-    'Do not summarize the whole book. Do not recap the blurb.',
+    'Do not recap the blurb. If a later event fixes this sense, state that fact.',
     plainVoice,
   ]
   appendBookContext(lines, input)
@@ -214,8 +200,8 @@ export const lookupWordSystemPrompt = (
 ) => {
   const choice = scenarioChoice(replyLanguage, uiLanguage)
   return detail === 'detailed'
-    ? `You are a reading dictionary. Use at most 3 short lines. ${choice} ${detailedEmphasis} Never summarize the book. ${pronunciationForm} ${plainVoice}`
-    : `You are a reading dictionary. Give only the sense in this sentence. For a word or short phrase, use one sentence. For a sentence, use at most two: first what the sentence means, then at most one hard word. ${choice} ${briefEmphasis} Never summarize the book. ${pronunciationForm} ${plainVoice}`
+    ? `You are a reading dictionary. Use at most 3 short lines. ${choice} ${detailedEmphasis} Stay on this selection's sense. ${pronunciationForm} ${plainVoice}`
+    : `You are a reading dictionary. Give only the sense in this sentence. For a word or short phrase, use one sentence. For a sentence, use at most two: first what the sentence means, then at most one hard word. ${choice} ${briefEmphasis} Stay on this selection's sense. ${pronunciationForm} ${plainVoice}`
 }
 
 export const normalizeLookupWord = (

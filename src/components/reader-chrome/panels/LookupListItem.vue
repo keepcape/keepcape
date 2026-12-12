@@ -127,9 +127,9 @@ const resolveReplyLanguage = async () => {
       storage: deps.storage,
       locale: deps.locale,
     })
-    return replyLanguage.code || language.value || 'zh-cn'
+    return replyLanguage.code || language.value
   } catch {
-    return language.value || 'zh-cn'
+    return language.value
   }
 }
 

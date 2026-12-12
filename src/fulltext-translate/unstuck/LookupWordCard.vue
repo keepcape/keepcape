@@ -154,10 +154,10 @@ const resolveReplyLanguage = async () => {
       locale: deps.locale,
     })
     replyLanguageTitle.value = replyLanguage.title || replyLanguage.code
-    return replyLanguage.code || language.value || 'zh-cn'
+    return replyLanguage.code || language.value
   } catch {
     replyLanguageTitle.value = ''
-    return language.value || 'zh-cn'
+    return language.value
   }
 }
 

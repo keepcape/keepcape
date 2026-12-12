@@ -176,17 +176,20 @@ describe('buildExplainPassagePrompt', () => {
     const prompt = buildExplainPassagePrompt({
       passage: 'The ward collapsed.',
       language: 'zh-cn',
+      uiLanguage: 'ja',
       bookTitle: 'The Silent City',
       abstract: 'A city loses its last ward.',
       nearbyText: 'Before that the bells rang.',
     })
     expect(prompt).toContain('1 to 2 short sentences')
-    expect(prompt).toContain('Name the unclear bit itself')
+    expect(prompt).toContain('Name that blocker in one clause')
     expect(prompt).toContain('卡住你的是')
-    expect(prompt).toContain('ward /wɔːrd/，这里是最后一道防护。')
+    expect(prompt).not.toContain('ward /wɔːrd/')
     expect(prompt).not.toContain('one thing blocking')
     expect(prompt).toContain('Do not paraphrase the passage line by line')
-    expect(prompt).toContain('Do not summarize the rest of the book')
+    expect(prompt).toContain('Do not translate into ja')
+    expect(prompt).toContain('later identity, relation, or outcome')
+    expect(prompt).not.toContain('Do not spoil')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('A city loses its last ward.')
     expect(prompt).toContain('Before that the bells rang.')
@@ -197,11 +200,13 @@ describe('buildExplainPassagePrompt', () => {
     const prompt = buildExplainPassagePrompt({
       passage: 'The ward collapsed.',
       language: 'zh-cn',
+      uiLanguage: 'zh-cn',
       detail: 'detailed',
     })
     expect(prompt).toContain('at most 3 short lines')
     expect(prompt).toContain('who refers to whom')
-    expect(prompt).toContain('Do not give allusion sources')
+    expect(prompt).toContain('later identity, relation, or outcome')
+    expect(prompt).not.toContain('Do not give allusion sources')
   })
 })
 
@@ -210,10 +215,14 @@ describe('buildDeeperExplainPrompt', () => {
     const prompt = buildDeeperExplainPrompt({
       passage: 'The ward collapsed.',
       language: 'zh-cn',
+      uiLanguage: 'ja',
       briefExplanation: 'The last protection failed.',
     })
     expect(prompt).toContain('already saw the card')
     expect(prompt).toContain('Do not repeat the card')
+    expect(prompt).toContain('later chapter\'s identity or outcome')
+    expect(prompt).toContain('Stop at the first match')
+    expect(prompt).not.toContain('Do not spoil')
     expect(prompt).toContain('Do not open by saying the card was already shown')
     expect(prompt).not.toContain('still does not understand')
     expect(prompt).not.toContain('why this passage is hard')

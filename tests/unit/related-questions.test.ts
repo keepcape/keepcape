@@ -41,6 +41,7 @@ describe('buildRelatedQuestionsTaskPrompt', () => {
     expect(prompt).toContain('JSON')
     expect(prompt).toContain('简体中文')
     expect(prompt).toContain('zh-Hans')
+    expect(prompt).toContain('who did the action')
   })
 })
 

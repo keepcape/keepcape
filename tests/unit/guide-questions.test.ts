@@ -133,6 +133,9 @@ describe('createGuideQuestionGenerator', () => {
     const questions = await generator.generateQuestions('book-1')
     expect(questions).toEqual(['Q1', 'Q2'])
     expect(completeMock).toHaveBeenCalledTimes(1)
+    const system = completeMock.mock.calls[0][0].messages[0].content as string
+    expect(system).toContain('who is doing what')
+    expect(system).not.toContain('plan a trip')
     const stored = await kv.get<{ questions: string[] }>(RESOURCE_QUESTIONS_TABLE, 'book-1')
     expect(stored?.questions).toEqual(['Q1', 'Q2'])
     await expect(generator.getQuestions('book-1')).resolves.toEqual(['Q1', 'Q2'])

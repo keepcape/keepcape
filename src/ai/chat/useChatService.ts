@@ -123,6 +123,7 @@ export const useChatService = (deps: ChatServiceContextDeps): Promise<ChatServic
         ),
         storage: deps.storage.llmChat,
         getOwnerId: () => deps.owner.getOwnerId(),
+        getUiLanguage: () => deps.locale.getCurrentLanguage() || 'en',
         prepareBookTools: (input) => prepareBookTools(deps, input),
       })
     })()

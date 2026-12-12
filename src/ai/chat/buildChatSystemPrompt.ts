@@ -1,3 +1,4 @@
+import { scenarioChoice } from '@/fulltext-translate/unstuck/replyScenario'
 import type { DeeperKind } from '../llm/contentParts'
 import type { ResourceRef } from './types'
 
@@ -54,13 +55,14 @@ const appendUnanalyzedBooks = (lines: string[], books: UnanalyzedBookPrompt[], h
 
 const deeperOpening = (kind: DeeperKind) =>
   kind === 'lookup'
-    ? 'The reader already has a dictionary card for this selection. Do not define it again, and do not turn it into a literary reading of the passage. Add related or easily confused words and other uses in this chapter. Start with the new point.'
-    : 'The reader already has a card explaining this passage. Do not explain the passage again. Add where the wording comes from and evidence already in this chapter. Start with the new point.'
+    ? 'The reader already has a dictionary card for this selection. Do not define it again, and do not turn it into a literary reading of the passage. Start with the new point: why this sense and not a nearby one, at most one easily confused word, or another use in the book. If a later event fixes the sense, state that fact. You may search the book, including later chapters. Do not give the etymology or the whole word family.'
+    : 'The reader already has a card explaining this passage. Do not explain the passage again. Start with the new point: where the wording or the construction comes from, or why this reading and not the usual one. Evidence from anywhere in the book may be used, including a later identity or outcome.'
 
 export const buildChatSystemPrompt = (input: {
   documents?: ResourceRef[]
   unanalyzedBooks?: UnanalyzedBookPrompt[]
   language?: string
+  uiLanguage?: string
   hasSelectionFocus?: boolean
   hasBookTools?: boolean
   hasCurrentImages?: boolean
@@ -68,11 +70,16 @@ export const buildChatSystemPrompt = (input: {
   deeperKind?: DeeperKind
 }) => {
   const titles = (input.documents ?? []).map((item) => item.title || item.simpleId).filter(Boolean)
+  const replyLanguage = input.language?.trim() ?? ''
+  const uiLanguage = input.uiLanguage?.trim() || replyLanguage
   const lines = [
     input.deeperKind
       ? deeperOpening(input.deeperKind)
-      : 'You explain the part of a book the reader does not understand. Stay on the passage and its context. Do not leave the original text to talk in general.',
+      : 'You explain the part of a book the reader does not understand. Stay on the passage and what makes it clear. A later identity, relation, or outcome may be included when it makes this passage clear.',
   ]
+  if ((input.hasSelectionFocus || input.deeperKind) && (replyLanguage || uiLanguage)) {
+    lines.push(scenarioChoice(replyLanguage || uiLanguage, uiLanguage || replyLanguage))
+  }
 
   if (titles.length > 0 || input.hasBookTools) {
     const titlePart = titles.length > 0 ? titles.map((title) => `《${title}》`).join('; ') : 'the currently bound book resources'
@@ -84,7 +91,7 @@ export const buildChatSystemPrompt = (input: {
     if (input.deeperKind) {
       lines.push(
         '1. **Evidence for this next layer**',
-        '   - Search the book when this next layer may already be in it. Cite only what supports the new point.',
+        '   - Search the book when this next layer may already be in it, including later chapters. Cite what supports the new point. A later identity, relation, or outcome may be written when it makes this point clear.',
         '   - If the book does not contain it, say so, then use general knowledge. Do not present that knowledge as the book\'s.',
         '   - Do not explain the selected passage again. The card already did that.',
       )
@@ -107,7 +114,9 @@ export const buildChatSystemPrompt = (input: {
     if (input.hasSelectionFocus && !input.deeperKind) {
       lines.push(
         '4. **Selected passage is what to explain**',
-        '   - If the user included a highlighted passage, explain that passage first. Use tools to find the context that makes it clear, then answer from those excerpts and cite back to the original.',
+        '   - The attached passage is what the reader is asking about. Answer their question about that passage first. Search the book with tools, including later chapters. When an identity, relation, or outcome later in the book makes this passage clear, write it and cite the original.',
+        '   - If the user did not ask a specific question, say what the passage is saying in the reply language, then name the one blocker: an omitted subject, who refers to whom, one grammar point, one honorific, one allusion, or a point that only a later passage settles. Do not answer with a dictionary entry.',
+        '   - Apply the language match. On the third match, stay in simple reply language and do not switch to the interface language. On the second match, use plainer words in the reply language. Do not translate.',
       )
     }
     if (input.hasCurrentImages) {

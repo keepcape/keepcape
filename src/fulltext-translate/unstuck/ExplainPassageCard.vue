@@ -132,10 +132,10 @@ const resolveReplyLanguage = async () => {
       locale: deps.locale,
     })
     replyLanguageTitle.value = replyLanguage.title || replyLanguage.code
-    return replyLanguage.code || language.value || 'zh-cn'
+    return replyLanguage.code || language.value
   } catch {
     replyLanguageTitle.value = ''
-    return language.value || 'zh-cn'
+    return language.value
   }
 }
 
@@ -241,6 +241,7 @@ const runExplain = async (options?: { bypassCache?: boolean }) => {
     const result = await explainPassage(deps, events, {
       passage: props.sourceText,
       responseLanguage,
+      uiLanguage: language.value,
       detail: detail.value,
       signal: abort.signal,
       ...bookContext(),
@@ -402,6 +403,7 @@ const onDeeper = async () => {
     buildDeeperExplainPrompt({
       passage: props.sourceText,
       language: await resolveReplyLanguage(),
+      uiLanguage: language.value,
       briefExplanation: detail.value === 'brief' ? visible || cachedBrief : cachedBrief,
       detailedExplanation: detail.value === 'detailed' ? visible || cachedDetailed : cachedDetailed,
       ...bookContext(),

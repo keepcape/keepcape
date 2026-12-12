@@ -57,6 +57,7 @@ export type ChatServiceDeps = {
   client: ILlmClient
   storage: ILlmChatStorage
   getOwnerId: () => Promise<string>
+  getUiLanguage?: () => string
   prepareBookTools?: (input: PrepareBookToolsInput) => Promise<PreparedBookTools | undefined>
 }
 
@@ -171,7 +172,7 @@ const toUserApiContent = (
   const context = imageContext?.trim()
   const chunks = [text.trim()]
   if (focus) {
-    chunks.push(`Passage the reader does not understand (explain this, using the book as context):\n${focus}`)
+    chunks.push(`Passage the reader is asking about:\n${focus}`)
   }
   if (context) {
     chunks.push(
@@ -445,6 +446,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
             documents: toolResources,
             unanalyzedBooks: bookTools?.unanalyzedBooks,
             language: input.responseLanguage,
+            uiLanguage: deps.getUiLanguage?.() || input.responseLanguage,
             hasSelectionFocus: !!quote?.snippet,
             hasBookTools: !!bookTools?.tools?.length,
             hasCurrentImages: images.length > 0,
