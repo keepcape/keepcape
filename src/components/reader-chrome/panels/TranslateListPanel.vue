@@ -580,6 +580,7 @@ onBeforeUnmount(() => {
                 :mark="asTranslateMark(item.mark)"
                 :get-translate-marker="getTranslateMarker"
                 :hide-divider="item.hideDivider"
+                :selecting="selection.selecting.value"
                 @deleted="loadMarks"
                 @navigated="emit('navigated')"
                 @resized="bumpItemSize(asTranslateMark(item.mark).markId)"

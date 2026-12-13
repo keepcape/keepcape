@@ -64,7 +64,7 @@ onMounted(() => {
     <Button
       variant="ghost"
       type="button"
-      size="sm"
+      size="xs"
       class="h-8 shrink-0 px-2 font-normal text-muted-foreground"
       @click="emit('cancel')"
     >

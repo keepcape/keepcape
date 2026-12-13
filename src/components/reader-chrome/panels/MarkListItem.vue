@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Baseline, Bookmark, Eraser, Heart, Highlighter, MoreHorizontal, Pencil, Share2, Sparkles, SpellCheck2, SquarePen } from '@lucide/vue'
 import type { AiDraft } from '@/ai/chat'
 import { createMarkAskAiDraft } from './createMarkAskAiDraft'
@@ -23,6 +23,7 @@ const props = defineProps<{
   mark: Mark
   reader?: Reader | null
   getMarker: () => IMarker | undefined
+  selecting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -54,6 +55,12 @@ const closeMenu = () => {
   menuOpen.value = false
   confirmingDelete.value = false
 }
+
+watch(() => props.selecting, (isSelecting) => {
+  if (isSelecting) {
+    closeMenu()
+  }
+})
 
 const toggleMenu = async () => {
   if (menuOpen.value) {
@@ -246,6 +253,7 @@ const deleteMark = async () => {
           <span v-if="displayDate.label" :title="displayDate.title">{{ displayDate.label }}</span>
         </div>
         <div
+          v-if="!selecting"
           ref="menuRoot"
           class="relative shrink-0"
         >

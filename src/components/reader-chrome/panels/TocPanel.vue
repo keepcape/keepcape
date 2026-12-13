@@ -483,7 +483,7 @@ const tabClass = (tab: LeftNavTab) =>
     >
       <template v-if="searchOpen">
         <div class="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-muted/40 px-2">
-          <Search class="size-4 shrink-0 text-muted-foreground" />
+          <Search class="size-3.5 shrink-0 text-muted-foreground" />
           <input
             ref="searchInputEl"
             v-model="keyword"
@@ -499,7 +499,7 @@ const tabClass = (tab: LeftNavTab) =>
         <Button
           variant="ghost"
           type="button"
-          size="sm"
+          size="xs"
           class="h-8 shrink-0 px-2 font-normal"
           @click="closeSearch"
         >
@@ -547,8 +547,8 @@ const tabClass = (tab: LeftNavTab) =>
             :aria-pressed="isAllExpanded"
             @click="toggleExpandAll"
           >
-            <ListChevronsDownUp v-if="isAllExpanded" />
-            <ListChevronsUpDown v-else />
+            <ListChevronsDownUp v-if="isAllExpanded" class="size-3.5 text-muted-foreground" />
+            <ListChevronsUpDown v-else class="size-3.5 text-muted-foreground" />
           </Button>
           <Button
             size="icon-sm"
@@ -559,11 +559,12 @@ const tabClass = (tab: LeftNavTab) =>
             :aria-label="t('reader.searchToc', 'Filter contents')"
             @click="openSearch"
           >
-            <Search />
+            <Search class="size-3.5 text-muted-foreground" />
           </Button>
         </div>
       </template>
       <PanelPinButtons
+        v-if="!searchOpen"
         :fixed="fixed"
         :show-pin="showPin"
         @close="emit('close')"

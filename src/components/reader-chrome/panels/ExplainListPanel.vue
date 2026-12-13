@@ -529,6 +529,7 @@ onBeforeUnmount(() => {
               :mark="item"
               :reader="props.reader"
               :hide-divider="index === group.items.length - 1"
+              :selecting="selection.selecting.value"
               @deleted="loadMarks"
               @navigated="emit('navigated')"
               @share="(request) => emit('share', request)"

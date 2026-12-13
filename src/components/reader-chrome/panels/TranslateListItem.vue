@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { MoreHorizontal, Share2, Trash2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { placeMenuAtTriggerStart, popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
@@ -15,6 +15,7 @@ const props = defineProps<{
   mark: TranslateMark
   getTranslateMarker: () => ITranslateMarker | undefined
   hideDivider?: boolean
+  selecting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -51,6 +52,13 @@ const closeMenu = () => {
   menuOpen.value = false
   confirmingDelete.value = false
 }
+
+watch(() => props.selecting, (isSelecting) => {
+  if (isSelecting) {
+    closeMenu()
+    closeRecordConfirm()
+  }
+})
 
 const toggleMenu = async () => {
   if (menuOpen.value) {
@@ -174,7 +182,7 @@ const deleteRecord = async () => {
     )"
   >
     <div class="flex w-fit max-w-full items-stretch gap-2">
-      <span class="w-0.75 shrink-0 rounded-full bg-brand-primary" aria-hidden="true" />
+      <span class="w-0.75 shrink-0 rounded-full bg-brand-primary/80" aria-hidden="true" />
       <ExpandableText
         :persist-id="`translate-source:${mark.markId}`"
         :text="displayText"
@@ -225,6 +233,7 @@ const deleteRecord = async () => {
         <span v-if="displayDate.label" :title="displayDate.title">{{ displayDate.label }}</span>
       </div>
       <div
+        v-if="!selecting"
         ref="menuRoot"
         class="relative shrink-0"
       >

@@ -652,7 +652,7 @@ onBeforeUnmount(() => {
               :selected="selection.isSelected(item.mark.markId)"
               @toggle="selection.toggle(item.mark.markId)"
             >
-              <MarkListItem :mark="item.mark" :reader="reader" :get-marker="getMarker"
+              <MarkListItem :mark="item.mark" :reader="reader" :get-marker="getMarker" :selecting="selection.selecting.value"
                 @deleted="loadMarks"
                 @navigated="emit('navigated')"
                 @resized="bumpItemSize(item.mark.markId)"

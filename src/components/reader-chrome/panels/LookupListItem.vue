@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Sparkles, MoreHorizontal, Share2, Trash2 } from '@lucide/vue'
 import type { AiTranslatorContextDeps } from '@/services/translator'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
@@ -32,6 +32,7 @@ const props = defineProps<{
   mark: LookupMark
   reader: Reader | null
   hideDivider?: boolean
+  selecting?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -69,6 +70,13 @@ const closeMenu = () => {
   menuOpen.value = false
   confirmingDelete.value = false
 }
+
+watch(() => props.selecting, (isSelecting) => {
+  if (isSelecting) {
+    closeMenu()
+    closeRecordConfirm()
+  }
+})
 
 const toggleMenu = async () => {
   if (menuOpen.value) {
@@ -225,7 +233,7 @@ const onDeleteRecord = async () => {
     )"
   >
     <div class="flex w-fit max-w-full items-stretch gap-2">
-      <span class="w-0.75 shrink-0 rounded-full bg-brand-primary" aria-hidden="true" />
+      <span class="w-0.75 shrink-0 rounded-full bg-brand-primary/80" aria-hidden="true" />
       <ExpandableText
         :persist-id="`lookup-source:${mark.markId}`"
         :text="displayText"
@@ -276,6 +284,7 @@ const onDeleteRecord = async () => {
         <span v-if="displayDate.label" :title="displayDate.title">{{ displayDate.label }}</span>
       </div>
       <div
+        v-if="!selecting"
         ref="menuRoot"
         class="relative shrink-0"
       >
