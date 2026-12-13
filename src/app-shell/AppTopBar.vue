@@ -249,19 +249,6 @@ onMounted(() => {
       :class="isNativeShelfOs ? '[&_button]:text-foreground/60' : '[&_button]:text-foreground/80'"
     >
       <Button
-        v-if="showShelfActions && showSearch"
-        type="button"
-        :size="shelfActionSize"
-        variant="ghost"
-        v-bind="noDragAttrs"
-        data-id="bookshelf-search-toggle"
-        :title="t('bookshelf.search', 'Search')"
-        :aria-expanded="false"
-        @click="openSearch"
-      >
-        <Search :class="shelfIconSmClass" />
-      </Button>
-      <Button
         v-if="showShelfActions && showShelfTools"
         type="button"
         :size="shelfActionSize"
@@ -275,6 +262,19 @@ onMounted(() => {
         @click="bookshelf.openImportPanel()"
       >
         <Plus :class="shelfIconClass" />
+      </Button>
+      <Button
+        v-if="showShelfActions && showSearch"
+        type="button"
+        :size="shelfActionSize"
+        variant="ghost"
+        v-bind="noDragAttrs"
+        data-id="bookshelf-search-toggle"
+        :title="t('bookshelf.search', 'Search')"
+        :aria-expanded="false"
+        @click="openSearch"
+      >
+        <Search :class="shelfIconSmClass" />
       </Button>
       <BookshelfMoreMenu
         v-if="showShelfActions && showShelfTools"
