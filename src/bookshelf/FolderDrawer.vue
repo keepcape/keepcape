@@ -48,6 +48,7 @@ const swipeHint = computed(() =>
       class="h-full min-h-0 border-e-0"
       :enable-drag-reorder="false"
       hide-chrome
+      hide-form-handle
     />
   </BottomSheet>
 </template>

@@ -37,6 +37,7 @@ const props = withDefaults(
     visible?: boolean
     inline?: boolean
     bottomOffset?: string
+    hideHandle?: boolean
   }>(),
   {
     maxHeight: '70%',
@@ -46,6 +47,7 @@ const props = withDefaults(
     visible: true,
     inline: false,
     bottomOffset: '0px',
+    hideHandle: false,
   },
 )
 
@@ -144,6 +146,7 @@ const onBackdropClick = () => {
         @click.stop
       >
         <div
+          v-if="!hideHandle"
           ref="handleRef"
           class="flex shrink-0 cursor-grab items-center justify-center pt-2 select-none [touch-action:none] active:cursor-grabbing"
           data-id="bottom-sheet-handle"
@@ -213,6 +216,7 @@ const onBackdropClick = () => {
       @click.stop
     >
       <div
+        v-if="!hideHandle"
         ref="handleRef"
         class="flex shrink-0 cursor-grab items-center justify-center pt-2 select-none [touch-action:none] active:cursor-grabbing"
         data-id="bottom-sheet-handle"

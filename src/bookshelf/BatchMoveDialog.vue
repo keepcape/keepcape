@@ -119,6 +119,7 @@ const onChooseFolder = (folderId: string) => {
           class="h-full border-e-0"
           variant="pick"
           hide-chrome
+          hide-form-handle
           :enable-drag-reorder="false"
           @choose="onChooseFolder"
         />

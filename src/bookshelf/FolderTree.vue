@@ -73,11 +73,13 @@ const props = withDefaults(
   defineProps<{
     enableDragReorder?: boolean
     hideChrome?: boolean
+    hideFormHandle?: boolean
     variant?: 'browse' | 'pick'
   }>(),
   {
     enableDragReorder: true,
     hideChrome: false,
+    hideFormHandle: false,
     variant: 'browse',
   },
 )
@@ -1345,10 +1347,14 @@ defineExpose({
       backdrop-id="bookshelf-folder-form-backdrop"
       panel-id="bookshelf-folder-form-panel"
       panel-class="bg-popover px-3 text-popover-foreground"
+      :hide-handle="hideFormHandle"
       @close="folderForm = null"
       @entered="focusFolderName"
     >
-      <form @submit.prevent="submitFolderForm">
+      <form
+        :class="hideFormHandle ? 'pt-3' : ''"
+        @submit.prevent="submitFolderForm"
+      >
         <p class="mb-2 text-sm font-medium">
           {{
             folderForm.mode === 'rename'
