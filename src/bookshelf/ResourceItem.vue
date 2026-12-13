@@ -80,15 +80,15 @@ const progressToneClass = computed(() => {
   if (typeof progress !== 'number' || !Number.isFinite(progress) || progress <= 0) {
     return 'text-muted-foreground'
   }
-  if (progress >= 0.99) {
-    return 'text-brand-primary font-medium'
-  }
-  if (progress > 0.5) {
-    return 'text-brand-primary/95'
-  }
-  if (progress > 0.3) {
-    return 'text-brand-primary/80'
-  }
+  // if (progress >= 0.99) {
+  //   return 'text-brand-primary font-medium'
+  // }
+  // if (progress > 0.5) {
+  //   return 'text-brand-primary/95'
+  // }
+  // if (progress > 0.3) {
+  //   return 'text-brand-primary/80'
+  // }
   return 'text-muted-foreground'
 })
 const resumeHookItem = computed(() => resumeHook.cardHookItem(props.resource))
@@ -338,7 +338,7 @@ const onHookClick = () => {
 
 <template>
   <article
-    class="group relative flex min-w-0 select-none text-card-foreground [-webkit-touch-callout:none]  rounded-[3px]"
+    class="group relative flex min-w-0 select-none text-card-foreground/80 [-webkit-touch-callout:none]  rounded-[3px]"
     :class="[
       isListMode
         ? 'h-full flex-row items-start gap-3 rounded-lg px-1 py-0.5 hover:bg-accent/40'
