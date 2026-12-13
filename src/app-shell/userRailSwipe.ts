@@ -19,16 +19,22 @@ export const isRailSwipeBlockedTarget = (target: EventTarget | null) => {
   return !!el?.closest(RAIL_SWIPE_BLOCKED_TARGET)
 }
 
-export const railSwipeOpenSign = (isRtl: boolean) => (isRtl ? -1 : 1)
+export type RailSwipeEdge = 'start' | 'end'
+
+export const railSwipeOpenSign = (isRtl: boolean, edge: RailSwipeEdge = 'start') => {
+  const startSign = isRtl ? -1 : 1
+  return edge === 'end' ? -startSign : startSign
+}
 
 export const resolveRailSwipeProgress = (
   startProgress: number,
   deltaX: number,
   railWidth: number,
   isRtl: boolean,
+  edge: RailSwipeEdge = 'start',
 ) => {
   const width = Math.max(1, railWidth)
-  return clampRailSwipeProgress(startProgress + (railSwipeOpenSign(isRtl) * deltaX) / width)
+  return clampRailSwipeProgress(startProgress + (railSwipeOpenSign(isRtl, edge) * deltaX) / width)
 }
 
 export const shouldCommitRailOpen = (input: {
@@ -51,8 +57,13 @@ export const shouldCommitRailOpen = (input: {
   return !(distance < 0 && committed)
 }
 
-export const railSwipeTranslateX = (progress: number, isRtl: boolean) => {
-  const hidden = isRtl ? 100 : -100
+export const railSwipeTranslateX = (
+  progress: number,
+  isRtl: boolean,
+  edge: RailSwipeEdge = 'start',
+) => {
+  const startHidden = isRtl ? 100 : -100
+  const hidden = edge === 'end' ? -startHidden : startHidden
   return `${(1 - progress) * hidden}%`
 }
 

@@ -12,6 +12,7 @@ import {
   railSwipeTranslateX,
   resolveRailSwipeProgress,
   shouldCommitRailOpen,
+  type RailSwipeEdge,
 } from './userRailSwipe'
 
 type GestureAxis = 'undecided' | 'horizontal' | 'vertical'
@@ -26,6 +27,7 @@ type UserRailSwipeSession = {
   startTime: number
   axis: GestureAxis
   isRtl: boolean
+  edge: RailSwipeEdge
   isFollowing: boolean
   captureEl: Element | null
 }
@@ -43,12 +45,16 @@ export const useUserRailSwipe = (options: {
   railWidth: ComputedRef<number>
   isEnabled: ComputedRef<boolean>
   canOpen?: ComputedRef<boolean>
+  edge?: ComputedRef<RailSwipeEdge>
   isOpen: ComputedRef<boolean>
   onOpen: () => void
   onClose: () => void
 }) => {
   const isRtl = ref(false)
   const isDragging = ref(false)
+  const sessionEdge = ref<RailSwipeEdge | null>(null)
+  const readEdge = (): RailSwipeEdge => options.edge?.value ?? 'start'
+  const visualEdge = computed(() => sessionEdge.value ?? readEdge())
   const isAnimating = ref(false)
   const isOverlayVisible = ref(false)
   const progress = ref(0)
@@ -195,6 +201,7 @@ export const useUserRailSwipe = (options: {
   const resetSession = () => {
     releasePointerCapture()
     session = null
+    sessionEdge.value = null
     isDragging.value = false
     detachWindowListeners()
   }
@@ -211,6 +218,8 @@ export const useUserRailSwipe = (options: {
         // Some hosts reject capture on detached or inert nodes.
       }
     }
+    const edge = readEdge()
+    sessionEdge.value = edge
     session = {
       pointerId: event.pointerId,
       mode,
@@ -220,6 +229,7 @@ export const useUserRailSwipe = (options: {
       startTime: performance.now(),
       axis: 'undecided',
       isRtl: isRtl.value,
+      edge,
       isFollowing: false,
       captureEl: mode === 'open' ? null : captureEl,
     }
@@ -240,6 +250,7 @@ export const useUserRailSwipe = (options: {
       clientX - session.startX,
       options.railWidth.value,
       session.isRtl,
+      session.edge,
     )
     progressMove.schedule(next)
   }
@@ -269,7 +280,7 @@ export const useUserRailSwipe = (options: {
       return false
     }
 
-    const inlineDelta = deltaX * railSwipeOpenSign(session.isRtl)
+    const inlineDelta = deltaX * railSwipeOpenSign(session.isRtl, session.edge)
     if (!session.isFollowing) {
       const shouldFollow = isOpening ? inlineDelta > 0 : inlineDelta < 0
       if (!shouldFollow) {
@@ -480,7 +491,7 @@ export const useUserRailSwipe = (options: {
 
   const railStyle = computed(() => ({
     width: `${options.railWidth.value}px`,
-    transform: `translateX(${railSwipeTranslateX(progress.value, isRtl.value)})`,
+    transform: `translateX(${railSwipeTranslateX(progress.value, isRtl.value, visualEdge.value)})`,
     transition: isDragging.value || prefersSnap() ? 'none' : `transform ${RAIL_SWIPE_ANIMATION_MS}ms ease-out`,
   }))
 

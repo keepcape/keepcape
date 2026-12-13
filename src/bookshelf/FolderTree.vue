@@ -1189,6 +1189,17 @@ defineExpose({
                 data-folder-swipe-actions
                 @pointerdown.stop
               >
+                <button
+                  class="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+                  :class="swipeEaseClass(row.node.id)"
+                  :style="actionButtonStyle(row.node.id)"
+                  type="button"
+                  :title="t('bookshelf.delete', 'Delete')"
+                  :data-id="`bookshelf-folder-swipe-delete-${row.node.id}`"
+                  @click="openDeleteFolder(row.node.id)"
+                >
+                  <Trash2 class="size-4" />
+                </button>
                 <PopoverTrigger as-child>
                   <button
                     class="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
@@ -1201,17 +1212,6 @@ defineExpose({
                     <MoreHorizontal class="size-4" />
                   </button>
                 </PopoverTrigger>
-                <button
-                  class="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
-                  :class="swipeEaseClass(row.node.id)"
-                  :style="actionButtonStyle(row.node.id)"
-                  type="button"
-                  :title="t('bookshelf.delete', 'Delete')"
-                  :data-id="`bookshelf-folder-swipe-delete-${row.node.id}`"
-                  @click="openDeleteFolder(row.node.id)"
-                >
-                  <Trash2 class="size-4" />
-                </button>
               </div>
             </div>
           </div>

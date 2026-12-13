@@ -469,10 +469,21 @@ html:lang(zh) {
   Mobile root is 18px. Keep AI chrome on the 16px type scale.
   rem in Tailwind text tokens still resolves against html, so pin them to px.
   Spacing and icons stay on the 18px root.
+
+  text-xs is 0.75rem with a unitless calc(1 / 0.75) line-height, so an 18px
+  root is 13.5px type in an 18px box (2.25px half-leading). That fractional
+  leading snaps the baseline down next to 1rem icons. Pin xs to 14px / 18px
+  so the half-leading is 2px, same as the 12/16 pair on a 16px root.
 */
+html.is-mobile {
+  --text-xs: 14px;
+  --text-xs--line-height: 18px;
+}
+
 html.is-mobile [data-ai-type] {
   font-size: 16px;
   --text-xs: 12px;
+  --text-xs--line-height: calc(1 / 0.75);
   --text-sm: 14px;
   --text-base: 16px;
   --text-lg: 18px;

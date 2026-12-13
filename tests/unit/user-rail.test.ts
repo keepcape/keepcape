@@ -166,6 +166,72 @@ describe('user rail swipe', () => {
     expect(railSwipeTranslateX(1, true)).toBe('0%')
   })
 
+  it('closes an end-edge rail toward the end', () => {
+    expect(resolveRailSwipeProgress(1, 150, 300, false, 'end')).toBe(0.5)
+    expect(resolveRailSwipeProgress(1, -150, 300, true, 'end')).toBe(0.5)
+    expect(railSwipeTranslateX(0, false, 'end')).toBe('100%')
+    expect(railSwipeTranslateX(1, false, 'end')).toBe('0%')
+    expect(railSwipeTranslateX(0, true, 'end')).toBe('-100%')
+    expect(railSwipeTranslateX(1, true, 'end')).toBe('0%')
+  })
+
+  it('closes an end-edge rail on a rightward touch drag', async () => {
+    const Harness = defineComponent({
+      setup() {
+        const shellRef = ref<HTMLElement | null>(null)
+        const isOpen = ref(true)
+        const swipe = useUserRailSwipe({
+          shellRef,
+          railWidth: computed(() => 320),
+          isEnabled: computed(() => true),
+          edge: computed(() => 'end' as const),
+          isOpen: computed(() => isOpen.value),
+          onOpen: () => {
+            isOpen.value = true
+          },
+          onClose: () => {
+            isOpen.value = false
+          },
+        })
+        return { shellRef, isOpen, ...swipe }
+      },
+      template: `
+        <div ref="shellRef">
+          <button type="button" data-id="panel" @pointerdown="onClosePointerDown">panel</button>
+          <span v-if="isOpen" data-id="open" />
+        </div>
+      `,
+    })
+    const wrapper = mount(Harness)
+    await nextTick()
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    })
+    const panel = wrapper.get('[data-id="panel"]').element
+    const point = (type: string, x: number) => {
+      const event = new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: x,
+        clientY: 40,
+      })
+      if (type === 'pointerdown') {
+        panel.dispatchEvent(event)
+        return
+      }
+      window.dispatchEvent(event)
+    }
+
+    point('pointerdown', 80)
+    point('pointermove', 200)
+    point('pointerup', 200)
+    await nextTick()
+    expect(wrapper.find('[data-id="open"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('commits open from a flick or a quarter-width drag', () => {
     expect(
       shouldCommitRailOpen({
