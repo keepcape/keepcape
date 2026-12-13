@@ -84,7 +84,7 @@ const isNativeShelfOs = computed(() => {
   return NATIVE_SHELF_OS.has(os)
 })
 const shelfActionSize = computed(() => (isNativeShelfOs.value ? 'icon-lg' : 'icon-sm'))
-const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-4.5' : 'size-4'))
+const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-5' : 'size-4.5'))
 const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4' : 'size-3.5'))
 
 const closeSearch = () => {
@@ -261,7 +261,7 @@ onMounted(() => {
         :aria-expanded="bookshelf.isImportPanelOpen"
         @click="bookshelf.openImportPanel()"
       >
-        <Plus :class="shelfIconClass" />
+        <Plus :class="shelfIconClass" :stroke-width="1.75" />
       </Button>
       <Button
         v-if="showShelfActions && showSearch"
