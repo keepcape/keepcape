@@ -613,7 +613,7 @@ onBeforeUnmount(() => {
           <ChevronLeft class="size-4 rtl:-scale-x-100" />
         </Button>
       </div>
-      <span class="text-center text-[13px] font-normal leading-[1.4]">
+      <span class="text-center text-[13px] font-normal leading-[1.4] text-foreground/70">
         {{
           settingsOpen
             ? t('reader.lookupWordSettings', 'Lookup settings')

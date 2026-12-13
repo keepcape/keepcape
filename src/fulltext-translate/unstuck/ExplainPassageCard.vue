@@ -459,7 +459,7 @@ onBeforeUnmount(() => {
           <ChevronLeft class="size-4 rtl:-scale-x-100" />
         </Button>
       </div>
-      <span class="text-center text-[13px] font-normal leading-[1.4]">
+      <span class="text-center text-[13px] font-normal leading-[1.4] text-foreground/70">
         {{ settingsOpen ? t('reader.explainPassageSettings', 'Explanation settings') : t('reader.explainPassage', 'Explain this passage') }}
       </span>
       <div class="flex items-center justify-end">
