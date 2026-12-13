@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "未同期",
   "bookshelf.synced": "同期済み",
   "bookshelf.folders": "フォルダー",
+  "bookshelf.folderSwipeHint": "フォルダー名を左にスワイプすると他の操作ができます",
+  "bookshelf.folderSwipeHintRtl": "フォルダー名を右にスワイプすると他の操作ができます",
   "bookshelf.folderUncategorized": "未分類",
   "bookshelf.folderEmptyHint": "フォルダーはまだありません",
   "bookshelf.clearFolderFilter": "フォルダーの絞り込みを解除",

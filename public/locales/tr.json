@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Eşitlenmedi",
   "bookshelf.synced": "Eşitlendi",
   "bookshelf.folders": "Klasörler",
+  "bookshelf.folderSwipeHint": "Daha fazla işlem için klasör adını sola kaydırın",
+  "bookshelf.folderSwipeHintRtl": "Daha fazla işlem için klasör adını sağa kaydırın",
   "bookshelf.folderUncategorized": "Kategorisiz",
   "bookshelf.folderEmptyHint": "Henüz klasör yok",
   "bookshelf.clearFolderFilter": "Klasör süzgecini temizle",

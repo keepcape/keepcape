@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Não sincronizado",
   "bookshelf.synced": "Sincronizado",
   "bookshelf.folders": "Pastas",
+  "bookshelf.folderSwipeHint": "Deslize o nome da pasta para a esquerda para mais ações",
+  "bookshelf.folderSwipeHintRtl": "Deslize o nome da pasta para a direita para mais ações",
   "bookshelf.folderUncategorized": "Sem categoria",
   "bookshelf.folderEmptyHint": "Ainda sem pastas",
   "bookshelf.clearFolderFilter": "Limpar filtro de pastas",

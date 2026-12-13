@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Belum disinkronkan",
   "bookshelf.synced": "Disinkronkan",
   "bookshelf.folders": "Folder",
+  "bookshelf.folderSwipeHint": "Geser nama folder ke kiri untuk tindakan lainnya",
+  "bookshelf.folderSwipeHintRtl": "Geser nama folder ke kanan untuk tindakan lainnya",
   "bookshelf.folderUncategorized": "Belum dikategorikan",
   "bookshelf.folderEmptyHint": "Belum ada folder",
   "bookshelf.clearFolderFilter": "Hapus saringan folder",

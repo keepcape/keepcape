@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "未同步",
   "bookshelf.synced": "已同步",
   "bookshelf.folders": "文件夹",
+  "bookshelf.folderSwipeHint": "左滑文件夹名称有更多操作",
+  "bookshelf.folderSwipeHintRtl": "右滑文件夹名称有更多操作",
   "bookshelf.folderUncategorized": "未分类",
   "bookshelf.folderEmptyHint": "还没有文件夹",
   "bookshelf.clearFolderFilter": "清除文件夹筛选",

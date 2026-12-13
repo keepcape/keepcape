@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "미동기화",
   "bookshelf.synced": "동기화됨",
   "bookshelf.folders": "폴더",
+  "bookshelf.folderSwipeHint": "폴더 이름을 왼쪽으로 밀면 더 많은 작업이 있습니다",
+  "bookshelf.folderSwipeHintRtl": "폴더 이름을 오른쪽으로 밀면 더 많은 작업이 있습니다",
   "bookshelf.folderUncategorized": "미분류",
   "bookshelf.folderEmptyHint": "폴더가 아직 없습니다",
   "bookshelf.clearFolderFilter": "폴더 필터 지우기",

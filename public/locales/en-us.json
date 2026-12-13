@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Unsynced",
   "bookshelf.synced": "Synced",
   "bookshelf.folders": "Folders",
+  "bookshelf.folderSwipeHint": "Swipe left on a folder name for more actions",
+  "bookshelf.folderSwipeHintRtl": "Swipe right on a folder name for more actions",
   "bookshelf.folderUncategorized": "Uncategorized",
   "bookshelf.folderEmptyHint": "No folders yet",
   "bookshelf.clearFolderFilter": "Clear folder filter",

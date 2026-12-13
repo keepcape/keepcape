@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Не синхронизировано",
   "bookshelf.synced": "Синхронизировано",
   "bookshelf.folders": "Папки",
+  "bookshelf.folderSwipeHint": "Смахните название папки влево, чтобы открыть действия",
+  "bookshelf.folderSwipeHintRtl": "Смахните название папки вправо, чтобы открыть действия",
   "bookshelf.folderUncategorized": "Без категории",
   "bookshelf.folderEmptyHint": "Пока нет папок",
   "bookshelf.clearFolderFilter": "Сбросить фильтр папок",

@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Sin sincronizar",
   "bookshelf.synced": "Sincronizado",
   "bookshelf.folders": "Carpetas",
+  "bookshelf.folderSwipeHint": "Desliza el nombre de la carpeta a la izquierda para más acciones",
+  "bookshelf.folderSwipeHintRtl": "Desliza el nombre de la carpeta a la derecha para más acciones",
   "bookshelf.folderUncategorized": "Sin categoría",
   "bookshelf.folderEmptyHint": "Aún no hay carpetas",
   "bookshelf.clearFolderFilter": "Borrar filtro de carpeta",

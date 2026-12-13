@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
-import { AppModal } from '@/components/ui/overlay'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { resolveOverlayRoot, useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { SMALL_SCROLLBAR_CLASS, THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useLocale } from '@/i18n'
@@ -39,8 +39,8 @@ type FolderDropHint = {
 const FOLDER_DROP_EDGE_RATIO = 0.28
 const FOLDER_DRAG_THRESHOLD_PX = 6
 const FOLDER_SWIPE_LOCK_PX = 10
-const FOLDER_SWIPE_FALLBACK_PX = 72
-const FOLDER_SWIPE_HIDE_EXTRA_PX = 8
+const FOLDER_SWIPE_FALLBACK_PX = 78
+const FOLDER_SWIPE_EASE_MS = 200
 
 type FolderRowGesture = {
   pointerId: number
@@ -92,12 +92,17 @@ const rootRef = ref<HTMLElement | null>(null)
 const locatedFolderId = ref('')
 const openMenuId = ref('')
 const folderForm = ref<FolderForm | null>(null)
-const heldFolderForm = ref<FolderForm | null>(null)
-watch(folderForm, (value) => {
-  if (value) {
-    heldFolderForm.value = value
+const folderNameInputRef = ref<HTMLInputElement | null>(null)
+const focusFolderName = () => {
+  const input = folderNameInputRef.value
+  if (!input) {
+    return
   }
-})
+  input.focus({ preventScroll: true })
+  if (folderForm.value?.mode === 'rename') {
+    input.select()
+  }
+}
 const pendingDeleteId = ref('')
 const draggingId = ref('')
 const dropHint = ref<FolderDropHint | null>(null)
@@ -211,12 +216,11 @@ useDismissOnOutside({
 })
 
 const openCreate = (parentId: string | null) => {
-  closeFolderMenu()
-  folderForm.value = {
+  openFolderForm({
     mode: 'create',
     parentId,
     name: '',
-  }
+  })
 }
 
 const openCreateForCurrent = () => {
@@ -244,18 +248,18 @@ const revealFolder = async (folderId: string) => {
 }
 
 const openImportIntoFolder = (folderId: string) => {
-  closeFolderMenu()
-  bookshelf.openImportPanel(folderId)
+  restoreRowThen(() => {
+    bookshelf.openImportPanel(folderId)
+  })
 }
 
 const openRename = (node: FolderTreeNode) => {
-  closeFolderMenu()
-  folderForm.value = {
+  openFolderForm({
     mode: 'rename',
     parentId: null,
     folderId: node.id,
     name: node.name,
-  }
+  })
 }
 
 const submitFolderForm = async () => {
@@ -308,26 +312,170 @@ const isFolderChromeTarget = (target: EventTarget | null) => {
 
 const isRtlDocument = () => document.documentElement.dir === 'rtl'
 
-const closeSwipe = () => {
-  swipedFolderId.value = ''
-  swipeOffset.value = 0
-  swipeDragging.value = false
+const dismissOpenSwipeOnly = () => {
+  closeSwipe()
+  suppressFolderClick = true
+  const swallowClick = (event: Event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    suppressFolderClick = false
+    window.removeEventListener('click', swallowClick, true)
+  }
+  window.addEventListener('click', swallowClick, true)
+  const onPointerDone = () => {
+    window.removeEventListener('pointerup', onPointerDone, true)
+    window.removeEventListener('pointercancel', onPointerDone, true)
+    window.setTimeout(() => {
+      window.removeEventListener('click', swallowClick, true)
+      suppressFolderClick = false
+    }, 0)
+  }
+  window.addEventListener('pointerup', onPointerDone, true)
+  window.addEventListener('pointercancel', onPointerDone, true)
 }
 
-const toolbarStyle = (folderId: string) => {
+const revealedSwipeOffset = (folderId: string) =>
+  swipedFolderId.value === folderId ? swipeOffset.value : 0
+
+const rowSlideStyle = (folderId: string) => {
   if (canHover.value) {
     return undefined
   }
-  const revealed = swipedFolderId.value === folderId ? swipeOffset.value : 0
+  const revealed = revealedSwipeOffset(folderId)
+  const dx = isRtlDocument() ? revealed : -revealed
+  return { transform: `translate3d(${dx}px, 0, 0)` }
+}
+
+const actionButtonStyle = (folderId: string) => {
+  const revealed = revealedSwipeOffset(folderId)
   const width = swipeWidth.value || FOLDER_SWIPE_FALLBACK_PX
-  const hidden = Math.max(0, width - revealed)
-  const extra = revealed <= 0 ? FOLDER_SWIPE_HIDE_EXTRA_PX : 0
-  // Percent of the actions box, so a larger mobile root font (4.5rem > 72px fallback) cannot leave a sliver.
-  const ratioPercent = width > 0 ? (hidden / width) * 100 : 100
-  const dx = isRtlDocument()
-    ? `calc(${-ratioPercent}% - ${extra}px)`
-    : `calc(${ratioPercent}% + ${extra}px)`
-  return { transform: `translate3d(${dx}, 0, 0)` }
+  const progress = width > 0 ? Math.min(1, Math.max(0, revealed / width)) : 0
+  return {
+    opacity: 0.3 + 0.7 * progress,
+    transform: `scale(${0.6 + 0.4 * progress})`,
+  }
+}
+
+const swipeTransitionSuspended = ref(false)
+const swipeEaseClass = (folderId: string) =>
+  swipeTransitionSuspended.value || (swipeDragging.value && swipedFolderId.value === folderId)
+    ? ''
+    : 'transition-[transform,opacity] duration-200 ease-out'
+
+let rowRestoreToken = 0
+let swipeEpoch = 0
+let menuCloseWait = 0
+let menuActionQueued = false
+
+const whenMenuClosed = (done: () => void) => {
+  const token = ++menuCloseWait
+  let frames = 0
+  const check = () => {
+    if (token !== menuCloseWait) {
+      return
+    }
+    frames += 1
+    const menu = document.querySelector('[data-id="bookshelf-folder-more-menu"]')
+    if ((openMenuId.value || menu) && frames < 10) {
+      requestAnimationFrame(check)
+      return
+    }
+    done()
+  }
+  nextTick(() => {
+    requestAnimationFrame(check)
+  })
+}
+
+const resetFolderSwipeScroll = () => {
+  rootRef.value?.querySelectorAll<HTMLElement>('[data-folder-swipe-clip]').forEach((clip) => {
+    clip.scrollLeft = 0
+    clip.scrollTop = 0
+  })
+  const nav = rootRef.value?.querySelector<HTMLElement>('nav')
+  if (nav) {
+    nav.scrollLeft = 0
+  }
+}
+
+const closeSwipe = () => {
+  swipeEpoch += 1
+  const epoch = swipeEpoch
+  swipeDragging.value = false
+  swipeOffset.value = 0
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.closest('[data-folder-swipe-actions]')) {
+    active.blur()
+  }
+  resetFolderSwipeScroll()
+  requestAnimationFrame(() => {
+    if (epoch !== swipeEpoch) {
+      return
+    }
+    resetFolderSwipeScroll()
+  })
+  window.setTimeout(() => {
+    if (epoch !== swipeEpoch || swipeOffset.value !== 0 || swipeDragging.value) {
+      return
+    }
+    swipedFolderId.value = ''
+    resetFolderSwipeScroll()
+  }, FOLDER_SWIPE_EASE_MS)
+}
+
+const clearSwipeInstant = () => {
+  swipeEpoch += 1
+  swipeTransitionSuspended.value = true
+  swipeDragging.value = false
+  swipeOffset.value = 0
+  swipedFolderId.value = ''
+  const active = document.activeElement
+  if (active instanceof HTMLElement && active.closest('[data-folder-swipe-actions]')) {
+    active.blur()
+  }
+  resetFolderSwipeScroll()
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      swipeTransitionSuspended.value = false
+      resetFolderSwipeScroll()
+    })
+  })
+}
+
+const openFolderForm = (form: FolderForm) => {
+  menuActionQueued = true
+  closeFolderMenu()
+  whenMenuClosed(() => {
+    menuActionQueued = false
+    if (swipedFolderId.value !== '' || swipeOffset.value > 0) {
+      clearSwipeInstant()
+    }
+    folderForm.value = form
+  })
+}
+
+const restoreRowThen = (action: () => void) => {
+  const needsRestore = swipedFolderId.value !== '' || swipeOffset.value > 0
+  menuActionQueued = true
+  closeFolderMenu()
+  whenMenuClosed(() => {
+    const run = () => {
+      menuActionQueued = false
+      action()
+    }
+    if (!needsRestore) {
+      run()
+      return
+    }
+    closeSwipe()
+    const token = ++rowRestoreToken
+    window.setTimeout(() => {
+      if (token !== rowRestoreToken) {
+        return
+      }
+      run()
+    }, FOLDER_SWIPE_EASE_MS)
+  })
 }
 
 const openDeleteFolder = (id: string) => {
@@ -336,7 +484,17 @@ const openDeleteFolder = (id: string) => {
   pendingDeleteId.value = id
 }
 
+const openDeleteFolderFromMenu = (id: string) => {
+  restoreRowThen(() => {
+    pendingDeleteId.value = id
+  })
+}
+
 const faceClass = (node: FolderTreeNode) => {
+  const isOperating = swipedFolderId.value === node.id || openMenuId.value === node.id
+  if (isOperating) {
+    return 'folder-operating'
+  }
   const isSelected = props.variant === 'browse' && bookshelf.resolvedFolderId === node.id
   const isLocated = locatedFolderId.value === node.id
   return isSelected || isLocated ? 'bg-accent' : 'bg-background hover:bg-accent/70'
@@ -590,19 +748,34 @@ const endRowGesture = () => {
 
 const snapSwipe = () => {
   const gesture = rowGesture
-  const maxOffset = gesture?.maxOffset ?? FOLDER_SWIPE_FALLBACK_PX
+  const epoch = swipeEpoch
+  const maxOffset = gesture?.maxOffset ?? (swipeWidth.value || FOLDER_SWIPE_FALLBACK_PX)
   const folderId = gesture?.folderId ?? swipedFolderId.value
   const open = swipeOffset.value > maxOffset / 2 && !!folderId
+  const target = open ? maxOffset : 0
   endRowGesture()
   window.setTimeout(() => {
     suppressFolderClick = false
   }, 0)
-  if (!open) {
+  if (!folderId) {
     closeSwipe()
     return
   }
   swipedFolderId.value = folderId
-  swipeOffset.value = maxOffset
+  requestAnimationFrame(() => {
+    if (epoch !== swipeEpoch || swipedFolderId.value !== folderId || swipeDragging.value) {
+      return
+    }
+    swipeOffset.value = target
+    if (open) {
+      return
+    }
+    window.setTimeout(() => {
+      if (swipedFolderId.value === folderId && swipeOffset.value === 0 && !swipeDragging.value) {
+        swipedFolderId.value = ''
+      }
+    }, 220)
+  })
 }
 
 const lockSwipe = (gesture: FolderRowGesture) => {
@@ -722,11 +895,19 @@ const onRowGestureTouchEnd = (event: TouchEvent) => {
 }
 
 const onRowPointerDown = (event: PointerEvent, node: FolderTreeNode) => {
-  if (node.isVirtual || event.button !== 0 || isFolderChromeTarget(event.target)) {
+  if (event.button !== 0 || isFolderChromeTarget(event.target)) {
     return
   }
   const row = event.currentTarget
   if (!(row instanceof HTMLElement)) {
+    return
+  }
+  if (!canHover.value && swipeOffset.value > 0 && swipedFolderId.value && swipedFolderId.value !== node.id) {
+    event.stopPropagation()
+    dismissOpenSwipeOnly()
+    return
+  }
+  if (node.isVirtual) {
     return
   }
   if (canHover.value) {
@@ -747,9 +928,6 @@ const onRowPointerDown = (event: PointerEvent, node: FolderTreeNode) => {
     return
   }
 
-  if (swipedFolderId.value && swipedFolderId.value !== node.id) {
-    closeSwipe()
-  }
   endRowGesture()
   rowGesture = {
     pointerId: event.pointerId,
@@ -805,10 +983,15 @@ const onFolderListScroll = () => {
 }
 
 watch(openMenuId, (id) => {
-  if (id || !swipedFolderId.value) {
+  if (id || menuActionQueued || (!swipedFolderId.value && swipeOffset.value <= 0)) {
     return
   }
-  closeSwipe()
+  whenMenuClosed(() => {
+    if (menuActionQueued || openMenuId.value) {
+      return
+    }
+    closeSwipe()
+  })
 })
 
 watch(swipedFolderId, (id, _previous, onCleanup) => {
@@ -823,6 +1006,10 @@ watch(swipedFolderId, (id, _previous, onCleanup) => {
     if (!(target instanceof Node)) {
       return
     }
+    if (swipeOffset.value <= 0) {
+      closeSwipe()
+      return
+    }
     const row = document.querySelector<HTMLElement>(
       `[data-folder-row][data-folder-id="${CSS.escape(id)}"]`,
     )
@@ -833,6 +1020,14 @@ watch(swipedFolderId, (id, _previous, onCleanup) => {
     if (menu?.contains(target)) {
       return
     }
+    const otherRow = target instanceof Element ? target.closest('[data-folder-row]') : null
+    if (
+      otherRow
+      && otherRow.getAttribute('data-folder-id') !== id
+      && !isFolderChromeTarget(target)
+    ) {
+      return
+    }
     closeSwipe()
   }
   window.addEventListener('pointerdown', onPointerDown, true)
@@ -840,6 +1035,9 @@ watch(swipedFolderId, (id, _previous, onCleanup) => {
 })
 
 onBeforeUnmount(() => {
+  rowRestoreToken += 1
+  menuCloseWait += 1
+  menuActionQueued = false
   endFolderDrag()
   endRowGesture()
   hoverMedia?.removeEventListener('change', onHoverMediaChange)
@@ -878,7 +1076,7 @@ defineExpose({
       </Button>
     </div>
     <nav
-      class="min-h-0 flex-1 flex flex-col overflow-y-auto px-1.5 pb-2 gap-1"
+      class="min-h-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-1.5 pb-2 gap-1"
       :class="THIN_SCROLLBAR_CLASS"
       @scroll.passive="onFolderListScroll"
     >
@@ -887,7 +1085,7 @@ defineExpose({
       <div
         v-for="row in visibleRows"
         :key="row.node.id"
-        class="group relative select-none [-webkit-user-drag:none] [-webkit-touch-callout:none]"
+        class="group relative min-w-0 select-none [-webkit-user-drag:none] [-webkit-touch-callout:none]"
         :class="[
           rowClass(row.node),
           enableDragReorder && !row.node.isVirtual
@@ -907,40 +1105,17 @@ defineExpose({
           @update:open="onFolderMenuOpen(row.node.id, $event)"
         >
           <div
-            v-if="!canHover"
-            class="absolute inset-y-0 end-0 z-20 w-[4.5rem] overflow-hidden"
-            :class="swipedFolderId === row.node.id && swipeOffset > 0 ? '' : 'pointer-events-none'"
+            class="min-w-0 w-full"
+            :class="canHover ? '' : 'overflow-clip'"
+            data-folder-swipe-clip
           >
             <div
-              class="flex h-full w-full shadow-md"
-              :class="swipeDragging && swipedFolderId === row.node.id ? '' : 'transition-transform duration-200 ease-out'"
-              :style="toolbarStyle(row.node.id)"
-              data-folder-swipe-actions
-              @pointerdown.stop
+              class="flex w-full min-w-0 items-center"
+              :class="swipeEaseClass(row.node.id)"
+              :style="rowSlideStyle(row.node.id)"
             >
-              <PopoverTrigger as-child>
-                <button
-                  class="flex w-9 items-center justify-center bg-muted text-foreground"
-                  type="button"
-                  :title="t('bookshelf.more', 'More')"
-                  :data-id="`bookshelf-folder-more-${row.node.id}`"
-                >
-                  <MoreHorizontal class="size-4" />
-                </button>
-              </PopoverTrigger>
-              <button
-                class="flex w-9 items-center justify-center bg-destructive text-destructive-foreground"
-                type="button"
-                :title="t('bookshelf.delete', 'Delete')"
-                :data-id="`bookshelf-folder-swipe-delete-${row.node.id}`"
-                @click="openDeleteFolder(row.node.id)"
-              >
-                <Trash2 class="size-4" />
-              </button>
-            </div>
-          </div>
           <div
-            class="relative z-10 rounded-md flex min-h-8 w-full items-center gap-0.5"
+            class="relative z-10 flex min-h-8 w-full min-w-0 shrink-0 grow-0 basis-full items-center gap-0.5 rounded-md"
             :class="faceClass(row.node)"
           >
         <button
@@ -1007,6 +1182,39 @@ defineExpose({
           </PopoverTrigger>
         </div>
           </div>
+              <div
+                v-if="!canHover"
+                class="flex shrink-0 items-center gap-1.5 ps-2"
+                :class="swipedFolderId === row.node.id && swipeOffset > 0 ? '' : 'pointer-events-none'"
+                data-folder-swipe-actions
+                @pointerdown.stop
+              >
+                <PopoverTrigger as-child>
+                  <button
+                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"
+                    :class="swipeEaseClass(row.node.id)"
+                    :style="actionButtonStyle(row.node.id)"
+                    type="button"
+                    :title="t('bookshelf.more', 'More')"
+                    :data-id="`bookshelf-folder-more-${row.node.id}`"
+                  >
+                    <MoreHorizontal class="size-4" />
+                  </button>
+                </PopoverTrigger>
+                <button
+                  class="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground"
+                  :class="swipeEaseClass(row.node.id)"
+                  :style="actionButtonStyle(row.node.id)"
+                  type="button"
+                  :title="t('bookshelf.delete', 'Delete')"
+                  :data-id="`bookshelf-folder-swipe-delete-${row.node.id}`"
+                  @click="openDeleteFolder(row.node.id)"
+                >
+                  <Trash2 class="size-4" />
+                </button>
+              </div>
+            </div>
+          </div>
           <PopoverPortal>
             <PopoverContent
               align="end"
@@ -1050,7 +1258,7 @@ defineExpose({
                 class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm text-destructive hover:bg-accent"
                 type="button"
                 :data-id="`bookshelf-folder-delete-${row.node.id}`"
-                @click="openDeleteFolder(row.node.id)"
+                @click="openDeleteFolderFromMenu(row.node.id)"
               >
                 <Trash2 class="size-3.5" />
                 {{ t('bookshelf.deleteFolder', 'Delete') }}
@@ -1120,7 +1328,7 @@ defineExpose({
         class="flex w-full items-center justify-center gap-2 rounded-md bg-background px-2 py-2 text-sm hover:bg-accent/70"
         type="button"
         data-id="bookshelf-new-folder"
-        @click="openCreate(createParentId)"
+        @click="openCreateRoot"
       >
         <Plus class="size-4 shrink-0 text-muted-foreground" />
         {{ t('bookshelf.newFolder', 'New folder') }}
@@ -1130,25 +1338,27 @@ defineExpose({
       :folder-id="pendingDeleteId"
       @close="pendingDeleteId = ''"
     />
-    <AppModal
-      :open="!!folderForm"
+    <BottomSheet
+      v-if="folderForm"
+      overlay-class="z-50"
       overlay-id="bookshelf-folder-form"
-      panel-class="w-[min(260px,100%)] rounded-md p-3"
+      backdrop-id="bookshelf-folder-form-backdrop"
+      panel-id="bookshelf-folder-form-panel"
+      panel-class="bg-popover px-3 text-popover-foreground"
       @close="folderForm = null"
+      @entered="focusFolderName"
     >
-      <form
-        v-if="heldFolderForm"
-        @submit.prevent="submitFolderForm"
-      >
+      <form @submit.prevent="submitFolderForm">
         <p class="mb-2 text-sm font-medium">
           {{
-            heldFolderForm.mode === 'rename'
+            folderForm.mode === 'rename'
               ? t('bookshelf.renameFolder', 'Rename')
               : t('bookshelf.newFolder', 'New folder')
           }}
         </p>
         <input
-          v-model="heldFolderForm.name"
+          ref="folderNameInputRef"
+          v-model="folderForm.name"
           class="mb-3 h-8 w-full rounded-md border bg-background px-2 text-sm outline-none"
           type="text"
           data-id="bookshelf-folder-name"
@@ -1172,7 +1382,7 @@ defineExpose({
           </Button>
         </div>
       </form>
-    </AppModal>
+    </BottomSheet>
     <Teleport :to="resolveOverlayRoot()">
       <div
         v-if="ghostStyle"
@@ -1208,5 +1418,9 @@ defineExpose({
 
 .folder-drop-inside {
   box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.folder-operating {
+  background-color: color-mix(in srgb, var(--foreground) 5%, var(--accent));
 }
 </style>

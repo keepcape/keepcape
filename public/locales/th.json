@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "ยังไม่ซิงค์",
   "bookshelf.synced": "ซิงค์แล้ว",
   "bookshelf.folders": "โฟลเดอร์",
+  "bookshelf.folderSwipeHint": "ปัดชื่อโฟลเดอร์ไปทางซ้ายเพื่อดูการทำงานเพิ่มเติม",
+  "bookshelf.folderSwipeHintRtl": "ปัดชื่อโฟลเดอร์ไปทางขวาเพื่อดูการทำงานเพิ่มเติม",
   "bookshelf.folderUncategorized": "ยังไม่จัดหมวด",
   "bookshelf.folderEmptyHint": "ยังไม่มีโฟลเดอร์",
   "bookshelf.clearFolderFilter": "ล้างตัวกรองโฟลเดอร์",

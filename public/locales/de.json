@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Nicht synchronisiert",
   "bookshelf.synced": "Synchronisiert",
   "bookshelf.folders": "Ordner",
+  "bookshelf.folderSwipeHint": "Ordnernamen nach links wischen für weitere Aktionen",
+  "bookshelf.folderSwipeHintRtl": "Ordnernamen nach rechts wischen für weitere Aktionen",
   "bookshelf.folderUncategorized": "Ohne Kategorie",
   "bookshelf.folderEmptyHint": "Noch keine Ordner",
   "bookshelf.clearFolderFilter": "Ordnerfilter löschen",

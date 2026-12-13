@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Niet gesynchroniseerd",
   "bookshelf.synced": "Gesynchroniseerd",
   "bookshelf.folders": "Mappen",
+  "bookshelf.folderSwipeHint": "Veeg een mapnaam naar links voor meer acties",
+  "bookshelf.folderSwipeHintRtl": "Veeg een mapnaam naar rechts voor meer acties",
   "bookshelf.folderUncategorized": "Zonder categorie",
   "bookshelf.folderEmptyHint": "Nog geen mappen",
   "bookshelf.clearFolderFilter": "Mapfilter wissen",

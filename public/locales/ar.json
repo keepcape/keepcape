@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "غير متزامن",
   "bookshelf.synced": "متزامن",
   "bookshelf.folders": "المجلدات",
+  "bookshelf.folderSwipeHint": "اسحب اسم المجلد لليسار لمزيد من الإجراءات",
+  "bookshelf.folderSwipeHintRtl": "اسحب اسم المجلد لليمين لمزيد من الإجراءات",
   "bookshelf.folderUncategorized": "غير مصنَّف",
   "bookshelf.folderEmptyHint": "لا توجد مجلدات بعد",
   "bookshelf.clearFolderFilter": "مسح تصفية المجلد",

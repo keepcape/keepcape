@@ -776,6 +776,8 @@
   "bookshelf.unsynced": "Non sincronizzato",
   "bookshelf.synced": "Sincronizzato",
   "bookshelf.folders": "Cartelle",
+  "bookshelf.folderSwipeHint": "Scorri il nome della cartella a sinistra per altre azioni",
+  "bookshelf.folderSwipeHintRtl": "Scorri il nome della cartella a destra per altre azioni",
   "bookshelf.folderUncategorized": "Senza categoria",
   "bookshelf.folderEmptyHint": "Ancora nessuna cartella",
   "bookshelf.clearFolderFilter": "Cancella filtro cartella",
