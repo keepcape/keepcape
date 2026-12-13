@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowLeft, Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
+import { ArrowLeft, ListChecks, Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { FOLDER_TREE_BREAKPOINT, IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
 import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
@@ -85,7 +85,7 @@ const isNativeShelfOs = computed(() => {
 })
 const shelfActionSize = computed(() => (isNativeShelfOs.value ? 'icon-lg' : 'icon-sm'))
 const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-5' : 'size-4.5'))
-const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4' : 'size-3.5'))
+const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4' : 'size-4'))
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -245,7 +245,7 @@ onMounted(() => {
       {{ isNarrowViewport ? '' : t('bookshelf.title', 'Bookshelf') }}
     </div>
     <div
-      class="flex h-full items-center justify-end"
+      class="flex h-full items-center justify-end gap-1"
       :class="isNativeShelfOs ? '[&_button]:text-foreground/60' : '[&_button]:text-foreground/80'"
     >
       <Button
@@ -275,6 +275,18 @@ onMounted(() => {
         @click="openSearch"
       >
         <Search :class="shelfIconSmClass" />
+      </Button>
+      <Button
+        v-if="showShelfActions && showShelfTools"
+        type="button"
+        :size="shelfActionSize"
+        variant="ghost"
+        v-bind="noDragAttrs"
+        data-id="bookshelf-edit"
+        :title="t('bookshelf.editSelect', 'Select · Edit')"
+        @click="bookshelf.setEditing(true)"
+      >
+        <ListChecks :class="shelfIconSmClass" />
       </Button>
       <BookshelfMoreMenu
         v-if="showShelfActions && showShelfTools"

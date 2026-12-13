@@ -114,11 +114,6 @@ const isFoldersOpen = computed(() =>
 )
 const hasShelf = computed(() => !bookshelf.isInitialLoading && bookshelf.resources.length > 0)
 
-const onStartEdit = () => {
-  closeMoreMenu()
-  bookshelf.setEditing(true)
-}
-
 const onOpenFolders = () => {
   closeMoreMenu()
   if (canShowInlineTree.value) {
@@ -194,14 +189,6 @@ const onSort = (field: BookshelfSortField) => {
                 :stroke-width="2.75"
                 data-id="bookshelf-folder-menu-check"
               />
-            </button>
-            <button
-              :class="moreItemClass"
-              type="button"
-              data-id="bookshelf-edit"
-              @click="onStartEdit"
-            >
-              {{ t('bookshelf.editSelect', 'Select · Edit') }}
             </button>
             <button
               :class="moreItemClass"

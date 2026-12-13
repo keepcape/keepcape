@@ -193,7 +193,7 @@ describe('HomePage shell', () => {
     expect(loadSampleEpubFile).toHaveBeenCalledOnce()
   })
 
-  it('opens the bookshelf more menu for edit, sort and settings', async () => {
+  it('opens the bookshelf more menu for sort and settings', async () => {
     const pinia = createPinia()
     const wrapper = mount(HomePage, {
       attachTo: document.body,
@@ -210,8 +210,11 @@ describe('HomePage shell', () => {
     expect(moreMenu).toBeTruthy()
     expect(document.querySelector('[data-id="bookshelf-sort"]')).toBeTruthy()
     expect(document.querySelector('[data-id="bookshelf-sort-current"]')?.textContent).toContain('Last read')
-    expect(moreMenu?.querySelector('[data-id="bookshelf-edit"]')).toBeTruthy()
-    expect(moreMenu?.querySelector('[data-id="bookshelf-edit"]')?.textContent).toContain('Select · Edit')
+    expect(moreMenu?.querySelector('[data-id="bookshelf-edit"]')).toBeFalsy()
+    const searchToggle = wrapper.get('[data-id="bookshelf-search-toggle"]').element
+    const editButton = wrapper.get('[data-id="bookshelf-edit"]').element
+    expect(searchToggle.compareDocumentPosition(editButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(editButton.getAttribute('title')).toContain('Select · Edit')
     expect(document.querySelector('[data-id="bookshelf-open"]')).toBeFalsy()
     expect(document.querySelector('[data-id="bookshelf-settings-panel"]')).toBeTruthy()
     expect(moreMenu?.textContent).toContain('Document layout')
@@ -993,6 +996,26 @@ describe('HomePage shell', () => {
       setHostContext(undefined as unknown as IHostContext)
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
     }
+  })
+
+  it('enters multi-select from the top-bar list button', async () => {
+    const pinia = createPinia()
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
+      { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
+    ]
+    const wrapper = mount(AppTopBar, {
+      props: { shellWidth: 900 },
+      global: { plugins: [pinia] },
+    })
+    const searchToggle = wrapper.get('[data-id="bookshelf-search-toggle"]').element
+    const editButton = wrapper.get('[data-id="bookshelf-edit"]').element
+    expect(searchToggle.compareDocumentPosition(editButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await wrapper.get('[data-id="bookshelf-edit"]').trigger('click')
+    await nextTick()
+    expect(bookshelf.isEditing).toBe(true)
+    expect(wrapper.find('[data-id="bookshelf-batch"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('keeps the search results while multi-select is open', async () => {
