@@ -1071,6 +1071,7 @@ watch(
           />
           <BatchMoveDialog
             :open="isMoveDialogOpen"
+            :sheet="pageWidth > 0 && !canShowInlineTree"
             :resources="moveResources ?? undefined"
             @close="closeMoveDialog"
           />
