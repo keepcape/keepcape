@@ -96,6 +96,8 @@ const closeSearch = () => {
 const openSearch = async () => {
   isSearchOpen.value = true
   bookshelf.setShelfSearchOpen(true)
+  bookshelf.dismissFolderList()
+  bookshelf.setShelfFilter('all')
   await nextTick()
   searchInputRef.value?.focus()
 }
@@ -138,7 +140,7 @@ onMounted(() => {
 
 <template>
   <header
-    class="flex shrink-0 items-center" v-bind="dragAttrs"
+    class="group/shelf-header flex shrink-0 items-center" v-bind="dragAttrs"
     :class="[isNativeShelfOs ? 'h-13' : 'h-12', isShelfEmpty ? '' : 'border-b']"
     :dir="captionHostDir"
     data-id="app-top-bar"

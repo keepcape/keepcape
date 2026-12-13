@@ -124,7 +124,8 @@ const onToggleFolders = () => {
       <Button
         type="button"
         size="icon-sm"
-        class="size-6 text-muted-foreground hover:bg-accent hover:text-foreground"
+        class="size-6 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100"
+        :class="canShowInlineTree ? '[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/shelf-header:pointer-events-auto [@media(hover:hover)]:group-hover/shelf-header:opacity-100' : ''"
         variant="ghost"
         data-id="bookshelf-clear-folder"
         :title="t('bookshelf.clearFolderFilter', 'Clear folder filter')"
