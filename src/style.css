@@ -508,6 +508,18 @@ html.is-resizing object,
   position: relative;
 }
 
+.bookshelf-chrome-glass {
+  background-color: color-mix(in oklch, var(--background) 72%, transparent);
+  -webkit-backdrop-filter: saturate(1.5) blur(24px);
+  backdrop-filter: saturate(1.5) blur(24px);
+}
+
+.bookshelf-chrome-glass-popover {
+  background-color: color-mix(in oklch, var(--popover) 52%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(40px);
+  backdrop-filter: saturate(1.6) blur(40px);
+}
+
 @utility p-safe {
   padding-top: var(--safe-t);
   padding-right: var(--safe-r);

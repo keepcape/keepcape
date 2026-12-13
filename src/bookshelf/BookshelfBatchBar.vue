@@ -186,7 +186,7 @@ const onMarkSelectedAllowSync = async (allowSync: boolean) => {
   >
     <div
       ref="barRef"
-      class="pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full border bg-popover/95 px-2 py-3 text-popover-foreground shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-sm"
+      class="bookshelf-chrome-glass-popover pointer-events-auto flex w-full max-w-sm items-center gap-2 rounded-full border border-border/50 px-2 py-3 text-popover-foreground shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
     >
       <div class="min-w-0 flex-1">
         <Button

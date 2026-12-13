@@ -149,13 +149,14 @@ const filterEmptyMessage = computed(() => {
   <div
     ref="viewportRef"
     class="relative h-full min-h-0 min-w-0 overflow-hidden"
-    :class="bookshelf.isEditing ? 'pb-20' : 'pb-2'"
+    :class="bookshelf.isEditing ? '' : 'pb-2'"
     @scroll.passive.capture="onViewportScroll"
   >
     <div
       v-if="stickyGroup"
-      class="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden"
+      class="pointer-events-none absolute inset-x-0 z-10 overflow-hidden"
       :style="{
+        top: 'var(--shelf-header-h, 0px)',
         height: `${stickyGroup.row.size}px`,
         transform: `translateY(${stickyGroup.offset}px)`,
       }"
@@ -188,7 +189,7 @@ const filterEmptyMessage = computed(() => {
     >
       <template #before>
         <div
-          class="h-3"
+          class="h-[calc(var(--shelf-header-h,0px)+0.75rem)]"
           aria-hidden="true"
         />
       </template>
@@ -260,7 +261,7 @@ const filterEmptyMessage = computed(() => {
       </template>
       <template #after>
         <div
-          v-if="props.hasContinueReading"
+          v-if="props.hasContinueReading || bookshelf.isEditing"
           class="h-20"
           aria-hidden="true"
         />
@@ -281,7 +282,7 @@ const filterEmptyMessage = computed(() => {
     >
       <template #before>
         <div
-          class="h-3"
+          class="h-[calc(var(--shelf-header-h,0px)+0.75rem)]"
           aria-hidden="true"
         />
       </template>
@@ -316,7 +317,7 @@ const filterEmptyMessage = computed(() => {
       </template>
       <template #after>
         <div
-          v-if="props.hasContinueReading"
+          v-if="props.hasContinueReading || bookshelf.isEditing"
           class="h-20"
           aria-hidden="true"
         />
@@ -337,7 +338,7 @@ const filterEmptyMessage = computed(() => {
     >
       <template #before>
         <div
-          class="h-3"
+          class="h-[calc(var(--shelf-header-h,0px)+0.75rem)]"
           aria-hidden="true"
         />
       </template>
@@ -371,17 +372,23 @@ const filterEmptyMessage = computed(() => {
       </template>
       <template #after>
         <div
-          v-if="props.hasContinueReading"
+          v-if="props.hasContinueReading || bookshelf.isEditing"
           class="h-20"
           aria-hidden="true"
         />
       </template>
     </RecycleScroller>
-    <BookshelfLoadingHint v-else-if="bookshelf.isInitialLoading" />
-    <BookshelfEmptyState v-else-if="isTrulyEmpty" />
+    <BookshelfLoadingHint
+      v-else-if="bookshelf.isInitialLoading"
+      class="pt-[var(--shelf-header-h,0px)]"
+    />
+    <BookshelfEmptyState
+      v-else-if="isTrulyEmpty"
+      class="pt-[var(--shelf-header-h,0px)]"
+    />
     <div
       v-else-if="isFilterEmpty"
-      class="flex h-full min-h-48 flex-col items-center justify-center gap-3 px-3 text-center"
+      class="flex h-full min-h-48 flex-col items-center justify-center gap-3 px-3 pt-[var(--shelf-header-h,0px)] text-center"
       data-id="bookshelf-filter-empty"
     >
       <p class="text-sm text-muted-foreground">

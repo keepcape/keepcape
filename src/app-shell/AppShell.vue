@@ -10,6 +10,7 @@ import { useBookshelfStore } from '@/bookshelf'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import AppSidebar from './AppSidebar.vue'
 import AppTopBar from './AppTopBar.vue'
+import { useShelfHeaderChrome } from './shelfHeaderChrome'
 import UpdateReadyDialog from './UpdateReadyDialog.vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { UserEventNames } from '@/user/UserEventNames'
@@ -24,6 +25,7 @@ const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
+const { isNarrowShelf, headerBlockHeight } = useShelfHeaderChrome()
 const isShelfEmpty = computed(
   () => !bookshelf.isInitialLoading && bookshelf.resources.length === 0,
 )
@@ -152,12 +154,17 @@ onBeforeUnmount(() => {
   >
     <BookshelfEmptyBackdrop v-if="isShelfEmpty" />
     <div
-      class="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden pt-safe-t"
+      class="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden"
+      :class="isNarrowShelf ? '' : 'pt-safe-t'"
+      :style="isNarrowShelf ? { '--shelf-header-h': headerBlockHeight } : undefined"
       data-id="app-main"
       @pointerdown="onOpenPointerDown"
     >
       <AppTopBar :shell-width="shellWidth" />
-      <div class="relative isolate min-h-0 flex-1 ps-safe-l pe-safe-r">
+      <div
+        class="relative isolate min-h-0 flex-1 ps-safe-l pe-safe-r"
+        :class="isNarrowShelf ? '-mt-[var(--shelf-header-h)]' : ''"
+      >
         <BookshelfPage class="absolute inset-0" />
       </div>
     </div>

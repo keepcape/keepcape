@@ -903,8 +903,12 @@ watch(
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
+          v-if="bookshelf.importProgress || bookshelf.errorMessage"
+          class="shrink-0 pt-[var(--shelf-header-h,0px)]"
+        >
+        <div
           v-if="bookshelf.importProgress"
-          class="shrink-0 border-b px-4 py-2"
+          class="border-b px-4 py-2"
           data-id="bookshelf-import-progress"
         >
           <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -940,11 +944,12 @@ watch(
         </div>
         <p
           v-if="bookshelf.errorMessage"
-          class="shrink-0 px-4 py-2 text-sm text-destructive"
+          class="px-4 py-2 text-sm text-destructive"
           data-id="bookshelf-error"
         >
           {{ bookshelf.errorMessage }}
         </p>
+        </div>
         <div class="relative min-h-0 flex-1">
           <BookshelfResourceList
             v-if="bookshelf.isShelfSearchOpen"

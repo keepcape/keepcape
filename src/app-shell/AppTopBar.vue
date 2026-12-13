@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowLeft, ListChecks, Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { FOLDER_TREE_BREAKPOINT, IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
+import { IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
 import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
 import BookshelfToolbar from '@/bookshelf/BookshelfToolbar.vue'
 import { UNCATEGORIZED_FOLDER_ID } from '@/bookshelf/types'
@@ -15,6 +15,7 @@ import { useHomeShellStore } from '@/stores'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 import AppWindowControls from '@/window/AppWindowControls.vue'
+import { useShelfHeaderChrome } from './shelfHeaderChrome'
 
 const props = defineProps<{
   shellWidth: number
@@ -34,16 +35,7 @@ const isShelfEmpty = computed(
 const isNarrowShell = computed(
   () => props.shellWidth > 0 && props.shellWidth < IMPORT_LABEL_MIN_WIDTH,
 )
-const readViewportWidth = () => {
-  if (typeof window === 'undefined') {
-    return 0
-  }
-  return window.visualViewport?.width ?? window.innerWidth
-}
-const viewportWidth = ref(readViewportWidth())
-const isNarrowViewport = computed(
-  () => viewportWidth.value > 0 && viewportWidth.value < FOLDER_TREE_BREAKPOINT,
-)
+const { isNarrowShelf: isNarrowViewport, isNativeShelf: isNativeShelfOs } = useShelfHeaderChrome()
 const showSearch = computed(
   () => showShelfTools.value && !bookshelf.isEditing && !bookshelf.isMobileFolderBrowse,
 )
@@ -71,21 +63,9 @@ const { dragAttrs, noDragAttrs } = useWindowDrag()
 const canShowShelfFullscreen = computed(
   () => !hasHostContext() || getHostContext().device.getDeviceType() === 'desktop',
 )
-const NATIVE_SHELF_OS = new Set(['ios', 'ipados', 'android', 'harmony', 'harmonyos'])
-const isNativeShelfOs = computed(() => {
-  if (!hasHostContext()) {
-    return false
-  }
-  const device = getHostContext().device
-  if (device.getHostType() !== 'native') {
-    return false
-  }
-  const os = device.getOS(true)?.toLowerCase().replace(/\s/g, '') ?? ''
-  return NATIVE_SHELF_OS.has(os)
-})
-const shelfActionSize = computed(() => (isNativeShelfOs.value ? 'icon-lg' : 'icon-sm'))
-const shelfIconClass = computed(() => (isNativeShelfOs.value ? 'size-5' : 'size-4.5'))
-const shelfIconSmClass = computed(() => (isNativeShelfOs.value ? 'size-4' : 'size-4'))
+const shelfActionSize = computed(() => (isNativeShelfOs ? 'icon-lg' : 'icon-sm'))
+const shelfIconClass = computed(() => (isNativeShelfOs ? 'size-5' : 'size-4.5'))
+const shelfIconSmClass = computed(() => (isNativeShelfOs ? 'size-4' : 'size-4'))
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -124,24 +104,14 @@ watch(
   },
 )
 
-onMounted(() => {
-  const onViewportResize = () => {
-    viewportWidth.value = readViewportWidth()
-  }
-  onViewportResize()
-  window.addEventListener('resize', onViewportResize)
-  window.visualViewport?.addEventListener('resize', onViewportResize)
-  onBeforeUnmount(() => {
-    window.removeEventListener('resize', onViewportResize)
-    window.visualViewport?.removeEventListener('resize', onViewportResize)
-  })
-})
 </script>
 
 <template>
   <header
-    class="group/shelf-header flex shrink-0 items-center" v-bind="dragAttrs"
-    :class="[isNativeShelfOs ? 'h-13' : 'h-12', isShelfEmpty ? '' : 'border-b']"
+    class="group/shelf-header relative z-20 flex shrink-0 items-center" v-bind="dragAttrs"
+    :class="isNarrowViewport
+      ? 'bookshelf-chrome-glass h-[var(--shelf-header-h)] border-b border-border/30 pt-safe-t'
+      : [isNativeShelfOs ? 'h-13' : 'h-12', isShelfEmpty ? '' : 'border-b border-border/60']"
     :dir="captionHostDir"
     data-id="app-top-bar"
     @dblclick="onCaptionDoubleClick"
@@ -280,7 +250,7 @@ onMounted(() => {
         <Search :class="shelfIconSmClass" />
       </Button>
       <Button
-        v-if="showShelfActions && showShelfTools"
+        v-if="showShelfActions && showShelfTools && !isNarrowViewport"
         type="button"
         :size="shelfActionSize"
         variant="ghost"
