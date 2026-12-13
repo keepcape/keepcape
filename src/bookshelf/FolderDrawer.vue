@@ -17,7 +17,7 @@ const bookshelf = useBookshelfStore()
     backdrop-id="bookshelf-folder-backdrop"
     panel-class="bg-background"
     :backdrop-aria-label="t('tabs.hideSidebar', 'Hide sidebar')"
-    @close="bookshelf.setMobileFolderSheetOpen(false)"
+    @close="bookshelf.dismissFolderList()"
   >
     <template #header>
       <div

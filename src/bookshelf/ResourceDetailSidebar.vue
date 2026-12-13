@@ -125,7 +125,7 @@ const isSheet = computed(() => props.floating && !props.showPin)
             :title="t('reader.close', 'Close')"
             @click="emit('close')"
           >
-            <X class="size-4" />
+            <X class="size-4" :stroke-width="1.5" />
           </Button>
         </div>
       </header>

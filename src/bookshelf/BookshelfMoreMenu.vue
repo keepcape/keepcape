@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
-import { FOLDER_TREE_BREAKPOINT } from './bookshelfLayout'
 import BookshelfSettingsPanel from './BookshelfSettingsPanel.vue'
 import type { BookshelfSortField } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -15,12 +14,10 @@ import { useBookshelfStore } from './useBookshelfStore'
 const props = withDefaults(
   defineProps<{
     isNarrowToolbar: boolean
-    shellWidth?: number
     showSystemSettings?: boolean
     actionSize?: 'icon-sm' | 'icon-lg'
   }>(),
   {
-    shellWidth: 0,
     showSystemSettings: true,
     actionSize: 'icon-sm',
   },
@@ -108,20 +105,7 @@ useHistoryLayer(
   },
 )
 
-const canShowInlineTree = computed(() => props.shellWidth >= FOLDER_TREE_BREAKPOINT)
-const isFoldersOpen = computed(() =>
-  canShowInlineTree.value ? bookshelf.isFolderDrawerOpen : bookshelf.isMobileFolderSheetOpen,
-)
 const hasShelf = computed(() => !bookshelf.isInitialLoading && bookshelf.resources.length > 0)
-
-const onOpenFolders = () => {
-  closeMoreMenu()
-  if (canShowInlineTree.value) {
-    bookshelf.setFolderDrawerOpen(!bookshelf.isFolderDrawerOpen)
-    return
-  }
-  bookshelf.setMobileFolderSheetOpen(!bookshelf.isMobileFolderSheetOpen)
-}
 
 const onOpenSystemSettings = () => {
   closeMoreMenu()
@@ -175,21 +159,6 @@ const onSort = (field: BookshelfSortField) => {
       >
         <div v-if="morePanel === 'root'" class="flex flex-col gap-1">
           <template v-if="hasShelf">
-            <button
-              :class="moreItemClass"
-              type="button"
-              data-id="bookshelf-folder-menu"
-              :aria-pressed="isFoldersOpen"
-              @click="onOpenFolders"
-            >
-              <span>{{ t('bookshelf.folders', 'Folders') }}</span>
-              <Check
-                v-if="isFoldersOpen"
-                class="ms-auto size-3.5 shrink-0 text-primary"
-                :stroke-width="2.75"
-                data-id="bookshelf-folder-menu-check"
-              />
-            </button>
             <button
               :class="moreItemClass"
               type="button"

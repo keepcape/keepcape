@@ -2391,6 +2391,25 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isMobileFolderSheetOpen.value = value
   }
 
+  let closeSheetKeepsSelection = false
+
+  const closeMobileFolderSheetKeepingSelection = () => {
+    closeSheetKeepsSelection = true
+    setMobileFolderSheetOpen(false)
+    closeSheetKeepsSelection = false
+  }
+
+  const dismissFolderList = () => {
+    if (closeSheetKeepsSelection) {
+      closeSheetKeepsSelection = false
+      setMobileFolderSheetOpen(false)
+      return
+    }
+    setSelectedFolder(ALL_FOLDER_ID)
+    setFolderDrawerOpen(false)
+    setMobileFolderSheetOpen(false)
+  }
+
   const beginMobileFolderBrowse = () => {
     if (isMobileFolderBrowse.value) {
       return
@@ -2748,6 +2767,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     setSelectedFolder,
     setFolderDrawerOpen,
     setMobileFolderSheetOpen,
+    closeMobileFolderSheetKeepingSelection,
+    dismissFolderList,
     setResourceDetailPinned,
     setResourceDetailWidth,
     setAutoEnrichBookDetails,

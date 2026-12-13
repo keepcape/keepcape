@@ -184,7 +184,7 @@ onMounted(() => {
           {{ t('bookshelf.cancel', 'Cancel') }}
         </button>
       </div>
-      <div class="flex h-full min-w-0 flex-1 items-center justify-end [&_button]:text-foreground/80">
+      <div class="flex h-full min-w-0 flex-1 items-center justify-end [&_button]:text-foreground/55">
         <AppWindowControls />
       </div>
     </template>
@@ -199,7 +199,7 @@ onMounted(() => {
         fill
       />
       <div
-        class="flex h-full min-w-0 items-center justify-end [&_button]:text-foreground/80"
+        class="flex h-full min-w-0 items-center justify-end [&_button]:text-foreground/55"
         :class="isNarrowShell ? 'shrink-0' : 'flex-1'"
       >
         <AppWindowControls />
@@ -235,6 +235,7 @@ onMounted(() => {
       <BookshelfToolbar
         v-else-if="showShelfTools"
         class="min-w-0"
+        :shell-width="props.shellWidth"
       />
     </div>
     <div
@@ -246,7 +247,7 @@ onMounted(() => {
     </div>
     <div
       class="flex h-full items-center justify-end gap-1"
-      :class="isNativeShelfOs ? '[&_button]:text-foreground/60' : '[&_button]:text-foreground/80'"
+      :class="isNativeShelfOs ? '[&_button]:text-foreground/45' : '[&_button]:text-foreground/55'"
     >
       <Button
         v-if="showShelfActions && showShelfTools"
@@ -291,7 +292,6 @@ onMounted(() => {
       <BookshelfMoreMenu
         v-if="showShelfActions && showShelfTools"
         :is-narrow-toolbar="isNarrowShell"
-        :shell-width="props.shellWidth"
         :show-system-settings="isNarrowViewport"
         :action-size="shelfActionSize"
       />

@@ -160,7 +160,7 @@ const onSelect = (status: BookshelfShelfFilter) => {
     <PopoverRoot v-model:open="isStatusOpen">
       <PopoverTrigger as-child>
         <button
-          class="inline-flex h-8 items-center gap-0.5 rounded-md px-2 tabular-nums hover:bg-accent hover:text-foreground"
+          class="inline-flex h-8 items-center gap-0.5 rounded-md ps-2 pe-1 tabular-nums hover:bg-accent hover:text-foreground"
           :class="props.inMenu ? 'w-full justify-between' : ''"
           type="button"
           data-id="bookshelf-stat-current"

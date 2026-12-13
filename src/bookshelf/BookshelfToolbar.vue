@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Check, X } from '@lucide/vue'
+import { Check, Folder, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
+import { FOLDER_TREE_BREAKPOINT } from './bookshelfLayout'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
 import BookshelfStats from './BookshelfStats.vue'
 
-defineProps<{
-  fill?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    fill?: boolean
+    shellWidth?: number
+  }>(),
+  {
+    shellWidth: 0,
+  },
+)
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
@@ -28,6 +35,21 @@ const selectedFolderName = computed(() => {
 })
 const onClearSelectedFolder = () => {
   bookshelf.setSelectedFolder(ALL_FOLDER_ID)
+}
+const canShowInlineTree = computed(() => props.shellWidth >= FOLDER_TREE_BREAKPOINT)
+const isFolderListOpen = computed(() =>
+  canShowInlineTree.value ? bookshelf.isFolderDrawerOpen : bookshelf.isMobileFolderSheetOpen,
+)
+const onToggleFolders = () => {
+  if (isFolderListOpen.value) {
+    bookshelf.dismissFolderList()
+    return
+  }
+  if (canShowInlineTree.value) {
+    bookshelf.setFolderDrawerOpen(true)
+    return
+  }
+  bookshelf.setMobileFolderSheetOpen(true)
 }
 </script>
 
@@ -78,6 +100,19 @@ const onClearSelectedFolder = () => {
     class="flex min-w-0 items-center gap-1"
   >
     <BookshelfStats class="min-w-0" />
+    <Button
+      v-if="!hasSelectedFolder"
+      type="button"
+      size="icon-sm"
+      variant="ghost"
+      :class="isFolderListOpen ? 'text-brand-primary/80 hover:text-brand-primary' : 'text-foreground/55'"
+      data-id="bookshelf-folder-toggle"
+      :title="t('bookshelf.folders', 'Folders')"
+      :aria-pressed="isFolderListOpen"
+      @click="onToggleFolders"
+    >
+      <Folder class="size-3.5" />
+    </Button>
     <template v-if="hasSelectedFolder">
       <span
         class="max-w-24 min-w-0 truncate text-xs text-muted-foreground"
@@ -95,7 +130,7 @@ const onClearSelectedFolder = () => {
         :title="t('bookshelf.clearFolderFilter', 'Clear folder filter')"
         @click="onClearSelectedFolder"
       >
-        <X />
+        <X :stroke-width="1.5" />
       </Button>
     </template>
   </div>

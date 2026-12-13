@@ -872,9 +872,9 @@ defineExpose({
         class=" text-muted-foreground hover:bg-accent hover:text-foreground"
         data-id="bookshelf-folder-close"
         :title="t('reader.close', 'Close')"
-        @click="bookshelf.setFolderDrawerOpen(false)"
+        @click="bookshelf.dismissFolderList()"
       >
-        <X class="size-4" />
+        <X class="size-4" :stroke-width="1.5" />
       </Button>
     </div>
     <nav

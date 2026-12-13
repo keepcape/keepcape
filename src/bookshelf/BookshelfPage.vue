@@ -64,6 +64,111 @@ const { beginFolderTreeResize } = useFolderTreeResize({
   pageWidth,
   folderTreeWidth,
 })
+/** 与 PanelResizer 的布局宽度一致，收起时一并裁掉。 */
+const FOLDER_TREE_RESIZER_PX = 1
+const FOLDER_TREE_SLIDE_MS = 240
+type FolderSlidePhase = 'idle' | 'prep-open' | 'open' | 'prep-close' | 'close'
+const folderSlidePhase = ref<FolderSlidePhase>('idle')
+let folderSlideGeneration = 0
+let folderSlideFrame = 0
+let folderSlideTimer = 0
+const folderTrackPx = computed(() => folderTreeWidth.value + FOLDER_TREE_RESIZER_PX)
+const isFolderTrackOverlay = computed(() => folderSlidePhase.value !== 'idle')
+const isFolderTrackOffscreen = computed(
+  () => folderSlidePhase.value === 'prep-open' || folderSlidePhase.value === 'close',
+)
+const isFolderShelfShifted = computed(
+  () => folderSlidePhase.value === 'open' || folderSlidePhase.value === 'prep-close',
+)
+const isFolderTrackMotion = computed(
+  () => folderSlidePhase.value === 'open' || folderSlidePhase.value === 'close',
+)
+const folderTrackLayoutWidth = computed(() => {
+  if (isFolderTrackOverlay.value || showInlineTree.value) {
+    return `${folderTrackPx.value}px`
+  }
+  return '0px'
+})
+const clipFolderTree = computed(() => !showInlineTree.value || isFolderTrackOverlay.value)
+const prefersReducedFolderMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const stopFolderTreeSlide = () => {
+  folderSlideGeneration += 1
+  folderSlidePhase.value = 'idle'
+  if (folderSlideFrame) {
+    cancelAnimationFrame(folderSlideFrame)
+    folderSlideFrame = 0
+  }
+  window.clearTimeout(folderSlideTimer)
+  folderSlideTimer = 0
+}
+const beginFolderSlide = (opening: boolean) => {
+  const generation = ++folderSlideGeneration
+  window.clearTimeout(folderSlideTimer)
+  folderSlideTimer = 0
+  if (folderSlideFrame) {
+    cancelAnimationFrame(folderSlideFrame)
+    folderSlideFrame = 0
+  }
+  folderSlidePhase.value = opening ? 'prep-open' : 'prep-close'
+  void nextTick(() => {
+    if (generation !== folderSlideGeneration) {
+      return
+    }
+    folderSlideFrame = requestAnimationFrame(() => {
+      folderSlideFrame = requestAnimationFrame(() => {
+        folderSlideFrame = 0
+        if (generation !== folderSlideGeneration) {
+          return
+        }
+        folderSlidePhase.value = opening ? 'open' : 'close'
+        folderSlideTimer = window.setTimeout(() => {
+          if (generation !== folderSlideGeneration) {
+            return
+          }
+          folderSlidePhase.value = 'idle'
+        }, FOLDER_TREE_SLIDE_MS + 80)
+      })
+    })
+  })
+}
+const onFolderTrackTransitionEnd = (event: TransitionEvent) => {
+  if (event.propertyName !== 'transform' || event.target !== event.currentTarget) {
+    return
+  }
+  if (folderSlidePhase.value !== 'open' && folderSlidePhase.value !== 'close') {
+    return
+  }
+  stopFolderTreeSlide()
+}
+const onFolderTreeResizeStart = (event: PointerEvent) => {
+  stopFolderTreeSlide()
+  beginFolderTreeResize(event)
+}
+watch(
+  [canShowInlineTree, () => bookshelf.isFolderDrawerOpen],
+  ([canInline, isOpen], prev) => {
+    if (!prev) {
+      return
+    }
+    const [prevCanInline, prevOpen] = prev
+    if (!canInline || !prevCanInline) {
+      stopFolderTreeSlide()
+      return
+    }
+    if (isOpen === prevOpen) {
+      return
+    }
+    if (prefersReducedFolderMotion()) {
+      stopFolderTreeSlide()
+      return
+    }
+    beginFolderSlide(isOpen)
+  },
+)
+onBeforeUnmount(() => {
+  stopFolderTreeSlide()
+})
 const { beginResourceDetailResize } = useResourceDetailResize({
   pageRef,
   pageWidth,
@@ -345,7 +450,7 @@ useHistoryLayer(
   () => hookResource.value != null,
   closeHookViewer,
 )
-useHistoryLayer(isFolderDrawerVisible, () => bookshelf.setMobileFolderSheetOpen(false))
+useHistoryLayer(isFolderDrawerVisible, () => bookshelf.dismissFolderList())
 let keepFolderOnBrowseExit = false
 onBeforeUnmount(() => {
   keepFolderOnBrowseExit = true
@@ -679,7 +784,7 @@ watch(
 
 watch(() => bookshelf.selectedFolderId, () => {
   if (!canShowInlineTree.value && bookshelf.isMobileFolderSheetOpen) {
-    bookshelf.setMobileFolderSheetOpen(false)
+    bookshelf.closeMobileFolderSheetKeepingSelection()
   }
 })
 
@@ -758,21 +863,44 @@ watch(
     ref="pageRef"
     class="relative isolate flex h-full w-full overflow-hidden"
     :class="isShelfEmpty ? '' : 'bg-background'"
+    :style="{
+      '--folder-tree-slide-ms': `${FOLDER_TREE_SLIDE_MS}ms`,
+      '--folder-track-width': `${folderTrackPx}px`,
+    }"
     data-id="bookshelf-page"
     @dragstart.prevent
     @dragover.prevent
     @drop.prevent
   >
-    <FolderTree
-      v-if="showInlineTree"
-      class="h-full shrink-0 border-e-0"
-      :style="{ width: `${folderTreeWidth}px` }"
-    />
-    <PanelResizer
-      v-if="showInlineTree"
-      @pointerdown="beginFolderTreeResize"
-    />
-    <div class="relative flex min-h-0 min-w-0 flex-1">
+    <div
+      v-if="canShowInlineTree"
+      class="bookshelf-folder-track flex h-full min-w-0 shrink-0"
+      :class="[
+        isFolderTrackOverlay ? 'is-overlay' : '',
+        isFolderTrackOffscreen ? 'is-offscreen' : '',
+        isFolderTrackMotion ? 'is-motion' : '',
+        clipFolderTree ? 'overflow-hidden' : 'overflow-visible',
+      ]"
+      :style="{ width: folderTrackLayoutWidth }"
+      :inert="!showInlineTree"
+      :aria-hidden="showInlineTree ? undefined : true"
+      @transitionend="onFolderTrackTransitionEnd"
+    >
+      <div class="h-full min-w-0 flex-1 overflow-hidden">
+        <FolderTree
+          class="h-full shrink-0 border-e-0"
+          :style="{ width: `${folderTreeWidth}px` }"
+        />
+      </div>
+      <PanelResizer @pointerdown="onFolderTreeResizeStart" />
+    </div>
+    <div
+      class="bookshelf-shelf relative flex min-h-0 min-w-0 flex-1"
+      :class="[
+        isFolderShelfShifted ? 'is-shifted' : '',
+        isFolderTrackMotion ? 'is-motion' : '',
+      ]"
+    >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           v-if="bookshelf.importProgress"
@@ -1106,5 +1234,42 @@ watch(
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+.bookshelf-folder-track.is-overlay {
+  position: absolute;
+  z-index: 20;
+  inset-block: 0;
+  inset-inline-start: 0;
+}
+
+.bookshelf-folder-track.is-offscreen {
+  transform: translateX(-100%);
+}
+
+.bookshelf-shelf.is-shifted {
+  transform: translateX(var(--folder-track-width));
+}
+
+.bookshelf-folder-track.is-motion,
+.bookshelf-shelf.is-motion {
+  transition: transform var(--folder-tree-slide-ms) cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+[dir='rtl'] .bookshelf-folder-track.is-offscreen {
+  transform: translateX(100%);
+}
+
+[dir='rtl'] .bookshelf-shelf.is-shifted {
+  transform: translateX(calc(var(--folder-track-width) * -1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookshelf-folder-track.is-motion,
+  .bookshelf-shelf.is-motion {
+    transition: none;
+    will-change: auto;
+  }
 }
 </style>
