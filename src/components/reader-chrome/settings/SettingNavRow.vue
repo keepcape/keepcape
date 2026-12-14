@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight } from '@lucide/vue'
+import { SettingHint, SettingLabel, SettingValue } from '@/components/ui/setting-text'
 
 defineProps<{
   label: string
@@ -14,18 +15,18 @@ defineProps<{
     type="button"
   >
     <span class="min-w-0">
-      <span class="block text-sm">{{ label }}</span>
-      <span
+      <SettingLabel class="block">{{ label }}</SettingLabel>
+      <SettingHint
         v-if="description"
-        class="mt-0.5 block text-xs text-muted-foreground"
-      >{{ description }}</span>
+        class="mt-0.5 block"
+      >{{ description }}</SettingHint>
     </span>
-    <span class="inline-flex min-w-0 max-w-[60%] items-center gap-1 text-muted-foreground">
-      <span
+    <span class="inline-flex min-w-0 max-w-[60%] items-center gap-1 text-muted-foreground/80">
+      <SettingValue
         v-if="value"
-        class="min-w-0 truncate text-sm"
+        class="min-w-0 truncate"
         :title="value"
-      >{{ value }}</span>
+      >{{ value }}</SettingValue>
       <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
     </span>
   </button>

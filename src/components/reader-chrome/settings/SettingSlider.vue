@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref } from 'vue'
+import { SettingHint, SettingLabel, SettingValue } from '@/components/ui/setting-text'
 import { BOOK_TEXT_DIR_KEY } from '../textDirection'
 
 const props = defineProps<{
@@ -127,14 +128,11 @@ onBeforeUnmount(() => {
     class="flex flex-col gap-1.5 px-3 py-2.5"
     :class="disabled ? 'opacity-50' : ''"
   >
-    <div class="flex items-center justify-between text-sm">
-      <span>{{ label }}</span>
-      <span class="text-xs text-muted-foreground">{{ model }}</span>
+    <div class="flex items-center justify-between">
+      <SettingLabel>{{ label }}</SettingLabel>
+      <SettingValue>{{ model }}</SettingValue>
     </div>
-    <span
-      v-if="description"
-      class="text-xs text-muted-foreground"
-    >{{ description }}</span>
+    <SettingHint v-if="description">{{ description }}</SettingHint>
     <div
       class="setting-slider-track relative py-1"
       :dir="sliderDir"

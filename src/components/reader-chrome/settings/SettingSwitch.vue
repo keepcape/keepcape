@@ -2,6 +2,7 @@
 import { computed, useAttrs, type Component } from 'vue'
 import { cn } from '@/lib/utils'
 import type { ClassValue } from 'clsx'
+import { SettingHint, SettingLabel } from '@/components/ui/setting-text'
 
 defineOptions({ inheritAttrs: false })
 
@@ -47,17 +48,17 @@ const toggle = () => {
         :stroke-width="iconStrokeWidth"
       />
       <span class="min-w-0">
-        <span class="block text-sm">
+        <SettingLabel class="block">
           {{ label }}
           <sup
             v-if="badge"
             class="ms-0.5 text-[0.65em] font-semibold tracking-wide text-primary"
           >{{ badge }}</sup>
-        </span>
-        <span
+        </SettingLabel>
+        <SettingHint
           v-if="description"
-          class="mt-0.5 block text-xs text-muted-foreground"
-        >{{ description }}</span>
+          class="mt-0.5 block"
+        >{{ description }}</SettingHint>
       </span>
     </span>
     <button

@@ -7,6 +7,7 @@ import { getHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import SettingGroup from '@/components/reader-chrome/settings/SettingGroup.vue'
+import { SettingHint, SettingLabel, SettingValue } from '@/components/ui/setting-text'
 import SettingSlider from '@/components/reader-chrome/settings/SettingSlider.vue'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import {
@@ -156,7 +157,7 @@ const onCloseTts = async () => {
     data-id="tts-settings-panel"
     @pointerdown.stop
   >
-    <div class="flex items-center gap-1 px-2 pb-2 pt-2">
+    <div class="flex items-center gap-1 px-2 pb-2 pt-2 min-h-10">
       <button
         v-if="showVoices"
         class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
@@ -171,8 +172,8 @@ const onCloseTts = async () => {
       </div>
     </div>
     <div
-      class="mt-0 min-h-0 flex-1 overflow-y-auto px-3 pb-3"
-      :class="[THIN_SCROLLBAR_CLASS, showVoices ? 'flex flex-col' : 'space-y-4']"
+      class="mt-0 min-h-0 flex-1 overflow-y-auto px-3 flex flex-col gap-4 py-1"
+      :class="[THIN_SCROLLBAR_CLASS, showVoices ? '!py-1' : '']"
     >
       <TtsVoices
         v-if="showVoices"
@@ -217,24 +218,24 @@ const onCloseTts = async () => {
         <SettingGroup>
           <button
             type="button"
-            class="flex w-full items-center justify-between gap-3 px-3 py-3 text-start text-sm hover:bg-accent"
+            class="flex w-full items-center justify-between gap-3 px-3 py-3 text-start hover:bg-accent"
             :disabled="isVoicesLoading"
             @click="openVoices"
           >
             <span class="min-w-0">
-              <span class="block">{{ t('reader.ttsVoice', 'Voice') }}</span>
-              <span
+              <SettingLabel class="block">{{ t('reader.ttsVoice', 'Voice') }}</SettingLabel>
+              <SettingHint
                 v-if="!isVoicesLoading && availableVoiceCount > 0"
-                class="mt-0.5 block text-xs text-muted-foreground"
-              >{{ voiceCountLabel }}</span>
+                class="mt-0.5 block"
+              >{{ voiceCountLabel }}</SettingHint>
             </span>
-            <span class="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
+            <span class="inline-flex min-w-0 items-center gap-1 text-muted-foreground/80">
               <LoaderCircle
                 v-if="isVoicesLoading"
                 class="size-3.5 shrink-0 animate-spin"
               />
               <template v-else>
-                <span class="truncate">{{ currentVoiceLabel }}</span>
+                <SettingValue class="truncate">{{ currentVoiceLabel }}</SettingValue>
                 <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
               </template>
             </span>
@@ -258,7 +259,7 @@ const onCloseTts = async () => {
     </div>
     <div
       v-if="!showVoices"
-      class="flex gap-2 px-3 pb-3 pt-1"
+      class="flex gap-2 px-3 py-3"
     >
       <Button
         class="h-11 flex-1 rounded-full text-base hover:bg-foreground/20"

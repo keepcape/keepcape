@@ -4,6 +4,7 @@ import type { ClassValue } from 'clsx'
 import { ChevronsUpDown } from '@lucide/vue'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
+import { SettingHint, SettingLabel, SettingValue } from '@/components/ui/setting-text'
 
 type SelectOption = {
   value: string
@@ -16,6 +17,7 @@ const props = defineProps<{
   options: SelectOption[]
   disabled?: boolean
   highlight?: boolean
+  /** Compact row for tight lists: less padding, and the current value is capped so the label is not limited to 40%. */
   dense?: boolean
   class?: ClassValue
 }>()
@@ -105,7 +107,7 @@ const onHighlightEnd = (event: AnimationEvent) => {
       type="button"
       :class="cn(
         'flex w-full flex-col rounded text-start hover:bg-accent',
-        dense ? 'gap-2 px-2 py-0.5' : 'px-3 py-3',
+        dense ? 'gap-2 px-2 py-0.5' : 'gap-0.5 px-3 py-3',
         isOpen ? 'bg-accent' : '',
         props.class,
       )"
@@ -118,28 +120,28 @@ const onHighlightEnd = (event: AnimationEvent) => {
         :class="dense ? 'gap-2' : 'gap-3'"
       >
         <span
-          class="flex min-w-0 items-center gap-3 text-start text-sm"
+          class="flex min-w-0 items-center gap-3 text-start"
           :class="dense ? 'py-1.5' : 'max-w-[40%]'"
         >
           <slot name="icon" />
-          <span class="truncate" :title="label">{{ label }}</span>
+          <SettingLabel class="truncate" :title="label">{{ label }}</SettingLabel>
         </span>
         <span
-          class="inline-flex min-w-0 items-center gap-1 overflow-hidden text-sm"
+          class="inline-flex min-w-0 items-center gap-1 overflow-hidden"
           :class="[
             dense ? 'max-w-[70%] px-2 py-1.5' : 'flex-1 origin-center justify-end',
-            highlight ? 'setting-select-highlight' : 'text-muted-foreground',
+            highlight ? 'setting-select-highlight' : 'text-muted-foreground/80',
           ]"
           @animationend="onHighlightEnd"
         >
-          <span class="min-w-0 truncate" :title="selectedLabel">{{ selectedLabel }}</span>
+          <SettingValue class="min-w-0 truncate" :title="selectedLabel">{{ selectedLabel }}</SettingValue>
           <ChevronsUpDown class="size-3.5 shrink-0 opacity-70" />
         </span>
       </span>
-      <span
+      <SettingHint
         v-if="description"
-        class="mt-0.5 w-4/5 text-start text-xs text-muted-foreground"
-      >{{ description }}</span>
+        class="mt-0.5 w-4/5 text-start"
+      >{{ description }}</SettingHint>
     </button>
     <Teleport
       :disabled="!rootEl"
@@ -177,6 +179,10 @@ const onHighlightEnd = (event: AnimationEvent) => {
 .setting-select-highlight {
   color: var(--muted-foreground);
   animation: setting-select-highlight 1.15s ease;
+}
+
+.setting-select-highlight :deep(.setting-value) {
+  color: inherit;
 }
 
 @keyframes setting-select-highlight {

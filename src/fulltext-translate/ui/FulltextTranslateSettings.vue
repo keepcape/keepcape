@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import type { Language } from '@foxycape/core/kernal'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ChevronLeft } from '@lucide/vue'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import SettingGroup from '@/components/reader-chrome/settings/SettingGroup.vue'
+import { SettingNav } from '@/components/ui/setting-nav'
 import { SettingSelect } from '@/components/ui/setting-select'
 import TranslateLanguagePanel from '@/components/reader-chrome/translate/TranslateLanguagePanel.vue'
 import BookGlossaryPanel from './BookGlossaryPanel.vue'
@@ -244,20 +245,11 @@ const closeTranslate = () => {
         :class="['min-h-0 flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-4', THIN_SCROLLBAR_CLASS]"
       >
         <SettingGroup :title="t('reader.fulltextTranslateEngine', 'Engine')">
-          <button
-            class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start"
-            type="button"
+          <SettingNav
+            :label="t('reader.fulltextTranslateLanguage', 'Target language')"
+            :value="currentLanguageLabel"
             @click="view = 'language'"
-          >
-            <span
-              class="min-w-0 max-w-[40%] truncate text-sm"
-              :title="t('reader.fulltextTranslateLanguage', 'Target language')"
-            >{{ t('reader.fulltextTranslateLanguage', 'Target language') }}</span>
-            <span class="inline-flex min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden text-sm text-muted-foreground">
-              <span class="min-w-0 truncate" :title="currentLanguageLabel">{{ currentLanguageLabel }}</span>
-              <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
-            </span>
-          </button>
+          />
           <SettingSelect
             :model-value="draft.type"
             :label="t('reader.translateEngine', 'Translation engine')"
@@ -304,7 +296,7 @@ const closeTranslate = () => {
           />
         </SettingGroup>
       </div>
-      <div class="flex gap-2 px-3 pb-3 pt-1">
+      <div class="flex gap-2 px-3 py-3">
         <Button
           v-if="isEnabled"
           class="h-11 flex-1 rounded-full text-base hover:bg-foreground/20"

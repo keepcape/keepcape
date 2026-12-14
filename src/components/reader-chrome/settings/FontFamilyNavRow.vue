@@ -3,6 +3,7 @@ import type { FontSource } from '@foxycape/core/kernal'
 import { ChevronRight } from '@lucide/vue'
 import { computed } from 'vue'
 import { useLocale } from '@/i18n'
+import { SettingLabel, SettingValue } from '@/components/ui/setting-text'
 
 const props = defineProps<{
   fontFamilyTitle: string
@@ -33,7 +34,7 @@ const fontSourceLabel = computed(() => {
 
 <template>
   <div class="flex items-center justify-between gap-3 px-3 py-3">
-    <span class="min-w-0 max-w-[40%] truncate text-sm" :title="t('reader.fontFamily', 'Font family')">{{ t('reader.fontFamily', 'Font family') }}</span>
+    <SettingLabel class="min-w-0 max-w-[40%] truncate" :title="t('reader.fontFamily', 'Font family')">{{ t('reader.fontFamily', 'Font family') }}</SettingLabel>
     <button
       class="inline-flex min-w-0 flex-1 origin-center items-center justify-end gap-1 overflow-hidden text-sm"
       :class="highlight ? 'setting-select-highlight' : 'text-muted-foreground'"
@@ -41,12 +42,12 @@ const fontSourceLabel = computed(() => {
       @click="emit('click')"
       @animationend="emit('animationend')"
     >
-      <span
+      <SettingValue
         v-if="fontFamilySource !== 'default' && fontFamilyTitle"
         class="min-w-0 truncate"
         :title="fontFamilyTitle"
-      >{{ fontFamilyTitle }}</span>
-      <span class="shrink-0 text-xs opacity-70">{{ fontSourceLabel }}</span>
+      >{{ fontFamilyTitle }}</SettingValue>
+      <SettingValue class="shrink-0">{{ fontSourceLabel }}</SettingValue>
       <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
     </button>
   </div>
@@ -56,6 +57,10 @@ const fontSourceLabel = computed(() => {
 .setting-select-highlight {
   color: var(--muted-foreground);
   animation: setting-select-highlight 1.15s ease;
+}
+
+.setting-select-highlight :deep(.setting-value) {
+  color: inherit;
 }
 
 @keyframes setting-select-highlight {
