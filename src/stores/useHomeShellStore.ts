@@ -112,6 +112,12 @@ export const useHomeShellStore = defineStore('home-shell', () => {
     }
     return null
   })
+  const isMobileDrilled = computed(
+    () =>
+      !isWide.value &&
+      (mobileHomeTab.value === 'settings' ||
+        (mobileHomeTab.value === 'mine' && isAccountChildSection(accountSection.value))),
+  )
 
   const setMobileHomeTab = (next: MobileHomeTab) => {
     if (next === mobileHomeTab.value) {
@@ -330,6 +336,7 @@ export const useHomeShellStore = defineStore('home-shell', () => {
     settingsSection,
     isAccountSurfaceActive,
     isSettingsSurfaceActive,
+    isMobileDrilled,
     isRailOverlayOpen,
     isRailVisible,
     isRailOverlay,

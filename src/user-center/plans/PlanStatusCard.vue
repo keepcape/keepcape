@@ -253,13 +253,13 @@ const onRedeem = async () => {
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
-          class="h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-base md:h-9 md:text-sm"
+          class="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-base md:h-9 md:text-sm"
           :placeholder="t('userCenter.plansRedeemPlaceholder', 'Enter a redeem code')"
           data-id="user-center-plans-redeem-input"
         >
         <Button
           type="submit"
-          class="h-11 shrink-0 md:h-9"
+          class="h-10 shrink-0 md:h-9"
           :disabled="isRedeeming"
           data-id="user-center-plans-redeem-submit"
         >

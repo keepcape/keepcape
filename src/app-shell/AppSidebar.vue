@@ -124,17 +124,6 @@ const onToggleSection = (section: UserCenterSection) => {
 
 useHistoryLayer(
   () =>
-    !homeShell.isWide &&
-    homeShell.mobileHomeTab === 'settings' &&
-    isSettingsDrillSection(homeShell.settingsSection),
-  () => {
-    if (isSettingsDrillSection(homeShell.settingsSection)) {
-      homeShell.closeSettingsSection()
-    }
-  },
-)
-useHistoryLayer(
-  () =>
     homeShell.isWide &&
     homeShell.homeDrawer === 'settings' &&
     !!homeShell.settingsSection &&
@@ -250,10 +239,14 @@ const backLabel = computed(() =>
         />
         </div>
       </header>
-      <template v-if="showMenu">
+      <div
+        v-show="showMenu"
+        class="flex min-h-0 flex-auto flex-col"
+      >
         <div
           class="min-h-0 mb-2 flex-auto overflow-y-auto"
           :class="THIN_SCROLLBAR_CLASS"
+          data-id="user-rail-menu"
         >
           <nav class="flex flex-col gap-4 px-3 py-6">
             <SettingGroup
@@ -353,7 +346,7 @@ const backLabel = computed(() =>
             </SettingGroup>
           </nav>
         </div>
-      </template>
+      </div>
       <div
         v-if="!homeShell.isWide && homeShell.settingsSection === 'about'"
         class="flex min-h-0 flex-auto flex-col"

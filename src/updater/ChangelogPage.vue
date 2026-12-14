@@ -29,7 +29,7 @@ onMounted(() => {
 
 <template>
   <div
-    class="relative flex min-h-0 flex-1 flex-col"
+    class="flex min-h-0 flex-1 flex-col"
     data-id="user-center-changelog"
   >
     <div
@@ -80,7 +80,7 @@ onMounted(() => {
     </div>
     <div
       v-if="!isLoading && !hasError && !isEmpty"
-      class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--home-tab-h,var(--safe-b)))]"
+      class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
       data-id="user-center-changelog-request"
     >
       <div class="pointer-events-auto">

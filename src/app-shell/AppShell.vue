@@ -104,9 +104,10 @@ const canSwipeRail = computed(
   () => isCoarsePointer.value && !hasBlockingOverlay.value,
 )
 const canOpenRail = computed(() => false)
-const showHomeTab = computed(() => !homeShell.isWide && !bookshelf.isEditing)
+const reserveHomeTab = computed(() => !homeShell.isWide && !bookshelf.isEditing)
+const showHomeTab = computed(() => reserveHomeTab.value && !homeShell.isMobileDrilled)
 const homeTabStyle = computed(() =>
-  showHomeTab.value ? { '--home-tab-h': 'calc(3.25rem + var(--safe-b))' } : undefined,
+  reserveHomeTab.value ? { '--home-tab-h': 'calc(3.25rem + var(--safe-b))' } : undefined,
 )
 const railEdge = computed((): 'start' | 'end' => (homeShell.isWide ? 'end' : 'start'))
 const isWideGesture = computed(() => homeShell.isWide && isCoarsePointer.value)

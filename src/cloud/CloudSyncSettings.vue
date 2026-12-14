@@ -230,56 +230,53 @@ watch(
     data-id="user-center-sync-settings"
   >
     <div class="mx-auto flex w-full max-w-xl flex-col gap-3">
-      <section class="rounded-xl border bg-card p-3 shadow-sm">
-        <div class="mb-2 flex items-center gap-2 px-1">
-          <span
-            class="flex size-8 items-center justify-center rounded-full"
-            :class="surfaceClass"
-            data-id="cloud-sync-health"
-            :data-health="health"
-          >
-            <Cloud class="size-4" :class="iconClass" />
-          </span>
-          <div class="min-w-0">
-            <p class="text-sm font-medium">
-              {{ t('userCenter.syncSettings', 'Sync settings') }}
-            </p>
-            <p
-              class="text-xs text-muted-foreground"
-              data-id="cloud-sync-status"
-            >
-              {{ statusText }}
-            </p>
-            <p
-              v-if="!enabled"
-              class="pt-0.5 text-xs"
-              :class="health === 'localRisk' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'"
-              data-id="cloud-sync-local-risk"
-            >
-              {{ t('userCenter.syncLocalOnlyRisk', 'Data stays on this device and may be lost if it is damaged or the app is uninstalled.') }}
-            </p>
-          </div>
-        </div>
-        <div
-          class="rounded-lg bg-muted/50 px-2"
-          :class="isLoggedIn() ? 'pb-1' : 'pb-3'"
-          data-id="cloud-sync-enable"
+      <div class="flex items-center gap-2 px-1">
+        <span
+          class="flex size-8 items-center justify-center rounded-full"
+          :class="surfaceClass"
+          data-id="cloud-sync-health"
+          :data-health="health"
         >
-          <SettingSwitch
-            v-model="enabled"
-            class="bg-transparent px-1 pb-1"
-            :label="t('userCenter.enableCloudSync', 'Enable cloud sync')"
-            :description="t('userCenter.enableCloudSyncHint', 'Books in the sync set stay consistent across your devices, including notes, translations, and covers. A book’s own sync mark overrides the scope.')"
-            @update:model-value="onEnableChange"
-          />
+          <Cloud class="size-4" :class="iconClass" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-sm font-medium">
+            {{ t('userCenter.syncSettings', 'Sync settings') }}
+          </p>
           <p
-            v-if="!isLoggedIn()"
-            class="px-1 text-sm text-brand-primary"
-            data-id="cloud-sync-trial-hint"
+            class="text-xs text-muted-foreground"
+            data-id="cloud-sync-status"
           >
-            {{ t('userCenter.newUserCloudSyncTrial', 'New users can try it free for 7 days') }}
+            {{ statusText }}
+          </p>
+          <p
+            v-if="!enabled"
+            class="pt-0.5 text-xs"
+            :class="health === 'localRisk' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'"
+            data-id="cloud-sync-local-risk"
+          >
+            {{ t('userCenter.syncLocalOnlyRisk', 'Data stays on this device and may be lost if it is damaged or the app is uninstalled.') }}
           </p>
         </div>
+      </div>
+      <section
+        class="rounded-xl border p-3"
+        data-id="cloud-sync-enable"
+      >
+        <SettingSwitch
+          v-model="enabled"
+          class="bg-transparent px-1 py-0"
+          :label="t('userCenter.enableCloudSync', 'Enable cloud sync')"
+          :description="t('userCenter.enableCloudSyncHint', 'Books in the sync set stay consistent across your devices, including notes, translations, and covers. A book’s own sync mark overrides the scope.')"
+          @update:model-value="onEnableChange"
+        />
+        <p
+          v-if="!isLoggedIn()"
+          class="px-1 pt-2 text-sm text-brand-primary"
+          data-id="cloud-sync-trial-hint"
+        >
+          {{ t('userCenter.newUserCloudSyncTrial', 'New users can try it free for 7 days') }}
+        </p>
       </section>
 
       <template v-if="enabled"> 

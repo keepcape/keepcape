@@ -700,6 +700,80 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
   })
 
+  it('keeps the previous scroll position and hides the tab bar while drilled', async () => {
+    const { wrapper, homeShell } = mountHome()
+    homeShell.setMobileHomeTab('mine')
+    await settleAsyncViews()
+    expect(wrapper.find('[data-id="home-tab-bar"]').exists()).toBe(true)
+    expect(wrapper.findAll('.home-pager__slide').length).toBe(2)
+
+    const hub = wrapper.get('[data-id="user-center-account"]').element as HTMLElement
+    let hubScrollTop = 0
+    Object.defineProperty(hub, 'scrollTop', {
+      configurable: true,
+      get: () => hubScrollTop,
+      set: (value: number) => {
+        hubScrollTop = value
+      },
+    })
+    hub.scrollTop = 640
+
+    await wrapper.get('[data-id="user-center-plans"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.isMobileDrilled).toBe(true)
+    expect(wrapper.find('[data-id="home-tab-bar"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-center-plans-page"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-id="user-center-account"]').isVisible()).toBe(false)
+
+    await wrapper.get('[data-id="home-pane-back"]').trigger('click')
+    await settleAsyncViews()
+    expect(wrapper.get('[data-id="user-center-account"]').element).toBe(hub)
+    expect(hub.scrollTop).toBe(640)
+    expect(wrapper.find('[data-id="home-tab-bar"]').exists()).toBe(true)
+
+    await wrapper.get('[data-id="user-center-system-settings"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.mobileHomeTab).toBe('settings')
+    expect(homeShell.isRailOverlayOpen).toBe(false)
+    expect(wrapper.find('[data-id="home-settings-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="home-pane-back"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="home-tab-bar"]').exists()).toBe(false)
+    expect(wrapper.findAll('.home-pager__slide').length).toBe(2)
+    expect(hub.scrollTop).toBe(640)
+
+    const menu = wrapper.get('[data-id="user-rail-menu"]').element as HTMLElement
+    let menuScrollTop = 0
+    Object.defineProperty(menu, 'scrollTop', {
+      configurable: true,
+      get: () => menuScrollTop,
+      set: (value: number) => {
+        menuScrollTop = value
+      },
+    })
+    menu.scrollTop = 320
+
+    await wrapper.get('[data-id="user-rail-help"]').trigger('click')
+    await settleAsyncViews()
+    expect(wrapper.find('[data-id="user-center-help"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="user-rail-menu"]').isVisible()).toBe(false)
+    expect(wrapper.find('[data-id="home-tab-bar"]').exists()).toBe(false)
+
+    await wrapper.get('[data-id="home-pane-back"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.mobileHomeTab).toBe('settings')
+    expect(wrapper.get('[data-id="user-rail-menu"]').element).toBe(menu)
+    expect(menu.scrollTop).toBe(320)
+    expect(hub.scrollTop).toBe(640)
+
+    await wrapper.get('[data-id="home-pane-back"]').trigger('click')
+    await settleAsyncViews()
+    expect(homeShell.mobileHomeTab).toBe('mine')
+    expect(wrapper.find('[data-id="home-settings-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="home-tab-bar"]').exists()).toBe(true)
+    expect(wrapper.get('[data-id="user-center-account"]').element).toBe(hub)
+    expect(hub.scrollTop).toBe(640)
+  })
+
   it('returns from help to the shelf through settings and mine', async () => {
     resetMobileHistoryStack()
     const { wrapper, homeShell } = mountHome()
@@ -819,7 +893,7 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-center-change-avatar"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(true)
     await wrapper.get('[data-id="user-center-account-settings"]').trigger('click')
-    expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(false)
+    expect(wrapper.get('[data-id="user-rail-logout"]').isVisible()).toBe(false)
     expect(wrapper.find('[data-id="user-center-change-nickname"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-bind-email"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-rail-delete"]').exists()).toBe(true)

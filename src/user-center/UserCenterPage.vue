@@ -131,18 +131,8 @@ const isPromotionSettlement = computed(() => section.value === 'promotionSettlem
 const isPromotionSection = computed(
   () => isPromotion.value || isPromotionOrders.value || isPromotionRules.value || isPromotionSettlement.value,
 )
-const promotionSection = computed(() => {
-  if (isPromotionOrders.value) {
-    return PromotionOrdersPage
-  }
-  if (isPromotionRules.value) {
-    return PromotionRules
-  }
-  if (isPromotionSettlement.value) {
-    return PromotionSettlementPage
-  }
-  return PromotionPage
-})
+const leafLayerClass = 'home-pane-fill absolute inset-0 z-10 min-h-0 w-full'
+const stackLayerClass = 'home-pane-fill absolute inset-0 z-10 flex min-h-0 w-full flex-col'
 const isLegal = computed(() => section.value === 'legal')
 const isSyncSettings = computed(() => section.value === 'syncSettings')
 const isFeedback = computed(() => section.value === 'feedback')
@@ -151,6 +141,7 @@ const isHelp = computed(() => section.value === 'help')
 const isOrders = computed(() => section.value === 'orders')
 const isPlans = computed(() => section.value === 'plans')
 const isCheckout = computed(() => section.value === 'checkout')
+const isPlansStack = computed(() => isPlans.value || isCheckout.value)
 const isAiUsage = computed(() => section.value === 'aiUsage')
 
 const aiUsageRemainingLabel = computed(() => {
@@ -441,9 +432,11 @@ const onAvatarCropped = async (blob: Blob) => {
       </div>
     </header>
 
+    <div class="relative min-h-0 flex-1">
     <div
-      v-if="isAccountHub"
-      class="min-h-0 flex-1 overflow-y-auto px-4 pt-8 pb-8"
+      v-if="props.scope === 'account'"
+      v-show="isAccountHub"
+      class="absolute inset-0 overflow-y-auto px-4 pt-8 pb-8"
       :class="THIN_SCROLLBAR_CLASS"
       data-id="user-center-account"
     >
@@ -703,9 +696,8 @@ const onAvatarCropped = async (blob: Blob) => {
     </div>
 
     <div
-      v-else-if="isAccountSettings"
-      class="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-      :class="THIN_SCROLLBAR_CLASS"
+      v-if="isAccountSettings"
+      :class="[leafLayerClass, THIN_SCROLLBAR_CLASS, 'overflow-y-auto px-4 py-4']"
       data-id="user-center-account-settings-page"
     >
       <div :class="contentClass">
@@ -759,45 +751,64 @@ const onAvatarCropped = async (blob: Blob) => {
       </div>
     </div>
 
-    <KeepAlive v-else-if="isPromotionSection">
-      <component
-        :is="promotionSection"
-        class="mx-auto w-full"
+    <div
+      v-if="isPromotionSection"
+      :class="stackLayerClass"
+    >
+      <PromotionPage
+        v-show="isPromotion"
+        class="min-h-0 w-full flex-1"
       />
-    </KeepAlive>
+      <PromotionOrdersPage
+        v-if="isPromotionOrders"
+        class="absolute inset-0 z-10"
+      />
+      <PromotionRules
+        v-if="isPromotionRules"
+        class="absolute inset-0 z-10"
+      />
+      <PromotionSettlementPage
+        v-if="isPromotionSettlement"
+        class="absolute inset-0 z-10"
+      />
+    </div>
     <OrdersPage
-      v-else-if="isOrders"
-      class="mx-auto w-full"
+      v-if="isOrders"
+      :class="leafLayerClass"
     />
-    <PlansPage
-      v-else-if="isPlans"
-      class="mx-auto w-full"
-    />
-    <CheckoutPage
-      v-else-if="isCheckout"
-      class="mx-auto w-full"
-    />
+    <div
+      v-if="isPlansStack"
+      :class="stackLayerClass"
+    >
+      <PlansPage
+        v-show="isPlans"
+        class="min-h-0 w-full flex-1"
+      />
+      <CheckoutPage
+        v-if="isCheckout"
+        class="absolute inset-0 z-10"
+      />
+    </div>
     <AiUsagePage
-      v-else-if="isAiUsage"
-      class="mx-auto w-full"
+      v-if="isAiUsage"
+      :class="leafLayerClass"
     />
     <FeedbackPage
-      v-else-if="isFeedback"
-      class="mx-auto w-full"
+      v-if="isFeedback"
+      :class="leafLayerClass"
     />
     <ChangelogPage
-      v-else-if="isChangelog"
-      class="mx-auto w-full"
+      v-if="isChangelog"
+      :class="leafLayerClass"
     />
     <HelpSection
-      v-else-if="isHelp"
-      class="mx-auto w-full"
+      v-if="isHelp"
+      :class="leafLayerClass"
     />
 
     <div
-      v-else-if="isLegal"
-      class="min-h-0 flex-1 overflow-y-auto px-4 py-4"
-      :class="THIN_SCROLLBAR_CLASS"
+      v-if="isLegal"
+      :class="[leafLayerClass, THIN_SCROLLBAR_CLASS, 'overflow-y-auto px-4 py-4']"
       data-id="user-center-legal"
     >
       <div :class="contentClass">
@@ -849,9 +860,10 @@ const onAvatarCropped = async (blob: Blob) => {
     </div>
 
     <CloudSyncSettings
-      v-else-if="isSyncSettings"
-      class="mx-auto w-full"
+      v-if="isSyncSettings"
+      :class="leafLayerClass"
     />
+    </div>
 
     <AvatarCropDialog
       :open="isAvatarCropOpen"

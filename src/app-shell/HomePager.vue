@@ -15,11 +15,7 @@ import UserCenterPage from '@/user-center/UserCenterPage.vue'
 import AppSidebar from './AppSidebar.vue'
 import HomePaneBackdrop from './HomePaneBackdrop.vue'
 
-const TAB_INDEX: Record<MobileHomeTab, number> = {
-  shelf: 0,
-  mine: 1,
-  settings: 2,
-}
+const underlayIndex = (tab: MobileHomeTab) => (tab === 'shelf' ? 0 : 1)
 
 const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
@@ -31,33 +27,22 @@ const pageDir = computed(() => {
   return resolveUiTextDirection()
 })
 const outerLocked = computed(
-  () =>
-    bookshelf.isEditing ||
-    bookshelf.isShelfSearchOpen ||
-    (homeShell.mobileHomeTab === 'settings' && isSettingsDrillSection(homeShell.settingsSection)),
+  () => bookshelf.isEditing || bookshelf.isShelfSearchOpen || homeShell.isMobileDrilled,
 )
 
-const tabFromIndex = (index: number): MobileHomeTab => {
-  if (index === 1) {
-    return 'mine'
-  }
-  if (index === 2) {
-    return 'settings'
-  }
-  return 'shelf'
-}
+const tabFromIndex = (index: number): MobileHomeTab => (index === 1 ? 'mine' : 'shelf')
 
-const slideToTab = (tab: MobileHomeTab, speed?: number) => {
+const slideToUnderlay = (tab: MobileHomeTab, speed?: number) => {
   const swiper = swiperInstance.value
   if (!swiper || homeShell.isWide || swiper.destroyed) {
     return
   }
-  const index = TAB_INDEX[tab]
+  const index = underlayIndex(tab)
   if (swiper.activeIndex === index) {
     return
   }
   programmaticSlides += 1
-  swiper.slideTo(index, speed ?? 0)
+  swiper.slideTo(index, tab === 'settings' ? 0 : (speed ?? 0))
   void nextTick(() => {
     programmaticSlides = Math.max(0, programmaticSlides - 1)
   })
@@ -75,7 +60,7 @@ const onSwiper = (swiper: SwiperInstance) => {
   swiperInstance.value = swiper
   swiper.changeLanguageDirection(pageDir.value)
   applyOuterLock(swiper)
-  slideToTab(homeShell.mobileHomeTab, 0)
+  slideToUnderlay(homeShell.mobileHomeTab, 0)
 }
 
 const leaveShelfSearch = () => {
@@ -107,7 +92,7 @@ watch(
       leaveShelfSearch()
     }
     await nextTick()
-    slideToTab(tab)
+    slideToUnderlay(tab)
   },
 )
 
@@ -140,50 +125,66 @@ useHistoryLayer(
     }
   },
 )
+
+useHistoryLayer(
+  () =>
+    !homeShell.isWide &&
+    homeShell.mobileHomeTab === 'settings' &&
+    isSettingsDrillSection(homeShell.settingsSection),
+  () => {
+    if (isSettingsDrillSection(homeShell.settingsSection)) {
+      homeShell.closeSettingsSection()
+    }
+  },
+)
 </script>
 
 <template>
-  <swiper
-    v-if="!homeShell.isWide"
-    :key="pageDir"
-    class="home-pager__swiper h-full w-full"
-    :dir="pageDir"
-    :initial-slide="TAB_INDEX[homeShell.mobileHomeTab]"
-    :threshold="12"
-    :resistance-ratio="0.85"
-    :round-lengths="true"
-    :simulate-touch="false"
-    :allow-touch-move="!outerLocked"
-    @swiper="onSwiper"
-    @slide-change="onSlideChange"
-  >
-    <swiper-slide class="home-pager__slide">
-      <BookshelfPage class="h-full w-full" />
-    </swiper-slide>
-    <swiper-slide class="home-pager__slide">
-      <div class="home-pane-under-chrome relative flex h-full min-h-0 flex-col">
-        <HomePaneBackdrop />
-        <UserCenterPage
-          embedded
-          scope="account"
-          class="relative z-10 min-h-0 flex-1"
-        />
-      </div>
-    </swiper-slide>
-    <swiper-slide class="home-pager__slide">
-      <div class="home-pane-under-chrome relative flex h-full min-h-0 flex-col">
-        <HomePaneBackdrop />
-        <AppSidebar
-          embedded
-          class="relative z-10 min-h-0 flex-1"
-        />
-      </div>
-    </swiper-slide>
-  </swiper>
-  <BookshelfPage
-    v-else
-    class="h-full w-full"
-  />
+  <div class="h-full w-full">
+    <swiper
+      v-if="!homeShell.isWide"
+      :key="pageDir"
+      class="home-pager__swiper h-full w-full"
+      :dir="pageDir"
+      :initial-slide="underlayIndex(homeShell.mobileHomeTab)"
+      :threshold="12"
+      :resistance-ratio="0.85"
+      :round-lengths="true"
+      :simulate-touch="false"
+      :allow-touch-move="!outerLocked"
+      @swiper="onSwiper"
+      @slide-change="onSlideChange"
+    >
+      <swiper-slide class="home-pager__slide">
+        <BookshelfPage class="h-full w-full" />
+      </swiper-slide>
+      <swiper-slide class="home-pager__slide">
+        <div class="home-pane-under-chrome relative flex h-full min-h-0 flex-col">
+          <HomePaneBackdrop />
+          <UserCenterPage
+            embedded
+            scope="account"
+            class="relative z-10 min-h-0 flex-1"
+          />
+        </div>
+      </swiper-slide>
+    </swiper>
+    <BookshelfPage
+      v-else
+      class="h-full w-full"
+    />
+    <div
+      v-if="!homeShell.isWide && homeShell.mobileHomeTab === 'settings'"
+      class="home-pane-under-chrome home-pane-fill absolute inset-0 z-20 flex min-h-0 flex-col bg-background"
+      data-id="home-settings-panel"
+    >
+      <HomePaneBackdrop />
+      <AppSidebar
+        embedded
+        class="relative z-10 min-h-0 flex-1"
+      />
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -207,5 +208,11 @@ useHistoryLayer(
 .home-pane-under-chrome :deep(.overflow-y-auto) {
   padding-top: calc(var(--shelf-header-h, 0px) + 1rem);
   padding-bottom: calc(var(--home-tab-h, 0px) + 1rem);
+}
+
+.home-pane-under-chrome :deep(.home-pane-fill.overflow-y-auto),
+.home-pane-under-chrome :deep(.home-pane-fill .overflow-y-auto),
+.home-pane-under-chrome.home-pane-fill :deep(.overflow-y-auto) {
+  padding-bottom: calc(var(--safe-b) + 1rem);
 }
 </style>

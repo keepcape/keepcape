@@ -73,10 +73,7 @@ const showPaneBack = computed(() => {
   if (homeShell.mobileHomeTab === 'mine') {
     return isAccountChildSection(homeShell.accountSection)
   }
-  if (homeShell.mobileHomeTab === 'settings') {
-    return isSettingsDrillSection(homeShell.settingsSection)
-  }
-  return false
+  return homeShell.mobileHomeTab === 'settings'
 })
 const paneTitle = computed(() => {
   if (homeShell.mobileHomeTab === 'settings') {
@@ -97,7 +94,11 @@ const paneTitle = computed(() => {
 const hasUserFace = computed(() => isLoggedIn() && !!currentUser.value?.userFace)
 const onPaneBack = () => {
   if (homeShell.mobileHomeTab === 'settings') {
-    homeShell.closeSettingsSection()
+    if (isSettingsDrillSection(homeShell.settingsSection)) {
+      homeShell.closeSettingsSection()
+      return
+    }
+    homeShell.setMobileHomeTab('mine')
     return
   }
   homeShell.requestAccountRetreat()
