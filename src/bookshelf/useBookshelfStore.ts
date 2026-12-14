@@ -2400,7 +2400,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   }
 
   const dismissFolderList = () => {
-    if (closeSheetKeepsSelection) {
+    if (closeSheetKeepsSelection || isMobileFolderBrowse.value) {
       closeSheetKeepsSelection = false
       setMobileFolderSheetOpen(false)
       return
