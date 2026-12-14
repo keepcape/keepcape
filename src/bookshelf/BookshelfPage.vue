@@ -4,7 +4,7 @@ import type { Swiper as SwiperInstance } from 'swiper'
 import { Swiper, SwiperSlide } from 'swiper/vue'
 import 'swiper/css'
 import { LoaderCircle, X } from '@lucide/vue'
-import { useWorkspaceStore } from '@/stores'
+import { useHomeShellStore, useWorkspaceStore } from '@/stores'
 import { useHistoryLayer } from '@/composables'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
@@ -37,6 +37,8 @@ import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } fr
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, resourceKey } from './types'
 import { collectOfficialCloudTargets } from './syncStatus'
 import { clearShelfSwipeClaim, markShelfSwipeClaim } from './shelfSwipeClaim'
+import type { AiReplyLanguageDeps } from '@/ai/chat/aiPrefs'
+import type { LlmModelProviderDeps } from '@/ai/llm'
 import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useBookshelfPageLayout } from './useBookshelfPageLayout'
@@ -48,6 +50,7 @@ const { t, language } = useLocale()
 const notifier = new DomNotifier()
 const bookshelf = useBookshelfStore()
 const workspace = useWorkspaceStore()
+const homeShell = useHomeShellStore()
 const resumeHook = useResumeHookStore()
 const {
   pageRef,
@@ -178,6 +181,13 @@ const isShelfEmpty = computed(
   () => !bookshelf.isInitialLoading && bookshelf.resources.length === 0,
 )
 const autoEnrichDeps = computed(() => {
+  if (!hasHostContext()) {
+    return {
+      modelDeps: {} as LlmModelProviderDeps,
+      events: { emit: () => true },
+      replyLanguageDeps: {} as AiReplyLanguageDeps,
+    }
+  }
   const { account, storage, locale, events, httpClient } = getHostContext()
   return {
     modelDeps: { kv: storage.kv, account, locale },
@@ -186,6 +196,9 @@ const autoEnrichDeps = computed(() => {
   }
 })
 const summaryDeps = computed((): SegmentSummaryGeneratorContextDeps => {
+  if (!hasHostContext()) {
+    return {} as SegmentSummaryGeneratorContextDeps
+  }
   const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = getHostContext()
   return { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient }
 })
@@ -257,6 +270,17 @@ const shelfSlideIndex = computed(() =>
   showImportedSlide.value && bookshelf.shelfFilter === 'recent' ? 1 : 0,
 )
 const syncSwiperLocks = (swiper: SwiperInstance) => {
+  if (bookshelf.isEditing) {
+    swiper.allowTouchMove = false
+    swiper.params.allowTouchMove = false
+    swiper.params.touchReleaseOnEdges = false
+    swiper.allowSlideNext = false
+    swiper.allowSlidePrev = false
+    return
+  }
+  swiper.allowTouchMove = true
+  swiper.params.allowTouchMove = true
+  swiper.params.touchReleaseOnEdges = !homeShell.isWide
   swiper.allowSlideNext = showImportedSlide.value
   swiper.allowSlidePrev = swiper.activeIndex > 0
 }
@@ -278,6 +302,16 @@ const onSwiper = (swiper: SwiperInstance) => {
   syncSwiperLocks(swiper)
   slideToShelf(shelfSlideIndex.value, 0)
 }
+watch(
+  () => bookshelf.isEditing,
+  () => {
+    const swiper = swiperInstance.value
+    if (!swiper || swiper.destroyed) {
+      return
+    }
+    syncSwiperLocks(swiper)
+  },
+)
 const onShelfSliderMove = () => {
   const swiper = swiperInstance.value
   if (!swiper) {
@@ -970,9 +1004,11 @@ watch(
             :dir="shelfDir"
             :initial-slide="shelfSlideIndex"
             :threshold="12"
-            :resistance-ratio="0"
+            :resistance-ratio="homeShell.isWide ? 0 : 0.85"
             :simulate-touch="false"
             :nested="true"
+            :allow-touch-move="!bookshelf.isEditing"
+            :touch-release-on-edges="!homeShell.isWide && !bookshelf.isEditing"
             :observer="true"
             :observe-parents="true"
             @swiper="onSwiper"
@@ -1020,7 +1056,7 @@ watch(
           </swiper>
           <div
             v-if="showFolderBrowseCapsule"
-            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--home-tab-h,var(--safe-b)))]"
           >
             <FolderBrowseCapsule
               class="pointer-events-auto"
@@ -1031,7 +1067,7 @@ watch(
           </div>
           <div
             v-else-if="continueReading"
-            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--home-tab-h,var(--safe-b)))]"
           >
             <ContinueReadingStrip
               class="pointer-events-auto"
@@ -1044,7 +1080,7 @@ watch(
           </div>
           <div
             v-else-if="showContinueReadingDismissHint && !bookshelf.isMobileFolderBrowse && !bookshelf.isShelfSearchOpen"
-            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--safe-b))]"
+            class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--home-tab-h,var(--safe-b)))]"
           >
             <p
               class="max-w-[min(28rem,100%)] rounded-full border border-border bg-popover/95 px-4 py-2 text-center text-xs text-muted-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"

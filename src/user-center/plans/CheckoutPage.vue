@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowLeft, Check, LoaderCircle } from '@lucide/vue'
+import { ArrowLeft, Check, LoaderCircle, X } from '@lucide/vue'
 import QRCode from 'qrcode'
 import { Button } from '@/components/ui/button'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -384,6 +384,12 @@ const applyCode = async () => {
   await applyCodeValue(codeInput.value.trim())
 }
 
+const closeCodeInput = () => {
+  isCodeOpen.value = false
+  codeInput.value = ''
+  codeError.value = ''
+}
+
 const removeCode = () => {
   appliedCode.value = ''
   appliedRate.value = null
@@ -643,12 +649,6 @@ onBeforeUnmount(() => {
             <p class="text-sm font-medium">
               {{ title }}
             </p>
-            <p
-              v-if="periodLabel"
-              class="mt-1 text-xs text-muted-foreground"
-            >
-              /{{ periodLabel }}
-            </p>
           </div>
           <div class="flex shrink-0 flex-col items-end">
             <p
@@ -656,7 +656,10 @@ onBeforeUnmount(() => {
               dir="ltr"
               data-id="user-center-checkout-price"
             >
-              {{ checkoutPriceText || t('userCenter.plansPriceUnavailable', 'Price unavailable') }}
+              {{ checkoutPriceText || t('userCenter.plansPriceUnavailable', 'Price unavailable') }}<span
+                v-if="periodLabel && checkoutPriceText"
+                class="text-xs font-normal text-muted-foreground"
+              >/{{ periodLabel }}</span>
             </p>
             <p
               v-if="checkoutOriginalPriceText"
@@ -702,7 +705,17 @@ onBeforeUnmount(() => {
             v-else
             class="flex flex-col gap-2"
           >
-            <div class="flex gap-2">
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="flex size-9 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
+                :disabled="isApplyingCode"
+                :aria-label="t('reader.close', 'Close')"
+                data-id="user-center-checkout-close-code"
+                @click="closeCodeInput"
+              >
+                <X class="size-4" />
+              </button>
               <input
                 v-model="codeInput"
                 type="text"

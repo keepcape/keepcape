@@ -39,3 +39,13 @@ export const isAccountMenuSection = (current: UserCenterSection | null) =>
 
 export const isNestedUserSection = (current: UserCenterSection | null) =>
   isAccountChildSection(current) || isPromotionChildSection(current)
+
+export const isSettingsSection = (current: UserCenterSection | null) =>
+  current === 'help' ||
+  current === 'feedback' ||
+  current === 'legal' ||
+  current === 'changelog' ||
+  current === 'about'
+
+/** Narrow settings tab drills into these. Wide settings keeps About as the default detail. */
+export const isSettingsDrillSection = (current: UserCenterSection | null) => isSettingsSection(current)

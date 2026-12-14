@@ -10,7 +10,9 @@ import ChangelogRequestFeature from './ChangelogRequestFeature.vue'
 import { useUpgradeLog } from './useUpgradeLog'
 
 const { t } = useLocale()
-const { logs, isLoading, hasError, isEmpty, loadLatest } = useUpgradeLog(getHostContext().apiClient)
+const { logs, isLoading, hasError, isEmpty, loadLatest } = useUpgradeLog(
+  hasHostContext() ? getHostContext().apiClient : undefined,
+)
 const currentVersion = AppConstants.version
 const downloadHref = ref('')
 
@@ -78,7 +80,7 @@ onMounted(() => {
     </div>
     <div
       v-if="!isLoading && !hasError && !isEmpty"
-      class="pointer-events-none absolute inset-x-0 bottom-[calc(var(--safe-gutter)+var(--safe-b))] z-10 flex justify-center px-4"
+      class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[calc(var(--safe-gutter)+var(--home-tab-h,var(--safe-b)))]"
       data-id="user-center-changelog-request"
     >
       <div class="pointer-events-auto">

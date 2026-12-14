@@ -5,7 +5,10 @@ import { useAdaptiveChrome } from '@/composables/useAdaptiveChrome'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
 import BookshelfEmptyBackdrop from '@/bookshelf/BookshelfEmptyBackdrop.vue'
-import BookshelfPage from '@/bookshelf/BookshelfPage.vue'
+import AccountDrawer from './AccountDrawer.vue'
+import HomePager from './HomePager.vue'
+import HomePaneBackdrop from './HomePaneBackdrop.vue'
+import HomeTabBar from './HomeTabBar.vue'
 import { useBookshelfStore } from '@/bookshelf'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import AppSidebar from './AppSidebar.vue'
@@ -100,8 +103,12 @@ const hasBlockingOverlay = computed(
 const canSwipeRail = computed(
   () => isCoarsePointer.value && !hasBlockingOverlay.value,
 )
-const canOpenRail = computed(() => !homeShell.isWide && bookshelf.shelfFilter !== 'recent')
-const railEdge = computed(() => (homeShell.isWide ? 'end' : 'start') as const)
+const canOpenRail = computed(() => false)
+const showHomeTab = computed(() => !homeShell.isWide && !bookshelf.isEditing)
+const homeTabStyle = computed(() =>
+  showHomeTab.value ? { '--home-tab-h': 'calc(3.25rem + var(--safe-b))' } : undefined,
+)
+const railEdge = computed((): 'start' | 'end' => (homeShell.isWide ? 'end' : 'start'))
 const isWideGesture = computed(() => homeShell.isWide && isCoarsePointer.value)
 const {
   isOverlayVisible,
@@ -188,6 +195,7 @@ onBeforeUnmount(() => {
   <div
     :ref="bindShellRef"
     class="relative flex h-full w-full overflow-hidden overscroll-x-none bg-background"
+    :style="homeTabStyle"
     data-id="app-shell"
     @click.capture="onRailClickCapture"
   >
@@ -204,7 +212,7 @@ onBeforeUnmount(() => {
         class="relative isolate min-h-0 flex-1 ps-safe-l pe-safe-r"
         :class="isNarrowShelf ? '-mt-[var(--shelf-header-h)]' : ''"
       >
-        <BookshelfPage class="absolute inset-0" />
+        <HomePager class="absolute inset-0" />
       </div>
     </div>
 
@@ -229,45 +237,29 @@ onBeforeUnmount(() => {
         />
         <div
           :ref="bindWideDrawerRef"
-          class="user-rail-drawer pointer-events-auto absolute inset-y-0 end-0 z-10 flex h-full w-[min(48rem,90%)] min-h-0 flex-col overflow-hidden border-s bg-background pt-safe-t pb-safe-b pe-safe-r shadow-xl rtl:pe-safe-l"
-          :class="{ 'user-rail-motion': isWideGesture }"
+          class="user-rail-drawer pointer-events-auto absolute inset-y-0 end-0 z-10 flex h-full min-h-0 flex-col overflow-hidden border-s bg-background pt-safe-t pb-safe-b pe-safe-r shadow-xl rtl:pe-safe-l"
+          :class="[
+            homeShell.homeDrawer === 'account' ? 'w-[min(36rem,90%)]' : 'w-[min(48rem,90%)]',
+            isWideGesture ? 'user-rail-motion' : '',
+          ]"
           data-id="user-rail-panel"
           :style="isWideGesture ? wideDrawerMotionStyle : undefined"
           @pointerdown="onClosePointerDown"
           @click.capture="onRailClickCapture"
         >
-          <AppSidebar class="max-h-full min-h-0 w-full flex-auto touch-pan-y" />
+          <HomePaneBackdrop />
+          <AccountDrawer
+            v-if="homeShell.homeDrawer === 'account'"
+            class="relative z-10 max-h-full min-h-0 w-full flex-auto touch-pan-y"
+          />
+          <AppSidebar
+            v-else
+            class="relative z-10 max-h-full min-h-0 w-full flex-auto touch-pan-y"
+          />
         </div>
       </div>
     </Transition>
-    <template v-if="isOverlayVisible && !homeShell.isWide">
-      <div
-        class="absolute inset-0 z-30 bg-black/40 touch-none"
-        :style="backdropStyle"
-        role="button"
-        tabindex="-1"
-        data-id="user-rail-backdrop"
-        :aria-label="t('tabs.hideSidebar', 'Hide sidebar')"
-        @click="onBackdropClick"
-        @keydown.enter.prevent="onBackdropClick"
-        @keydown.space.prevent="onBackdropClick"
-        @pointerdown="onClosePointerDown"
-      />
-      <div
-        class="pointer-events-none absolute inset-y-0 start-0 z-40 h-full will-change-transform"
-        data-id="user-rail-overlay"
-        :style="railStyle"
-      >
-        <div
-          class="pointer-events-auto flex h-full w-full flex-col overflow-hidden bg-background"
-          data-id="user-rail-panel"
-          @pointerdown="onClosePointerDown"
-          @click.capture="onRailClickCapture"
-        >
-          <AppSidebar class="max-h-full min-h-0 w-full flex-auto touch-pan-y" />
-        </div>
-      </div>
-    </template>
+    <HomeTabBar v-if="showHomeTab" />
 
     <AiSettingsOverlay
       :open="homeShell.isLoginOpen"

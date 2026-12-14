@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { loadSampleEpubFile } from '@/reader/openSource'
 import ResourceActionSheet from '@/bookshelf/ResourceActionSheet.vue'
@@ -10,6 +10,7 @@ import HomePage from '@/pages/HomePage.vue'
 import { resetMobileHistoryStack } from '@/composables'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
 import { setHostContext } from '@/hostContext'
+import { APPEARANCE_DEFAULTS, READER_DEFAULTS, TABS_DEFAULTS } from '@/settings'
 import type { IHostContext } from '@/IHostContext'
 import { setCurrentUser, type User } from '@/user'
 import * as requestAppReview from '@/app-review/requestAppReview'
@@ -84,13 +85,22 @@ const settleAsyncViews = async () => {
 
 const mountHome = () => {
   const pinia = createPinia()
+  setActivePinia(pinia)
   const wrapper = mount(HomePage, {
     global: {
       plugins: [pinia],
     },
   })
-  return { wrapper, workspace: useWorkspaceStore(), homeShell: useHomeShellStore() }
+  setActivePinia(pinia)
+  mountedHome = wrapper
+  return {
+    wrapper,
+    workspace: useWorkspaceStore(pinia),
+    homeShell: useHomeShellStore(pinia),
+  }
 }
+
+let mountedHome: { unmount: () => void } | undefined
 
 const seedShelfBook = () => {
   const bookshelf = useBookshelfStore()
@@ -121,7 +131,56 @@ const openUserRail = async (wrapper: {
   await flushPromises()
 }
 
+const shellHost = (deviceType = 'desktop', os = 'windows') => ({
+  apiClient: {},
+  account: {},
+  aiQuota: {},
+  storage: { kv: {} },
+  crypto: {},
+  httpClient: {},
+  fileVisitor: { supportFileSystem: () => false },
+  cloudSynchronizer: {
+    state: 'idle',
+    allowsSyncPlan: () => false,
+  },
+  cloudSyncSettings: {},
+  events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
+  settings: {
+    appearance: { ...APPEARANCE_DEFAULTS, language: 'en-US' },
+    tabs: { ...TABS_DEFAULTS },
+    reader: { ...READER_DEFAULTS },
+    firstUsedAt: undefined,
+    subscribe: () => () => {},
+    patchAppearance: vi.fn(async () => undefined),
+    patchTabs: vi.fn(async () => undefined),
+    patchReader: vi.fn(async () => undefined),
+  },
+  locale: {
+    onLanguageChange: () => () => {},
+    getText: (_key: string, defaultText: string) => defaultText,
+    getCurrentLanguage: () => 'en-US',
+    getSupportedLanguages: () => [],
+  },
+  device: {
+    getHostType: () => 'web',
+    getDeviceType: () => deviceType,
+    getOS: () => os,
+    getLanguage: () => 'en-US',
+  },
+})
+
 describe('HomePage shell', () => {
+  afterEach(() => {
+    try {
+      mountedHome?.unmount()
+    } catch {
+      // A test may already have unmounted its wrapper.
+    }
+    mountedHome = undefined
+    resetMobileHistoryStack()
+    setCurrentUser(undefined)
+  })
+
   it('renders the app shell with shelf controls', async () => {
     const pinia = createPinia()
     vi.spyOn(useBookshelfStore(pinia), 'canChooseDirectories').mockReturnValue(true)
@@ -173,11 +232,13 @@ describe('HomePage shell', () => {
 
   it('opens the bundled sample as a file from the empty shelf', async () => {
     const pinia = createPinia()
+    setActivePinia(pinia)
     const wrapper = mount(HomePage, {
       global: {
         plugins: [pinia],
       },
     })
+    mountedHome = wrapper
     await flushPromises()
     await nextTick()
     await wrapper.get('[data-id="bookshelf-empty-sample"]').trigger('click')
@@ -531,19 +592,15 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="app-about-dialog"]').exists()).toBe(false)
   })
 
-  it('opens the account hub from the rail while signed out', async () => {
+  it('opens the account hub from the mine tab while signed out', async () => {
     const { wrapper, homeShell } = mountHome()
     expect(homeShell.isRailVisible).toBe(false)
-    await openUserRail(wrapper)
-    expect(homeShell.isRailVisible).toBe(true)
-    expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
-    expect(wrapper.get('[data-id="user-rail-panel"]').classes()).toContain('w-full')
-    expect(wrapper.get('[data-id="user-rail-login"]').text()).toContain('My account')
-    expect(wrapper.find('[data-id="user-rail-sync"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-rail-cloudStorage"]').exists()).toBe(false)
-
-    await wrapper.get('[data-id="user-rail-login"]').trigger('click')
+    expect(homeShell.userSection).toBeNull()
+    homeShell.setMobileHomeTab('mine')
     await settleAsyncViews()
+    expect(homeShell.mobileHomeTab).toBe('mine')
+    expect(homeShell.isRailVisible).toBe(false)
+    expect(wrapper.find('[data-id="user-rail-login"]').exists()).toBe(false)
     expect(homeShell.isLoginOpen).toBe(false)
     expect(homeShell.userSection).toBe('account')
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
@@ -604,8 +661,8 @@ describe('HomePage shell', () => {
   })
 
   it('returns the account sync button to data sync when cloud sync is turned off', async () => {
-    const { wrapper } = mountHome()
-    await openUserRail(wrapper)
+    const { wrapper, homeShell } = mountHome()
+    homeShell.setMobileHomeTab('mine')
     const future = new Date(Date.now() + 60_000)
     const signedIn = {
       accessToken: 'tok',
@@ -622,7 +679,6 @@ describe('HomePage shell', () => {
       vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
     })
     await nextTick()
-    await wrapper.get('[data-id="user-rail-profile"]').trigger('click')
     await settleAsyncViews()
     expect(wrapper.get('[data-id="user-center-sync"]').text()).toContain('Official storage')
     expect(wrapper.find('[data-id="user-center-sync-detail"]').exists()).toBe(true)
@@ -638,54 +694,72 @@ describe('HomePage shell', () => {
 
   it('opens sync settings from the account sync button when signed out', async () => {
     const { wrapper, homeShell } = mountHome()
-    await openUserRail(wrapper)
-    await wrapper.get('[data-id="user-rail-login"]').trigger('click')
+    homeShell.setMobileHomeTab('mine')
     await settleAsyncViews()
     await wrapper.get('[data-id="user-center-sync"]').trigger('click')
     expect(homeShell.isLoginOpen).toBe(false)
     expect(homeShell.userSection).toBe('syncSettings')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-sync-settings"]').exists()).toBe(true)
-    await wrapper.get('[data-id="user-center-back"]').trigger('click')
+    await wrapper.get('[data-id="home-pane-back"]').trigger('click')
     await settleAsyncViews()
     expect(homeShell.userSection).toBe('account')
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
   })
 
-  it('closes the user center on history back', async () => {
+  it('returns from help to the shelf through settings and mine', async () => {
     resetMobileHistoryStack()
     const { wrapper, homeShell } = mountHome()
-    const base = history.state as { lhxid?: string } | null
-    homeShell.openUserSection('help')
-    await settleAsyncViews()
-    await nextTick()
-    expect(homeShell.userSection).toBe('help')
-    expect(homeShell.isRailOverlayOpen).toBe(true)
-    expect(wrapper.find('[data-id="user-center-page"]').exists()).toBe(true)
-    const current = history.state as { lhxid?: string; previousId?: string } | null
-    expect(current?.lhxid).toBeTruthy()
+    const pushed: { lhxid?: string; previousId?: string }[] = []
+    const nativePush = history.pushState.bind(history)
+    const pushSpy = vi.spyOn(history, 'pushState').mockImplementation((data, unused, url) => {
+      if (data && typeof data === 'object') {
+        pushed.push(data as { lhxid?: string; previousId?: string })
+      }
+      nativePush(data, unused, url ?? '')
+    })
+    try {
+      homeShell.openUserSection('help')
+      await settleAsyncViews()
+      await nextTick()
+      expect(homeShell.userSection).toBe('help')
+      expect(homeShell.mobileHomeTab).toBe('settings')
+      expect(homeShell.isRailOverlayOpen).toBe(false)
+      expect(wrapper.find('[data-id="user-center-help"]').exists()).toBe(true)
+      expect(pushed.length).toBeGreaterThanOrEqual(3)
 
-    window.dispatchEvent(
-      new PopStateEvent('popstate', {
-        state: current?.previousId ? { lhxid: current.previousId } : null,
-      }),
-    )
-    await nextTick()
+      const help = pushed[pushed.length - 1]
+      const settings = pushed[pushed.length - 2]
+      const awayFromShelf = pushed[pushed.length - 3]
+      expect(help?.previousId).toBe(settings?.lhxid)
+      expect(settings?.previousId).toBe(awayFromShelf?.lhxid)
 
-    expect(homeShell.userSection).toBeNull()
-    expect(homeShell.isRailOverlayOpen).toBe(true)
-    expect(wrapper.find('[data-id="user-center-page"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="bookshelf-page"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
+      const pop = (state: { lhxid?: string } | undefined) => {
+        window.dispatchEvent(new PopStateEvent('popstate', { state: state ?? null }))
+      }
 
-    window.dispatchEvent(
-      new PopStateEvent('popstate', {
-        state: base?.lhxid ? { lhxid: base.lhxid } : null,
-      }),
-    )
-    await nextTick()
+      pop(settings)
+      await nextTick()
+      expect(homeShell.settingsSection).toBeNull()
+      expect(homeShell.mobileHomeTab).toBe('settings')
+      expect(homeShell.userSection).toBeNull()
+      expect(wrapper.find('[data-id="user-center-help"]').exists()).toBe(false)
+      expect(wrapper.find('[data-id="user-rail-help"]').exists()).toBe(true)
+      expect(wrapper.find('[data-id="bookshelf-page"]').exists()).toBe(true)
 
-    expect(homeShell.isRailOverlayOpen).toBe(false)
+      pop(awayFromShelf)
+      await nextTick()
+      expect(homeShell.mobileHomeTab).toBe('mine')
+      expect(homeShell.userSection).toBe('account')
+
+      pop(awayFromShelf?.previousId ? { lhxid: awayFromShelf.previousId } : undefined)
+      await nextTick()
+      expect(homeShell.mobileHomeTab).toBe('shelf')
+      expect(homeShell.userSection).toBeNull()
+      expect(homeShell.isRailOverlayOpen).toBe(false)
+    } finally {
+      pushSpy.mockRestore()
+    }
   })
 
   it('prompts login when enabling cloud sync while signed out', async () => {
@@ -716,9 +790,9 @@ describe('HomePage shell', () => {
     expect(wrapper.text()).not.toContain('This feature is coming soon')
   })
 
-  it('opens the account hub from the rail settings button', async () => {
+  it('opens the account hub from the mine tab', async () => {
     const { wrapper, homeShell } = mountHome()
-    homeShell.toggleRail()
+    homeShell.setMobileHomeTab('mine')
     await nextTick()
     const future = new Date(Date.now() + 60_000)
     setCurrentUser({
@@ -729,13 +803,9 @@ describe('HomePage shell', () => {
       availableAITokenCount: 12800,
     } as User)
     await nextTick()
-    expect(wrapper.find('[data-id="user-rail-account"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-rail-account-settings"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-rail-account-arrow"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(false)
-    await wrapper.get('[data-id="user-rail-profile"]').trigger('click')
-    await settleAsyncViews()
+    expect(wrapper.find('[data-id="user-rail-account"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-membership"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-plans"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-ai-usage"]').exists()).toBe(true)
@@ -744,13 +814,13 @@ describe('HomePage shell', () => {
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-ai-usage-page"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('This feature is coming soon')
-    await wrapper.get('[data-id="user-center-back"]').trigger('click')
+    await wrapper.get('[data-id="home-pane-back"]').trigger('click')
     await settleAsyncViews()
     await wrapper.get('[data-id="user-center-plans"]').trigger('click')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('This feature is coming soon')
-    await wrapper.get('[data-id="user-center-back"]').trigger('click')
+    await wrapper.get('[data-id="home-pane-back"]').trigger('click')
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-change-avatar"]').exists()).toBe(true)
@@ -785,7 +855,7 @@ describe('HomePage shell', () => {
     await settleAsyncViews()
     expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(true)
 
-    await wrapper.get('[data-id="user-rail-help"]').trigger('click')
+    homeShell.openUserSection('help')
     await settleAsyncViews()
     expect(homeShell.userSection).toBe('help')
     expect(homeShell.isRailOverlayOpen).toBe(true)
@@ -858,9 +928,9 @@ describe('HomePage shell', () => {
     const searchBox = wrapper.get('[data-id="bookshelf-search"]').element.parentElement
     const searchRow = searchBox?.parentElement
     expect(searchRow?.classList.contains('max-w-[768px]')).toBe(true)
-    const barChildren = bar.element.children
-    expect(barChildren[0]?.classList.contains('flex-1')).toBe(true)
-    expect(barChildren[2]?.classList.contains('flex-1')).toBe(true)
+    const barChildren = searchRow?.parentElement?.children
+    expect(barChildren?.[0]?.classList.contains('flex-1')).toBe(true)
+    expect(barChildren?.[2]?.classList.contains('flex-1')).toBe(true)
     const cancel = wrapper.get('[data-id="bookshelf-search-toggle"]').element
     expect(searchBox?.contains(cancel)).toBe(false)
     expect(cancel.parentElement?.contains(searchBox ?? cancel)).toBe(true)
@@ -870,7 +940,7 @@ describe('HomePage shell', () => {
     wrapper.unmount()
   })
 
-  it('uses the bookshelf label when the viewport is phone width', async () => {
+  it('keeps the all-books label when the viewport is phone width', async () => {
     const previousWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
     const pinia = createPinia()
@@ -885,13 +955,13 @@ describe('HomePage shell', () => {
     })
     await nextTick()
     expect(wrapper.get('[data-id="home-title"]').text()).toBe('')
-    expect(wrapper.get('[data-id="bookshelf-stat-current"]').text()).toContain('Bookshelf')
+    expect(wrapper.get('[data-id="bookshelf-stat-current"]').text()).toContain('All')
     expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="bookshelf-top-divider"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(false)
     await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
     await flushPromises()
-    expect(document.querySelector('[data-id="bookshelf-more-menu"] [data-id="toggle-user-rail"]')).toBeTruthy()
+    expect(document.querySelector('[data-id="bookshelf-more-menu"] [data-id="toggle-user-rail"]')).toBeNull()
     wrapper.unmount()
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
   })
@@ -934,10 +1004,12 @@ describe('HomePage shell', () => {
     const bar = wrapper.get('[data-id="app-top-bar"]')
     const more = bar.get('[data-id="bookshelf-more"]').element
     const divider = bar.get('[data-id="bookshelf-top-divider"]').element
+    const account = bar.get('[data-id="toggle-account-drawer"]').element
     const settings = bar.get('[data-id="toggle-user-rail"]').element
     const fullscreen = bar.get('[data-id="app-fullscreen"]').element
     expect(more.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(divider.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(divider.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(account.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(settings.compareDocumentPosition(fullscreen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
     await flushPromises()
@@ -948,10 +1020,7 @@ describe('HomePage shell', () => {
   it('hides fullscreen when the device is not desktop', async () => {
     const previousWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
-    setHostContext({
-      storage: {},
-      device: { getDeviceType: () => 'mobileAndroid', getOS: () => 'android' },
-    } as unknown as IHostContext)
+    setHostContext(shellHost('mobileAndroid', 'android') as unknown as IHostContext)
     try {
       const pinia = createPinia()
       const bookshelf = useBookshelfStore(pinia)
@@ -975,10 +1044,7 @@ describe('HomePage shell', () => {
   it('shows fullscreen on a wide desktop shelf', async () => {
     const previousWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
-    setHostContext({
-      storage: {},
-      device: { getDeviceType: () => 'desktop', getOS: () => 'windows' },
-    } as unknown as IHostContext)
+    setHostContext(shellHost('desktop', 'windows') as unknown as IHostContext)
     try {
       const pinia = createPinia()
       const bookshelf = useBookshelfStore(pinia)

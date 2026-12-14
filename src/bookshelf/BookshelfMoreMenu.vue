@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useHistoryLayer, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import { useHomeShellStore, useWorkspaceStore } from '@/stores'
+import { useWorkspaceStore } from '@/stores'
 import BookshelfSettingsPanel from './BookshelfSettingsPanel.vue'
 import type { BookshelfSortField } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -14,18 +14,15 @@ import { useBookshelfStore } from './useBookshelfStore'
 const props = withDefaults(
   defineProps<{
     isNarrowToolbar: boolean
-    showSystemSettings?: boolean
     actionSize?: 'icon-sm' | 'icon-lg'
   }>(),
   {
-    showSystemSettings: true,
     actionSize: 'icon-sm',
   },
 )
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
-const homeShell = useHomeShellStore()
 const workspace = useWorkspaceStore()
 const isMoreOpen = ref(false)
 const morePanel = ref<'root' | 'sort'>('root')
@@ -107,11 +104,6 @@ useHistoryLayer(
 
 const hasShelf = computed(() => !bookshelf.isInitialLoading && bookshelf.resources.length > 0)
 
-const onOpenSystemSettings = () => {
-  closeMoreMenu()
-  homeShell.toggleRail()
-}
-
 const onSort = (field: BookshelfSortField) => {
   bookshelf.changeSort(field)
 }
@@ -186,18 +178,6 @@ const onSort = (field: BookshelfSortField) => {
           <template v-if="hasShelf">
             <div class="my-1 border-t" />
             <BookshelfSettingsPanel :is-narrow-toolbar="props.isNarrowToolbar" />
-          </template>
-          <template v-if="props.showSystemSettings">
-            <div v-if="hasShelf" class="my-1 border-t" />
-            <button
-              :class="moreItemClass"
-              type="button"
-              data-id="toggle-user-rail"
-              :aria-expanded="homeShell.isRailVisible"
-              @click="onOpenSystemSettings"
-            >
-              {{ t('app.systemSettings', 'System settings') }}
-            </button>
           </template>
         </div>
         <template v-else-if="morePanel === 'sort'">

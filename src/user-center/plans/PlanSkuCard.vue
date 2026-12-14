@@ -328,6 +328,12 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
     >
       <li
         v-if="isMembership"
+        data-id="user-center-plan-all-features"
+      >
+        {{ t('userCenter.plansBenefitAllFeatures', 'Unlock all features') }}
+      </li>
+      <li
+        v-if="isMembership"
         data-id="user-center-plan-sync-benefit"
       >
         {{ t('userCenter.plansBenefitSync', 'Multi-device sync') }}<button

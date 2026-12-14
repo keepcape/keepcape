@@ -514,7 +514,7 @@ const onHookClick = () => {
           :title="t('bookshelf.more', 'More')"
           @click.stop="onMoreClick"
         >
-          <MoreHorizontal class="size-4 text-muted-foreground"/>
+          <MoreHorizontal class="size-4 text-muted-foreground/70"/>
         </Button>
       </div>
       <template v-if="isListMode">

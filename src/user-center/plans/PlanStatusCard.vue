@@ -10,7 +10,7 @@ import { useHomeShellStore } from '@/stores'
 import { currentUser, isLoggedIn } from '@/user'
 import { formatTokenAmount } from '../aiUsage'
 import { redeemCoupon } from './redeemCoupon'
-import { getPlanTitleText, resolveVisibleServiceKind } from './planTypes'
+import { getPlanTitleText } from './planTypes'
 import { formatPlanExpiry, readPlanStatus } from './planStatus'
 
 withDefaults(
@@ -45,12 +45,11 @@ const title = computed(() => {
 })
 
 const serviceKindLabel = computed(() => {
-  const kind = resolveVisibleServiceKind(currentUser.value)
-  if (kind === 'pro') {
+  if (status.value.tier === 'pro') {
     return t('userCenter.planPro', 'Pro')
   }
-  if (kind === 'basic') {
-    return t('userCenter.planBasic', 'Basic')
+  if (status.value.tier === 'basic') {
+    return t('userCenter.planBadgeStandard', 'Standard')
   }
   return ''
 })

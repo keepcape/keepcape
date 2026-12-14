@@ -152,6 +152,7 @@ const filterEmptyMessage = computed(() => {
     :class="bookshelf.isEditing ? '' : 'pb-2'"
     @scroll.passive.capture="onViewportScroll"
   >
+    <!--
     <div
       v-if="stickyGroup"
       class="pointer-events-none absolute inset-x-0 z-10 overflow-hidden"
@@ -167,7 +168,7 @@ const filterEmptyMessage = computed(() => {
       >
         <div
           :key="stickyGroup.row.id"
-          class="flex h-full items-end gap-1.5 bg-background pb-1 text-sm text-muted-foreground"
+          class="flex h-full items-end gap-1.5 bg-background pb-1 text-xs text-muted-foreground"
           :style="{ paddingInline: `${gridLayout.padX}px` }"
           data-id="bookshelf-import-group-sticky"
         >
@@ -176,6 +177,7 @@ const filterEmptyMessage = computed(() => {
         </div>
       </Transition>
     </div>
+    -->
     <RecycleScroller
       v-if="hasItems && isGrouped"
       ref="scrollerRef"
@@ -196,7 +198,7 @@ const filterEmptyMessage = computed(() => {
       <template #default="{ item: row }">
         <div
           v-if="row.type === 'header'"
-          class="flex h-full items-end gap-1.5 pb-1 text-sm text-muted-foreground"
+          class="flex h-full items-end gap-1.5 pb-1 text-xs text-muted-foreground"
           :style="{ paddingInline: `${gridLayout.padX}px` }"
           data-id="bookshelf-import-group"
         >
@@ -414,6 +416,7 @@ const filterEmptyMessage = computed(() => {
   position: relative;
   overflow-x: hidden;
   overflow-y: auto;
+  padding-bottom: var(--home-tab-h, 0px);
 }
 
 .bookshelf-grid__scroller :deep(.vue-recycle-scroller__item-wrapper),

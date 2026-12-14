@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { ArrowLeft, ListChecks, Maximize, Minimize, Plus, Search, Settings } from '@lucide/vue'
+import { ArrowLeft, ListChecks, Maximize, Minimize, Plus, Search, Settings, UserRound } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { IMPORT_LABEL_MIN_WIDTH } from '@/bookshelf/bookshelfLayout'
 import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
@@ -12,6 +12,8 @@ import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
+import { currentUser, isLoggedIn } from '@/user'
+import { isAccountChildSection, isSettingsDrillSection, userSectionTitles } from '@/user-center/userSectionNav'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 import AppWindowControls from '@/window/AppWindowControls.vue'
@@ -66,6 +68,40 @@ const canShowShelfFullscreen = computed(
 const shelfActionSize = computed(() => (isNativeShelfOs ? 'icon-lg' : 'icon-sm'))
 const shelfIconClass = computed(() => (isNativeShelfOs ? 'size-5' : 'size-4.5'))
 const shelfIconSmClass = computed(() => (isNativeShelfOs ? 'size-4' : 'size-4'))
+const showHomePane = computed(() => !homeShell.isWide && homeShell.mobileHomeTab !== 'shelf')
+const showPaneBack = computed(() => {
+  if (homeShell.mobileHomeTab === 'mine') {
+    return isAccountChildSection(homeShell.accountSection)
+  }
+  if (homeShell.mobileHomeTab === 'settings') {
+    return isSettingsDrillSection(homeShell.settingsSection)
+  }
+  return false
+})
+const paneTitle = computed(() => {
+  if (homeShell.mobileHomeTab === 'settings') {
+    const section = homeShell.settingsSection
+    if (section && isSettingsDrillSection(section)) {
+      const item = userSectionTitles[section]
+      return t(item.key, item.fallback)
+    }
+    return t('home.tabSettings', 'Settings')
+  }
+  const section = homeShell.accountSection
+  if (section && isAccountChildSection(section)) {
+    const item = userSectionTitles[section]
+    return t(item.key, item.fallback)
+  }
+  return t('home.tabMine', 'Me')
+})
+const hasUserFace = computed(() => isLoggedIn() && !!currentUser.value?.userFace)
+const onPaneBack = () => {
+  if (homeShell.mobileHomeTab === 'settings') {
+    homeShell.closeSettingsSection()
+    return
+  }
+  homeShell.requestAccountRetreat()
+}
 
 const closeSearch = () => {
   isSearchOpen.value = false
@@ -119,10 +155,36 @@ watch(
     <AppWindowCaptionInset />
     <div
       class="h-full min-w-0 flex-1 items-center gap-2 ps-3 pe-3"
-      :class="isBarFill ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]'"
+      :class="isBarFill && !showHomePane ? 'flex' : 'grid grid-cols-[1fr_auto_1fr]'"
       :dir="uiDir"
     >
-    <template v-if="isSearchFill">
+    <template v-if="showHomePane">
+      <div class="flex h-full min-w-0 items-center justify-start">
+        <Button
+          v-if="showPaneBack"
+          type="button"
+          :size="shelfActionSize"
+          variant="ghost"
+          v-bind="noDragAttrs"
+          data-id="home-pane-back"
+          :title="t('userCenter.back', 'Back')"
+          :aria-label="t('userCenter.back', 'Back')"
+          @click="onPaneBack"
+        >
+          <ArrowLeft :class="[shelfIconSmClass, 'rtl:-scale-x-100']" />
+        </Button>
+      </div>
+      <h2
+        class="min-w-0 truncate px-2 text-center text-sm font-medium"
+        data-id="home-pane-title"
+      >
+        {{ paneTitle }}
+      </h2>
+      <div class="flex h-full min-w-0 items-center justify-end">
+        <AppWindowControls />
+      </div>
+    </template>
+    <template v-else-if="isSearchFill">
       <div class="flex min-w-0 flex-1 items-center" />
       <div class="flex w-full min-w-0 max-w-[768px] items-center gap-2" @dblclick.stop>
         <div class="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-muted/50 px-2">
@@ -264,7 +326,6 @@ watch(
       <BookshelfMoreMenu
         v-if="showShelfActions && showShelfTools"
         :is-narrow-toolbar="isNarrowShell"
-        :show-system-settings="isNarrowViewport"
         :action-size="shelfActionSize"
       />
       <div
@@ -272,6 +333,29 @@ watch(
         class="mx-1 h-4 w-px shrink-0 bg-border"
         data-id="bookshelf-top-divider"
       />
+      <Button
+        v-if="showShelfActions && !isNarrowViewport"
+        type="button"
+        :size="shelfActionSize"
+        variant="ghost"
+        class="overflow-hidden"
+        v-bind="noDragAttrs"
+        data-id="toggle-account-drawer"
+        :title="t('userCenter.home', 'My account')"
+        :aria-expanded="homeShell.homeDrawer === 'account'"
+        @click="homeShell.toggleAccountDrawer()"
+      >
+        <img
+          v-if="hasUserFace"
+          class="size-5 rounded-full object-cover"
+          :src="currentUser?.userFace"
+          alt=""
+        >
+        <UserRound
+          v-else
+          :class="[shelfIconSmClass, isLoggedIn() ? 'text-brand-primary' : '']"
+        />
+      </Button>
       <Button
         v-if="showShelfActions && (!isNarrowViewport || isShelfEmpty)"
         type="button"

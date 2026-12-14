@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import emptyBg from '@/assets/images/bookshelf-empty.jpg?url'
+
+const props = withDefaults(
+  defineProps<{
+    animated?: boolean
+  }>(),
+  { animated: true },
+)
 </script>
 
 <template>
@@ -11,6 +18,7 @@ import emptyBg from '@/assets/images/bookshelf-empty.jpg?url'
     <div class="bookshelf-empty-spin">
       <img
         class="bookshelf-empty-photo"
+        :class="{ 'is-static': !props.animated }"
         :src="emptyBg"
         alt=""
       >
@@ -44,6 +52,10 @@ import emptyBg from '@/assets/images/bookshelf-empty.jpg?url'
   to {
     transform: rotate(360deg);
   }
+}
+
+.bookshelf-empty-photo.is-static {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

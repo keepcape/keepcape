@@ -48,20 +48,22 @@ describe('user rail width', () => {
     expect(homeShell.railWidth).toBe(USER_RAIL_MIN_WIDTH)
   })
 
-  it('opens the overlay rail on compact and wide screens', () => {
+  it('opens settings as a tab on compact screens and a drawer on wide screens', () => {
     setActivePinia(createPinia())
     const homeShell = useHomeShellStore()
     homeShell.isWide = false
     homeShell.openRailOverlay()
-    expect(homeShell.isRailOverlayOpen).toBe(true)
-    expect(homeShell.isRailOverlay).toBe(true)
+    expect(homeShell.isRailOverlayOpen).toBe(false)
+    expect(homeShell.mobileHomeTab).toBe('settings')
+    expect(homeShell.isRailVisible).toBe(true)
     homeShell.isWide = true
-    expect(homeShell.isRailOverlayOpen).toBe(true)
-    homeShell.closeRailOverlay()
     expect(homeShell.isRailOverlayOpen).toBe(false)
     homeShell.openRailOverlay()
+    expect(homeShell.homeDrawer).toBe('settings')
     expect(homeShell.isRailOverlayOpen).toBe(true)
     expect(homeShell.isRailOverlay).toBe(true)
+    homeShell.closeRailOverlay()
+    expect(homeShell.isRailOverlayOpen).toBe(false)
   })
 })
 

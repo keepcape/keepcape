@@ -1,4 +1,4 @@
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table) {
+:is(.ultra-thin-scrollbar, .markdown-body table) {
   --thin-scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
 }
 
@@ -6,6 +6,7 @@
 .markdown-body table {
   --thin-scrollbar-size: 5px;
   --thin-scrollbar-padding: 2px;
+  --thin-scrollbar-thumb: color-mix(in oklch, var(--muted-foreground) 45%, transparent);
 }
 
 .ultra-thin-scrollbar {
@@ -13,39 +14,39 @@
   --thin-scrollbar-padding: 1px;
 }
 
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar {
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar {
   width: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
   height: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
   background: transparent;
 }
 
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:start:decrement,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:end:increment {
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:start:decrement,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:end:increment {
   display: block;
   width: 0;
   height: 0;
   background: transparent;
 }
 
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:vertical:start:increment,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:vertical:end:decrement,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:horizontal:start:increment,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:horizontal:end:decrement,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-corner {
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:vertical:start:increment,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:vertical:end:decrement,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:horizontal:start:increment,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-button:horizontal:end:decrement,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-corner {
   display: none;
   width: 0;
   height: 0;
 }
 
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-track,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-track:hover {
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-track,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-track:hover {
   background: transparent;
 }
 
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:hover,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:active,
-:is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:window-inactive {
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:hover,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:active,
+:is(.ultra-thin-scrollbar, .markdown-body table)::-webkit-scrollbar-thumb:window-inactive {
   border: var(--thin-scrollbar-padding) solid transparent;
   border-radius: 9999px;
   background-color: var(--thin-scrollbar-thumb);
@@ -54,9 +55,108 @@
 }
 
 @-moz-document url-prefix() {
-  :is(.thin-scrollbar, .ultra-thin-scrollbar, .markdown-body table) {
+  :is(.ultra-thin-scrollbar, .markdown-body table) {
     scrollbar-width: thin;
     scrollbar-color: var(--thin-scrollbar-thumb) transparent;
+  }
+}
+
+/* :not(.ancestor *) needs Chrome 88. Older builds keep the thin scrollbar on every page. */
+@supports selector(.thin-scrollbar:not(.home-pane-under-chrome *)) {
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar {
+    width: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
+    height: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
+    background: transparent;
+  }
+
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-button:start:decrement,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-button:end:increment {
+    display: block;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-button:vertical:start:increment,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-button:vertical:end:decrement,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-button:horizontal:start:increment,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-button:horizontal:end:decrement,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-corner {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-track,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-track:hover {
+    background: transparent;
+  }
+
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-thumb,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-thumb:hover,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-thumb:active,
+  .thin-scrollbar:not(.home-pane-under-chrome *)::-webkit-scrollbar-thumb:window-inactive {
+    border: var(--thin-scrollbar-padding) solid transparent;
+    border-radius: 9999px;
+    background-color: var(--thin-scrollbar-thumb);
+    background-clip: padding-box;
+    box-shadow: none;
+  }
+
+  @-moz-document url-prefix() {
+    .thin-scrollbar:not(.home-pane-under-chrome *) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--thin-scrollbar-thumb) transparent;
+    }
+  }
+}
+
+@supports not selector(.thin-scrollbar:not(.home-pane-under-chrome *)) {
+  .thin-scrollbar::-webkit-scrollbar {
+    width: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
+    height: calc(var(--thin-scrollbar-size) + var(--thin-scrollbar-padding) * 2);
+    background: transparent;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar-button:start:decrement,
+  .thin-scrollbar::-webkit-scrollbar-button:end:increment {
+    display: block;
+    width: 0;
+    height: 0;
+    background: transparent;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar-button:vertical:start:increment,
+  .thin-scrollbar::-webkit-scrollbar-button:vertical:end:decrement,
+  .thin-scrollbar::-webkit-scrollbar-button:horizontal:start:increment,
+  .thin-scrollbar::-webkit-scrollbar-button:horizontal:end:decrement,
+  .thin-scrollbar::-webkit-scrollbar-corner {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar-track,
+  .thin-scrollbar::-webkit-scrollbar-track:hover {
+    background: transparent;
+  }
+
+  .thin-scrollbar::-webkit-scrollbar-thumb,
+  .thin-scrollbar::-webkit-scrollbar-thumb:hover,
+  .thin-scrollbar::-webkit-scrollbar-thumb:active,
+  .thin-scrollbar::-webkit-scrollbar-thumb:window-inactive {
+    border: var(--thin-scrollbar-padding) solid transparent;
+    border-radius: 9999px;
+    background-color: var(--thin-scrollbar-thumb);
+    background-clip: padding-box;
+    box-shadow: none;
+  }
+
+  @-moz-document url-prefix() {
+    .thin-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: var(--thin-scrollbar-thumb) transparent;
+    }
   }
 }
 

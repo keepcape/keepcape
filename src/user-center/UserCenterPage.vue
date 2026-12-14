@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, ShoppingBag, Crown , Trash2, UserRound, UserRoundPen } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -48,8 +48,14 @@ import { canRestoreApplePurchases, restoreApplePurchases } from './restorePurcha
 const props = withDefaults(
   defineProps<{
     embedded?: boolean
+    scope?: 'account' | 'settings'
+    historyActive?: boolean
   }>(),
-  { embedded: false },
+  {
+    embedded: false,
+    scope: 'account',
+    historyActive: true,
+  },
 )
 
 const { t, language } = useLocale()
@@ -78,7 +84,12 @@ const onOpenLegalDoc = (href: string) => {
   void getHostContext().urlOpener.openUrl(href)
 }
 
-const section = computed(() => homeShell.userSection)
+const section = computed(() =>
+  props.scope === 'settings' ? homeShell.settingsSection : homeShell.accountSection,
+)
+const accountHistoryOn = computed(
+  () => props.scope === 'account' && props.historyActive && homeShell.isAccountSurfaceActive,
+)
 
 const title = computed(() => {
   const current = section.value
@@ -109,7 +120,9 @@ const nicknameRowLabel = computed(() =>
   currentUser.value?.nickName?.trim() || t('userCenter.nicknameUnset', 'Not set'),
 )
 
-const isAccountHub = computed(() => section.value === 'account')
+const isAccountHub = computed(
+  () => props.scope === 'account' && (section.value === 'account' || section.value == null),
+)
 const isAccountSettings = computed(() => section.value === 'accountSettings')
 const isPromotion = computed(() => section.value === 'promotion')
 const isPromotionOrders = computed(() => section.value === 'promotionOrders')
@@ -232,28 +245,23 @@ const resetDialogs = () => {
   avatarCropFile.value = null
 }
 
-const isPageOpen = ref(false)
-
-useHistoryLayer(isPageOpen, () => {
-  homeShell.closeUserSection()
-})
 useHistoryLayer(
-  () => isAccountChildSection(section.value),
+  () => accountHistoryOn.value && isAccountChildSection(section.value),
   () => {
     if (section.value === 'checkout') {
       checkout.closeCheckout()
     }
-    if (isAccountChildSection(section.value)) {
+    if (accountHistoryOn.value && isAccountChildSection(section.value)) {
       homeShell.openUserSection('account')
     }
   },
 )
 useHistoryLayer(
-  () => section.value === 'checkout',
+  () => accountHistoryOn.value && section.value === 'checkout',
   () => checkout.closeCheckout(),
 )
 useHistoryLayer(
-  () => isPromotionChildSection(section.value),
+  () => accountHistoryOn.value && isPromotionChildSection(section.value),
   () => {
     if (isPromotionChildSection(section.value)) {
       homeShell.openUserSection('promotion')
@@ -275,9 +283,17 @@ useHistoryLayer(isAvatarCropOpen, () => {
 })
 
 onMounted(() => {
-  void nextTick(() => {
-    isPageOpen.value = true
-  })
+  if (props.scope !== 'account') {
+    return
+  }
+  homeShell.registerAccountRetreat(onBack)
+})
+
+onBeforeUnmount(() => {
+  if (props.scope !== 'account') {
+    return
+  }
+  homeShell.registerAccountRetreat(null)
 })
 
 const onBuyTokens = () => {
@@ -298,7 +314,11 @@ const onBack = () => {
     homeShell.openUserSection('account')
     return
   }
-  homeShell.closeUserSection()
+  if (props.scope === 'settings') {
+    homeShell.closeSettingsSection()
+    return
+  }
+  homeShell.closeAccountDrawer()
 }
 
 defineExpose({
@@ -521,6 +541,9 @@ const onAvatarCropped = async (blob: Blob) => {
         >
           <ShoppingBag class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.orders', 'Orders') }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          />
         </button>
         <button
           v-if="canRestorePurchases"
@@ -554,6 +577,9 @@ const onAvatarCropped = async (blob: Blob) => {
             dir="ltr"
             data-id="user-center-ai-usage-remaining"
           >{{ aiUsageRemainingLabel }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          />
         </button>
       </div>
       <div :class="actionGroupClass">
@@ -591,6 +617,9 @@ const onAvatarCropped = async (blob: Blob) => {
         >
           <Megaphone class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.joinPromotion', 'Referrals') }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          />
         </button>
         <button
           :class="rowClass"
@@ -600,6 +629,9 @@ const onAvatarCropped = async (blob: Blob) => {
         >
           <UserRoundPen class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.accountSettings', 'Account settings') }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+          />
         </button>
         <PopoverRoot
           v-if="isLoggedIn"

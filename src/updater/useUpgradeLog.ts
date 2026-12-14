@@ -13,7 +13,7 @@ import {
   type UpgradeLog,
 } from './upgradeLog'
 
-export const useUpgradeLog = (apiClient: IApiClient) => {
+export const useUpgradeLog = (apiClient: IApiClient | undefined) => {
   const { language } = useLocale()
   const logs = ref<UpgradeLog[]>([])
   const isLoading = ref(false)
@@ -21,6 +21,12 @@ export const useUpgradeLog = (apiClient: IApiClient) => {
   const isEmpty = computed(() => !isLoading.value && !hasError.value && logs.value.length === 0)
 
   const load = async (mode: 'unread' | 'latest') => {
+    if (!apiClient) {
+      logs.value = []
+      isLoading.value = false
+      hasError.value = false
+      return []
+    }
     isLoading.value = true
     hasError.value = false
     try {

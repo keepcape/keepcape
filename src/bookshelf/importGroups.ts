@@ -1,8 +1,8 @@
 import { groupIntoRows } from './bookshelfGridLayout'
 import type { BookshelfItem } from './types'
 
-/** Group title row (`h-9`). */
-export const IMPORT_GROUP_HEADER_REM = 2.25
+/** Group title row (`h-7`). */
+export const IMPORT_GROUP_HEADER_REM = 1.75
 
 export type ImportGroupId = 'today' | 'yesterday' | 'week' | 'month' | 'before'
 

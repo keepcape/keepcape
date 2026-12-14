@@ -43,6 +43,9 @@ const showShareReward = computed(() =>
   canOfferShareReward(isLoggedIn(), quotaStatus.value === 'exhausted', isShareRewardEligible.value),
 )
 const hasUsage = computed(() => days.value.some((day) => day.tokens > 0))
+const last7TotalLabel = computed(() =>
+  formatTokenAmount(days.value.reduce((sum, day) => sum + day.tokens, 0)),
+)
 const maxTokens = computed(() => Math.max(0, ...days.value.map((day) => day.tokens)))
 const isEmpty = computed(() => !isLoading.value && !hasError.value && !hasUsage.value)
 
@@ -177,6 +180,14 @@ onMounted(() => {
       >
         <p class="text-xs font-medium text-muted-foreground">
           {{ t('userCenter.aiUsageLast7Days', 'Last 7 days') }}
+        </p>
+        <p
+          v-if="!isLoading && !hasError"
+          class="mt-2 text-lg font-semibold tabular-nums tracking-tight"
+          dir="ltr"
+          data-id="user-center-ai-usage-total"
+        >
+          {{ last7TotalLabel }}
         </p>
         <div
           v-if="isLoading"

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { resolveOverlayRoot, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { currentUser } from '@/user'
-import { FOLDER_TREE_BREAKPOINT } from './bookshelfLayout'
 import { computeBookshelfStats } from './bookshelfStats'
 import type { BookshelfShelfFilter } from './types'
 import { useBookshelfStore } from './useBookshelfStore'
@@ -20,29 +19,6 @@ const bookshelf = useBookshelfStore()
 const isStatusOpen = ref(false)
 const maskRef = ref<HTMLButtonElement | null>(null)
 const showStatusMask = computed(() => !props.inMenu && isStatusOpen.value)
-const readViewportWidth = () => {
-  if (typeof window === 'undefined') {
-    return 0
-  }
-  return window.visualViewport?.width ?? window.innerWidth
-}
-const viewportWidth = ref(readViewportWidth())
-const isNarrowViewport = computed(
-  () => viewportWidth.value > 0 && viewportWidth.value < FOLDER_TREE_BREAKPOINT,
-)
-
-onMounted(() => {
-  const onViewportResize = () => {
-    viewportWidth.value = readViewportWidth()
-  }
-  onViewportResize()
-  window.addEventListener('resize', onViewportResize)
-  window.visualViewport?.addEventListener('resize', onViewportResize)
-  onBeforeUnmount(() => {
-    window.removeEventListener('resize', onViewportResize)
-    window.visualViewport?.removeEventListener('resize', onViewportResize)
-  })
-})
 
 useHistoryLayer(
   () => !props.inMenu && isStatusOpen.value,
@@ -58,9 +34,7 @@ const readItems = computed(() => [
   {
     id: 'total',
     status: 'all' as const,
-    label: isNarrowViewport.value
-      ? t('bookshelf.narrowStatTotalCount', 'Bookshelf {count}', { count: stats.value.total })
-      : t('bookshelf.statTotalCount', 'All {count}', { count: stats.value.total }),
+    label: t('bookshelf.statTotalCount', 'All {count}', { count: stats.value.total }),
     title: t('bookshelf.statTotal', 'Documents'),
   },
   {
@@ -172,7 +146,7 @@ const onSelect = (status: BookshelfShelfFilter) => {
               <span
                 :key="currentItem.status"
                 class="col-start-1 row-start-1 flex h-full items-center whitespace-nowrap"
-                :class="currentItem.status === 'all' ? '' : 'font-semibold text-brand-primary'"
+                :class="currentItem.status === 'all' ? '' : 'text-brand-primary'"
               >
                 {{ currentItem.label }}
               </span>

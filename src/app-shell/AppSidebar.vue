@@ -3,7 +3,6 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import {
   ArrowLeft,
   CircleHelp,
-  CircleUserRound,
   FileText,
   ChevronRight,
   Languages,
@@ -21,22 +20,18 @@ import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
-import { currentUser, isLoggedIn as checkIsLoggedIn } from '@/user/userQueries'
-import { useLoginSession } from '@/user/useLogin'
+import { isLoggedIn as checkIsLoggedIn } from '@/user/userQueries'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import { canRequestAppReview } from '@/app-review/requestAppReview'
 import {
-  isAccountMenuSection,
-  isNestedUserSection,
+  isSettingsDrillSection,
   userSectionTitles,
 } from '@/user-center/userSectionNav'
 import type { AppMoreDialog, UserCenterSection } from './types'
 import AboutPanel from './AboutPanel.vue'
 import AppSettingSelect from './AppSettingSelect.vue'
 import SettingGroup from './SettingGroup.vue'
-import WebDownloadList from './WebDownloadList.vue'
 import { useAppAppearance } from './useAppAppearance'
 import logoSrc from '@/assets/logo.svg?url'
 
@@ -47,23 +42,21 @@ type RailNavItem = {
   requiresLogin?: boolean
 }
 
-type UserCenterHandle = {
-  retreat: () => void
-}
-
 const UserCenterPage = defineAsyncComponent(() => import('@/user-center/UserCenterPage.vue'))
+
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean
+  }>(),
+  { embedded: false },
+)
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
-const { isLoggedIn } = useLoginSession({
-  account: getHostContext().account,
-  events: getHostContext().events,
-})
 const { isCoarsePointer } = useAdaptiveChrome()
 const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
 const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
-const userCenterRef = ref<UserCenterHandle | null>(null)
 const wideDetailHost = ref<HTMLElement | null>(null)
 const {
   settings,
@@ -77,17 +70,7 @@ const {
   onSelectScheme,
   onSelectLanguage,
 } = useAppAppearance({
-  refreshWhen: () => homeShell.isRailVisible,
-})
-
-const displayName = computed(() => {
-  const user = currentUser.value
-  return user?.nickName?.trim() || user?.email?.trim() || t('userCenter.account', 'Signed in')
-})
-
-const avatarLetter = computed(() => {
-  const name = displayName.value.trim()
-  return name ? name.slice(0, 1).toUpperCase() : '?'
+  refreshWhen: () => homeShell.isSettingsSurfaceActive,
 })
 
 const menuItemClass = (isSelected: boolean) =>
@@ -111,28 +94,28 @@ const sectionTitle = (section: UserCenterSection) => {
 }
 
 const menuTitle = computed(() => {
-  if (homeShell.isWide || !homeShell.userSection) {
+  if (homeShell.isWide || !homeShell.settingsSection) {
     return t('app.title', 'Keepcape')
   }
-  return sectionTitle(homeShell.userSection)
+  return sectionTitle(homeShell.settingsSection)
 })
 
 const detailTitle = computed(() =>
-  homeShell.userSection ? sectionTitle(homeShell.userSection) : '',
+  homeShell.settingsSection ? sectionTitle(homeShell.settingsSection) : '',
 )
 
-const showLogo = computed(() => homeShell.isWide || !homeShell.userSection)
-const showMenu = computed(() => homeShell.isWide || !homeShell.userSection)
-const showNestedBack = computed(() => isNestedUserSection(homeShell.userSection))
+const showLogo = computed(() => homeShell.isWide || !homeShell.settingsSection)
+const showMenu = computed(() => homeShell.isWide || !homeShell.settingsSection)
+const isSettingsContentSection = computed(() => {
+  const section = homeShell.settingsSection
+  return section === 'help' || section === 'feedback' || section === 'legal' || section === 'changelog'
+})
 
 const isSectionSelected = (section: UserCenterSection) => {
   if (!homeShell.isWide) {
     return false
   }
-  if (section === 'account') {
-    return isAccountMenuSection(homeShell.userSection)
-  }
-  return homeShell.userSection === section
+  return homeShell.settingsSection === section
 }
 
 const onToggleSection = (section: UserCenterSection) => {
@@ -140,9 +123,26 @@ const onToggleSection = (section: UserCenterSection) => {
 }
 
 useHistoryLayer(
-  () => !homeShell.isWide && homeShell.userSection === 'about',
+  () =>
+    !homeShell.isWide &&
+    homeShell.mobileHomeTab === 'settings' &&
+    isSettingsDrillSection(homeShell.settingsSection),
   () => {
-    homeShell.closeUserSection()
+    if (isSettingsDrillSection(homeShell.settingsSection)) {
+      homeShell.closeSettingsSection()
+    }
+  },
+)
+useHistoryLayer(
+  () =>
+    homeShell.isWide &&
+    homeShell.homeDrawer === 'settings' &&
+    !!homeShell.settingsSection &&
+    homeShell.settingsSection !== 'about',
+  () => {
+    if (homeShell.settingsSection && homeShell.settingsSection !== 'about') {
+      homeShell.closeSettingsSection()
+    }
   },
 )
 
@@ -155,40 +155,25 @@ const onNav = (item: RailNavItem) => {
 }
 
 const onHeaderBack = () => {
-  if (!homeShell.userSection) {
-    homeShell.closeRailOverlay()
+  if (!homeShell.isWide && isSettingsDrillSection(homeShell.settingsSection)) {
+    homeShell.closeSettingsSection()
     return
   }
-  if (userCenterRef.value) {
-    userCenterRef.value.retreat()
+  if (!homeShell.isWide) {
+    homeShell.setMobileHomeTab('shelf')
     return
   }
-  homeShell.closeUserSection()
+  homeShell.closeRailOverlay()
 }
 
 const canRateApp = computed(() => canRequestAppReview())
-
-const showPlatformDownloads = computed(() => {
-  if (!hasHostContext()) {
-    return false
-  }
-  const device = getHostContext().device
-  if (device.getHostType() === 'web') {
-    return true
-  }
-  if (device.getDeviceType() !== 'desktop') {
-    return false
-  }
-  const os = device.getOS(true)?.toLowerCase() ?? ''
-  return os !== 'macos' && os !== 'mac' && os !== 'osx'
-})
 
 const onOpenDialog = (dialog: AppMoreDialog) => {
   homeShell.openMoreDialog(dialog)
 }
 
 const backLabel = computed(() =>
-  homeShell.userSection ? t('userCenter.back', 'Back') : t('tabs.hideSidebar', 'Hide sidebar'),
+  homeShell.settingsSection ? t('userCenter.back', 'Back') : t('tabs.hideSidebar', 'Hide sidebar'),
 )
 </script>
 
@@ -202,16 +187,16 @@ const backLabel = computed(() =>
       class="flex min-h-0 flex-col"
       :class="
         homeShell.isWide
-          ? 'w-1/3 max-w-[270px]  shrink-0 border-e bg-muted/60 dark:bg-background'
+          ? 'w-1/3 max-w-[270px] shrink-0 border-e'
           : [
               'min-h-0 flex-1',
-              homeShell.userSection ? 'bg-background' : 'bg-muted/60 dark:bg-background',
-              'pt-safe-t pb-safe-b ps-safe-l pe-safe-r',
+              props.embedded ? '' : 'pt-safe-t pb-safe-b ps-safe-l pe-safe-r',
             ]
       "
     >
       <header
-        class="flex h-11 shrink-0 items-center border-b" v-bind="dragAttrs"
+        v-if="!props.embedded"
+        class="flex h-11 shrink-0 items-center border-b border-border/60" v-bind="dragAttrs"
         :class="homeShell.isWide ? 'gap-1.5 px-3' : ''"
         :dir="homeShell.isWide ? undefined : captionHostDir"
         data-id="menu-panel-header"
@@ -235,7 +220,7 @@ const backLabel = computed(() =>
             type="button"
             size="icon-sm"
             variant="ghost"
-            :data-id="homeShell.userSection ? 'user-center-back' : 'menu-close'"
+            :data-id="homeShell.settingsSection ? 'user-center-back' : 'menu-close'"
             :title="backLabel"
             @click="onHeaderBack"
           >
@@ -366,101 +351,40 @@ const backLabel = computed(() =>
                 <span class="min-w-0 flex-1 truncate">{{ t('app.rateApp', 'Rate the app') }}</span>
               </button>
             </SettingGroup>
-            <WebDownloadList
-              v-if="showPlatformDownloads && !homeShell.isWide"
-            />
           </nav>
-        </div>
-        <div class="shrink-0 px-3 pb-3">
-          <SettingGroup data-id="user-rail-account">
-            <button
-              v-if="!isLoggedIn"
-              :class="menuItemClass(isSectionSelected('account'))"
-              type="button"
-              data-id="user-rail-login"
-              @click="onToggleSection('account')"
-            >
-              <CircleUserRound class="size-4 shrink-0 text-muted-foreground" />
-              <span class="min-w-0 flex-1 truncate">{{ t('userCenter.home', 'My account') }}</span>
-              <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
-            </button>
-            <button
-              v-else
-              :class="menuItemClass(isSectionSelected('account'))"
-              type="button"
-              data-id="user-rail-account-settings"
-              :title="t('userCenter.accountSettings', 'Account settings')"
-              @click="onToggleSection('account')"
-            >
-              <span
-                class="flex min-w-0 flex-1 items-center gap-3"
-                data-id="user-rail-profile"
-              >
-                <img
-                  v-if="currentUser?.userFace"
-                  class="size-6 shrink-0 rounded-full object-cover"
-                  :src="currentUser.userFace"
-                  alt=""
-                >
-                <span
-                  v-else
-                  class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary"
-                >
-                  {{ avatarLetter }}
-                </span>
-                <span class="min-w-0 truncate">{{ displayName }}</span>
-              </span>
-              <ChevronRight
-                class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
-                data-id="user-rail-account-arrow"
-              />
-            </button>
-          </SettingGroup>
         </div>
       </template>
       <div
-        v-show="!homeShell.isWide && homeShell.userSection"
+        v-if="!homeShell.isWide && homeShell.settingsSection === 'about'"
         class="flex min-h-0 flex-auto flex-col"
       >
-        <AboutPanel v-if="!homeShell.isWide && homeShell.userSection === 'about'" />
-        <Teleport
-          :to="wideDetailHost ?? 'body'"
-          :disabled="!homeShell.isWide || !wideDetailHost"
-        >
-          <UserCenterPage
-            v-if="homeShell.userSection && homeShell.userSection !== 'about'"
-            ref="userCenterRef"
-            embedded
-            class="h-full"
-          />
-        </Teleport>
+        <AboutPanel />
       </div>
+      <Teleport
+        :to="wideDetailHost ?? 'body'"
+        :disabled="!homeShell.isWide || !wideDetailHost"
+      >
+        <UserCenterPage
+          v-if="isSettingsContentSection"
+          scope="settings"
+          embedded
+          :history-active="false"
+          class="min-h-0 flex-1"
+        />
+      </Teleport>
     </div>
     <section
       v-if="homeShell.isWide"
-      class="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+      class="flex min-h-0 min-w-0 flex-1 flex-col"
       data-id="menu-panel-detail"
     >
       <header
-        class="flex h-11 shrink-0 items-center gap-2 border-b ps-4 pe-2" v-bind="dragAttrs"
+        class="flex h-11 shrink-0 items-center gap-2 border-b border-border/60 ps-4 pe-2" v-bind="dragAttrs"
         data-id="menu-detail-header"
         @dblclick="onCaptionDoubleClick"
       >
-        <Button
-          v-if="showNestedBack"
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          v-bind="noDragAttrs"
-          data-id="user-center-back"
-          :title="t('userCenter.back', 'Back')"
-          @click="onHeaderBack"
-        >
-          <ArrowLeft class="size-4 rtl:-scale-x-100" />
-          <span class="sr-only">{{ t('userCenter.back', 'Back') }}</span>
-        </Button>
         <h2
-          v-if="homeShell.userSection"
+          v-if="homeShell.settingsSection"
           class="min-w-0 flex-1 truncate text-sm font-medium"
         >
           {{ detailTitle }}
@@ -482,7 +406,7 @@ const backLabel = computed(() =>
           <span class="sr-only">{{ t('tabs.hideSidebar', 'Hide sidebar') }}</span>
         </Button>
       </header>
-      <AboutPanel v-if="!homeShell.userSection || homeShell.userSection === 'about'" />
+      <AboutPanel v-if="!homeShell.settingsSection || homeShell.settingsSection === 'about'" />
       <div
         v-else
         ref="wideDetailHost"
