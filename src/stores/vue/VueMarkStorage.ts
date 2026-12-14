@@ -6,6 +6,7 @@ import { TableNames } from '../TableNames'
 import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -46,7 +47,13 @@ export class VueMarkStorage implements IMarkStorage {
     if (!existing || isProvisionalSimpleId(existing.simpleId)) {
       return
     }
-    emitTableChange(this.options.events, TableNames.MarksTableName, 'delete', { key: markId }, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.MarksTableName,
+      'delete',
+      deleteChangePayload(markId, existing),
+      from,
+    )
   }
 
   listByOwner = (ownerId: string) => this.storage.listByOwner(ownerId)

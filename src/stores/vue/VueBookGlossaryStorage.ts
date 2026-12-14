@@ -7,6 +7,7 @@ import { isProvisionalSimpleId } from '@/resource'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -66,7 +67,7 @@ export class VueBookGlossaryStorage implements IBookGlossaryStorage {
       this.options.events,
       TableNames.BookGlossaryTableName,
       'delete',
-      { key: glossaryStorageKey(simpleId, to) },
+      deleteChangePayload(glossaryStorageKey(simpleId, to), existing),
       from,
     )
   }
@@ -83,7 +84,7 @@ export class VueBookGlossaryStorage implements IBookGlossaryStorage {
         this.options.events,
         TableNames.BookGlossaryTableName,
         'delete',
-        { key: glossaryStorageKey(row.simpleId, row.to) },
+        deleteChangePayload(glossaryStorageKey(row.simpleId, row.to), row),
         from,
       )
     }

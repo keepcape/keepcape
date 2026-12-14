@@ -6,6 +6,7 @@ import type { Resource } from '@/resource'
 import { BookSyncResolver } from '@/cloud/BookSyncResolver'
 import { CloudAssistant } from '@/cloud/CloudAssistant'
 import { CloudDataSynchronizer } from '@/cloud/CloudDataSynchronizer'
+import { CloudSyncEvents } from '@/cloud/CloudSyncEvents'
 import { CloudSyncSettingsStore } from '@/cloud/CloudSyncSettingsStore'
 import { DeletedDataStorage } from '@/cloud/DeletedDataStorage'
 import { SynchronizedDataConvert } from '@/cloud/SynchronizedDataConvert'
@@ -1354,6 +1355,65 @@ describe('SynchronizedExecuter quota reconcile', () => {
     expect(updates[0]?.fileSynced).toBe(true)
   })
 
+  it('does not restore a pulled book that still has a local tombstone', async () => {
+    const added: Resource[] = []
+    const kv = new MemoryKVStorage()
+    const account = createAccount({ id: 'user-1' })
+    const deletedItems = new MemoryDeletedItemStorage()
+    await deletedItems.add('user-1', TableNames.ResourceTableName, ['book-1'], Date.now())
+    const storage = createStorage(kv, [], deletedItems)
+    storage.resource.add = async (_ownerId: string, resource: Resource) => {
+      added.push(resource)
+      return resource
+    }
+    const bookResolver = new BookSyncResolver(storage, account)
+    const executer = new SynchronizedExecuter({
+      apiClient: {
+        get: async () => ({
+          success: true,
+          data: {
+            datas: [
+              {
+                tableName: TableNames.ResourceTableName,
+                key: 'book-1',
+                value: JSON.stringify({
+                  simpleId: 'book-1',
+                  title: 'Foxy',
+                  remoteResourceId: 'oss-1',
+                }),
+                updateTime: '2026-03-01T00:00:00.000Z',
+              },
+            ],
+            serverTime: '2026-03-01T00:00:00.000Z',
+          },
+        }),
+        post: async () => ({ success: true }),
+      } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      kv,
+      account,
+      registry: new SyncTableRegistry(storage, account),
+      deletedDataStorage: new DeletedDataStorage({
+        deletedItems,
+        owner: account,
+      }),
+      convert: new SynchronizedDataConvert({
+        cloudAssistant: {
+          synchronizeResource: async (resource: Resource) => resource,
+        } as CloudAssistant,
+        bookResolver,
+        getScope: () => 'all',
+      }),
+      settings: new CloudSyncSettingsStore(kv),
+      bookResolver,
+    })
+
+    await executer.executePullData()
+
+    expect(added).toEqual([])
+    expect(await deletedItems.listKeys('user-1', TableNames.ResourceTableName)).toEqual(['book-1'])
+  })
+
   it('pushes simpleId for a book that has no file hash', async () => {
     const book = createBook({ resourceId: undefined })
     const updates: Resource[] = []
@@ -1611,7 +1671,7 @@ describe('SynchronizedExecuter quota reconcile', () => {
 })
 
 describe('CloudDataSynchronizer', () => {
-  it('ignores server-origin changes and skips tombstones when sync is off', async () => {
+  it('ignores server-origin changes and tombstones only synced rows when sync is off', async () => {
     const kv = new MemoryKVStorage()
     const deletedItems = new MemoryDeletedItemStorage()
     await kv.set(TableNames.SyncedTablesTableName, TableNames.MarksTableName, TableNames.MarksTableName)
@@ -1641,6 +1701,14 @@ describe('CloudDataSynchronizer', () => {
       expect(await kv.get(TableNames.SyncedTablesTableName, TableNames.MarksTableName)).toBeUndefined()
     })
     expect(await deletedItems.listKeys('user-1', TableNames.MarksTableName)).toEqual([])
+
+    events.emit(EventNames.TableDataChange, TableNames.MarksTableName, 'delete', {
+      key: 'm1',
+      serverTime: '2026-01-01T00:00:00.000Z',
+    })
+    await vi.waitFor(async () => {
+      expect(await deletedItems.listKeys('user-1', TableNames.MarksTableName)).toEqual(['m1'])
+    })
     await synchronizer.dispose()
   })
 
@@ -1741,7 +1809,7 @@ describe('CloudDataSynchronizer', () => {
     await synchronizer.dispose()
   })
 
-  it('does not subtract official usage or record a tombstone when cloud sync is off', async () => {
+  it('records a cloud book tombstone without subtracting usage when sync is off', async () => {
     const kv = new MemoryKVStorage()
     const deletedItems = new MemoryDeletedItemStorage()
     await kv.set(TableNames.SyncedTablesTableName, TableNames.ResourceTableName, TableNames.ResourceTableName)
@@ -1768,12 +1836,110 @@ describe('CloudDataSynchronizer', () => {
       key: 'book-1',
       resource: { resourceId: 'book-1', remoteResourceId: 'oss-1', size: 250 },
     })
-    await vi.waitFor(async () => {
-      expect(await kv.get(TableNames.SyncedTablesTableName, TableNames.ResourceTableName)).toBeUndefined()
+    events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'delete', {
+      key: 'book-2',
+      resource: { resourceId: 'book-2', serverTime: '2026-01-01T00:00:00.000Z' },
     })
-    expect(await deletedItems.listKeys('user-1', TableNames.ResourceTableName)).toEqual([])
+    events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'delete', {
+      key: 'book-3',
+      resource: { resourceId: 'book-3', fileSynced: true, serverTime: null },
+    })
+    events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'delete', {
+      key: 'book-4',
+      resource: { resourceId: 'book-4', size: 250 },
+    })
+    await vi.waitFor(async () => {
+      expect((await deletedItems.listKeys('user-1', TableNames.ResourceTableName)).slice().sort()).toEqual([
+        'book-1',
+        'book-2',
+        'book-3',
+      ])
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect((await deletedItems.listKeys('user-1', TableNames.ResourceTableName)).slice().sort()).toEqual([
+      'book-1',
+      'book-2',
+      'book-3',
+    ])
     expect(profile.currentFileLength).toBe(1000)
     await synchronizer.dispose()
+  })
+
+  it('pushes a delete recorded while sync was off once sync is enabled', async () => {
+    const kv = new MemoryKVStorage()
+    const deletedItems = new MemoryDeletedItemStorage()
+    const events = new EventEmitter()
+    const added: Resource[] = []
+    const profile: Partial<User> = {
+      id: 'user-1',
+      enableCloudDataSync: false,
+      isVip: 1,
+      vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
+      currentFileLength: 1000,
+    }
+    const post = vi.fn(async () => ({ success: true, data: { serverTime: '2026-03-01T00:00:00.000Z' } }))
+    const storage = createStorage(kv, [], deletedItems)
+    storage.resource.add = async (_ownerId: string, resource: Resource) => {
+      added.push(resource)
+      return resource
+    }
+    const synchronizer = new CloudDataSynchronizer({
+      events,
+      apiClient: {
+        get: async () => ({
+          success: true,
+          data: {
+            datas: [
+              {
+                tableName: TableNames.ResourceTableName,
+                key: 'book-1',
+                value: JSON.stringify({
+                  simpleId: 'book-1',
+                  title: 'Foxy',
+                  remoteResourceId: 'oss-1',
+                }),
+                updateTime: '2026-03-01T00:00:00.000Z',
+              },
+            ],
+            more: false,
+            serverTime: '2026-03-01T00:00:00.000Z',
+          },
+        }),
+        post,
+      } as IApiClient,
+      httpClient: { get: async () => '' } as IHttpClient,
+      storage,
+      account: createAccount(profile),
+      objectBackend: { kind: 'official', uploadFile: async () => ({ success: false }) } as IObjectBackend,
+      fileVisitor: { readFile: async () => new Blob() } as IFileVisitor,
+      canSync,
+      settings: new CloudSyncSettingsStore(kv),
+    })
+    try {
+      await synchronizer.initialize()
+      events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'delete', {
+        key: 'book-1',
+        resource: { simpleId: 'book-1', remoteResourceId: 'oss-1', size: 250 },
+      })
+      await vi.waitFor(async () => {
+        expect(await deletedItems.listKeys('user-1', TableNames.ResourceTableName)).toEqual(['book-1'])
+      })
+      expect(post).not.toHaveBeenCalled()
+
+      profile.enableCloudDataSync = true
+      events.emit(CloudSyncEvents.EnableCloudDataSyncChange, true)
+
+      await vi.waitFor(() => {
+        const pushCalls = post.mock.calls.filter((call) => call[0] === '/reader/synchronizer/push')
+        expect(pushCalls).toHaveLength(1)
+        const datas = (pushCalls[0]?.[1] as { datas: { key: string; isDeleted: number }[] }).datas
+        expect(datas.filter((item) => item.isDeleted === 1).map((item) => item.key)).toEqual(['book-1'])
+      })
+      expect(added).toEqual([])
+      expect(profile.currentFileLength).toBe(1000)
+    } finally {
+      await synchronizer.dispose()
+    }
   })
 
   it('pushes every held delete once releaseSync runs', async () => {

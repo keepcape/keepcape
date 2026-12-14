@@ -6,7 +6,11 @@ import type { IFileVisitor } from '@/fileVisitor'
 import type { IObjectBackend } from '@/object-store'
 import type { IGlobalWorker } from '@/workers'
 import type { IStorage } from '@/storage/IStorage'
-import type { TableDataChangeAction, TableDataChangePayload } from '@/stores/vue/vueStorageShared'
+import {
+  syncedServerTime,
+  type TableDataChangeAction,
+  type TableDataChangePayload,
+} from '@/stores/vue/vueStorageShared'
 import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
 import { UserEventNames } from '@/user/UserEventNames'
@@ -38,6 +42,29 @@ export type CloudDataSynchronizerDeps = {
 type OfficialUploadedResource = {
   remoteResourceId: string
   size: number
+}
+
+const hasText = (value: unknown) => typeof value === 'string' && value.trim().length > 0
+
+/**
+ * A book still occupies the cloud when its metadata matches the server,
+ * or a cloud file id survived a later local edit that cleared `serverTime`.
+ */
+const bookWasOnCloud = (resource: unknown) => {
+  if (!resource || typeof resource !== 'object') {
+    return false
+  }
+  const row = resource as {
+    remoteResourceId?: unknown
+    customFileId?: unknown
+    fileSynced?: unknown
+  }
+  return (
+    syncedServerTime(resource) !== undefined ||
+    hasText(row.remoteResourceId) ||
+    hasText(row.customFileId) ||
+    row.fileSynced === true
+  )
 }
 
 const isOfficialUploadedResource = (value: unknown): value is OfficialUploadedResource => {
@@ -282,7 +309,7 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
     }
     try {
       if (action === 'delete') {
-        if (await this.isCloudDataSyncSwitchOn()) {
+        if (await this.shouldRecordDeleteTombstone(tableName, value)) {
           await this.deletedDataStorage.setItems(tableName, [value.key])
         }
         await this.adjustOfficialUsageOnLocalDelete(tableName, value.resource)
@@ -353,6 +380,21 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
 
   private checkAllowTableSync = (tableName: string) =>
     (this.syncTables as readonly string[]).includes(tableName.toLowerCase())
+
+  /**
+   * Sync on: every local delete is a tombstone, including a dirty row whose
+   * `serverTime` was cleared before the edit was pushed.
+   * Sync off: only rows that already reached the cloud, so a later enable can push the delete.
+   */
+  private shouldRecordDeleteTombstone = async (tableName: string, value: TableDataChangePayload) => {
+    if (await this.isCloudDataSyncSwitchOn()) {
+      return true
+    }
+    if (tableName.toLowerCase() === TableNames.ResourceTableName) {
+      return bookWasOnCloud(value.resource)
+    }
+    return syncedServerTime(value) !== undefined
+  }
 
   private isCloudDataSyncSwitchOn = async () => {
     const user = await this.deps.account.getUser()

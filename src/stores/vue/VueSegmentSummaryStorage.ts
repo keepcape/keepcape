@@ -10,6 +10,7 @@ import { segmentSummarySyncKey } from '@/cloud/segmentSummarySyncKey'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -70,6 +71,7 @@ export class VueSegmentSummaryStorage implements ISegmentSummaryStorage {
     segmentId: string,
     from?: StorageOrigin,
   ) => {
+    const existing = await this.storage.get(ownerId, simpleId, segmentId)
     await this.storage.delete(ownerId, simpleId, segmentId, from)
     const syncKey = segmentSummarySyncKey(simpleId, segmentId)
     if (!syncKey) {
@@ -79,7 +81,7 @@ export class VueSegmentSummaryStorage implements ISegmentSummaryStorage {
       this.options.events,
       TableNames.SegmentSummariesTableName,
       'delete',
-      { key: syncKey },
+      deleteChangePayload(syncKey, existing),
       from,
     )
   }

@@ -206,15 +206,29 @@ export class SynchronizedExecuter {
   private updateLocalData = async (datas: SynchronizedData[]) => {
     const user = await this.deps.account.getUser()
     const ownerId = user?.id ?? ''
+    const tombstonesByTable = new Map<string, Set<string>>()
+    const hasPendingDelete = async (tableName: string, key: string) => {
+      const cacheKey = tableName.toLowerCase()
+      let keys = tombstonesByTable.get(cacheKey)
+      if (!keys) {
+        keys = new Set(await this.deps.deletedDataStorage.listKeys(tableName))
+        tombstonesByTable.set(cacheKey, keys)
+      }
+      return keys.has(key)
+    }
     for (const data of datas) {
       const tableName = data.tableName ?? ''
       const table = this.deps.registry.get(tableName)
       if (!table || !data.key) {
         continue
       }
+      const key = String(data.key)
       try {
         if (data.isDeleted) {
-          await table.delete(ownerId, String(data.key), 'server')
+          await table.delete(ownerId, key, 'server')
+          continue
+        }
+        if (await hasPendingDelete(tableName, key)) {
           continue
         }
         if (

@@ -7,6 +7,7 @@ import { TableNames } from '../TableNames'
 import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -57,7 +58,7 @@ export class VueReadingProgressStorage implements IReadingProgressStore {
       this.options.events,
       TableNames.ReadingProgressTableName,
       'delete',
-      { key: simpleId },
+      deleteChangePayload(simpleId, existing),
       from,
     )
   }

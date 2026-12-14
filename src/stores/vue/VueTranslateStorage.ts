@@ -8,6 +8,7 @@ import type {
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -46,8 +47,15 @@ export class VueTranslateStorage implements ITranslateStorage {
   }
 
   delete = async (ownerId: string, markId: string, from?: StorageOrigin) => {
+    const existing = await this.storage.get(ownerId, markId)
     await this.storage.delete(ownerId, markId, from)
-    emitTableChange(this.options.events, TableNames.TranslatesTableName, 'delete', { key: markId }, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.TranslatesTableName,
+      'delete',
+      deleteChangePayload(markId, existing),
+      from,
+    )
   }
 
   listByOwner = (ownerId: string) => this.storage.listByOwner(ownerId)

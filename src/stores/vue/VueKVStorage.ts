@@ -4,6 +4,7 @@ import { TableNames } from '../TableNames'
 import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   isSyncableRecord,
   stampLocalSyncMeta,
@@ -66,7 +67,13 @@ export class VueKVStorage implements IKVStorage {
     }
     const resource =
       tableName.toLowerCase() === TableNames.ResourceTableName ? existing : undefined
-    emitTableChange(this.options.events, tableName, 'delete', { key, resource }, from)
+    emitTableChange(
+      this.options.events,
+      tableName,
+      'delete',
+      deleteChangePayload(key, existing, resource),
+      from,
+    )
   }
 
   dropTable = (tableName: string) => this.storage.dropTable(tableName)

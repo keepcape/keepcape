@@ -4,6 +4,7 @@ import type { ILookupStorage, StoredLookupMark } from '@/storage/ILookupStorage'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -42,8 +43,15 @@ export class VueLookupStorage implements ILookupStorage {
   }
 
   delete = async (ownerId: string, markId: string, from?: StorageOrigin) => {
+    const existing = await this.storage.get(ownerId, markId)
     await this.storage.delete(ownerId, markId, from)
-    emitTableChange(this.options.events, TableNames.LookupsTableName, 'delete', { key: markId }, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.LookupsTableName,
+      'delete',
+      deleteChangePayload(markId, existing),
+      from,
+    )
   }
 
   listByOwner = (ownerId: string) => this.storage.listByOwner(ownerId)

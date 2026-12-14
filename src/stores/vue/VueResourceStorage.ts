@@ -4,6 +4,7 @@ import type { IResourceStorage } from '@/storage/IResourceStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -87,7 +88,7 @@ export class VueResourceStorage implements IResourceStorage {
       this.options.events,
       TableNames.ResourceTableName,
       'delete',
-      { key, resource: existing },
+      deleteChangePayload(key, existing, existing),
       from,
     )
   }

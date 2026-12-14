@@ -17,6 +17,8 @@ export interface TableDataChangePayload {
   key: string
   content?: unknown
   resource?: unknown
+  /** Set on deletes when the removed row still had a successful sync stamp. */
+  serverTime?: Date | string
 }
 
 export interface VueStorageOptions {
@@ -76,6 +78,41 @@ export const toStorageValue = <T>(value: T, seen = new WeakMap<object, unknown>(
 
 export const isSyncableRecord = (value: unknown): value is Record<string, unknown> & SyncMeta =>
   value !== null && typeof value === 'object' && !Array.isArray(value) && isPlainObject(value)
+
+/** A sync stamp that still means the row matched the server. Local edits clear it. */
+export const syncedServerTime = (value: unknown): Date | string | undefined => {
+  if (value == null || typeof value !== 'object') {
+    return undefined
+  }
+  const serverTime = (value as { serverTime?: unknown }).serverTime
+  if (serverTime instanceof Date) {
+    return Number.isNaN(serverTime.getTime()) ? undefined : serverTime
+  }
+  if (typeof serverTime !== 'string') {
+    return undefined
+  }
+  const text = serverTime.trim()
+  if (!text || text === 'undefined' || text === 'null') {
+    return undefined
+  }
+  return text
+}
+
+export const deleteChangePayload = (
+  key: string,
+  row?: unknown,
+  resource?: unknown,
+): TableDataChangePayload => {
+  const serverTime = syncedServerTime(row)
+  const payload: TableDataChangePayload = { key }
+  if (resource !== undefined) {
+    payload.resource = resource
+  }
+  if (serverTime !== undefined) {
+    payload.serverTime = serverTime
+  }
+  return payload
+}
 
 export const stampLocalSyncMeta = async <T extends SyncMeta>(
   payload: T,

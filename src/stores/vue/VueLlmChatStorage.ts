@@ -10,6 +10,7 @@ import type { DataSearchOptions, StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -42,8 +43,15 @@ export class VueLlmChatStorage implements ILlmChatStorage {
   }
 
   deleteChat = async (ownerId: string, chatId: string, from?: StorageOrigin) => {
+    const existing = await this.storage.getChat(ownerId, chatId)
     await this.storage.deleteChat(ownerId, chatId, from)
-    emitTableChange(this.options.events, TableNames.LlmChatsTableName, 'delete', { key: chatId }, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.LlmChatsTableName,
+      'delete',
+      deleteChangePayload(chatId, existing),
+      from,
+    )
   }
 
   listByOwner = (ownerId: string) => this.storage.listByOwner(ownerId)
@@ -75,9 +83,22 @@ export class VueLlmChatStorage implements ILlmChatStorage {
   }
 
   deleteMessages = async (ownerId: string, messageIds: string[], from?: StorageOrigin) => {
+    const existing = await Promise.all(
+      messageIds.map((messageId) => this.storage.getMessage(ownerId, messageId)),
+    )
     await this.storage.deleteMessages(ownerId, messageIds, from)
-    for (const messageId of messageIds) {
-      emitTableChange(this.options.events, TableNames.LlmMessagesTableName, 'delete', { key: messageId }, from)
+    for (let index = 0; index < messageIds.length; index += 1) {
+      const messageId = messageIds[index]
+      if (!messageId) {
+        continue
+      }
+      emitTableChange(
+        this.options.events,
+        TableNames.LlmMessagesTableName,
+        'delete',
+        deleteChangePayload(messageId, existing[index]),
+        from,
+      )
     }
   }
 
@@ -121,11 +142,21 @@ export class VueLlmChatStorage implements ILlmChatStorage {
   listLastChats = (ownerId: string) => this.storage.listLastChats(ownerId)
 
   deleteLastChat = async (ownerId: string, simpleId: string, from?: StorageOrigin) => {
-    const existing = await this.storage.getLastChatId(ownerId, simpleId)
+    const [chatId, rows] = await Promise.all([
+      this.storage.getLastChatId(ownerId, simpleId),
+      this.storage.listLastChats(ownerId),
+    ])
+    const existing = rows.find((item) => item.simpleId === simpleId)
     await this.storage.deleteLastChat(ownerId, simpleId, from)
-    if (!existing) {
+    if (!chatId) {
       return
     }
-    emitTableChange(this.options.events, TableNames.LlmLastChatsTableName, 'delete', { key: simpleId }, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.LlmLastChatsTableName,
+      'delete',
+      deleteChangePayload(simpleId, existing),
+      from,
+    )
   }
 }

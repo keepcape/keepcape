@@ -5,6 +5,7 @@ import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -60,7 +61,14 @@ export class VueFolderStorage implements IFolderStorage {
   }
 
   delete = async (ownerId: string, id: string, from?: StorageOrigin) => {
+    const existing = await this.storage.get(ownerId, id)
     await this.storage.delete(ownerId, id, from)
-    emitTableChange(this.options.events, TableNames.FolderTableName, 'delete', { key: id }, from)
+    emitTableChange(
+      this.options.events,
+      TableNames.FolderTableName,
+      'delete',
+      deleteChangePayload(id, existing),
+      from,
+    )
   }
 }

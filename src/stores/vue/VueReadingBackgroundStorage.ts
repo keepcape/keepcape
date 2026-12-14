@@ -6,6 +6,7 @@ import { isProvisionalSimpleId } from '@/resource'
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -53,7 +54,7 @@ export class VueReadingBackgroundStorage implements IReadingBackgroundStorage {
       this.options.events,
       TableNames.ReadingContextsTableName,
       'delete',
-      { key: simpleId },
+      deleteChangePayload(simpleId, existing),
       from,
     )
   }

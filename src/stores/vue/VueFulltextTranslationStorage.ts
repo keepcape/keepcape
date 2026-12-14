@@ -7,6 +7,7 @@ import type {
 import { TableNames } from '../TableNames'
 import {
   clearSyncingData,
+  deleteChangePayload,
   emitTableChange,
   stampLocalSyncMeta,
   toStorageValue,
@@ -45,12 +46,13 @@ export class VueFulltextTranslationStorage implements IFulltextTranslationStorag
   }
 
   delete = async (ownerId: string, cacheKey: string, from?: StorageOrigin) => {
+    const existing = await this.storage.get(ownerId, cacheKey)
     await this.storage.delete(ownerId, cacheKey, from)
     emitTableChange(
       this.options.events,
       TableNames.FulltextTranslationsTableName,
       'delete',
-      { key: cacheKey },
+      deleteChangePayload(cacheKey, existing),
       from,
     )
   }
