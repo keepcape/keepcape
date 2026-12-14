@@ -13,6 +13,7 @@
   "reader.ttsStop": "Vorlesen beenden",
   "reader.ttsSettings": "Vorlese-Einstellungen",
   "reader.ttsVoice": "Stimme",
+  "reader.ttsVoiceCount": "{count} verfügbar",
   "reader.ttsSelectVoice": "Stimme wählen",
   "reader.ttsSearchVoice": "Stimmen suchen",
   "reader.ttsNoVoices": "Keine Stimmen verfügbar",

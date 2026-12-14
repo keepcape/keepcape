@@ -13,6 +13,7 @@
   "reader.ttsStop": "Okumayı durdur",
   "reader.ttsSettings": "Sesli oku ayarları",
   "reader.ttsVoice": "Ses",
+  "reader.ttsVoiceCount": "{count} seçenek",
   "reader.ttsSelectVoice": "Ses seç",
   "reader.ttsSearchVoice": "Ses ara",
   "reader.ttsNoVoices": "Kullanılabilir ses yok",

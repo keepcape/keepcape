@@ -13,6 +13,7 @@
   "reader.ttsStop": "読み上げ停止",
   "reader.ttsSettings": "読み上げ設定",
   "reader.ttsVoice": "音声",
+  "reader.ttsVoiceCount": "{count} 種類から選択",
   "reader.ttsSelectVoice": "音声を選ぶ",
   "reader.ttsSearchVoice": "音声を検索",
   "reader.ttsNoVoices": "利用できる音声がありません",

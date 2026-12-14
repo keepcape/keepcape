@@ -13,6 +13,7 @@
   "reader.ttsStop": "읽기 중지",
   "reader.ttsSettings": "소리내어 읽기 설정",
   "reader.ttsVoice": "음성",
+  "reader.ttsVoiceCount": "{count}종 선택 가능",
   "reader.ttsSelectVoice": "음성 선택",
   "reader.ttsSearchVoice": "음성 검색",
   "reader.ttsNoVoices": "사용할 수 있는 음성이 없습니다",

@@ -13,6 +13,7 @@
   "reader.ttsStop": "Остановить чтение",
   "reader.ttsSettings": "Настройки чтения вслух",
   "reader.ttsVoice": "Голос",
+  "reader.ttsVoiceCount": "доступно {count}",
   "reader.ttsSelectVoice": "Выберите голос",
   "reader.ttsSearchVoice": "Найти голос",
   "reader.ttsNoVoices": "Нет доступных голосов",

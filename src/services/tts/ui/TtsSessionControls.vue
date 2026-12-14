@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { LoaderCircle, Pause, Play, Settings } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { LoaderCircle, MapPin, Pause, Play, Settings, X } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import type { ITextToSpeech } from '../ITextToSpeech'
@@ -20,6 +20,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const controlButtonSize = computed(() => (props.plain ? 'icon-sm' : 'icon') as 'icon-sm' | 'icon')
+const controlButtonClass = computed(() => (props.plain ? 'hover:text-foreground rounded-full' : 'rounded-full'))
 const speaking = ref(false)
 const sessionLoading = ref(false)
 
@@ -89,17 +91,17 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="pointer-events-auto flex px-1 py-3"
+    class="pointer-events-auto flex px-1"
     :class="plain
       ? 'items-center gap-1'
-      : ['gap-1 rounded-full bg-background', layout === 'vertical' ? 'reader-float-rail flex-col items-center border w-[var(--chrome-rail-float)]' : 'flex-row border shadow-md']"
+      : ['gap-1 rounded-full bg-background py-3', layout === 'vertical' ? 'reader-float-rail flex-col items-center border w-[var(--chrome-rail-float)]' : 'flex-row border shadow-md']"
     data-id="tts-session-controls"
   >
     <Button
-      :size="plain ? 'icon-sm' : 'icon'"
+      :size="controlButtonSize"
       variant="ghost"
       type="button"
-      :class="plain ? 'hover:text-foreground' : 'rounded-full'"
+      :class="controlButtonClass"
       data-id="tts-toggle"
       :title="isLoading()
         ? t('reader.ttsStop', 'Stop reading')
@@ -126,15 +128,37 @@ onBeforeUnmount(() => {
       />
     </Button>
     <Button
-      :size="plain ? 'icon-sm' : 'icon'"
+      :size="controlButtonSize"
       variant="ghost"
       type="button"
-      :class="plain ? 'hover:text-foreground' : 'rounded-full'"
+      :class="controlButtonClass"
       data-id="tts-session-settings"
       :title="t('reader.ttsSettings', 'Read-aloud settings')"
       @click="emit('settings')"
     >
       <Settings :stroke-width="strokeWidth ?? 2" class="size-4" />
+    </Button>
+    <Button
+      :size="controlButtonSize"
+      variant="ghost"
+      type="button"
+      :class="controlButtonClass"
+      data-id="tts-goto-location"
+      :title="t('reader.ttsGotoLocation', 'Go to current reading position')"
+      @click="props.tts?.gotoCurrentLocation()"
+    >
+      <MapPin :stroke-width="strokeWidth ?? 2" class="size-4" />
+    </Button>
+    <Button
+      :size="controlButtonSize"
+      variant="ghost"
+      type="button"
+      :class="controlButtonClass"
+      data-id="tts-session-close"
+      :title="t('reader.ttsStop', 'Stop reading')"
+      @click="emit('cancel')"
+    >
+      <X :stroke-width="strokeWidth ?? 2" class="size-4" />
     </Button>
   </div>
 </template>

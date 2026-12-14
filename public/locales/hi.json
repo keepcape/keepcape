@@ -13,6 +13,7 @@
   "reader.ttsStop": "पढ़ना बंद करें",
   "reader.ttsSettings": "ज़ोर से पढ़ने की सेटिंग",
   "reader.ttsVoice": "आवाज़",
+  "reader.ttsVoiceCount": "{count} उपलब्ध",
   "reader.ttsSelectVoice": "आवाज़ चुनें",
   "reader.ttsSearchVoice": "आवाज़ खोजें",
   "reader.ttsNoVoices": "कोई आवाज़ उपलब्ध नहीं",

@@ -13,6 +13,7 @@
   "reader.ttsStop": "Зупинити читання",
   "reader.ttsSettings": "Налаштування читання вголос",
   "reader.ttsVoice": "Голос",
+  "reader.ttsVoiceCount": "доступно {count}",
   "reader.ttsSelectVoice": "Оберіть голос",
   "reader.ttsSearchVoice": "Шукати голос",
   "reader.ttsNoVoices": "Немає доступних голосів",

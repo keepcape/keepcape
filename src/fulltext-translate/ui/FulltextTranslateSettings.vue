@@ -182,7 +182,7 @@ const closeTranslate = () => {
 
 <template>
   <div
-    class="flex flex-col overflow-hidden"
+    class="flex flex-col overflow-hidden gap-2"
     :class="isCompact
       ? 'min-h-0 w-auto max-w-none flex-1 bg-card'
       : 'max-h-[min(70vh,34rem)] w-85 rounded-xl border bg-background shadow-md'"
@@ -241,7 +241,7 @@ const closeTranslate = () => {
         -->
       </div>
       <div
-        :class="['min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-1', THIN_SCROLLBAR_CLASS]"
+        :class="['min-h-0 flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-4', THIN_SCROLLBAR_CLASS]"
       >
         <SettingGroup :title="t('reader.fulltextTranslateEngine', 'Engine')">
           <button

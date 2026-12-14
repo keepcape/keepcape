@@ -13,6 +13,7 @@
   "reader.ttsStop": "Dừng đọc",
   "reader.ttsSettings": "Cài đặt đọc thành tiếng",
   "reader.ttsVoice": "Giọng",
+  "reader.ttsVoiceCount": "{count} giọng",
   "reader.ttsSelectVoice": "Chọn giọng",
   "reader.ttsSearchVoice": "Tìm giọng",
   "reader.ttsNoVoices": "Không có giọng khả dụng",

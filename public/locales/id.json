@@ -13,6 +13,7 @@
   "reader.ttsStop": "Berhenti membaca",
   "reader.ttsSettings": "Pengaturan baca nyaring",
   "reader.ttsVoice": "Suara",
+  "reader.ttsVoiceCount": "{count} tersedia",
   "reader.ttsSelectVoice": "Pilih suara",
   "reader.ttsSearchVoice": "Cari suara",
   "reader.ttsNoVoices": "Tidak ada suara tersedia",

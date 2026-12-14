@@ -13,6 +13,7 @@
   "reader.ttsStop": "Dejar de leer",
   "reader.ttsSettings": "Ajustes de lectura en voz alta",
   "reader.ttsVoice": "Voz",
+  "reader.ttsVoiceCount": "{count} disponibles",
   "reader.ttsSelectVoice": "Elegir una voz",
   "reader.ttsSearchVoice": "Buscar voces",
   "reader.ttsNoVoices": "No hay voces disponibles",

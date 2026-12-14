@@ -13,6 +13,7 @@
   "reader.ttsStop": "停止朗讀",
   "reader.ttsSettings": "朗讀設定",
   "reader.ttsVoice": "語音",
+  "reader.ttsVoiceCount": "目前可用 {count} 種",
   "reader.ttsSelectVoice": "選擇語音",
   "reader.ttsSearchVoice": "搜尋語音",
   "reader.ttsNoVoices": "沒有可用語音",

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, LoaderCircle } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
+import { getHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import SettingGroup from '@/components/reader-chrome/settings/SettingGroup.vue'
@@ -16,6 +17,7 @@ import type { TranslationDisplayMode } from '@/fulltext-translate/types'
 import type { AiTranslatorContextDeps } from '@/services/translator'
 import type { ITextToSpeech } from '../ITextToSpeech'
 import type { TtsVoice } from '../TtsSettings'
+import { groupTtsVoices } from './groupTtsVoices'
 import TtsVoices from './TtsVoices.vue'
 import { formatVoiceTitle } from './voiceDisplay'
 
@@ -34,7 +36,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { t } = useLocale()
+const { t, language } = useLocale()
 const voices = ref<TtsVoice[]>([])
 const showVoices = ref(false)
 
@@ -68,6 +70,22 @@ const currentVoiceLabel = computed(() => {
   const current = voices.value.find((item) => item.name === currentVoiceName.value)
   return formatVoiceTitle(current?.displayName) || current?.displayName || current?.name || t('reader.ttsSelectVoice', 'Choose a voice')
 })
+const availableVoiceCount = computed(() => {
+  if (voices.value.length === 0) {
+    return 0
+  }
+  const ctx = getHostContext()
+  const groups = groupTtsVoices({
+    voices: voices.value,
+    uiLanguage: language.value || ctx.locale.getCurrentLanguage(),
+    deviceLanguage: ctx.device.getLanguage(),
+    otherTitle: t('reader.ttsOtherVoices', 'Other'),
+  })
+  return groups.reduce((total, group) => total + group.items.length, 0)
+})
+const voiceCountLabel = computed(() =>
+  t('reader.ttsVoiceCount', '{count} available', { count: availableVoiceCount.value }),
+)
 
 onMounted(async () => {
   isVoicesLoading.value = true
@@ -123,10 +141,6 @@ const openVoices = () => {
   showVoices.value = true
 }
 
-const onGotoLocation = async () => {
-  await props.tts.gotoCurrentLocation()
-}
-
 const onCloseTts = async () => {
   await props.tts.cancel()
   emit('close')
@@ -168,73 +182,79 @@ const onCloseTts = async () => {
         :pending-voice-name="pendingVoiceName"
         @select="onSelectVoice"
       />
-      <SettingGroup v-else>
-        <SettingSwitch
-          v-if="showTranslationSwitch"
-          :model-value="effectiveTtsInTranslation"
-          :disabled="!canChooseTranslationText"
-          :label="t('reader.ttsInTranslation', 'Prefer translation')"
-          :description="canChooseTranslationText
-            ? t('reader.ttsInTranslationHint', 'When on, prefer the translated text.')
-            : t('reader.ttsInTranslationDisabledHint', 'Available only in side-by-side translation. In translation-only mode, the translation is read automatically.')"
-          @update:model-value="emit('update:ttsInTranslation', $event)"
-        />
-        <SettingSlider
-          :model-value="rate"
-          :label="t('reader.ttsRate', 'Speed')"
-          :min="0.5"
-          :max="2"
-          :step="0.1"
-          :default-value="1"
-          @update:model-value="onRateChange"
-        />
-        <SettingSlider
-          :model-value="volume"
-          :label="t('reader.ttsVolume', 'Volume')"
-          :min="0"
-          :max="1"
-          :step="0.05"
-          :default-value="1"
-          @update:model-value="onVolumeChange"
-        />
-        <SettingSwitch
-          :model-value="autoSync"
-          :label="t('reader.ttsAutoSync', 'Follow along')"
-          :description="t('reader.ttsAutoSyncHint', 'When on, the page scrolls to keep up with the current reading position.')"
-          @update:model-value="onAutoSyncChange"
-        />
-        <SettingSwitch
-          :model-value="highlightWord"
-          :label="t('reader.ttsHighlightWord', 'Word highlight')"
-          :description="t('reader.ttsHighlightWordHint', 'When on, highlight the word being spoken.')"
-          @update:model-value="onHighlightWordChange"
-        />
-        <button
-          type="button"
-          class="flex w-full items-center justify-between gap-3 px-3 py-3 text-sm hover:bg-accent"
-          :disabled="isVoicesLoading"
-          @click="openVoices"
-        >
-          <span>{{ t('reader.ttsVoice', 'Voice') }}</span>
-          <span class="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
-            <LoaderCircle
-              v-if="isVoicesLoading"
-              class="size-3.5 shrink-0 animate-spin"
-            />
-            <template v-else>
-              <span class="truncate">{{ currentVoiceLabel }}</span>
-              <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
-            </template>
-          </span>
-        </button>
-        <button
-          type="button"
-          class="flex w-full items-center px-3 py-3 text-sm hover:bg-accent"
-          @click="onGotoLocation"
-        >
-          {{ t('reader.ttsGotoLocation', 'Go to current reading position') }}
-        </button>
-      </SettingGroup>
+      <template v-else>
+        <SettingGroup v-if="showTranslationSwitch">
+          <SettingSwitch
+            :model-value="effectiveTtsInTranslation"
+            :disabled="!canChooseTranslationText"
+            :label="t('reader.ttsInTranslation', 'Prefer translation')"
+            :description="canChooseTranslationText
+              ? t('reader.ttsInTranslationHint', 'When on, prefer the translated text.')
+              : t('reader.ttsInTranslationDisabledHint', 'Available only in side-by-side translation. In translation-only mode, the translation is read automatically.')"
+            @update:model-value="emit('update:ttsInTranslation', $event)"
+          />
+        </SettingGroup>
+        <SettingGroup>
+          <SettingSlider
+            :model-value="rate"
+            :label="t('reader.ttsRate', 'Speed')"
+            :min="0.5"
+            :max="2"
+            :step="0.1"
+            :default-value="1"
+            @update:model-value="onRateChange"
+          />
+          <SettingSlider
+            :model-value="volume"
+            :label="t('reader.ttsVolume', 'Volume')"
+            :min="0"
+            :max="1"
+            :step="0.05"
+            :default-value="1"
+            @update:model-value="onVolumeChange"
+          />
+        </SettingGroup>
+        <SettingGroup>
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-3 px-3 py-3 text-start text-sm hover:bg-accent"
+            :disabled="isVoicesLoading"
+            @click="openVoices"
+          >
+            <span class="min-w-0">
+              <span class="block">{{ t('reader.ttsVoice', 'Voice') }}</span>
+              <span
+                v-if="!isVoicesLoading && availableVoiceCount > 0"
+                class="mt-0.5 block text-xs text-muted-foreground"
+              >{{ voiceCountLabel }}</span>
+            </span>
+            <span class="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
+              <LoaderCircle
+                v-if="isVoicesLoading"
+                class="size-3.5 shrink-0 animate-spin"
+              />
+              <template v-else>
+                <span class="truncate">{{ currentVoiceLabel }}</span>
+                <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
+              </template>
+            </span>
+          </button>
+        </SettingGroup>
+        <SettingGroup>
+          <SettingSwitch
+            :model-value="highlightWord"
+            :label="t('reader.ttsHighlightWord', 'Word highlight')"
+            :description="t('reader.ttsHighlightWordHint', 'When on, highlight the word being spoken.')"
+            @update:model-value="onHighlightWordChange"
+          />
+          <SettingSwitch
+            :model-value="autoSync"
+            :label="t('reader.ttsAutoSync', 'Follow along')"
+            :description="t('reader.ttsAutoSyncHint', 'When on, the page scrolls to keep up with the current reading position.')"
+            @update:model-value="onAutoSyncChange"
+          />
+        </SettingGroup>
+      </template>
     </div>
     <div
       v-if="!showVoices"
