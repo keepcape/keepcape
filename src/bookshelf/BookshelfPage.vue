@@ -396,7 +396,7 @@ const clearContinueReadingDismissHint = () => {
 let didAttemptColdStartResume = false
 
 const maybeResumeColdStart = async () => {
-  if (didAttemptColdStartResume) {
+  if (!workspace.isColdStartPending || didAttemptColdStartResume) {
     return false
   }
   didAttemptColdStartResume = true
