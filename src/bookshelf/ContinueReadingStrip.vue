@@ -58,7 +58,6 @@ const progressText = computed(() => {
 })
 const resumeHookItem = computed(() => resumeHook.cardHookItem(resource.value))
 const hookText = computed(() => resumeHookItem.value?.hook?.trim() ?? '')
-const canOpenHook = computed(() => Boolean(hookText.value || resumeHookItem.value?.recap?.trim()))
 const hookTitle = computed(() => formatResumeHookTitle(resumeHookItem.value, t))
 const metaText = computed(() =>
   hookText.value ||
@@ -78,7 +77,7 @@ watch(
 
 <template>
   <div
-    class="flex w-max max-w-[min(28rem,100%)] items-center rounded-full border border-border bg-popover/95 px-2 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
+    class="flex w-max min-w-0 max-w-[min(28rem,100%)] items-center overflow-hidden rounded-full border border-border bg-popover/95 px-2 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
     data-id="bookshelf-continue-reading"
   >
     <button
@@ -93,14 +92,13 @@ watch(
         alt=""
         draggable="false"
       >
-      <span class="min-w-0">
-        <span class="block truncate text-sm font-medium">
+      <span class="flex min-w-0 flex-col">
+        <span class="truncate text-sm font-medium">
           {{ t('bookshelf.continueReadingTitle', 'Continue {title}', { title }) }}
         </span>
         <span
           v-if="metaText"
-          class="mt-1 block text-start text-xs leading-4 text-muted-foreground"
-          :class="canOpenHook ? 'line-clamp-2' : 'truncate'"
+          class="mt-1 w-0 min-w-full truncate text-start text-xs leading-4 text-muted-foreground"
           data-id="bookshelf-continue-reading-meta"
         >
           {{ metaText }}
