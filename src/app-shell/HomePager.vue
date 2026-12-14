@@ -194,8 +194,8 @@ useHistoryLayer(
   background: var(--background);
 }
 
-.home-pager__swiper :deep(.swiper-wrapper),
-.home-pager__swiper :deep(.swiper-slide) {
+.home-pager__swiper:deep(> .swiper-wrapper),
+.home-pager__swiper:deep(> .swiper-wrapper > .swiper-slide) {
   height: 100%;
 }
 

@@ -358,7 +358,7 @@ watch(
         />
       </Button>
       <Button
-        v-if="showShelfActions && (!isNarrowViewport || isShelfEmpty)"
+        v-if="showShelfActions && !isNarrowViewport"
         type="button"
         :size="shelfActionSize"
         variant="ghost"

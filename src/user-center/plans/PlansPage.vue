@@ -286,7 +286,7 @@ onMounted(async () => {
             <template v-else>
               <div
                 v-if="usePeriodTabs"
-                class="flex justify-center gap-1.5"
+                class="flex justify-center gap-1.5 pt-2"
                 data-id="user-center-plans-period-tabs"
                 role="tablist"
               >

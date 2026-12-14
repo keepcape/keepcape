@@ -1008,23 +1008,16 @@ describe('HomePage shell', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
   })
 
-  it('opens system settings directly from an empty phone shelf', async () => {
+  it('hides system settings on an empty phone shelf', async () => {
     const previousWidth = window.innerWidth
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
     try {
-      const { wrapper, homeShell } = mountHome()
+      const { wrapper } = mountHome()
       await flushPromises()
       await nextTick()
       expect(wrapper.find('[data-id="bookshelf-empty"]').exists()).toBe(true)
-      expect(wrapper.find('[data-id="app-top-bar"] [data-id="toggle-user-rail"]').exists()).toBe(true)
+      expect(wrapper.find('[data-id="app-top-bar"] [data-id="toggle-user-rail"]').exists()).toBe(false)
       expect(wrapper.find('[data-id="bookshelf-more"]').exists()).toBe(false)
-      expect(homeShell.isRailVisible).toBe(false)
-      await wrapper.get('[data-id="app-top-bar"] [data-id="toggle-user-rail"]').trigger('click')
-      await flushPromises()
-      await nextTick()
-      expect(homeShell.isRailVisible).toBe(true)
-      expect(wrapper.find('[data-id="user-rail"]').exists()).toBe(true)
-      expect(document.querySelector('[data-id="bookshelf-more-menu"]')).toBeNull()
       wrapper.unmount()
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
