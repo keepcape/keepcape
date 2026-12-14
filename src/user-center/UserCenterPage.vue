@@ -5,7 +5,7 @@ import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
-import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
+import { resolveOverlayRoot, useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { currentUser, isLoggedIn as checkIsLoggedIn } from '@/user'
 import { useCloudSyncHealth } from '@/cloud'
@@ -66,6 +66,7 @@ const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
 const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const confirmLogout = ref(false)
+const logoutMaskRef = ref<HTMLButtonElement | null>(null)
 const showNicknameDialog = ref(false)
 const showEmailDialog = ref(false)
 const isTokenPacksOpen = ref(false)
@@ -229,6 +230,25 @@ const rowClass = computed(
     }`,
 )
 
+const closeConfirmLogout = () => {
+  confirmLogout.value = false
+}
+
+const isLogoutMaskEvent = (event: Event) => {
+  const original =
+    event instanceof CustomEvent
+      ? ((event.detail as { originalEvent?: Event } | undefined)?.originalEvent ?? event)
+      : event
+  const target = original.target
+  return target instanceof Node && !!logoutMaskRef.value && logoutMaskRef.value.contains(target)
+}
+
+const onLogoutPointerDownOutside = (event: Event) => {
+  if (isLogoutMaskEvent(event)) {
+    event.preventDefault()
+  }
+}
+
 const resetDialogs = () => {
   confirmLogout.value = false
   showNicknameDialog.value = false
@@ -261,6 +281,7 @@ useHistoryLayer(
   },
 )
 
+useHistoryLayer(confirmLogout, closeConfirmLogout)
 useHistoryLayer(showNicknameDialog, () => {
   showNicknameDialog.value = false
 })
@@ -627,6 +648,17 @@ const onAvatarCropped = async (blob: Blob) => {
             class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
           />
         </button>
+        <Teleport :to="resolveOverlayRoot()">
+          <button
+            v-if="confirmLogout"
+            ref="logoutMaskRef"
+            type="button"
+            class="fixed inset-0 z-40 cursor-default border-0 bg-transparent p-0 outline-none focus-visible:outline-none"
+            data-id="user-rail-logout-mask"
+            :aria-label="t('reader.close', 'Close')"
+            @click.stop.prevent="closeConfirmLogout"
+          />
+        </Teleport>
         <PopoverRoot
           v-if="isLoggedIn"
           v-model:open="confirmLogout"
@@ -648,6 +680,8 @@ const onAvatarCropped = async (blob: Blob) => {
               :side-offset="6"
               class="z-[60] w-64 rounded-md border bg-popover p-3 text-popover-foreground shadow-md"
               data-id="user-rail-confirm"
+              @pointer-down-outside="onLogoutPointerDownOutside"
+              @focus-outside="onLogoutPointerDownOutside"
             >
               <p class="text-xs leading-5 text-muted-foreground">
                 {{ t('userCenter.logoutConfirm', 'Sign out now?') }}
