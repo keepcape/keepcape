@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
+import { SettingLabel, SettingValue } from '@/components/ui/setting-text'
 import { useHistoryLayer, resolveOverlayRoot, useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -30,7 +31,7 @@ const moreTriggerEl = ref<HTMLElement | null>(null)
 const moreMenuEl = ref<HTMLElement | null>(null)
 const maskRef = ref<HTMLButtonElement | null>(null)
 const moreItemClass =
-  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-accent'
+  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-start hover:bg-accent'
 
 const closeMoreMenu = () => {
   isMoreOpen.value = false
@@ -157,12 +158,12 @@ const onSort = (field: BookshelfSortField) => {
               data-id="bookshelf-sort"
               @click="morePanel = 'sort'"
             >
-              <span>{{ t('bookshelf.sort', 'Sort') }}</span>
+              <SettingLabel>{{ t('bookshelf.sort', 'Sort') }}</SettingLabel>
               <span
-                class="ms-auto flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+                class="ms-auto flex min-w-0 items-center gap-1 text-muted-foreground"
                 data-id="bookshelf-sort-current"
               >
-                <span class="truncate">{{ currentSortLabel }}</span>
+                <SettingValue class="min-w-0 truncate">{{ currentSortLabel }}</SettingValue>
                 <ArrowDown
                   v-if="bookshelf.sortType === 'desc'"
                   class="size-3.5 shrink-0"
@@ -188,19 +189,19 @@ const onSort = (field: BookshelfSortField) => {
             @click="morePanel = 'root'"
           >
             <ChevronLeft class="size-3.5 text-muted-foreground rtl:-scale-x-100" />
-            {{ t('bookshelf.sort', 'Sort') }}
+            <SettingLabel>{{ t('bookshelf.sort', 'Sort') }}</SettingLabel>
           </button>
           <div data-id="bookshelf-sort-menu">
             <button
               v-for="field in sortFields"
               :key="field.value"
-              class="flex w-full items-center justify-between gap-3 rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
+              class="flex w-full items-center justify-between gap-3 rounded px-2 py-1.5 text-start hover:bg-accent"
               :class="bookshelf.sortField === field.value ? 'text-primary' : ''"
               type="button"
               :data-id="`bookshelf-sort-${field.value}`"
               @click="onSort(field.value)"
             >
-              <span>{{ field.label }}</span>
+              <SettingLabel>{{ field.label }}</SettingLabel>
               <span class="flex items-center">
                 <ArrowDown
                   class="size-3.5"
