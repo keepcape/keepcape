@@ -201,8 +201,8 @@ const syncButtonDetail = computed(() => {
 })
 
 const contentClass = 'mx-auto w-full max-w-xl flex flex-col gap-1'
-const actionGroupClass = 'mt-5 gap-1 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] [&>*:first-child]:pt-4 [&>*:last-child]:pb-4'
-const dividedGroupClass = 'mt-5 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] divide-y divide-border/30 [&>*:first-child]:pt-4 [&>*:last-child]:pb-4'
+const actionGroupClass = 'mt-5 gap-1 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] [&>*:first-child]:pt-4 [&>*:last-child]:pb-4 [&>*]:min-h-12'
+const dividedGroupClass = 'mt-5 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] divide-y divide-border/30 [&>*:first-child]:pt-4 [&>*:last-child]:pb-4 [&>*]:min-h-12'
 
 const canRestorePurchases = computed(() => canRestoreApplePurchases())
 const isRestoringPurchases = ref(false)
