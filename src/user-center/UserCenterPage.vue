@@ -542,7 +542,7 @@ const onAvatarCropped = async (blob: Blob) => {
           data-id="user-center-plans"
           @click="onOpenChild('plans')"
         >
-          <Crown  class="size-4 shrink-0 text-muted-foreground" />
+          <Crown class="size-4 shrink-0 text-violet-600 dark:text-violet-400" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.plans', 'Plans') }}</span>
           <ChevronRight
             class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
@@ -630,7 +630,7 @@ const onAvatarCropped = async (blob: Blob) => {
           data-id="user-center-join-promotion"
           @click="onOpenChild('promotion')"
         >
-          <Megaphone class="size-4 shrink-0 text-muted-foreground" />
+          <Megaphone class="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.joinPromotion', 'Referrals') }}</span>
           <ChevronRight
             class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
