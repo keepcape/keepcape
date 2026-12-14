@@ -58,16 +58,20 @@ describe('AiUsagePage', () => {
 
   it('shows remaining quota and an empty trend without a host', async () => {
     setCurrentUser(loggedIn({ availableAITokenCount: 12800 }))
-    const { wrapper } = mountUsage()
+    const { wrapper, pinia } = mountUsage()
     await flushPromises()
     expect(wrapper.find('[data-id="user-center-ai-usage-page"]').exists()).toBe(true)
     expect(wrapper.get('[data-id="user-center-ai-quota-amount"]').text()).toBe('12.8K')
-    expect(wrapper.get('[data-id="user-center-ai-quota-status"]').text()).toContain('Plenty remaining')
+    expect(wrapper.find('[data-id="user-center-ai-quota-status"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Plenty remaining')
+    expect(wrapper.find('[data-id="user-center-ai-usage-buy-tokens"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-ai-usage-empty"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-ai-usage-configure-key"]').exists()).toBe(false)
-    expect(wrapper.find('[data-id="user-center-ai-usage-buy-tokens"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-center-ai-usage-join-plan"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Only official model usage is counted')
+    await wrapper.get('[data-id="user-center-ai-usage-buy-tokens"]').trigger('click')
+    expect(useHomeShellStore(pinia).userSection).toBe('plans')
+    expect(useHomeShellStore(pinia).consumePlansAnchor()).toBe('tokens')
   })
 
   it('renders last-7-day bars from TokenStatistics', async () => {

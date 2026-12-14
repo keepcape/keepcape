@@ -85,7 +85,7 @@ const paneTitle = computed(() => {
       const item = userSectionTitles[section]
       return t(item.key, item.fallback)
     }
-    return t('home.tabSettings', 'Settings')
+    return t('app.systemSettings', 'System settings')
   }
   const section = homeShell.accountSection
   if (section && isAccountChildSection(section)) {

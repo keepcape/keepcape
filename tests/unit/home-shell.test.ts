@@ -616,16 +616,9 @@ describe('HomePage shell', () => {
     expect(wrapper.find('[data-id="user-center-avatar-guest"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="user-center-change-avatar"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-rail-logout"]').exists()).toBe(false)
-    expect(wrapper.get('[data-id="user-center-plan-storage"]').text()).toContain('0 B / 0 B')
-    expect(wrapper.get('[data-id="user-center-plan-tokens"]').text()).toContain('0 left')
-    expect(wrapper.find('[data-id="user-center-plan-buy-tokens"]').exists()).toBe(true)
-
-    await wrapper.get('[data-id="user-center-plan-buy-tokens"]').trigger('click')
-    await settleAsyncViews()
-    expect(homeShell.isLoginOpen).toBe(false)
-    expect(document.querySelector('[data-id="user-center-plans-tokens"]')).toBeTruthy()
-    ;(document.querySelector('[data-id="user-center-plans-tokens-close"]') as HTMLButtonElement | null)?.click()
-    await settleAsyncViews()
+    expect(wrapper.find('[data-id="user-center-plan-storage"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plan-tokens"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plan-buy-tokens"]').exists()).toBe(false)
 
     await wrapper.get('[data-id="user-center-orders"]').trigger('click')
     expect(homeShell.isLoginOpen).toBe(true)
@@ -869,31 +862,6 @@ describe('HomePage shell', () => {
     expect(homeShell.isRailOverlayOpen).toBe(true)
     expect(wrapper.find('[data-id="user-center-help"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="app-about-panel"]').exists()).toBe(false)
-  })
-
-  it('opens token packs on the account hub without leaving the page', async () => {
-    const { wrapper, homeShell } = mountHome()
-    homeShell.openUserSection('account')
-    await settleAsyncViews()
-    const future = new Date(Date.now() + 60_000)
-    setCurrentUser({
-      accessToken: 'tok',
-      accessTokenExpirationTime: future,
-      refreshToken: 'ref',
-      refreshTokenExpirationTime: future,
-      availableAITokenCount: 12800,
-    } as User)
-    await nextTick()
-    expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
-    await wrapper.get('[data-id="user-center-plan-buy-tokens"]').trigger('click')
-    await settleAsyncViews()
-    expect(wrapper.find('[data-id="user-center-account"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(false)
-    const overlay = document.querySelector('[data-id="user-center-plans-tokens"]')
-    expect(overlay).toBeTruthy()
-    expect(overlay?.textContent).toContain('A one-time purchase.')
-    setCurrentUser(undefined)
-    wrapper.unmount()
   })
 
   it('returns to the bookshelf after leaving workspace', async () => {

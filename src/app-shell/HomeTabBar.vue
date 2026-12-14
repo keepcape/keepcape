@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleUserRound, Library, Settings } from '@lucide/vue'
+import { CircleUserRound, Library } from '@lucide/vue'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
 import type { MobileHomeTab } from '@/stores/useHomeShellStore'
@@ -10,7 +10,6 @@ const homeShell = useHomeShellStore()
 const tabs: { id: MobileHomeTab; icon: typeof Library }[] = [
   { id: 'shelf', icon: Library },
   { id: 'mine', icon: CircleUserRound },
-  { id: 'settings', icon: Settings },
 ]
 
 const labelFor = (id: MobileHomeTab) => {

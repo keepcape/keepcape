@@ -26,6 +26,7 @@ const sku: PlanSku = {
   currency: 'CNY',
   membershipType: 1,
   type: 2,
+  goodsType: 3,
   serviceKind: 'pro',
 }
 
@@ -472,6 +473,28 @@ describe('CheckoutPage', () => {
       settings: { appearance: { language: 'en-US' } },
     } as never)
     const { wrapper } = mountCheckout()
+    await flushPromises()
+    expect(wrapper.find('[data-id="user-center-checkout-have-code"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-code"]').exists()).toBe(false)
+  })
+
+  it('hides the referral code when checking out a token pack', async () => {
+    setHostContext({
+      payment: { purchase },
+      account: { refreshUser: vi.fn() },
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
+    const { wrapper, checkout } = mountCheckout()
+    checkout.pendingSku = {
+      id: 'pack-10',
+      title: '100K pack',
+      currentPrice: 6,
+      currencySymbol: '¥',
+      type: 1,
+      goodsType: 6,
+      includesAITokenCount: 100000,
+      serviceKind: 'token',
+    }
     await flushPromises()
     expect(wrapper.find('[data-id="user-center-checkout-have-code"]').exists()).toBe(false)
     expect(wrapper.find('[data-id="user-center-checkout-code"]').exists()).toBe(false)

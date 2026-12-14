@@ -5,8 +5,11 @@ import { formatTokenAmount } from '../aiUsage'
 export type PlanServiceKind = 'basic' | 'pro' | 'token'
 
 export const ORDER_GOODS_TYPE = {
+  physical: 1,
+  digitalContent: 2,
   vip: 3,
   topup: 4,
+  license: 5,
   aiTrafficPack: 6,
   storagePack: 7,
 } as const

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
-import { LoaderCircle } from '@lucide/vue'
+import { LoaderCircle, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -8,7 +8,7 @@ import { useLocale } from '@/i18n'
 import { useNotifier } from '@/notifier/useNotifier'
 import { useHomeShellStore } from '@/stores'
 import { currentUser, isLoggedIn } from '@/user'
-import { formatTokenAmount } from '../aiUsage'
+// import { formatTokenAmount } from '../aiUsage'
 import { redeemCoupon } from './redeemCoupon'
 import { getPlanTitleText } from './planTypes'
 import { formatPlanExpiry, readPlanStatus } from './planStatus'
@@ -20,7 +20,7 @@ withDefaults(
   { clickable: false },
 )
 
-const emit = defineEmits<{
+defineEmits<{
   click: [event: MouseEvent]
   buyTokens: []
 }>()
@@ -65,38 +65,41 @@ const expiryLabel = computed(() => {
   return t('userCenter.plansExpiresOn', 'Valid until {date}', { date })
 })
 
-const tokenAmountLabel = computed(() => {
-  if (status.value.tokenLabel) {
-    return status.value.tokenLabel
-  }
-  if (!isSignedIn.value) {
-    return formatTokenAmount(0)
-  }
-  return ''
-})
-const isBuyHighlighted = computed(() => !isSignedIn.value || status.value.isBuyHighlighted)
-const buyButtonClass = computed(() =>
-  isBuyHighlighted.value
-    ? 'border-0 bg-brand-primary text-brand-primary-foreground shadow-none hover:bg-brand-primary/90 hover:text-brand-primary-foreground'
-    : 'border-0 bg-muted text-muted-foreground shadow-none hover:bg-brand-primary/15 hover:text-brand-primary',
-)
+// const tokenAmountLabel = computed(() => {
+//   if (status.value.tokenLabel) {
+//     return status.value.tokenLabel
+//   }
+//   if (!isSignedIn.value) {
+//     return formatTokenAmount(0)
+//   }
+//   return ''
+// })
+// const isBuyHighlighted = computed(() => !isSignedIn.value || status.value.isBuyHighlighted)
+// const buyButtonClass = computed(() =>
+//   isBuyHighlighted.value
+//     ? 'border-0 bg-brand-primary text-brand-primary-foreground shadow-none hover:bg-brand-primary/90 hover:text-brand-primary-foreground'
+//     : 'border-0 bg-muted text-muted-foreground shadow-none hover:bg-brand-primary/15 hover:text-brand-primary',
+// )
+//
+// const onBuyTokens = () => {
+//   emit('buyTokens')
+// }
 
-const onBuyTokens = () => {
-  emit('buyTokens')
-}
-
-const onToggleRedeem = async () => {
+const onOpenRedeem = async () => {
   if (!isSignedIn.value) {
     homeShell.openLogin()
     return
   }
-  isRedeemOpen.value = !isRedeemOpen.value
+  isRedeemOpen.value = true
   redeemError.value = ''
-  if (!isRedeemOpen.value) {
-    return
-  }
   await nextTick()
   redeemInputRef.value?.focus()
+}
+
+const closeRedeem = () => {
+  isRedeemOpen.value = false
+  redeemCode.value = ''
+  redeemError.value = ''
 }
 
 const redeemErrorText = (message: string) => {
@@ -155,7 +158,7 @@ const onRedeem = async () => {
         {{ title }}
         <span
           v-if="serviceKindLabel"
-          class="absolute -top-1 start-full ms-0.5 whitespace-nowrap rounded-md bg-amber-400/20 px-1.5 py-px text-xs font-normal leading-none text-amber-900/80 dark:bg-amber-300/15 dark:text-amber-100"
+          class="absolute -top-1 start-full ms-0.5 whitespace-nowrap rounded-md bg-amber-400/20 px-1.5 py-1 text-xs font-normal leading-none text-amber-900/80 dark:bg-amber-300/15 dark:text-amber-100"
           data-id="user-center-plan-kind"
         >
           {{ serviceKindLabel }}
@@ -169,6 +172,7 @@ const onRedeem = async () => {
         {{ expiryLabel }}
       </p>
     </div>
+    <!--
     <dl class="mt-3 flex flex-col gap-2 text-xs">
       <div
         v-if="status.storageLabel"
@@ -214,23 +218,34 @@ const onRedeem = async () => {
         </dd>
       </div>
     </dl>
+    -->
     <button
+      v-if="!isRedeemOpen"
       type="button"
       class="mt-3 pe-1 text-start text-sm text-muted-foreground hover:text-foreground"
       :class="isCoarsePointer ? 'min-h-11' : ''"
       data-id="user-center-plans-redeem-toggle"
-      :aria-expanded="isRedeemOpen"
-      @click="onToggleRedeem"
+      @click="onOpenRedeem"
     >
       {{ t('userCenter.plansRedeemCode', 'Redeem code') }}
     </button>
     <form
-      v-if="isRedeemOpen"
-      class="mt-2 flex flex-col gap-2"
+      v-else
+      class="mt-3 flex flex-col gap-2"
       data-id="user-center-plans-redeem-form"
       @submit.prevent="onRedeem"
     >
       <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="flex size-9 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
+          :disabled="isRedeeming"
+          :aria-label="t('reader.close', 'Close')"
+          data-id="user-center-plans-redeem-close"
+          @click="closeRedeem"
+        >
+          <X class="size-4" />
+        </button>
         <input
           ref="redeemInputRef"
           v-model="redeemCode"

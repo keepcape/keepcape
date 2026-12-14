@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, ShoppingBag, Crown , Trash2, UserRound, UserRoundPen } from '@lucide/vue'
+import { ArrowLeft, Sparkles, Camera, ChevronRight, Cloud, ExternalLink, LoaderCircle, LogOut, Mail, Megaphone, RotateCcw, Settings, ShoppingBag, Crown , Trash2, UserRound, UserRoundPen } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
@@ -209,7 +209,8 @@ const syncButtonDetail = computed(() => {
 })
 
 const contentClass = 'mx-auto w-full max-w-xl flex flex-col gap-1'
-const actionGroupClass = 'mt-5 py-2 gap-1 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02]'
+const actionGroupClass = 'mt-5 gap-1 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] [&>*:first-child]:pt-4 [&>*:last-child]:pb-4'
+const dividedGroupClass = 'mt-5 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] divide-y divide-border/30 [&>*:first-child]:pt-4 [&>*:last-child]:pb-4'
 
 const canRestorePurchases = computed(() => canRestoreApplePurchases())
 const isRestoringPurchases = ref(false)
@@ -520,7 +521,7 @@ const onAvatarCropped = async (blob: Blob) => {
           @buy-tokens="onBuyTokens"
         />
       </div>
-      <div :class="actionGroupClass">
+      <div :class="dividedGroupClass">
         <button
           :class="rowClass"
           type="button"
@@ -608,7 +609,7 @@ const onAvatarCropped = async (blob: Blob) => {
           />
         </button>
       </div>
-      <div :class="actionGroupClass">
+      <div :class="dividedGroupClass">
         <button
           :class="rowClass"
           type="button"
@@ -679,6 +680,24 @@ const onAvatarCropped = async (blob: Blob) => {
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>
+      </div>
+      <div
+        v-if="!homeShell.isWide"
+        :class="actionGroupClass"
+      >
+        <button
+          :class="rowClass"
+          type="button"
+          data-id="user-center-system-settings"
+          @click="homeShell.openRailOverlay()"
+        >
+          <Settings class="size-4 shrink-0 text-muted-foreground" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate">{{ t('app.systemSettings', 'System settings') }}</span>
+            <span class="mt-0.5 block truncate text-xs text-muted-foreground">{{ t('userCenter.systemSettingsHint', 'Theme, language, feedback, and more') }}</span>
+          </span>
+          <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
+        </button>
       </div>
       </div>
     </div>

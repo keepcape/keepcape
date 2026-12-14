@@ -38,7 +38,6 @@ const showQuotaAction = computed(
 const planTier = computed(() => resolveUserPlanTier(currentUser.value))
 const showJoinMembership = computed(() => showQuotaAction.value && planTier.value === 'none')
 const showUpgradeMembership = computed(() => showQuotaAction.value && planTier.value === 'basic')
-const showBuyTokens = computed(() => showQuotaAction.value)
 const showShareReward = computed(() =>
   canOfferShareReward(isLoggedIn(), quotaStatus.value === 'exhausted', isShareRewardEligible.value),
 )
@@ -166,12 +165,23 @@ onMounted(() => {
           {{ remainingLabel }}
         </p>
         <p
+          v-if="quotaStatus !== 'plenty'"
           class="mt-1 text-xs"
           :class="quotaStatus === 'exhausted' ? 'text-destructive' : 'text-muted-foreground'"
           data-id="user-center-ai-quota-status"
         >
           {{ statusLabel }}
         </p>
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          class="mt-3 px-2"
+          data-id="user-center-ai-usage-buy-tokens"
+          @click="onBuyTokens"
+        >
+          {{ t('userCenter.plansBuyTokens', 'Buy a token pack') }}
+        </Button>
       </section>
 
       <section
@@ -286,16 +296,6 @@ onMounted(() => {
         @click="onJoinPlans"
       >
         {{ t('userCenter.plansJoinMembership', 'Join a plan') }}
-      </Button>
-      <Button
-        v-if="showBuyTokens"
-        type="button"
-        variant="outline"
-        class="w-full"
-        data-id="user-center-ai-usage-buy-tokens"
-        @click="onBuyTokens"
-      >
-        {{ t('userCenter.plansBuyTokens', 'Buy a token pack') }}
       </Button>
       <Button
         v-if="showShareReward"

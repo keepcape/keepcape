@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ExternalLink, LoaderCircle } from '@lucide/vue'
-import { useHistoryLayer } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
@@ -10,7 +9,6 @@ import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { resolvePlanRequestLanguage, searchVipPlans } from './fetchPlans'
 import { loadStoreDisplayPrices, storeDisplayPrices } from './storeDisplayPrices'
 import PlanSkuCard from './PlanSkuCard.vue'
-import TokenPacksDialog from './TokenPacksDialog.vue'
 import { useCheckout } from './useCheckout'
 import { legalDocHrefs } from '../legalDocHrefs'
 import { canRestoreApplePurchases, restoreApplePurchases } from '../restorePurchases'
@@ -38,15 +36,13 @@ const onOpenLegalDoc = (href: string) => {
 }
 const homeShell = useHomeShellStore()
 const checkout = useCheckout()
+type PlansCatalogTab = 'membership' | 'tokens'
+
 const skus = ref<PlanSku[]>([])
 const isLoading = ref(true)
 const hasError = ref(false)
-const isTokenPacksOpen = ref(false)
 const isRestoringPurchases = ref(false)
-
-useHistoryLayer(isTokenPacksOpen, () => {
-  isTokenPacksOpen.value = false
-})
+const catalogTab = ref<PlansCatalogTab>('membership')
 const canRestorePurchases = computed(() => canRestoreApplePurchases())
 const selectedPeriod = ref<PlanBillingPeriod | null>(null)
 
@@ -103,7 +99,6 @@ const load = async () => {
 }
 
 const onBuySku = (sku: PlanSku) => {
-  isTokenPacksOpen.value = false
   checkout.startCheckout(sku, skus.value)
 }
 
@@ -120,11 +115,10 @@ const onRestorePurchases = async () => {
 }
 
 onMounted(async () => {
-  const openTokens = homeShell.consumePlansAnchor() === 'tokens'
-  await load()
-  if (openTokens) {
-    isTokenPacksOpen.value = true
+  if (homeShell.consumePlansAnchor() === 'tokens') {
+    catalogTab.value = 'tokens'
   }
+  await load()
 })
 </script>
 
@@ -136,9 +130,34 @@ onMounted(async () => {
   >
     <div class="mx-auto flex w-full max-w-xl flex-col gap-4">
       <section data-id="user-center-plans-subscriptions">
-        <h3 class="px-1 text-xs font-medium text-muted-foreground">
-          {{ t('userCenter.plansSubscriptions', 'Membership') }}
-        </h3>
+        <div
+          class="flex overflow-hidden rounded-full border border-border/40"
+          data-id="user-center-plans-catalog-tabs"
+          role="tablist"
+        >
+          <button
+            type="button"
+            role="tab"
+            class="flex-1 px-3 py-2 text-sm"
+            :class="catalogTab === 'membership' ? 'bg-muted font-medium' : 'bg-transparent text-muted-foreground'"
+            data-id="user-center-plans-tab-membership"
+            :aria-selected="catalogTab === 'membership'"
+            @click="catalogTab = 'membership'"
+          >
+            {{ t('userCenter.plansSubscriptions', 'Membership') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="flex-1 px-3 py-2 text-sm"
+            :class="catalogTab === 'tokens' ? 'bg-muted font-medium' : 'bg-transparent text-muted-foreground'"
+            data-id="user-center-plans-tab-tokens"
+            :aria-selected="catalogTab === 'tokens'"
+            @click="catalogTab = 'tokens'"
+          >
+            {{ t('userCenter.plansTokenPacks', 'Token packs') }}
+          </button>
+        </div>
         <div
           v-if="isLoading"
           class="mt-3 flex min-h-24 items-center justify-center text-sm text-muted-foreground"
@@ -154,6 +173,34 @@ onMounted(async () => {
         >
           {{ t('userCenter.plansFailed', 'Could not load plans.') }}
         </p>
+        <template v-else-if="catalogTab === 'tokens'">
+          <p class="mt-3 px-1 text-xs text-muted-foreground">
+            {{ t('userCenter.plansTokenHint', 'A one-time purchase.') }}
+          </p>
+          <div
+            v-if="tokenSkus.length"
+            class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
+            data-id="user-center-plans-tokens-list"
+          >
+            <PlanSkuCard
+              v-for="sku in tokenSkus"
+              :key="sku.id || sku.title"
+              :sku="sku"
+              kind="token"
+              :tier="tier"
+              :can-pay="checkout.available"
+              :store-price="storePriceFor(sku.planId)"
+              @buy="onBuySku"
+            />
+          </div>
+          <p
+            v-else
+            class="mt-3 px-1 text-sm text-muted-foreground"
+            data-id="user-center-plans-tokens-empty"
+          >
+            {{ t('userCenter.plansTokenEmpty', 'No token packs are available right now.') }}
+          </p>
+        </template>
         <p
           v-else-if="!hasCatalog"
           class="mt-3 px-1 text-sm text-muted-foreground"
@@ -164,7 +211,7 @@ onMounted(async () => {
         <template v-else>
           <div
             v-if="usePeriodTabs"
-            class="mt-3 flex rounded-lg bg-muted p-2 gap-2"
+            class="mt-3 flex justify-center gap-1.5"
             data-id="user-center-plans-period-tabs"
             role="tablist"
           >
@@ -173,19 +220,21 @@ onMounted(async () => {
               :key="period"
               type="button"
               role="tab"
-              class="relative flex-1 rounded-md px-2 py-2 text-sm hover:bg-background hover:text-foreground"
-              :class="activePeriod === period ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground'"
+              class="rounded-md px-2.5 py-1 text-xs"
+              :class="activePeriod === period ? 'bg-foreground/10 font-medium text-foreground' : 'text-muted-foreground hover:bg-foreground/5'"
               :data-id="`user-center-plans-period-${period}`"
               :aria-selected="activePeriod === period"
               @click="selectedPeriod = period"
             >
-              {{ periodTabLabel(period) }}
-              <span
-                v-if="period === 'year'"
-                class="absolute -end-1 -top-1.5 rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] leading-3 text-brand-primary-foreground"
-                data-id="user-center-plans-period-year-off"
-              >
-                {{ t('userCenter.plansYearlyOff', '20% off') }}
+              <span class="relative">
+                {{ periodTabLabel(period) }}
+                <span
+                  v-if="period === 'year'"
+                  class="absolute start-full top-0 z-10 -translate-y-1/2 whitespace-nowrap rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] leading-3 text-brand-primary-foreground"
+                  data-id="user-center-plans-period-year-off"
+                >
+                  {{ t('userCenter.plansYearlyOff', '20% off') }}
+                </span>
               </span>
             </button>
           </div>
@@ -265,14 +314,5 @@ onMounted(async () => {
         </a>
       </footer>
     </div>
-
-    <TokenPacksDialog
-      :open="isTokenPacksOpen"
-      :skus="tokenSkus"
-      :tier="tier"
-      :can-pay="checkout.available"
-      @close="isTokenPacksOpen = false"
-      @buy="onBuySku"
-    />
   </div>
 </template>

@@ -822,6 +822,7 @@
   "tabs.closeSectionTip": "Closing this group will close all books in it.",
   "tabs.hideTabStrip": "Hide tab strip",
   "app.systemSettings": "System settings",
+  "userCenter.systemSettingsHint": "Theme, language, feedback, and more",
   "tabs.showSidebar": "Show sidebar",
   "tabs.hideSidebar": "Hide sidebar",
   "share_loading_text": "Loading...",

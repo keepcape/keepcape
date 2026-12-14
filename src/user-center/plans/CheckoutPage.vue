@@ -19,6 +19,7 @@ import {
 } from './checkout'
 import {
   formatSkuPrice,
+  ORDER_GOODS_TYPE,
   resolveServiceKind,
   resolveSkuPeriodLabel,
   SKU_TYPE,
@@ -89,6 +90,9 @@ const isNativePay = computed(
 const embedsAlipayPage = () =>
   hasHostContext() && getHostContext().payment?.embedAlipayPage === true
 const showsPromotionCode = computed(() => {
+  if (sku.value?.goodsType !== ORDER_GOODS_TYPE.vip) {
+    return false
+  }
   if (!hasHostContext()) {
     return true
   }

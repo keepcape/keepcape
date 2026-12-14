@@ -155,18 +155,20 @@ describe('PlansPage', () => {
     expect(buy.text()).toContain('Purchases are not available on this platform yet')
   })
 
-  it('auto-opens token packs when a free user arrives with the tokens anchor', async () => {
+  it('shows the token pack list when a free user arrives with the tokens anchor', async () => {
     get.mockResolvedValue(catalog)
     setPlansHost()
     setCurrentUser(loggedIn({ isVip: 0 }))
-    mountPlans((pinia) => {
+    const { wrapper } = mountPlans((pinia) => {
       useHomeShellStore(pinia).openPlans('tokens')
     })
     await flushPromises()
-    expect(findOverlay('user-center-plans-tokens')).toBeTruthy()
+    expect(wrapper.find('[data-id="user-center-plan-sku-token"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="user-center-plan-sku-basic"]').exists()).toBe(false)
+    expect(findOverlay('user-center-plans-tokens')).toBeNull()
   })
 
-  it('auto-opens token packs when a member arrives with the tokens anchor', async () => {
+  it('shows the token pack list when a member arrives with the tokens anchor', async () => {
     get.mockResolvedValue(catalog)
     setPlansHost()
     setCurrentUser(
@@ -175,11 +177,12 @@ describe('PlansPage', () => {
         vipState: { purchasetype: 2, expired: false, serviceKind: 'basic' },
       }),
     )
-    mountPlans((pinia) => {
+    const { wrapper } = mountPlans((pinia) => {
       useHomeShellStore(pinia).openPlans('tokens')
     })
     await flushPromises()
-    expect(findOverlay('user-center-plans-tokens')).toBeTruthy()
+    expect(wrapper.find('[data-id="user-center-plan-sku-token"]').exists()).toBe(true)
+    expect(findOverlay('user-center-plans-tokens')).toBeNull()
   })
 
   it('groups membership SKUs into period tabs when more than three are available', async () => {

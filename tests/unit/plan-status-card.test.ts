@@ -2,12 +2,22 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlanStatusCard from '@/user-center/plans/PlanStatusCard.vue'
 import { setHostContext } from '@/hostContext'
-import { setCurrentUser } from '@/user'
+import { setCurrentUser, type User } from '@/user'
 
 const mountCard = () =>
   mount(PlanStatusCard, {
     attachTo: document.body,
   })
+
+const signIn = () => {
+  const future = new Date(Date.now() + 60_000)
+  setCurrentUser({
+    accessToken: 'tok',
+    accessTokenExpirationTime: future,
+    refreshToken: 'ref',
+    refreshTokenExpirationTime: future,
+  } as User)
+}
 
 describe('PlanStatusCard', () => {
   afterEach(() => {
@@ -16,21 +26,15 @@ describe('PlanStatusCard', () => {
     setCurrentUser(undefined)
   })
 
-  it('asks the parent to buy tokens from the quota row', async () => {
-    const wrapper = mountCard()
-    await wrapper.get('[data-id="user-center-plan-buy-tokens"]').trigger('click')
-    expect(wrapper.emitted('buyTokens')).toHaveLength(1)
-  })
-
   it('expands a redeem code field inside the current plan card', async () => {
+    signIn()
     const wrapper = mountCard()
     const toggle = wrapper.get('[data-id="user-center-plans-redeem-toggle"]')
-    const tokens = wrapper.get('[data-id="user-center-plan-tokens"]')
     const membership = wrapper.get('[data-id="user-center-membership"]')
     expect(membership.element.contains(toggle.element)).toBe(true)
-    expect(tokens.element.compareDocumentPosition(toggle.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(wrapper.find('[data-id="user-center-plans-redeem-input"]').exists()).toBe(false)
     await toggle.trigger('click')
+    expect(wrapper.find('[data-id="user-center-plans-redeem-toggle"]').exists()).toBe(false)
     const input = wrapper.get('[data-id="user-center-plans-redeem-input"]')
     expect(membership.element.contains(input.element)).toBe(true)
     await wrapper.get('[data-id="user-center-plans-redeem-form"]').trigger('submit')
@@ -38,8 +42,9 @@ describe('PlanStatusCard', () => {
     await input.setValue('  ')
     await wrapper.get('[data-id="user-center-plans-redeem-form"]').trigger('submit')
     expect(wrapper.get('[data-id="user-center-plans-redeem-error"]').text()).toContain('Enter a redeem code')
-    await toggle.trigger('click')
+    await wrapper.get('[data-id="user-center-plans-redeem-close"]').trigger('click')
     expect(wrapper.find('[data-id="user-center-plans-redeem-input"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-plans-redeem-toggle"]').exists()).toBe(true)
   })
 
   it('redeems a code and refreshes the current user', async () => {
@@ -49,6 +54,7 @@ describe('PlanStatusCard', () => {
       apiClient: { post },
       account: { refreshUser },
     } as never)
+    signIn()
     const wrapper = mountCard()
     await wrapper.get('[data-id="user-center-plans-redeem-toggle"]').trigger('click')
     await wrapper.get('[data-id="user-center-plans-redeem-input"]').setValue('GIFT-YEAR')
@@ -66,6 +72,7 @@ describe('PlanStatusCard', () => {
       apiClient: { post },
       account: { refreshUser: vi.fn() },
     } as never)
+    signIn()
     const wrapper = mountCard()
     await wrapper.get('[data-id="user-center-plans-redeem-toggle"]').trigger('click')
     await wrapper.get('[data-id="user-center-plans-redeem-input"]').setValue('USED-CODE')
