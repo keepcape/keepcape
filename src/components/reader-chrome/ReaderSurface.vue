@@ -33,6 +33,7 @@ import { canCreateTextTranslator } from '@/fulltext-translate/createTextTranslat
 import type { FulltextTranslateController } from '@/fulltext-translate/FulltextTranslateController'
 import { SpeechLocation } from '@/services/tts/TtsSettings'
 import { TtsEventNames } from '@/services/tts/TtsEventNames'
+import { TtsShortcutController } from '@/services/tts/TtsShortcutController'
 import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
 import type { ITtsTextProvider } from '@/services/tts/ITtsTextProvider'
 import { saveTtsProgress } from '@/services/tts/ttsProgress'
@@ -334,6 +335,7 @@ const marksTabRevision = ref(0)
 let unbindClick: (() => void) | undefined
 let unbindInput: (() => void) | undefined
 let unbindReader: (() => void) | undefined
+let ttsShortcuts: TtsShortcutController | undefined
 let fulltextReader: Reader | null = null
 
 const flipButtons = useFlipPageButtons({
@@ -722,6 +724,32 @@ const closeTts = async () => {
   clearTtsPlaybackOwner(currentPlaybackOwner())
   ttsVisible.value = false
   ttsLoading.value = false
+}
+
+let ttsSpaceBusy = false
+
+const toggleTtsBySpace = async () => {
+  if (ttsSpaceBusy || ttsLoading.value || ttsExtracting.value || pendingTtsResume.value) {
+    return
+  }
+  ttsSpaceBusy = true
+  try {
+    const instance = tts.value ?? (await loadTts())
+    if (instance.loading) {
+      return
+    }
+    if (instance.speaking && !instance.paused) {
+      await instance.pause()
+      return
+    }
+    if (instance.paused) {
+      await instance.resume()
+      return
+    }
+    await startTts()
+  } finally {
+    ttsSpaceBusy = false
+  }
 }
 
 const attachSearcher = async (reader: Reader) => {
@@ -1762,12 +1790,27 @@ watch(searchOpen, (open) => {
   chrome.searchQuickNavigator.value = false
 })
 
+const bindTtsShortcuts = (reader: Reader | null) => {
+  ttsShortcuts?.unmount()
+  ttsShortcuts = undefined
+  if (!reader?.events) {
+    return
+  }
+  ttsShortcuts = new TtsShortcutController(reader, {
+    onSpace: () => {
+      void toggleTtsBySpace()
+    },
+  })
+  ttsShortcuts.mount()
+}
+
 watch(
   () => props.reader,
   async (reader) => {
     unbindClick?.()
     unbindInput?.()
     unbindReader?.()
+    bindTtsShortcuts(reader)
     if (reader) {
       bindReader(reader)
     }
@@ -1813,6 +1856,8 @@ onBeforeUnmount(async () => {
   unbindClick?.()
   unbindInput?.()
   unbindReader?.()
+  ttsShortcuts?.unmount()
+  ttsShortcuts = undefined
   await disposeMarker()
   await disposeTranslateMarker()
   await disposeSearcher()
