@@ -191,9 +191,6 @@ const commentErrorMessage = (error: unknown) => {
     error && typeof error === 'object' && 'code' in error
       ? (error as { code?: unknown }).code
       : undefined
-  if (code === 'member-feature-denied') {
-    return ''
-  }
   if (code === 'no-ai-token') {
     return t('share_insufficient_ai_tokens', 'Official quota is used up')
   }

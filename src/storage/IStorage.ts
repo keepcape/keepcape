@@ -16,7 +16,6 @@ import type { ITranslateStorage } from './ITranslateStorage'
 import type { IExternalOpenOfferStorage } from './IExternalOpenOfferStorage'
 import type { IReadingBackgroundStorage } from './IReadingBackgroundStorage'
 import type { IBookGlossaryStorage } from './IBookGlossaryStorage'
-import type { IMemberFeatureTrialStorage } from './IMemberFeatureTrialStorage'
 
 export type StorageOrigin = 'local' | 'server'
 
@@ -39,7 +38,6 @@ export interface IStorage extends IDisposable {
   readonly externalOpenOffer: IExternalOpenOfferStorage
   readonly readingBackground: IReadingBackgroundStorage
   readonly bookGlossary: IBookGlossaryStorage
-  readonly memberFeatureTrial: IMemberFeatureTrialStorage
 }
 
 export class DataStorageOptions {

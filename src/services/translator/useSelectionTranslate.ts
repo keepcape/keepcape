@@ -113,12 +113,6 @@ export const useSelectionTranslate = (
       return
     }
 
-    const { handleMemberFeature } = await import('@/membership/featureAccess')
-    const allowed = await handleMemberFeature('translate')
-    if (!allowed || serial !== requestSerial) {
-      return
-    }
-
     const controller = new AbortController()
     abortController = controller
     isLoading.value = true

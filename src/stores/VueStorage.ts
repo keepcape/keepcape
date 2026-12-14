@@ -16,7 +16,6 @@ import type { ITranslateStorage } from '@/storage/ITranslateStorage'
 import type { IExternalOpenOfferStorage } from '@/storage/IExternalOpenOfferStorage'
 import type { IReadingBackgroundStorage } from '@/storage/IReadingBackgroundStorage'
 import type { IBookGlossaryStorage } from '@/storage/IBookGlossaryStorage'
-import type { IMemberFeatureTrialStorage } from '@/storage/IMemberFeatureTrialStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import { VueKVStorage } from './vue/VueKVStorage'
 import { VueLlmChatStorage } from './vue/VueLlmChatStorage'
@@ -66,7 +65,6 @@ export class VueStorage implements IStorage {
   readonly externalOpenOffer: IExternalOpenOfferStorage
   readonly readingBackground: IReadingBackgroundStorage
   readonly bookGlossary: IBookGlossaryStorage
-  readonly memberFeatureTrial: IMemberFeatureTrialStorage
 
   constructor(
     private readonly storage: IStorage,
@@ -93,7 +91,6 @@ export class VueStorage implements IStorage {
     this.externalOpenOffer = storage.externalOpenOffer
     this.readingBackground = new VueReadingBackgroundStorage(storage.readingBackground, this.kv, options)
     this.bookGlossary = new VueBookGlossaryStorage(storage.bookGlossary, storage.kv, this.kv, options)
-    this.memberFeatureTrial = storage.memberFeatureTrial
   }
 
   get dbName() {

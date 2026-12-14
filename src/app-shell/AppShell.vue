@@ -15,7 +15,6 @@ import AppSidebar from './AppSidebar.vue'
 import AppTopBar from './AppTopBar.vue'
 import { useShelfHeaderChrome } from './shelfHeaderChrome'
 import UpdateReadyDialog from './UpdateReadyDialog.vue'
-import MemberTrialDialog from '@/membership/MemberTrialDialog.vue'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { UserEventNames } from '@/user/UserEventNames'
 import { useUserRailSwipe } from './useUserRailSwipe'
@@ -272,7 +271,6 @@ onBeforeUnmount(() => {
       <LoginPanel ref="loginPanelRef" @close="homeShell.closeLogin()" />
     </AiSettingsOverlay>
 
-    <MemberTrialDialog />
     <DeleteAccountDialog />
     <ClearCacheDialog />
     <ChangelogDialog />

@@ -497,11 +497,6 @@ class MemoryStorage implements IStorage {
     listByOwner: async () => [],
     listByResource: async () => [],
   }
-  readonly memberFeatureTrial = {
-    get: async () => undefined,
-    put: async () => undefined,
-    list: async () => [],
-  }
   disposed = false
 
   get dbName() {
