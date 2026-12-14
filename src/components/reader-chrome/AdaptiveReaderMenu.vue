@@ -2,6 +2,7 @@
 import {
   ArrowLeft,
   Bookmark,
+  Check,
   Highlighter,
   Languages,
   List,
@@ -392,9 +393,20 @@ watch(
   },
 )
 
+const onMoreFulltextClick = () => {
+  if (props.fulltextEnabled) {
+    moreOpen.value = false
+    showFulltextSettings.value = false
+    void props.fulltextController?.closeFulltextTranslation()
+    return
+  }
+  openFulltextSettings()
+}
+
 const onMoreTtsClick = () => {
   moreOpen.value = false
   if (isTtsBusy.value) {
+    closeTts()
     return
   }
   emit('tts')
@@ -407,8 +419,8 @@ const onMenuAction = (action: () => void) => {
 
 const menuItemClass =
   'flex w-full min-w-0 items-center gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-accent'
-const menuItemActiveClass = 'bg-secondary text-secondary-foreground hover:bg-secondary'
 const menuIconClass = 'size-4 shrink-0 text-muted-foreground'
+const menuCheckClass = 'ms-auto size-4 shrink-0 text-primary'
 const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-foreground'
 </script>
 
@@ -587,24 +599,28 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
             :class="menuItemClass"
             type="button"
             data-id="toggle-fulltext-translate"
-            @click="openFulltextSettings"
+            :aria-pressed="!!fulltextEnabled"
+            @click="onMoreFulltextClick"
           >
             <Languages :class="menuIconClass" />
             <span class="min-w-0 truncate" :title="t('reader.fulltextTranslate', 'Full-text translate')">
               {{ t('reader.fulltextTranslate', 'Full-text translate') }}
             </span>
+            <Check v-if="fulltextEnabled" :class="menuCheckClass" />
           </button>
           <button
             v-if="canTts"
-            :class="[menuItemClass, isTtsBusy ? menuItemActiveClass : '']"
+            :class="menuItemClass"
             type="button"
             data-id="toggle-tts"
+            :aria-pressed="isTtsBusy"
             @click="onMoreTtsClick"
           >
             <Volume2 :class="menuIconClass" />
             <span class="min-w-0 truncate" :title="t('reader.tts', 'Read aloud')">
               {{ t('reader.tts', 'Read aloud') }}
             </span>
+            <Check v-if="isTtsBusy" :class="menuCheckClass" />
           </button>
           <button
             v-if="!showAi"
@@ -636,15 +652,17 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
           </span>
         </button>
         <button
-          :class="[menuItemClass, showMarks ? menuItemActiveClass : '']"
+          :class="menuItemClass"
           type="button"
           data-id="toggle-marks"
+          :aria-pressed="showMarks"
           @click="onMenuAction(() => emit('marks'))"
         >
           <Highlighter :class="menuIconClass" />
           <span class="min-w-0 truncate" :title="t('reader.marks', 'Annotations')">
             {{ t('reader.marks', 'Annotations') }}
           </span>
+          <Check v-if="showMarks" :class="menuCheckClass" />
         </button>
         <div class="my-1 h-px bg-border" />
         <div :class="menuGroupClass">
@@ -652,14 +670,16 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
         </div>
         <button
           v-if="canSearch"
-          :class="[menuItemClass, showSearch ? menuItemActiveClass : '']"
+          :class="menuItemClass"
           type="button"
+          :aria-pressed="showSearch"
           @click="onMenuAction(() => emit('find'))"
         >
           <Search :class="menuIconClass" />
           <span class="min-w-0 truncate" :title="t('reader.findInDocument', 'Find in document')">
             {{ t('reader.findInDocument', 'Find in document') }}
           </span>
+          <Check v-if="showSearch" :class="menuCheckClass" />
         </button>
         <button
           :class="menuItemClass"
