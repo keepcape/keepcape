@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { DexieBookGlossaryStorage } from './dexie/DexieBookGlossaryStorage'
+import { DexieMemberFeatureTrialStorage } from './dexie/DexieMemberFeatureTrialStorage'
 import { DexieCoverStorage } from './dexie/DexieCoverStorage'
 import { DexieReadingBackgroundStorage } from './dexie/DexieReadingBackgroundStorage'
 import { DexieDeletedItemStorage } from './dexie/DexieDeletedItemStorage'
@@ -22,6 +23,7 @@ import type { BookGlossaryRow } from './dexie/DexieBookGlossaryStorage'
 import type { ReadingBackgroundRow } from './dexie/DexieReadingBackgroundStorage'
 import type { ExternalOpenOffer, IExternalOpenOfferStorage } from './IExternalOpenOfferStorage'
 import type { IBookGlossaryStorage } from './IBookGlossaryStorage'
+import type { IMemberFeatureTrialStorage, MemberFeatureTrialRow } from './IMemberFeatureTrialStorage'
 import type { IReadingBackgroundStorage } from './IReadingBackgroundStorage'
 import type { IReadingProgressStore } from './IReadingProgressStore'
 import type { IFolderStorage } from './IFolderStorage'
@@ -64,6 +66,7 @@ export class WebStorage implements IStorage {
   readonly externalOpenOffer: IExternalOpenOfferStorage
   readonly readingBackground: IReadingBackgroundStorage
   readonly bookGlossary: IBookGlossaryStorage
+  readonly memberFeatureTrial: IMemberFeatureTrialStorage
 
   constructor(options?: DataStorageOptions) {
     this.defaultDbName = options?.dbName ?? 'keepcape'
@@ -117,6 +120,11 @@ export class WebStorage implements IStorage {
       this.disposed
         ? undefined
         : this.db.table<BookGlossaryRow, [string, string, string]>(TableNames.BookGlossaryTableName),
+    )
+    this.memberFeatureTrial = new DexieMemberFeatureTrialStorage(() =>
+      this.disposed
+        ? undefined
+        : this.db.table<MemberFeatureTrialRow, string>(TableNames.MemberFeatureTrialsTableName),
     )
   }
 

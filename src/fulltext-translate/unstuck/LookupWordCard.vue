@@ -8,6 +8,7 @@ import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { useModelProvider } from '@/ai/llm'
 import type { AiTranslatorContextDeps } from '@/services/translator'
 import { CustomError } from '@/lib/error'
+import { isMemberFeatureDenied } from '@/membership/featureAccess'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
@@ -304,6 +305,9 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
     }
   } catch (error) {
     if (seq !== requestSeq || abort.signal.aborted) {
+      return
+    }
+    if (isMemberFeatureDenied(error)) {
       return
     }
     if (error instanceof CustomError && error.code === 'no-ai-token') {

@@ -669,7 +669,14 @@ const onTtsExtractProgress = async (total: number, index: number, _url: string, 
   })
 }
 
-const startTts = async (location?: SpeechLocation) => {
+const startTts = async (location?: SpeechLocation, options?: { fromUser?: boolean }) => {
+  if (options?.fromUser) {
+    const { handleMemberFeature } = await import('@/membership/featureAccess')
+    const allowed = await handleMemberFeature('tts')
+    if (!allowed) {
+      return
+    }
+  }
   const reader = props.reader
   if (!reader) {
     return
@@ -746,7 +753,7 @@ const toggleTtsBySpace = async () => {
       await instance.resume()
       return
     }
-    await startTts()
+    await startTts(undefined, { fromUser: true })
   } finally {
     ttsSpaceBusy = false
   }
@@ -1968,7 +1975,7 @@ onBeforeUnmount(async () => {
       @zoom="toggleZoom"
       @find="toggleSearch"
       @add-to-shelf="onAddOpenedBookToShelf"
-      @tts="() => startTts()"
+      @tts="() => startTts(undefined, { fromUser: true })"
       @tts-close="closeTts"
       @fulltext-settings="openFulltextSettings"
       @close="emit('close')"
@@ -2130,7 +2137,7 @@ onBeforeUnmount(async () => {
           @open-ai="openAi"
           @open-model-settings="openModelSettings"
           @open-language-settings="openLanguageSettings"
-          @speak-from-here="startTts"
+          @speak-from-here="(location?: SpeechLocation) => startTts(location, { fromUser: true })"
           @need-ai-access="openExplainAccessChoice"
           @explain-quota-exhausted="openExplainQuotaChoice"
         />
@@ -2489,7 +2496,7 @@ onBeforeUnmount(async () => {
           @zoom="toggleZoom"
           @find="toggleSearch"
           @add-to-shelf="onAddOpenedBookToShelf"
-          @tts="() => startTts()"
+          @tts="() => startTts(undefined, { fromUser: true })"
           @tts-close="closeTts"
           @tts-settings="openTtsSettings"
           @fulltext-settings="openFulltextSettings"

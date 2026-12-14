@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import type { Swiper as SwiperInstance } from 'swiper'
+import { Swiper, SwiperSlide } from 'swiper/vue'
+import 'swiper/css'
 import { ExternalLink, LoaderCircle } from '@lucide/vue'
+import { resolveUiTextDirection } from '@/components/reader-chrome/textDirection'
+import { isTouchUi } from '@/composables'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useHomeShellStore } from '@/stores'
@@ -26,6 +31,16 @@ import {
 
 const { t, language } = useLocale()
 const legalHrefs = computed(() => legalDocHrefs(language.value))
+const pageDir = computed(() => {
+  void language.value
+  return resolveUiTextDirection()
+})
+const canSwipeTabs = isTouchUi()
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const catalogSlideSpeed = prefersReducedMotion() ? 0 : 300
 
 const onOpenLegalDoc = (href: string) => {
   if (!hasHostContext()) {
@@ -42,9 +57,58 @@ const skus = ref<PlanSku[]>([])
 const isLoading = ref(true)
 const hasError = ref(false)
 const isRestoringPurchases = ref(false)
+const catalogTabs: PlansCatalogTab[] = ['membership', 'tokens']
 const catalogTab = ref<PlansCatalogTab>('membership')
-const canRestorePurchases = computed(() => canRestoreApplePurchases())
+const swiperInstance = ref<SwiperInstance | null>(null)
 const selectedPeriod = ref<PlanBillingPeriod | null>(null)
+let programmaticSlides = 0
+const canRestorePurchases = computed(() => canRestoreApplePurchases())
+const catalogIndex = (tab: PlansCatalogTab) => (tab === 'tokens' ? 1 : 0)
+const initialCatalogSlide = computed(() => catalogIndex(catalogTab.value))
+
+const slideToCatalog = (tab: PlansCatalogTab, speed?: number) => {
+  const swiper = swiperInstance.value
+  const index = catalogIndex(tab)
+  if (!swiper || swiper.destroyed || swiper.activeIndex === index) {
+    return
+  }
+  programmaticSlides += 1
+  swiper.slideTo(index, speed ?? catalogSlideSpeed)
+  void nextTick(() => {
+    programmaticSlides = Math.max(0, programmaticSlides - 1)
+  })
+}
+
+const selectCatalogTab = (tab: PlansCatalogTab) => {
+  if (catalogTab.value !== tab) {
+    catalogTab.value = tab
+  }
+  slideToCatalog(tab)
+}
+
+const onSwiper = (swiper: SwiperInstance) => {
+  swiperInstance.value = swiper
+  programmaticSlides += 1
+  swiper.changeLanguageDirection(pageDir.value)
+  const index = catalogIndex(catalogTab.value)
+  if (swiper.activeIndex !== index) {
+    swiper.slideTo(index, 0)
+  }
+  void nextTick(() => {
+    programmaticSlides = Math.max(0, programmaticSlides - 1)
+  })
+}
+
+const onSlideChange = (swiper: SwiperInstance) => {
+  if (programmaticSlides > 0 || !swiper.width) {
+    return
+  }
+  const tab = catalogTabs[swiper.activeIndex]
+  if (!tab || tab === catalogTab.value) {
+    return
+  }
+  catalogTab.value = tab
+}
 
 const tier = computed(() => resolveUserPlanTier(currentUser.value))
 const grouped = computed(() => groupPlanSkus(skus.value))
@@ -64,6 +128,19 @@ const activePeriod = computed<PlanBillingPeriod>(() => {
 const visibleSkus = computed(() =>
   usePeriodTabs.value ? periodGroups.value[activePeriod.value] : membershipSkus.value,
 )
+
+watch(
+  () => [catalogTab.value, activePeriod.value, visibleSkus.value.length, tokenSkus.value.length, hasCatalog.value],
+  async () => {
+    await nextTick()
+    const swiper = swiperInstance.value
+    if (!swiper || swiper.destroyed) {
+      return
+    }
+    swiper.updateAutoHeight(0)
+  },
+)
+
 const storePriceFor = (planId?: string) => {
   const id = planId?.trim()
   return id ? storeDisplayPrices.value[id] : undefined
@@ -142,7 +219,7 @@ onMounted(async () => {
             :class="catalogTab === 'membership' ? 'bg-muted font-medium' : 'bg-transparent text-muted-foreground'"
             data-id="user-center-plans-tab-membership"
             :aria-selected="catalogTab === 'membership'"
-            @click="catalogTab = 'membership'"
+            @click="selectCatalogTab('membership')"
           >
             {{ t('userCenter.plansSubscriptions', 'Membership') }}
           </button>
@@ -153,7 +230,7 @@ onMounted(async () => {
             :class="catalogTab === 'tokens' ? 'bg-muted font-medium' : 'bg-transparent text-muted-foreground'"
             data-id="user-center-plans-tab-tokens"
             :aria-selected="catalogTab === 'tokens'"
-            @click="catalogTab = 'tokens'"
+            @click="selectCatalogTab('tokens')"
           >
             {{ t('userCenter.plansTokenPacks', 'Token packs') }}
           </button>
@@ -173,85 +250,121 @@ onMounted(async () => {
         >
           {{ t('userCenter.plansFailed', 'Could not load plans.') }}
         </p>
-        <template v-else-if="catalogTab === 'tokens'">
-          <p class="mt-3 px-1 text-xs text-muted-foreground">
-            {{ t('userCenter.plansTokenHint', 'A one-time purchase.') }}
-          </p>
-          <div
-            v-if="tokenSkus.length"
-            class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
-            data-id="user-center-plans-tokens-list"
-          >
-            <PlanSkuCard
-              v-for="sku in tokenSkus"
-              :key="sku.id || sku.title"
-              :sku="sku"
-              kind="token"
-              :tier="tier"
-              :can-pay="checkout.available"
-              :store-price="storePriceFor(sku.planId)"
-              @buy="onBuySku"
-            />
-          </div>
-          <p
-            v-else
-            class="mt-3 px-1 text-sm text-muted-foreground"
-            data-id="user-center-plans-tokens-empty"
-          >
-            {{ t('userCenter.plansTokenEmpty', 'No token packs are available right now.') }}
-          </p>
-        </template>
-        <p
-          v-else-if="!hasCatalog"
-          class="mt-3 px-1 text-sm text-muted-foreground"
-          data-id="user-center-plans-empty"
+        <swiper
+          v-else
+          :key="pageDir"
+          class="plans-catalog__swiper mt-3"
+          :dir="pageDir"
+          :initial-slide="initialCatalogSlide"
+          :auto-height="true"
+          :space-between="16"
+          :nested="true"
+          :threshold="12"
+          :resistance-ratio="0.85"
+          :simulate-touch="false"
+          :allow-touch-move="canSwipeTabs"
+          :speed="catalogSlideSpeed"
+          :observer="true"
+          :observe-parents="true"
+          data-id="user-center-plans-catalog-swiper"
+          @swiper="onSwiper"
+          @slide-change="onSlideChange"
         >
-          {{ t('userCenter.plansEmpty', 'No plans are available right now.') }}
-        </p>
-        <template v-else>
-          <div
-            v-if="usePeriodTabs"
-            class="mt-3 flex justify-center gap-1.5"
-            data-id="user-center-plans-period-tabs"
-            role="tablist"
+          <swiper-slide
+            class="plans-catalog__slide"
+            data-id="user-center-plans-membership-panel"
+            :aria-hidden="catalogTab !== 'membership'"
+            :inert="catalogTab !== 'membership' || undefined"
           >
-            <button
-              v-for="period in visiblePeriods"
-              :key="period"
-              type="button"
-              role="tab"
-              class="rounded-md px-2.5 py-1 text-xs"
-              :class="activePeriod === period ? 'bg-foreground/10 font-medium text-foreground' : 'text-muted-foreground hover:bg-foreground/5'"
-              :data-id="`user-center-plans-period-${period}`"
-              :aria-selected="activePeriod === period"
-              @click="selectedPeriod = period"
+            <p
+              v-if="!hasCatalog"
+              class="px-1 text-sm text-muted-foreground"
+              data-id="user-center-plans-empty"
             >
-              <span class="relative">
-                {{ periodTabLabel(period) }}
-                <span
-                  v-if="period === 'year'"
-                  class="absolute start-full top-0 z-10 -translate-y-1/2 whitespace-nowrap rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] leading-3 text-brand-primary-foreground"
-                  data-id="user-center-plans-period-year-off"
+              {{ t('userCenter.plansEmpty', 'No plans are available right now.') }}
+            </p>
+            <template v-else>
+              <div
+                v-if="usePeriodTabs"
+                class="flex justify-center gap-1.5"
+                data-id="user-center-plans-period-tabs"
+                role="tablist"
+              >
+                <button
+                  v-for="period in visiblePeriods"
+                  :key="period"
+                  type="button"
+                  role="tab"
+                  class="rounded-md px-2.5 py-1 text-xs"
+                  :class="activePeriod === period ? 'bg-foreground/10 font-medium text-foreground' : 'text-muted-foreground hover:bg-foreground/5'"
+                  :data-id="`user-center-plans-period-${period}`"
+                  :aria-selected="activePeriod === period"
+                  @click="selectedPeriod = period"
                 >
-                  {{ t('userCenter.plansYearlyOff', '20% off') }}
-                </span>
-              </span>
-            </button>
-          </div>
-          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PlanSkuCard
-              v-for="sku in visibleSkus"
-              :key="sku.id || sku.title"
-              :sku="sku"
-              :kind="resolveServiceKind(sku)"
-              :tier="tier"
-              :can-pay="checkout.available"
-              :store-price="storePriceFor(sku.planId)"
-              :recommended="resolveServiceKind(sku) === 'pro'"
-              @buy="onBuySku"
-            />
-          </div>
-        </template>
+                  <span class="relative">
+                    {{ periodTabLabel(period) }}
+                    <span
+                      v-if="period === 'year'"
+                      class="absolute start-full top-0 z-10 -translate-y-1/2 whitespace-nowrap rounded-full bg-brand-primary px-1.5 py-0.5 text-[10px] leading-3 text-brand-primary-foreground"
+                      data-id="user-center-plans-period-year-off"
+                    >
+                      {{ t('userCenter.plansYearlyOff', '20% off') }}
+                    </span>
+                  </span>
+                </button>
+              </div>
+              <div
+                class="grid grid-cols-1 gap-3 sm:grid-cols-2"
+                :class="usePeriodTabs ? 'mt-3' : ''"
+              >
+                <PlanSkuCard
+                  v-for="sku in visibleSkus"
+                  :key="sku.id || sku.title"
+                  :sku="sku"
+                  :kind="resolveServiceKind(sku)"
+                  :tier="tier"
+                  :can-pay="checkout.available"
+                  :store-price="storePriceFor(sku.planId)"
+                  :recommended="resolveServiceKind(sku) === 'pro'"
+                  @buy="onBuySku"
+                />
+              </div>
+            </template>
+          </swiper-slide>
+          <swiper-slide
+            class="plans-catalog__slide"
+            data-id="user-center-plans-tokens-panel"
+            :aria-hidden="catalogTab !== 'tokens'"
+            :inert="catalogTab !== 'tokens' || undefined"
+          >
+            <p class="px-1 text-xs text-muted-foreground">
+              {{ t('userCenter.plansTokenHint', 'A one-time purchase.') }}
+            </p>
+            <div
+              v-if="tokenSkus.length"
+              class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"
+              data-id="user-center-plans-tokens-list"
+            >
+              <PlanSkuCard
+                v-for="sku in tokenSkus"
+                :key="sku.id || sku.title"
+                :sku="sku"
+                kind="token"
+                :tier="tier"
+                :can-pay="checkout.available"
+                :store-price="storePriceFor(sku.planId)"
+                @buy="onBuySku"
+              />
+            </div>
+            <p
+              v-else
+              class="mt-3 px-1 text-sm text-muted-foreground"
+              data-id="user-center-plans-tokens-empty"
+            >
+              {{ t('userCenter.plansTokenEmpty', 'No token packs are available right now.') }}
+            </p>
+          </swiper-slide>
+        </swiper>
       </section>
 
       <button
@@ -316,3 +429,13 @@ onMounted(async () => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.plans-catalog__swiper {
+  width: 100%;
+}
+
+.plans-catalog__slide {
+  height: auto;
+}
+</style>

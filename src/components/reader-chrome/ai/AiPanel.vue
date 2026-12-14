@@ -651,6 +651,10 @@ const sendMessage = async (
   if ((!text && images.length === 0) || isViewGenerating.value || !boundSimpleId()) {
     return
   }
+  const { handleMemberFeature } = await import('@/membership/featureAccess')
+  if (!(await handleMemberFeature('ai'))) {
+    return
+  }
   beginAiQuotaNoticeCycle()
   const current = await ensureChat(displayInput)
   markInflight(current.id)
@@ -763,6 +767,10 @@ const deleteMessage = async (message: LlmMessage) => {
 
 const regenerate = async (message: LlmMessage) => {
   if (!chat.value || isViewGenerating.value) {
+    return
+  }
+  const { handleMemberFeature } = await import('@/membership/featureAccess')
+  if (!(await handleMemberFeature('ai'))) {
     return
   }
   beginAiQuotaNoticeCycle()

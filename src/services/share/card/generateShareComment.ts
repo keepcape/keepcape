@@ -51,6 +51,10 @@ export const generateShareComment = async (
   deps: ShareCommentDeps,
   input: ShareCommentRequest,
 ): Promise<string> => {
+  const { MemberFeatureDenied, handleMemberFeature } = await import('@/membership/featureAccess')
+  if (!(await handleMemberFeature('ai'))) {
+    throw new MemberFeatureDenied()
+  }
   const inuseModel = await useModelProvider(
     { kv: deps.kv, account: deps.account, locale: deps.locale },
     deps.events,

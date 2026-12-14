@@ -95,5 +95,8 @@ export class KeepcapeDatabase extends Dexie {
       [TableNames.ReadingContextsTableName]: '[ownerId+simpleId]',
       [TableNames.BookGlossaryTableName]: '[ownerId+simpleId+to], [ownerId+simpleId]',
     })
+    this.version(8).stores({
+      [TableNames.MemberFeatureTrialsTableName]: 'featureName',
+    })
   }
 }

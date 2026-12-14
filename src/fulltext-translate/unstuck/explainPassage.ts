@@ -461,6 +461,10 @@ export const explainPassage = async (
   if (!passage) {
     return ''
   }
+  const { MemberFeatureDenied, handleMemberFeature } = await import('@/membership/featureAccess')
+  if (!(await handleMemberFeature('ai'))) {
+    throw new MemberFeatureDenied()
+  }
   const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
   const uiLanguage = input.uiLanguage?.trim() || deps.locale.getCurrentLanguage() || 'en'
   const inuse = await useModelProvider(

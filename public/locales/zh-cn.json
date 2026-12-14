@@ -1101,6 +1101,7 @@
   "userCenter.aiUsageDayTokens": "{date} · {tokens}",
   "userCenter.freePlan": "免费",
   "userCenter.plans": "方案",
+  "membership.tryFeatureTip": "您正在体验会员功能，每一项会员功能您都可以体验 7 天。",
   "userCenter.plansCurrent": "当前方案",
   "userCenter.plansOpen": "查看方案",
   "userCenter.plansManage": "管理方案",

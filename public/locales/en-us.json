@@ -1101,6 +1101,7 @@
   "userCenter.aiUsageDayTokens": "{date} · {tokens}",
   "userCenter.freePlan": "Free",
   "userCenter.plans": "Plans",
+  "membership.tryFeatureTip": "You are trying a member feature. Each member feature includes a 7-day trial.",
   "userCenter.plansCurrent": "Current plan",
   "userCenter.plansOpen": "View plans",
   "userCenter.plansManage": "Manage plans",

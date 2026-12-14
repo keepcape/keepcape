@@ -21,4 +21,5 @@ export const TableNames = {
   DeletedItemsTableName: 'deleted-items',
   FilePackageTableName: 'file-package',
   ExternalOpenOffersTableName: 'external-open-offers',
+  MemberFeatureTrialsTableName: 'member-feature-trials',
 } as const

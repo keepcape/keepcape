@@ -608,6 +608,11 @@ export class FulltextTranslateController {
   }
 
   confirmAndTranslate = async (next: FulltextTranslatePrefs): Promise<void> => {
+    const { handleMemberFeature } = await import('@/membership/featureAccess')
+    const allowed = await handleMemberFeature('translate')
+    if (!allowed) {
+      return
+    }
     this.clearAccessPause()
     this.prefs = applyConfirmedTranslationStart(next)
     await this.persistPrefs()
