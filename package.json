@@ -1,6 +1,6 @@
 {
   "name": "@keepcape/reader",
-  "version": "2.3.7",
+  "version": "2.3.8",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@crazydos/vue-markdown": "^1.1.4",
-    "@foxycape/core": "^1.3.7",
+    "@foxycape/core": "^1.3.8",
     "@jsquash/jpeg": "^1.6.0",
     "@lucide/vue": "^1.35.0",
     "@microsoft/fetch-event-source": "^2.0.1",
