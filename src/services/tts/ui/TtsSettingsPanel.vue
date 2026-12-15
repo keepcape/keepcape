@@ -188,7 +188,7 @@ const onCloseTts = async () => {
           <SettingSwitch
             :model-value="effectiveTtsInTranslation"
             :disabled="!canChooseTranslationText"
-            :label="t('reader.ttsInTranslation', 'Prefer translation')"
+            :label="t('reader.ttsInTranslation', 'Listen to translation')"
             :description="canChooseTranslationText
               ? t('reader.ttsInTranslationHint', 'When on, prefer the translated text.')
               : t('reader.ttsInTranslationDisabledHint', 'Available only in side-by-side translation. In translation-only mode, the translation is read automatically.')"

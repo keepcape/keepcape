@@ -6,6 +6,7 @@ import type { StoreDisplayPrice } from '@/payment/types'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
+import AllFeaturesDialog from './AllFeaturesDialog.vue'
 import SyncBenefitDialog from './SyncBenefitDialog.vue'
 import TokenQuotaDialog from './TokenQuotaDialog.vue'
 import {
@@ -115,9 +116,13 @@ const showBenefits = computed(
     storageBenefit.value != null ||
     extraBenefits.value.length > 0,
 )
+const isAllFeaturesOpen = ref(false)
 const isSyncDetailOpen = ref(false)
 const isTokenQuotaOpen = ref(false)
 
+useHistoryLayer(isAllFeaturesOpen, () => {
+  isAllFeaturesOpen.value = false
+})
 useHistoryLayer(isSyncDetailOpen, () => {
   isSyncDetailOpen.value = false
 })
@@ -132,6 +137,11 @@ const learnMoreLabel = computed(() => t('userCenter.plansBenefitSyncMore', 'Lear
 const stopRowClick = (event: MouseEvent) => {
   event.preventDefault()
   event.stopPropagation()
+}
+
+const onOpenAllFeatures = (event: MouseEvent) => {
+  stopRowClick(event)
+  isAllFeaturesOpen.value = true
 }
 
 const onOpenSync = (event: MouseEvent) => {
@@ -330,7 +340,18 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
         v-if="isMembership"
         data-id="user-center-plan-all-features"
       >
-        {{ t('userCenter.plansBenefitAllFeatures', 'Unlock all features') }}
+        {{ t('userCenter.plansBenefitAllFeatures', 'Unlock all features') }}<button
+          type="button"
+          class="ms-1 inline-flex align-middle text-muted-foreground hover:text-foreground"
+          data-id="user-center-plan-all-features-more"
+          :aria-label="t('userCenter.plansBenefitAllFeaturesHelp', 'What\'s included')"
+          @click="onOpenAllFeatures"
+        >
+          <CircleHelp
+            class="size-3.5"
+            :stroke-width="1.5"
+          />
+        </button>
       </li>
       <li
         v-if="isMembership"
@@ -370,6 +391,10 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
         {{ line }}
       </li>
     </ul>
+    <AllFeaturesDialog
+      :open="isAllFeaturesOpen"
+      @close="isAllFeaturesOpen = false"
+    />
     <SyncBenefitDialog
       :open="isSyncDetailOpen"
       @close="isSyncDetailOpen = false"
