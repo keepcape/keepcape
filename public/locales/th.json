@@ -782,6 +782,7 @@
   "bookshelf.folders": "โฟลเดอร์",
   "bookshelf.folderSwipeHint": "ปัดชื่อโฟลเดอร์ไปทางซ้ายเพื่อดูการทำงานเพิ่มเติม",
   "bookshelf.folderSwipeHintRtl": "ปัดชื่อโฟลเดอร์ไปทางขวาเพื่อดูการทำงานเพิ่มเติม",
+  "bookshelf.folderReorderHint": "กดค้างที่โฟลเดอร์เพื่อลากไปวางที่อื่น",
   "bookshelf.folderUncategorized": "ยังไม่จัดหมวด",
   "bookshelf.folderEmptyHint": "ยังไม่มีโฟลเดอร์",
   "bookshelf.clearFolderFilter": "ล้างตัวกรองโฟลเดอร์",

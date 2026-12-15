@@ -782,6 +782,7 @@
   "bookshelf.folders": "Ordner",
   "bookshelf.folderSwipeHint": "Ordnernamen nach links wischen für weitere Aktionen",
   "bookshelf.folderSwipeHintRtl": "Ordnernamen nach rechts wischen für weitere Aktionen",
+  "bookshelf.folderReorderHint": "Ordner lange drücken und an eine neue Stelle ziehen",
   "bookshelf.folderUncategorized": "Ohne Kategorie",
   "bookshelf.folderEmptyHint": "Noch keine Ordner",
   "bookshelf.clearFolderFilter": "Ordnerfilter löschen",

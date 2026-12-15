@@ -782,6 +782,7 @@
   "bookshelf.folders": "Folder",
   "bookshelf.folderSwipeHint": "Geser nama folder ke kiri untuk tindakan lainnya",
   "bookshelf.folderSwipeHintRtl": "Geser nama folder ke kanan untuk tindakan lainnya",
+  "bookshelf.folderReorderHint": "Tekan lama folder untuk menyeretnya ke tempat lain",
   "bookshelf.folderUncategorized": "Belum dikategorikan",
   "bookshelf.folderEmptyHint": "Belum ada folder",
   "bookshelf.clearFolderFilter": "Hapus saringan folder",

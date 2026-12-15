@@ -782,6 +782,7 @@
   "bookshelf.folders": "Klasörler",
   "bookshelf.folderSwipeHint": "Daha fazla işlem için klasör adını sola kaydırın",
   "bookshelf.folderSwipeHintRtl": "Daha fazla işlem için klasör adını sağa kaydırın",
+  "bookshelf.folderReorderHint": "Klasörü basılı tutup başka bir yere sürükleyin",
   "bookshelf.folderUncategorized": "Kategorisiz",
   "bookshelf.folderEmptyHint": "Henüz klasör yok",
   "bookshelf.clearFolderFilter": "Klasör süzgecini temizle",

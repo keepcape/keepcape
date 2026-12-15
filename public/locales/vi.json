@@ -782,6 +782,7 @@
   "bookshelf.folders": "Thư mục",
   "bookshelf.folderSwipeHint": "Vuốt tên thư mục sang trái để xem thêm thao tác",
   "bookshelf.folderSwipeHintRtl": "Vuốt tên thư mục sang phải để xem thêm thao tác",
+  "bookshelf.folderReorderHint": "Nhấn giữ thư mục để kéo sang chỗ khác",
   "bookshelf.folderUncategorized": "Chưa phân loại",
   "bookshelf.folderEmptyHint": "Chưa có thư mục",
   "bookshelf.clearFolderFilter": "Xóa bộ lọc thư mục",

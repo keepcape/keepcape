@@ -782,6 +782,7 @@
   "bookshelf.folders": "Pastas",
   "bookshelf.folderSwipeHint": "Deslize o nome da pasta para a esquerda para mais ações",
   "bookshelf.folderSwipeHintRtl": "Deslize o nome da pasta para a direita para mais ações",
+  "bookshelf.folderReorderHint": "Pressione e segure uma pasta para arrastá-la para outro lugar",
   "bookshelf.folderUncategorized": "Sem categoria",
   "bookshelf.folderEmptyHint": "Ainda sem pastas",
   "bookshelf.clearFolderFilter": "Limpar filtro de pastas",

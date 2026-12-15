@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, MapPin, Pause, Play, Settings, X } from '@lucide/vue'
+import { LoaderCircle, MapPin, Pause, Play, Settings } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
@@ -115,6 +115,17 @@ onBeforeUnmount(() => {
       variant="ghost"
       type="button"
       :class="controlButtonClass"
+      data-id="tts-goto-location"
+      :title="t('reader.ttsGotoLocation', 'Go to current reading position')"
+      @click="props.tts?.gotoCurrentLocation()"
+    >
+      <MapPin :stroke-width="strokeWidth ?? 2" class="size-4" />
+    </Button>
+    <Button
+      :size="controlButtonSize"
+      variant="ghost"
+      type="button"
+      :class="controlButtonClass"
       data-id="tts-toggle"
       :title="primaryTitle"
       @click="onPrimary"
@@ -146,28 +157,6 @@ onBeforeUnmount(() => {
       @click="emit('settings')"
     >
       <Settings :stroke-width="strokeWidth ?? 2" class="size-4" />
-    </Button>
-    <Button
-      :size="controlButtonSize"
-      variant="ghost"
-      type="button"
-      :class="controlButtonClass"
-      data-id="tts-goto-location"
-      :title="t('reader.ttsGotoLocation', 'Go to current reading position')"
-      @click="props.tts?.gotoCurrentLocation()"
-    >
-      <MapPin :stroke-width="strokeWidth ?? 2" class="size-4" />
-    </Button>
-    <Button
-      :size="controlButtonSize"
-      variant="ghost"
-      type="button"
-      :class="controlButtonClass"
-      data-id="tts-session-close"
-      :title="t('reader.ttsStop', 'Stop reading')"
-      @click="emit('cancel')"
-    >
-      <X :stroke-width="strokeWidth ?? 2" class="size-4" />
     </Button>
   </div>
 </template>

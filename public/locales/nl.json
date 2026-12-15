@@ -782,6 +782,7 @@
   "bookshelf.folders": "Mappen",
   "bookshelf.folderSwipeHint": "Veeg een mapnaam naar links voor meer acties",
   "bookshelf.folderSwipeHintRtl": "Veeg een mapnaam naar rechts voor meer acties",
+  "bookshelf.folderReorderHint": "Houd een map ingedrukt om deze naar een andere plek te slepen",
   "bookshelf.folderUncategorized": "Zonder categorie",
   "bookshelf.folderEmptyHint": "Nog geen mappen",
   "bookshelf.clearFolderFilter": "Mapfilter wissen",

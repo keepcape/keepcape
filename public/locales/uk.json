@@ -782,6 +782,7 @@
   "bookshelf.folders": "Теки",
   "bookshelf.folderSwipeHint": "Проведіть назвою теки вліво, щоб відкрити дії",
   "bookshelf.folderSwipeHintRtl": "Проведіть назвою теки вправо, щоб відкрити дії",
+  "bookshelf.folderReorderHint": "Утримуйте теку, щоб перетягнути її в інше місце",
   "bookshelf.folderUncategorized": "Без категорії",
   "bookshelf.folderEmptyHint": "Ще немає тек",
   "bookshelf.clearFolderFilter": "Скинути відсів тек",

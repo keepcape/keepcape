@@ -521,7 +521,7 @@ const onAvatarCropped = async (blob: Blob) => {
         <Button
           v-if="!isLoggedIn"
           type="button"
-          class="mt-4"
+          class="mt-4 rounded-xl"
           data-id="user-center-login"
           @click="homeShell.openLogin()"
         >

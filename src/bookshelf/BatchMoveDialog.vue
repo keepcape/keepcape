@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { AppModal } from '@/components/ui/overlay'
-import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import FolderTree from './FolderTree.vue'
@@ -26,15 +25,8 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
-const uiDir = useUiTextDirection()
 const notifier = new DomNotifier()
 const treeRef = ref<{ openCreateRoot: () => void } | null>(null)
-const hasUserFolders = computed(() => bookshelf.folders.length > 0)
-const swipeHint = computed(() =>
-  uiDir.value === 'rtl'
-    ? t('bookshelf.folderSwipeHintRtl', 'Swipe right on a folder name for more actions')
-    : t('bookshelf.folderSwipeHint', 'Swipe left on a folder name for more actions'),
-)
 
 const folderNameOf = (folderId: string | null) => {
   if (!folderId) {
@@ -100,12 +92,6 @@ const onChooseFolder = (folderId: string) => {
       >
         <span class="truncate px-1 text-xs font-medium text-muted-foreground">
           {{ t('bookshelf.moveTo', 'Move to…') }}
-        </span>
-        <span
-          v-if="hasUserFolders"
-          class="truncate px-1 text-xs leading-4 text-muted-foreground/70 [@media(hover:hover)]:hidden"
-        >
-          {{ swipeHint }}
         </span>
       </div>
     </template>

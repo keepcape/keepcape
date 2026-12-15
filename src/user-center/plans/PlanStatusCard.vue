@@ -144,7 +144,7 @@ const onRedeem = async () => {
 
 <template>
   <section
-    class="w-full rounded-xl border px-3 py-3 text-start"
+    class="w-full rounded-xl border border-border/30 px-3 py-3 text-start bg-brand-primary/5"
     data-id="user-center-membership"
   >
     <div class="min-w-0">

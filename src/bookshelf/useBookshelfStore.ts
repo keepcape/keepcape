@@ -140,6 +140,8 @@ type BookshelfPrefs = {
   showSyncBadge: boolean
   showContinueReading: boolean
   continueReadingDismissHintShown: boolean
+  folderSwipeHintShown: boolean
+  folderReorderHintShown: boolean
   folderTreeWidth: number
   isFolderDrawerOpen: boolean
   isResourceDetailPinned: boolean
@@ -158,6 +160,8 @@ const DEFAULT_PREFS: BookshelfPrefs = {
   showSyncBadge: true,
   showContinueReading: true,
   continueReadingDismissHintShown: false,
+  folderSwipeHintShown: false,
+  folderReorderHintShown: false,
   folderTreeWidth: FOLDER_TREE_WIDTH,
   isFolderDrawerOpen: false,
   isResourceDetailPinned: true,
@@ -223,6 +227,8 @@ const readPrefs = (): BookshelfPrefs => {
       showSyncBadge: parsed.showSyncBadge !== false,
       showContinueReading: parsed.showContinueReading !== false,
       continueReadingDismissHintShown: parsed.continueReadingDismissHintShown === true,
+      folderSwipeHintShown: parsed.folderSwipeHintShown === true,
+      folderReorderHintShown: parsed.folderReorderHintShown === true,
       folderTreeWidth: clampFolderTreeWidth(
         typeof parsed.folderTreeWidth === 'number' ? parsed.folderTreeWidth : DEFAULT_PREFS.folderTreeWidth,
       ),
@@ -403,6 +409,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const showSyncBadge = ref(initialPrefs.showSyncBadge)
   const showContinueReading = ref(initialPrefs.showContinueReading)
   const continueReadingDismissHintShown = ref(initialPrefs.continueReadingDismissHintShown)
+  const folderSwipeHintShown = ref(initialPrefs.folderSwipeHintShown)
+  const folderReorderHintShown = ref(initialPrefs.folderReorderHintShown)
   const folderTreeWidth = ref(initialPrefs.folderTreeWidth)
   const folders = ref<BookshelfFolder[]>([])
   const expandedFolderIds = ref<string[]>([])
@@ -433,6 +441,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       showSyncBadge: showSyncBadge.value,
       showContinueReading: showContinueReading.value,
       continueReadingDismissHintShown: continueReadingDismissHintShown.value,
+      folderSwipeHintShown: folderSwipeHintShown.value,
+      folderReorderHintShown: folderReorderHintShown.value,
       folderTreeWidth: folderTreeWidth.value,
       isFolderDrawerOpen: isFolderDrawerOpen.value,
       isResourceDetailPinned: isResourceDetailPinned.value,
@@ -2361,6 +2371,22 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     persistPrefs()
   }
 
+  const markFolderSwipeHintShown = () => {
+    if (folderSwipeHintShown.value) {
+      return
+    }
+    folderSwipeHintShown.value = true
+    persistPrefs()
+  }
+
+  const markFolderReorderHintShown = () => {
+    if (folderReorderHintShown.value) {
+      return
+    }
+    folderReorderHintShown.value = true
+    persistPrefs()
+  }
+
   const setFolderTreeWidth = (width: number, persist = true) => {
     const next = clampFolderTreeWidth(width)
     if (next === folderTreeWidth.value) {
@@ -2699,6 +2725,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     showSyncBadge,
     showContinueReading,
     continueReadingDismissHintShown,
+    folderSwipeHintShown,
+    folderReorderHintShown,
     folderTreeWidth,
     folders,
     folderTree,
@@ -2763,6 +2791,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     setShowSyncBadge,
     setShowContinueReading,
     markContinueReadingDismissHintShown,
+    markFolderSwipeHintShown,
+    markFolderReorderHintShown,
     setFolderTreeWidth,
     setSelectedFolder,
     setFolderDrawerOpen,

@@ -782,6 +782,7 @@
   "bookshelf.folders": "फ़ोल्डर",
   "bookshelf.folderSwipeHint": "अधिक कार्रवाइयों के लिए फ़ोल्डर नाम पर बाएँ स्वाइप करें",
   "bookshelf.folderSwipeHintRtl": "अधिक कार्रवाइयों के लिए फ़ोल्डर नाम पर दाएँ स्वाइप करें",
+  "bookshelf.folderReorderHint": "फ़ोल्डर को देर तक दबाकर दूसरी जगह खींचें",
   "bookshelf.folderUncategorized": "अवर्गीकृत",
   "bookshelf.folderEmptyHint": "अभी कोई फ़ोल्डर नहीं",
   "bookshelf.clearFolderFilter": "फ़ोल्डर फ़िल्टर साफ़ करें",

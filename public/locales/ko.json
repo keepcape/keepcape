@@ -782,6 +782,7 @@
   "bookshelf.folders": "폴더",
   "bookshelf.folderSwipeHint": "폴더 이름을 왼쪽으로 밀면 더 많은 작업이 있습니다",
   "bookshelf.folderSwipeHintRtl": "폴더 이름을 오른쪽으로 밀면 더 많은 작업이 있습니다",
+  "bookshelf.folderReorderHint": "폴더를 길게 눌러 끌어 다른 위치로 옮기세요",
   "bookshelf.folderUncategorized": "미분류",
   "bookshelf.folderEmptyHint": "폴더가 아직 없습니다",
   "bookshelf.clearFolderFilter": "폴더 필터 지우기",

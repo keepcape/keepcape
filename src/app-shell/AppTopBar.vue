@@ -282,7 +282,7 @@ watch(
     </div>
     <div
       class="flex h-full items-center justify-end gap-1"
-      :class="isNativeShelfOs ? '[&_button]:text-foreground/45' : '[&_button]:text-foreground/55'"
+      :class="isNativeShelfOs ? '[&_button]:text-foreground/55' : '[&_button]:text-foreground/80'"
     >
       <Button
         v-if="showShelfActions && showShelfTools"

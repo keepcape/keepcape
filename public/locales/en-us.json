@@ -782,6 +782,7 @@
   "bookshelf.folders": "Folders",
   "bookshelf.folderSwipeHint": "Swipe left on a folder name for more actions",
   "bookshelf.folderSwipeHintRtl": "Swipe right on a folder name for more actions",
+  "bookshelf.folderReorderHint": "Long-press a folder to drag it into a new place",
   "bookshelf.folderUncategorized": "Uncategorized",
   "bookshelf.folderEmptyHint": "No folders yet",
   "bookshelf.clearFolderFilter": "Clear folder filter",

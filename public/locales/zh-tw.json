@@ -782,6 +782,7 @@
   "bookshelf.folders": "資料夾",
   "bookshelf.folderSwipeHint": "左滑資料夾名稱有更多操作",
   "bookshelf.folderSwipeHintRtl": "右滑資料夾名稱有更多操作",
+  "bookshelf.folderReorderHint": "長按資料夾可拖動調整層級",
   "bookshelf.folderUncategorized": "未分類",
   "bookshelf.folderEmptyHint": "還沒有資料夾",
   "bookshelf.clearFolderFilter": "清除資料夾篩選",

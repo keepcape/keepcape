@@ -4,9 +4,11 @@ import { ChevronDown, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Tr
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { resolveOverlayRoot, useDismissOnOutside, useHistoryLayer } from '@/composables'
+import { AppModal } from '@/components/ui/overlay'
+import { resolveOverlayRoot, useAdaptiveChrome, useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { SMALL_SCROLLBAR_CLASS, THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useLocale } from '@/i18n'
+import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID } from './types'
 import {
   buildFolderTree,
@@ -38,9 +40,15 @@ type FolderDropHint = {
 
 const FOLDER_DROP_EDGE_RATIO = 0.28
 const FOLDER_DRAG_THRESHOLD_PX = 6
+const FOLDER_DRAG_EDGE_PX = 36
+const FOLDER_LONG_PRESS_MS = 450
+const FOLDER_LONG_PRESS_MOVE_PX = 10
 const FOLDER_SWIPE_LOCK_PX = 10
 const FOLDER_SWIPE_FALLBACK_PX = 78
 const FOLDER_SWIPE_EASE_MS = 200
+const FOLDER_GESTURE_HINT_MS = 5000
+
+type FolderGestureHint = 'swipe' | 'reorder'
 
 type FolderRowGesture = {
   pointerId: number
@@ -89,8 +97,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const uiDir = useUiTextDirection()
 const bookshelf = useBookshelfStore()
+const { layoutSize } = useAdaptiveChrome()
+const isNarrowFolderForm = computed(() => layoutSize.value === 'compact')
 const rootRef = ref<HTMLElement | null>(null)
+const navRef = ref<HTMLElement | null>(null)
 const locatedFolderId = ref('')
 const openMenuId = ref('')
 const folderForm = ref<FolderForm | null>(null)
@@ -105,6 +117,16 @@ const focusFolderName = () => {
     input.select()
   }
 }
+
+watch(
+  () => [folderForm.value, isNarrowFolderForm.value] as const,
+  ([form, narrow]) => {
+    if (!form || narrow) {
+      return
+    }
+    void nextTick(focusFolderName)
+  },
+)
 const pendingDeleteId = ref('')
 const draggingId = ref('')
 const dropHint = ref<FolderDropHint | null>(null)
@@ -113,12 +135,65 @@ const ghostLabel = ref('')
 let dragSession: FolderDragSession | null = null
 let rowGesture: FolderRowGesture | null = null
 let suppressFolderClick = false
+let suppressClickToken = 0
+let longPressTimer = 0
+let dragScrollFrame = 0
+let dragPointerX = 0
+let dragPointerY = 0
 const hoverMedia = typeof window !== 'undefined' ? window.matchMedia('(hover: hover)') : null
 const canHover = ref(hoverMedia?.matches ?? true)
 const swipedFolderId = ref('')
 const swipeOffset = ref(0)
 const swipeWidth = ref(FOLDER_SWIPE_FALLBACK_PX)
 const swipeDragging = ref(false)
+const folderGestureHint = ref<FolderGestureHint | ''>('')
+let folderGestureHintTimer = 0
+
+const clearFolderGestureHint = () => {
+  folderGestureHint.value = ''
+  if (!folderGestureHintTimer) {
+    return
+  }
+  window.clearTimeout(folderGestureHintTimer)
+  folderGestureHintTimer = 0
+}
+
+const showFolderGestureHint = (hint: FolderGestureHint) => {
+  clearFolderGestureHint()
+  folderGestureHint.value = hint
+  folderGestureHintTimer = window.setTimeout(() => {
+    folderGestureHint.value = ''
+    folderGestureHintTimer = 0
+  }, FOLDER_GESTURE_HINT_MS)
+}
+
+const folderGestureHintText = computed(() => {
+  if (canHover.value || !folderGestureHint.value) {
+    return ''
+  }
+  if (folderGestureHint.value === 'swipe') {
+    return uiDir.value === 'rtl'
+      ? t('bookshelf.folderSwipeHintRtl', 'Swipe right on a folder name for more actions')
+      : t('bookshelf.folderSwipeHint', 'Swipe left on a folder name for more actions')
+  }
+  return t('bookshelf.folderReorderHint', 'Long-press a folder to drag it into a new place')
+})
+
+const noteCreatedFolderHint = (folderCountBefore: number) => {
+  if (folderCountBefore === 0 && !bookshelf.folderSwipeHintShown) {
+    bookshelf.markFolderSwipeHintShown()
+    if (!canHover.value) {
+      showFolderGestureHint('swipe')
+    }
+    return
+  }
+  if (folderCountBefore === 1 && !bookshelf.folderReorderHintShown) {
+    bookshelf.markFolderReorderHintShown()
+    if (!canHover.value) {
+      showFolderGestureHint('reorder')
+    }
+  }
+}
 
 const onHoverMediaChange = (event: MediaQueryListEvent) => {
   canHover.value = event.matches
@@ -126,6 +201,7 @@ const onHoverMediaChange = (event: MediaQueryListEvent) => {
     swipedFolderId.value = ''
     swipeOffset.value = 0
     swipeDragging.value = false
+    clearFolderGestureHint()
   }
 }
 
@@ -274,14 +350,17 @@ const submitFolderForm = async () => {
     return
   }
   let createdId = ''
+  let folderCountBefore = -1
   if (form.mode === 'rename' && form.folderId) {
     await bookshelf.renameFolder(form.folderId, name)
   } else {
+    folderCountBefore = bookshelf.folders.length
     const saved = await bookshelf.createFolder(name, form.parentId)
     createdId = saved?.id ?? ''
   }
   folderForm.value = null
   if (createdId) {
+    noteCreatedFolderHint(folderCountBefore)
     await revealFolder(createdId)
   }
 }
@@ -528,15 +607,41 @@ const readTouchPoint = (event: TouchEvent, pointerId: number) => {
   return event.touches.item(0) ?? event.changedTouches.item(0)
 }
 
+const addCoarseDragTouchListeners = () => {
+  window.addEventListener('touchmove', onFolderTouchMove, { passive: false, capture: true })
+  window.addEventListener('touchend', onFolderTouchEnd)
+  window.addEventListener('touchcancel', onFolderTouchCancel)
+}
+
+const removeCoarseDragTouchListeners = () => {
+  window.removeEventListener('touchmove', onFolderTouchMove, true)
+  window.removeEventListener('touchend', onFolderTouchEnd)
+  window.removeEventListener('touchcancel', onFolderTouchCancel)
+}
+
 const detachFolderDragListeners = () => {
   window.removeEventListener('pointermove', onFolderPointerMove)
   window.removeEventListener('pointerup', onFolderPointerUp)
   window.removeEventListener('pointercancel', onFolderPointerCancel)
-  window.removeEventListener('touchmove', onFolderTouchMove)
-  window.removeEventListener('touchend', onFolderTouchEnd)
+  removeCoarseDragTouchListeners()
 }
 
-const endFolderDrag = () => {
+const stopFolderDragScroll = () => {
+  if (!dragScrollFrame) {
+    return
+  }
+  cancelAnimationFrame(dragScrollFrame)
+  dragScrollFrame = 0
+}
+
+const clearDragTouchAction = () => {
+  dragSession?.captureEl?.style.removeProperty('touch-action')
+  rootRef.value?.style.removeProperty('touch-action')
+}
+
+const endFolderDrag = (options?: { keepCoarseTouch?: boolean }) => {
+  stopFolderDragScroll()
+  clearDragTouchAction()
   if (dragSession?.captureEl) {
     try {
       if (dragSession.captureEl.hasPointerCapture(dragSession.pointerId)) {
@@ -551,6 +656,12 @@ const endFolderDrag = () => {
   ghostStyle.value = null
   ghostLabel.value = ''
   clearDropHint()
+  if (options?.keepCoarseTouch) {
+    window.removeEventListener('pointermove', onFolderPointerMove)
+    window.removeEventListener('pointerup', onFolderPointerUp)
+    window.removeEventListener('pointercancel', onFolderPointerCancel)
+    return
+  }
   detachFolderDragListeners()
 }
 
@@ -588,6 +699,41 @@ const updateDropHintAt = (clientX: number, clientY: number) => {
   dropHint.value = { targetId, position }
 }
 
+const stepFolderDragScroll = () => {
+  dragScrollFrame = 0
+  const session = dragSession
+  const nav = navRef.value
+  if (!session?.active || !nav) {
+    return
+  }
+  const rect = nav.getBoundingClientRect()
+  let delta = 0
+  if (dragPointerY < rect.top + FOLDER_DRAG_EDGE_PX) {
+    const ratio = (rect.top + FOLDER_DRAG_EDGE_PX - dragPointerY) / FOLDER_DRAG_EDGE_PX
+    delta = -Math.max(2, Math.round(14 * Math.min(1, ratio)))
+  } else if (dragPointerY > rect.bottom - FOLDER_DRAG_EDGE_PX) {
+    const ratio = (dragPointerY - (rect.bottom - FOLDER_DRAG_EDGE_PX)) / FOLDER_DRAG_EDGE_PX
+    delta = Math.max(2, Math.round(14 * Math.min(1, ratio)))
+  }
+  if (delta === 0 || nav.scrollHeight <= nav.clientHeight) {
+    return
+  }
+  const previous = nav.scrollTop
+  nav.scrollTop = previous + delta
+  if (nav.scrollTop === previous) {
+    return
+  }
+  updateDropHintAt(dragPointerX, dragPointerY)
+  dragScrollFrame = requestAnimationFrame(stepFolderDragScroll)
+}
+
+const kickFolderDragScroll = () => {
+  if (dragScrollFrame || !dragSession?.active) {
+    return
+  }
+  dragScrollFrame = requestAnimationFrame(stepFolderDragScroll)
+}
+
 const activateFolderDrag = () => {
   if (!dragSession || dragSession.active) {
     return
@@ -596,6 +742,8 @@ const activateFolderDrag = () => {
   suppressFolderClick = true
   draggingId.value = dragSession.sourceId
   ghostLabel.value = dragSession.label
+  dragSession.captureEl?.style.setProperty('touch-action', 'none')
+  rootRef.value?.style.setProperty('touch-action', 'none')
   updateGhost(dragSession.startX, dragSession.startY)
   try {
     dragSession.captureEl?.setPointerCapture(dragSession.pointerId)
@@ -615,8 +763,33 @@ const applyFolderDragMove = (clientX: number, clientY: number, event?: Event) =>
     activateFolderDrag()
   }
   event?.preventDefault()
+  dragPointerX = clientX
+  dragPointerY = clientY
   updateGhost(clientX, clientY)
   updateDropHintAt(clientX, clientY)
+  kickFolderDragScroll()
+}
+
+const suppressNextFolderClick = () => {
+  const token = ++suppressClickToken
+  suppressFolderClick = true
+  const swallowClick = (event: Event) => {
+    if (token !== suppressClickToken) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    suppressFolderClick = false
+    window.removeEventListener('click', swallowClick, true)
+  }
+  window.addEventListener('click', swallowClick, true)
+  window.setTimeout(() => {
+    if (token !== suppressClickToken) {
+      return
+    }
+    window.removeEventListener('click', swallowClick, true)
+    suppressFolderClick = false
+  }, 400)
 }
 
 const commitFolderDrag = () => {
@@ -625,7 +798,11 @@ const commitFolderDrag = () => {
   }
   const sourceId = dragSession.sourceId
   const hint = dragSession.active ? dropHint.value : null
+  const shouldSuppressClick = dragSession.active
   endFolderDrag()
+  if (shouldSuppressClick) {
+    suppressNextFolderClick()
+  }
   if (!hint) {
     return
   }
@@ -664,11 +841,16 @@ const onFolderTouchMove = (event: TouchEvent) => {
   if (!touch) {
     return
   }
+  if (dragSession.active) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
   applyFolderDragMove(touch.clientX, touch.clientY, event)
 }
 
 const onFolderTouchEnd = (event: TouchEvent) => {
   if (!dragSession) {
+    removeCoarseDragTouchListeners()
     return
   }
   const touch = readTouchPoint(event, dragSession.pointerId)
@@ -676,6 +858,21 @@ const onFolderTouchEnd = (event: TouchEvent) => {
     applyFolderDragMove(touch.clientX, touch.clientY)
   }
   commitFolderDrag()
+}
+
+const onFolderTouchCancel = () => {
+  if (dragSession && isCoarseFolderPointer(dragSession.pointerType)) {
+    return
+  }
+  if (dragSession) {
+    endFolderDrag()
+    return
+  }
+  if (rowGesture?.mode === 'swipe') {
+    return
+  }
+  endRowGesture()
+  removeCoarseDragTouchListeners()
 }
 
 const beginDragSession = (
@@ -693,7 +890,7 @@ const beginDragSession = (
   }
   const rect = row.getBoundingClientRect()
   const isCoarse = isCoarseFolderPointer(pointerType)
-  endFolderDrag()
+  endFolderDrag(isCoarse ? { keepCoarseTouch: true } : undefined)
   dragSession = {
     pointerId,
     pointerType,
@@ -718,8 +915,7 @@ const beginDragSession = (
   window.addEventListener('pointerup', onFolderPointerUp)
   window.addEventListener('pointercancel', onFolderPointerCancel)
   if (isCoarse) {
-    window.addEventListener('touchmove', onFolderTouchMove, { passive: false })
-    window.addEventListener('touchend', onFolderTouchEnd)
+    addCoarseDragTouchListeners()
   }
   applyFolderDragMove(clientX, clientY)
 }
@@ -732,7 +928,42 @@ const detachRowGestureListeners = () => {
   window.removeEventListener('touchend', onRowGestureTouchEnd)
 }
 
+const clearLongPress = () => {
+  if (!longPressTimer) {
+    return
+  }
+  window.clearTimeout(longPressTimer)
+  longPressTimer = 0
+}
+
+const armLongPress = (gesture: FolderRowGesture) => {
+  clearLongPress()
+  if (!props.enableDragReorder || gesture.node.isVirtual || !isCoarseFolderPointer(gesture.pointerType)) {
+    return
+  }
+  const pointerId = gesture.pointerId
+  longPressTimer = window.setTimeout(() => {
+    longPressTimer = 0
+    const current = rowGesture
+    if (!current || current.pointerId !== pointerId || current.mode !== 'pending') {
+      return
+    }
+    const { node, row, pointerType, startX, startY } = current
+    clearSwipeInstant()
+    endRowGesture()
+    beginDragSession(pointerId, pointerType, startX, startY, startX, startY, node, row)
+    dragPointerX = startX
+    dragPointerY = startY
+    activateFolderDrag()
+    kickFolderDragScroll()
+    if (typeof navigator.vibrate === 'function') {
+      navigator.vibrate(10)
+    }
+  }, FOLDER_LONG_PRESS_MS)
+}
+
 const endRowGesture = () => {
+  clearLongPress()
   const gesture = rowGesture
   rowGesture = null
   swipeDragging.value = false
@@ -804,20 +1035,19 @@ const applySwipeMove = (clientX: number, clientY: number, event?: Event) => {
   const dx = clientX - gesture.startX
   const dy = clientY - gesture.startY
   if (gesture.mode === 'pending') {
+    if (Math.hypot(dx, dy) > FOLDER_LONG_PRESS_MOVE_PX) {
+      clearLongPress()
+    }
     if (Math.abs(dx) < FOLDER_SWIPE_LOCK_PX && Math.abs(dy) < FOLDER_SWIPE_LOCK_PX) {
       return
     }
-    if (Math.abs(dx) > Math.abs(dy)) {
+    clearLongPress()
+    if (!canHover.value && Math.abs(dx) > Math.abs(dy)) {
       lockSwipe(gesture)
-    } else if (props.enableDragReorder && isCoarseFolderPointer(gesture.pointerType)) {
-      const { node, row, pointerId, pointerType, startX, startY } = gesture
-      endRowGesture()
-      beginDragSession(pointerId, pointerType, startX, startY, clientX, clientY, node, row)
-      return
-    } else {
-      endRowGesture()
       return
     }
+    endRowGesture()
+    return
   }
   if (!rowGesture || rowGesture.mode !== 'swipe') {
     return
@@ -896,6 +1126,10 @@ const onRowGestureTouchEnd = (event: TouchEvent) => {
   }
 }
 
+const onRowTouchStart = () => {
+  addCoarseDragTouchListeners()
+}
+
 const onRowPointerDown = (event: PointerEvent, node: FolderTreeNode) => {
   if (event.button !== 0 || isFolderChromeTarget(event.target)) {
     return
@@ -912,7 +1146,8 @@ const onRowPointerDown = (event: PointerEvent, node: FolderTreeNode) => {
   if (node.isVirtual) {
     return
   }
-  if (canHover.value) {
+  const coarse = isCoarseFolderPointer(event.pointerType)
+  if (canHover.value && !coarse) {
     if (!props.enableDragReorder) {
       return
     }
@@ -947,9 +1182,10 @@ const onRowPointerDown = (event: PointerEvent, node: FolderTreeNode) => {
   window.addEventListener('pointermove', onRowGesturePointerMove, { passive: false })
   window.addEventListener('pointerup', onRowGesturePointerUp)
   window.addEventListener('pointercancel', onRowGesturePointerCancel)
-  if (isCoarseFolderPointer(event.pointerType)) {
+  if (coarse) {
     window.addEventListener('touchmove', onRowGestureTouchMove, { passive: false })
     window.addEventListener('touchend', onRowGestureTouchEnd)
+    armLongPress(rowGesture)
   }
 }
 
@@ -1042,6 +1278,7 @@ onBeforeUnmount(() => {
   menuActionQueued = false
   endFolderDrag()
   endRowGesture()
+  clearFolderGestureHint()
   hoverMedia?.removeEventListener('change', onHoverMediaChange)
 })
 
@@ -1078,6 +1315,7 @@ defineExpose({
       </Button>
     </div>
     <nav
+      ref="navRef"
       class="min-h-0 flex-1 flex flex-col overflow-x-hidden overflow-y-auto px-1.5 pb-2 gap-1"
       :class="THIN_SCROLLBAR_CLASS"
       @scroll.passive="onFolderListScroll"
@@ -1090,14 +1328,18 @@ defineExpose({
         class="group relative min-w-0 select-none [-webkit-user-drag:none] [-webkit-touch-callout:none]"
         :class="[
           rowClass(row.node),
-          enableDragReorder && !row.node.isVirtual
-            ? (draggingId ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none')
+          draggingId
+            ? 'touch-none'
             : (!canHover && !row.node.isVirtual ? 'touch-pan-y' : ''),
+          enableDragReorder && !row.node.isVirtual
+            ? (draggingId ? 'cursor-grabbing' : 'cursor-grab')
+            : '',
         ]"
         :style="{ paddingInlineStart: `${row.depth * 12}px` }"
         data-folder-row
         :data-folder-id="row.node.id"
         :data-folder-virtual="row.node.isVirtual ? 'true' : 'false'"
+        @touchstart="onRowTouchStart"
         @pointerdown="onRowPointerDown($event, row.node)"
         @contextmenu.prevent
       >
@@ -1323,6 +1565,19 @@ defineExpose({
       </template>
     </nav>
     <div
+      v-if="folderGestureHintText"
+      class="pointer-events-none absolute inset-x-3 z-20 flex justify-center"
+      :class="variant === 'pick' ? 'bottom-3' : 'bottom-16'"
+    >
+      <p
+        class="max-w-full rounded-full border border-border bg-popover/95 px-4 py-2 text-center text-xs text-muted-foreground shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
+        data-id="bookshelf-folder-gesture-hint"
+        role="status"
+      >
+        {{ folderGestureHintText }}
+      </p>
+    </div>
+    <div
       v-if="variant !== 'pick' && !bookshelf.isInitialLoading"
       class="shrink-0 border-t px-3 py-2"
     >
@@ -1341,7 +1596,7 @@ defineExpose({
       @close="pendingDeleteId = ''"
     />
     <BottomSheet
-      v-if="folderForm"
+      v-if="folderForm && isNarrowFolderForm"
       overlay-class="z-50"
       overlay-id="bookshelf-folder-form"
       backdrop-id="bookshelf-folder-form-backdrop"
@@ -1389,6 +1644,53 @@ defineExpose({
         </div>
       </form>
     </BottomSheet>
+    <AppModal
+      v-else
+      :open="folderForm != null"
+      overlay-class="z-50"
+      overlay-id="bookshelf-folder-form"
+      panel-id="bookshelf-folder-form-panel"
+      panel-class="w-80"
+      @close="folderForm = null"
+    >
+      <form
+        v-if="folderForm"
+        @submit.prevent="submitFolderForm"
+      >
+        <p class="mb-2 text-sm font-medium">
+          {{
+            folderForm.mode === 'rename'
+              ? t('bookshelf.renameFolder', 'Rename')
+              : t('bookshelf.newFolder', 'New folder')
+          }}
+        </p>
+        <input
+          ref="folderNameInputRef"
+          v-model="folderForm.name"
+          class="mb-3 h-8 w-full rounded-md border bg-background px-2 text-sm outline-none"
+          type="text"
+          data-id="bookshelf-folder-name"
+          :placeholder="t('bookshelf.folderNamePlaceholder', 'Folder name')"
+        >
+        <div class="flex justify-end gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            @click="folderForm = null"
+          >
+            {{ t('bookshelf.cancel', 'Cancel') }}
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            data-id="bookshelf-folder-form-confirm"
+          >
+            {{ t('reader.confirm', 'Confirm') }}
+          </Button>
+        </div>
+      </form>
+    </AppModal>
     <Teleport :to="resolveOverlayRoot()">
       <div
         v-if="ghostStyle"

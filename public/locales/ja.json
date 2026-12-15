@@ -782,6 +782,7 @@
   "bookshelf.folders": "フォルダー",
   "bookshelf.folderSwipeHint": "フォルダー名を左にスワイプすると他の操作ができます",
   "bookshelf.folderSwipeHintRtl": "フォルダー名を右にスワイプすると他の操作ができます",
+  "bookshelf.folderReorderHint": "フォルダーを長押しして、ドラッグで別の場所へ移動",
   "bookshelf.folderUncategorized": "未分類",
   "bookshelf.folderEmptyHint": "フォルダーはまだありません",
   "bookshelf.clearFolderFilter": "フォルダーの絞り込みを解除",

@@ -782,6 +782,7 @@
   "bookshelf.folders": "Cartelle",
   "bookshelf.folderSwipeHint": "Scorri il nome della cartella a sinistra per altre azioni",
   "bookshelf.folderSwipeHintRtl": "Scorri il nome della cartella a destra per altre azioni",
+  "bookshelf.folderReorderHint": "Tieni premuta una cartella per trascinarla altrove",
   "bookshelf.folderUncategorized": "Senza categoria",
   "bookshelf.folderEmptyHint": "Ancora nessuna cartella",
   "bookshelf.clearFolderFilter": "Cancella filtro cartella",

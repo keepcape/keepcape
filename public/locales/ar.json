@@ -782,6 +782,7 @@
   "bookshelf.folders": "المجلدات",
   "bookshelf.folderSwipeHint": "اسحب اسم المجلد لليسار لمزيد من الإجراءات",
   "bookshelf.folderSwipeHintRtl": "اسحب اسم المجلد لليمين لمزيد من الإجراءات",
+  "bookshelf.folderReorderHint": "اضغط مطولاً على المجلد لسحبه إلى مكان آخر",
   "bookshelf.folderUncategorized": "غير مصنَّف",
   "bookshelf.folderEmptyHint": "لا توجد مجلدات بعد",
   "bookshelf.clearFolderFilter": "مسح تصفية المجلد",

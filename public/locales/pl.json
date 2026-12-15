@@ -782,6 +782,7 @@
   "bookshelf.folders": "Foldery",
   "bookshelf.folderSwipeHint": "Przesuń nazwę folderu w lewo, aby zobaczyć więcej działań",
   "bookshelf.folderSwipeHintRtl": "Przesuń nazwę folderu w prawo, aby zobaczyć więcej działań",
+  "bookshelf.folderReorderHint": "Przytrzymaj folder, aby przeciągnąć go w inne miejsce",
   "bookshelf.folderUncategorized": "Bez kategorii",
   "bookshelf.folderEmptyHint": "Nie ma jeszcze folderów",
   "bookshelf.clearFolderFilter": "Wyczyść filtr folderów",

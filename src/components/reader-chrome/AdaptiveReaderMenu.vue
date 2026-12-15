@@ -500,7 +500,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     <div
       v-if="canTts && isTtsBusy"
       ref="ttsNavEl"
-      class="relative flex items-center rounded-full border" v-bind="noDragAttrs"
+      class="relative flex items-center rounded-full" v-bind="noDragAttrs"
     >
       <TtsSessionControls
         plain
