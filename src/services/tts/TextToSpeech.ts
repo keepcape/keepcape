@@ -475,7 +475,6 @@ export class TextToSpeech implements ITextToSpeech {
         this.appendTexts(options.utterances)
       } else if (this.ttsTextProvider && this.texts.length === 0) {
         const texts = await this.ttsTextProvider.getTexts(undefined, {
-          isStart: true,
           extractingCallback: options?.extractingCallback,
         })
         if (session !== this.playSession) {

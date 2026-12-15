@@ -12,7 +12,6 @@ export interface ITtsTextProvider extends IDisposable {
 }
 
 export interface TtsTextFetchOptions {
-  isStart?: boolean
   isGetTranslationText?: boolean
   extractingCallback?: (total: number, index: number, url: string, text: string) => Promise<void>
 }

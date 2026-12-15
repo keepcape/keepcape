@@ -696,7 +696,6 @@ const startTts = async (location?: SpeechLocation) => {
     const metadata = { title, cover }
     if (location) {
       const utterances = await instance.textProvider?.getTexts(location, {
-        isStart: true,
         extractingCallback: onTtsExtractProgress,
       })
       if (!utterances?.length) {
@@ -814,9 +813,7 @@ const waitForTtsUtterances = async (location: SpeechLocation) => {
     return []
   }
   for (let attempt = 0; attempt < 10; attempt += 1) {
-    const utterances = await provider.getTexts(location, {
-      isStart: true,
-    })
+    const utterances = await provider.getTexts(location)
     if (utterances.length > 0) {
       return utterances
     }

@@ -12,7 +12,6 @@ describe('splitFlowSpineText', () => {
     const body = parseBody('<p>句一。句二。</p>')
     const text = body.textContent ?? ''
     const segments = splitFlowSpineText(text, 0, collectHtmlSpineBreaks(body), {
-      isStart: true,
       resolveBreaks: resolveFlowSpineBreaks,
     })
     expect(segments.map((item) => item.rawText)).toEqual(['句一。', '句二。'])
@@ -25,7 +24,6 @@ describe('splitFlowSpineText', () => {
     const body = parseBody('<p>Hello\nWorld。</p>')
     const text = body.textContent ?? ''
     const segments = splitFlowSpineText(text, 0, collectHtmlSpineBreaks(body), {
-      isStart: true,
       resolveBreaks: resolveFlowSpineBreaks,
     })
     expect(segments).toHaveLength(1)
@@ -39,7 +37,6 @@ describe('splitFlowSpineText', () => {
     const body = parseBody('<p>A</p><p>B</p>')
     const text = body.textContent ?? ''
     const segments = splitFlowSpineText(text, 0, collectHtmlSpineBreaks(body), {
-      isStart: true,
       resolveBreaks: resolveFlowSpineBreaks,
     })
     expect(segments.map((item) => item.rawText)).toEqual(['A', 'B'])
@@ -54,7 +51,6 @@ describe('buildUtterancesFromSpine flow', () => {
     const text = body.textContent ?? ''
     const spine = createSpineTextResult('chap-1', text, 0, collectHtmlSpineBreaks(body))
     const utterances = await buildUtterancesFromSpine([spine], { url: 'chap-1', offset: 0 }, 'id-1', {
-      isStart: true,
       preferStructuralBreaks: true,
       resolveBreaks: resolveFlowSpineBreaks,
     })

@@ -48,14 +48,14 @@ const formatSpeakText = (text: string) =>
     convertEOLToCRLF: true,
   }) ?? ''
 
-const toSpeakSegments = (rawSegments: TextSegment[], options?: TtsTextFetchOptions) => {
+const toSpeakSegments = (rawSegments: TextSegment[]) => {
   const cleaned = rawSegments
     .map((segment) => ({ ...segment, text: formatSpeakText(segment.text) }))
     .filter((segment) => segment.text.trim() !== '')
-  if (options?.isStart && cleaned.length > 3) {
+  if (cleaned.length > 3) {
     return [...cleaned.slice(0, 3), ...combineSegments(cleaned.slice(3), 256)]
   }
-  return options?.isStart ? cleaned : combineSegments(cleaned, 256)
+  return cleaned
 }
 
 const splitSliceToSentences = (text: string, startOffset: number): TextSegment[] => {
@@ -92,8 +92,8 @@ const splitByBreaks = (text: string, breaks: number[], startOffset: number) => {
   return blocks
 }
 
-export const splitSpineText = (text: string, startOffset: number, options?: TtsTextFetchOptions): TextSegment[] =>
-  toSpeakSegments(splitSliceToSentences(text, startOffset), options)
+export const splitSpineText = (text: string, startOffset: number): TextSegment[] =>
+  toSpeakSegments(splitSliceToSentences(text, startOffset))
 
 export const splitFlowSpineText = (
   text: string,
@@ -118,7 +118,7 @@ export const splitFlowSpineText = (
       offset: block.offset + segment.offset,
     })))
   }
-  return toSpeakSegments(rawSegments, options)
+  return toSpeakSegments(rawSegments)
 }
 
 export const buildUtterancesFromSpine = async (
@@ -136,7 +136,7 @@ export const buildUtterancesFromSpine = async (
     const offset = start && spine.url === start.url ? start.offset : 0
     const segments = options?.preferStructuralBreaks
       ? splitFlowSpineText(spine.text, offset, spine.breaks, options)
-      : splitSpineText(spine.text, offset, options)
+      : splitSpineText(spine.text, offset)
     for (const segment of segments) {
       const utterance = new Utterance(segment.text, {
         url: spine.url,
