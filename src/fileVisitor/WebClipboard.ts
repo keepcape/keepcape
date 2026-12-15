@@ -17,6 +17,20 @@ export class WebClipboard implements IClipboard {
     await navigator.clipboard.write([new ClipboardItem({ [mimeType]: data })])
   }
 
+  supportsImageType = (mimeType: string) => {
+    const clipboardItem = globalThis.ClipboardItem as
+      | { supports?: (type: string) => boolean }
+      | undefined
+    if (!clipboardItem || typeof clipboardItem.supports !== 'function') {
+      return mimeType === 'image/png'
+    }
+    try {
+      return clipboardItem.supports(mimeType)
+    } catch {
+      return mimeType === 'image/png'
+    }
+  }
+
   private copyToClipboard = async (text: string, doc: Document = document): Promise<boolean> => {
     if (!text) {
       return false

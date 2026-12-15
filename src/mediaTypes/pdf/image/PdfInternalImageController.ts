@@ -951,11 +951,6 @@ export class PdfInternalImageController implements IDisposable {
     return Number.isNaN(pageNumber) ? 1 : pageNumber
   }
 
-  private normalizeRotationDegree = (degree: number) => {
-    const normalized = degree % 360
-    return normalized < 0 ? normalized + 360 : normalized
-  }
-
   private locateDescriptor = async (item: ImageViewerItem, _index: number) => {
     const descriptor = this.descriptorsById.get(item.id)
     if (!descriptor) return
@@ -1021,7 +1016,7 @@ export class PdfInternalImageController implements IDisposable {
     return { src: requestImageUrl, width, height }
   }
 
-  private exportViewerSource = async (item: ImageViewerItem, rotationDegree: number) => {
+  private exportViewerSource = async (item: ImageViewerItem, _rotationDegree: number) => {
     const descriptor = this.descriptorsById.get(item.id)
     if (!descriptor) {
       throw new Error('Image not found')
@@ -1033,31 +1028,7 @@ export class PdfInternalImageController implements IDisposable {
     if (!image) {
       throw new Error('Image not found')
     }
-    const normalizedDegree = this.normalizeRotationDegree(rotationDegree)
-    const flipMatrix = getFlipOnlyMatrix(descriptor.matrix)
-    if (normalizedDegree === 0) {
-      return { source: image, matrix: flipMatrix }
-    }
-    const baseBlob = await getBlob(image, flipMatrix)
-    const baseWidth = baseBlob.width
-    const baseHeight = baseBlob.height
-    const isQuarterTurn = normalizedDegree === 90 || normalizedDegree === 270
-    const canvas = createEl('canvas')
-    canvas.width = isQuarterTurn ? baseHeight : baseWidth
-    canvas.height = isQuarterTurn ? baseWidth : baseHeight
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('Canvas not supported')
-    }
-    const bitmap = await createImageBitmap(baseBlob.data)
-    try {
-      ctx.translate(canvas.width / 2, canvas.height / 2)
-      ctx.rotate((normalizedDegree * Math.PI) / 180)
-      ctx.drawImage(bitmap, -baseWidth / 2, -baseHeight / 2, baseWidth, baseHeight)
-    } finally {
-      bitmap.close()
-    }
-    return { source: canvas, matrix: undefined }
+    return { source: image, matrix: getFlipOnlyMatrix(descriptor.matrix) }
   }
 
   private async ensureViewer() {

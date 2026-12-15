@@ -14,4 +14,7 @@ export class NativeClipboard extends WebClipboard {
     }
     await KeepcapeCapacitor.copyImageToClipboard({ data: base64, mimeType })
   }
+
+  override supportsImageType = (mimeType: string) =>
+    mimeType === 'image/jpeg' || mimeType === 'image/png'
 }

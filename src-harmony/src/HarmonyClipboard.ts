@@ -14,4 +14,7 @@ export class HarmonyClipboard extends WebClipboard {
     }
     await callHarmony('copyImage', { data: base64, mimeType })
   }
+
+  override supportsImageType = (mimeType: string) =>
+    mimeType === 'image/jpeg' || mimeType === 'image/png'
 }

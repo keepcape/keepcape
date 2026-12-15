@@ -1174,8 +1174,8 @@ export class HtmlImageController implements IDisposable {
         fullscreen: true,
         isPlaceholderSrc: isHtmlPlaceholderImageUrl,
         zIndex: 10000,
-        preloadRadius: 3,
-        awaitNeighborsBeforeOpen: true,
+        preloadRadius: document.documentElement.classList.contains('is-mobile') ? 1 : 3,
+        awaitNeighborsBeforeOpen: false,
         historyBridge: {
           shouldTrack: () => true,
           pushState: pushHistoryState,

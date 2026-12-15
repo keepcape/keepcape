@@ -3,8 +3,8 @@ import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { getFileName } from '@foxycape/core/kernal/common/path'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { compareTagName } from '@foxycape/core/kernal/html/finder'
-import { getBlob } from '@foxycape/core/kernal/html/image'
-import { copyExportedImage } from '@/image/saveImage'
+import { copyImageBlob } from '@/image/saveImage'
+import { encodeViewerImage } from '@/image/exportImageBlob'
 import { useWindowDrag } from '@/window/windowDrag'
 import { existsElement, injectCssContent, removeElement } from '@foxycape/core/kernal/html/injector'
 import type PhotoSwipe from 'photoswipe'
@@ -692,9 +692,7 @@ export class ImageViewer {
       const current = await this.ensureCurrentItemReady(pswp)
       if (!current || token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
       const rotationDegree = this.getSlideRotationDegree(pswp)
-      const { source, matrix } = await this.resolveExportSource(current.item, rotationDegree)
-      if (token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
-      const blobObject = await getBlob(source, matrix)
+      const blobObject = await this.exportItemBlob(current.item, rotationDegree)
       if (token !== this.sharePrepareToken || pswp.currIndex !== current.index) return
       const fileName = getFileName(
         (current.item.fileName ?? current.item.src ?? 'image') + blobObject.extension,
@@ -961,74 +959,22 @@ export class ImageViewer {
     return normalized < 0 ? normalized + 360 : normalized
   }
 
-  private resolveExportSource = async (item: ImageViewerItem, rotationDegree: number) => {
+  private exportItemBlob = async (item: ImageViewerItem, rotationDegree: number) => {
+    const degree = this.normalizeRotationDegree(rotationDegree)
     if (this.callbacks.exportSource) {
-      return this.callbacks.exportSource(item, rotationDegree)
+      const exported = await this.callbacks.exportSource(item, degree)
+      return encodeViewerImage(exported.source, exported.matrix, degree)
     }
     if (!item.src) {
       throw new Error('Image not found')
     }
-    const normalizedDegree = this.normalizeRotationDegree(rotationDegree)
-    const flipMatrix = getFlipOnlyMatrix(item.matrix)
-    if (normalizedDegree === 0) {
-      return {
-        source: item.src,
-        matrix: flipMatrix,
-      }
-    }
-    const baseBlob = await getBlob(item.src, flipMatrix)
-    return this.rotateBlobToCanvas(baseBlob.data, baseBlob.width, baseBlob.height, normalizedDegree)
-  }
-
-  private rotateBlobToCanvas = async (
-    data: Blob,
-    baseWidth: number,
-    baseHeight: number,
-    normalizedDegree: number,
-  ) => {
-    const isQuarterTurn = normalizedDegree === 90 || normalizedDegree === 270
-    const canvas = createEl('canvas')
-    canvas.width = isQuarterTurn ? baseHeight : baseWidth
-    canvas.height = isQuarterTurn ? baseWidth : baseHeight
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('Canvas not supported')
-    }
-    const bitmap = await createImageBitmap(data)
-    try {
-      ctx.translate(canvas.width / 2, canvas.height / 2)
-      ctx.rotate((normalizedDegree * Math.PI) / 180)
-      ctx.drawImage(bitmap, -baseWidth / 2, -baseHeight / 2, baseWidth, baseHeight)
-    } finally {
-      bitmap.close()
-    }
-    return {
-      source: canvas,
-      matrix: undefined,
-    }
-  }
-
-  private notifyError = (action: string) => {
-    const template = this.callbacks.texts.error || 'Image action failed: {message}'
-    this.callbacks.notifier?.error(template.replace('{message}', action))
-    this.callbacks.onError?.(action)
-  }
-
-  private notifyLoadError = (index: number, error?: unknown) => {
-    if (shouldNotifyImageLoadError(index, this.lightbox?.pswp?.currIndex, this.openingIndex)) {
-      this.notifyError('load')
-      return
-    }
-    if (error) {
-      console.warn('[ImageViewer] neighbor image load failed', index, error)
-    }
+    return encodeViewerImage(item.src, getFlipOnlyMatrix(item.matrix), degree)
   }
 
   private downloadImage = async (item: ImageViewerItem, pswp: PhotoSwipe) => {
     try {
       const rotationDegree = this.getSlideRotationDegree(pswp)
-      const { source, matrix } = await this.resolveExportSource(item, rotationDegree)
-      const blobObject = await getBlob(source, matrix)
+      const blobObject = await this.exportItemBlob(item, rotationDegree)
       const fileName = getFileName((item.fileName ?? item.src ?? 'image') + blobObject.extension)
       const saved = await this.callbacks.downloadFile(fileName, blobObject.data)
       if (saved === false) {
@@ -1045,13 +991,28 @@ export class ImageViewer {
   private copyImage = async (item: ImageViewerItem, pswp: PhotoSwipe) => {
     try {
       const rotationDegree = this.getSlideRotationDegree(pswp)
-      const { source, matrix } = await this.resolveExportSource(item, rotationDegree)
-      await copyExportedImage(source, matrix)
+      const blobObject = await this.exportItemBlob(item, rotationDegree)
+      await copyImageBlob(blobObject.data)
       this.callbacks.notifier?.success(this.callbacks.texts.copied)
       this.callbacks.onCopySuccess?.()
     } catch {
       this.notifyError('copy')
     }
+  }
+  private notifyLoadError = (index: number, error?: unknown) => {
+    if (shouldNotifyImageLoadError(index, this.lightbox?.pswp?.currIndex, this.openingIndex)) {
+      this.notifyError('load')
+      return
+    }
+    if (error) {
+      console.warn('[ImageViewer] neighbor image load failed', index, error)
+    }
+  }
+
+  private notifyError = (action: string) => {
+    const template = this.callbacks.texts.error || 'Image action failed: {message}'
+    this.callbacks.notifier?.error(template.replace('{message}', action))
+    this.callbacks.onError?.(action)
   }
 
   private refreshSlide = (index: number) => {
@@ -1128,18 +1089,6 @@ export class ImageViewer {
     return true
   }
 
-  private warmImage = async (src: string) => {
-    if (!src || typeof Image === 'undefined') return
-    const image = new Image()
-    image.src = src
-    if (!image.decode) return
-    try {
-      await image.decode()
-    } catch {
-      // ignore decode failures; PhotoSwipe will retry
-    }
-  }
-
   private indexOfItem = (item: ImageViewerItem) =>
     this.items.findIndex((entry) => entry.id === item.id)
 
@@ -1153,9 +1102,6 @@ export class ImageViewer {
       const latestIndex = this.indexOfItem(item)
       if (latestIndex < 0) return
       this.updateDataSource(latestIndex, item)
-      if (this.lightbox?.pswp?.currIndex !== latestIndex) {
-        await this.warmImage(item.src)
-      }
       return
     }
 
@@ -1177,9 +1123,6 @@ export class ImageViewer {
         this.revokedBlobUrls.delete(prepared.src)
       }
       this.updateDataSource(latestIndex, item)
-      if (this.lightbox?.pswp?.currIndex !== latestIndex) {
-        await this.warmImage(prepared.src)
-      }
     } catch (error) {
       if (generation !== this.loadGeneration) return
       const latestIndex = this.indexOfItem(item)
@@ -1286,6 +1229,7 @@ export class ImageViewer {
     if (generation !== this.loadGeneration) return
     const keepIndex = this.indexOfItem(item)
     if (keepIndex < 0) return
+    if (this.lightbox?.pswp?.currIndex !== keepIndex) return
     try {
       this.disposeDistantImages(keepIndex)
     } catch {
