@@ -1,4 +1,5 @@
 export { HtmlImageController } from './HtmlImageController'
+export { HtmlImageLoader } from './imageLoader/HtmlImageLoader'
 export { StoredHtmlImageLoader } from './StoredHtmlImageLoader'
 export type { HtmlImageSizeOwnerIdSource } from './StoredHtmlImageLoader'
 export type {

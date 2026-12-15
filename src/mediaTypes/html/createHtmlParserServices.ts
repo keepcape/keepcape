@@ -82,10 +82,11 @@ export const createHtmlRenderer = async (
   if (!services) {
     throw new Error('Keepcape reader: HTML renderer services are unavailable')
   }
-  const [{ HtmlRenderer }, { HtmlImageController }, { StoredHtmlImageLoader }] = await Promise.all([
+  const [{ HtmlRenderer }, { HtmlImageController }, { StoredHtmlImageLoader }, { HtmlImageLoader }] = await Promise.all([
     import('@foxycape/core/mediaTypes/html/renderer/HtmlRenderer'),
     import('./image/HtmlImageController'),
     import('./image/StoredHtmlImageLoader'),
+    import('./image/imageLoader/HtmlImageLoader'),
   ])
   await applyStoredBookFlowFormat(owner, htmlOptions, extras?.storage)
 
@@ -130,7 +131,7 @@ export const createHtmlRenderer = async (
 
     protected override createImageLoader(): IHtmlImageLoader {
       if (!services.imageSize || !services.getOwnerId) {
-        return super.createImageLoader()
+        return new HtmlImageLoader(this, this.rendererViewport, htmlOptions)
       }
       return new StoredHtmlImageLoader(
         this,
