@@ -478,6 +478,8 @@
   "reader.toolbarMoreColors": "ほかの色",
   "reader.toolbarMenuOptions": "メニュー項目",
   "reader.toolbarMenuOptionsTip": "ツールバーに出すボタンを選べます",
+  "reader.toolbarGroupMarks": "ハイライトとメモ",
+  "reader.toolbarGroupUnderstand": "読み解く",
   "reader.addNote": "メモを追加",
   "reader.markNote": "メモ",
   "reader.translate": "翻訳",

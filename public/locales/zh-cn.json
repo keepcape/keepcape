@@ -478,6 +478,8 @@
   "reader.toolbarMoreColors": "更多颜色",
   "reader.toolbarMenuOptions": "菜单选项",
   "reader.toolbarMenuOptionsTip": "配置要在工具栏上显示的按钮",
+  "reader.toolbarGroupMarks": "高亮&笔记",
+  "reader.toolbarGroupUnderstand": "读懂",
   "reader.addNote": "添加笔记",
   "reader.markNote": "笔记",
   "reader.translate": "翻译",

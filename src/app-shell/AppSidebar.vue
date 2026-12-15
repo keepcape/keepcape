@@ -250,6 +250,7 @@ const backLabel = computed(() =>
         >
           <nav class="flex flex-col gap-4 px-3 py-6">
             <SettingGroup
+              divider-class="divide-border/75  border border-border/75"
               :title="t('userCenter.groupApp', 'App')"
               data-id="user-rail-group-app"
             >
@@ -303,6 +304,7 @@ const backLabel = computed(() =>
               </button>
             </SettingGroup>
             <SettingGroup
+              divider-class="divide-border/75 border border-border/75"
               :title="t('userCenter.groupAbout', 'About')"
               data-id="user-rail-group-about"
             >

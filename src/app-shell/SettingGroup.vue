@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   title?: string
+  dividerClass?: string
 }>()
 </script>
 
@@ -13,7 +14,8 @@ defineProps<{
       {{ title }}
     </div>
     <div
-      class="divide-y divide-border/60 overflow-hidden rounded-md bg-card shadow-[0_0_2px_rgb(0_0_0_/_0.08)]"
+      class="divide-y overflow-hidden rounded-md bg-card"
+      :class="dividerClass ?? 'divide-border/60 shadow-[0_0_2px_rgb(0_0_0_/_0.08)]'"
     >
       <slot />
     </div>

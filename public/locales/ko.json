@@ -478,6 +478,8 @@
   "reader.toolbarMoreColors": "다른 색",
   "reader.toolbarMenuOptions": "메뉴 항목",
   "reader.toolbarMenuOptionsTip": "도구 모음에 보일 버튼을 고릅니다",
+  "reader.toolbarGroupMarks": "하이라이트와 노트",
+  "reader.toolbarGroupUnderstand": "이해하기",
   "reader.addNote": "노트 추가",
   "reader.markNote": "노트",
   "reader.translate": "번역",

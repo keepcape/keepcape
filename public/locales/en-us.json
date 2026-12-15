@@ -478,6 +478,8 @@
   "reader.toolbarMoreColors": "More colors",
   "reader.toolbarMenuOptions": "Menu options",
   "reader.toolbarMenuOptionsTip": "Choose which buttons appear on the toolbar",
+  "reader.toolbarGroupMarks": "Highlights & notes",
+  "reader.toolbarGroupUnderstand": "Understand",
   "reader.addNote": "Add note",
   "reader.markNote": "Note",
   "reader.translate": "Translate",

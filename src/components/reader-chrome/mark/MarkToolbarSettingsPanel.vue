@@ -13,6 +13,7 @@ import {
   Volume2,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import SettingGroup from '@/app-shell/SettingGroup.vue'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import { useLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores'
@@ -94,64 +95,67 @@ const displayAi = createVisibilityModel('displayAiInToolbar')
     </p>
 
     <div
-      class="flex min-h-0 max-h-[min(50vh,280px)] flex-1 flex-col overflow-auto px-2 pb-3"
+      class="flex min-h-0 max-h-[min(60vh,400px)] flex-1 flex-col gap-4 overflow-auto px-3 py-3"
       :class="THIN_SCROLLBAR_CLASS"
     >
-      <SettingSwitch
-        v-model="displayMarkPen"
-        class="px-2"
-        :icon="Highlighter"
-        :label="labels.markPen()"
-      />
-      <SettingSwitch
-        v-model="displayWavy"
-        class="px-2"
-        :icon="SpellCheck2"
-        :label="labels.wavy()"
-      />
-      <SettingSwitch
-        v-model="displayUnderline"
-        class="px-2"
-        :icon="Baseline"
-        :label="labels.underline()"
-      />
-      <SettingSwitch
-        v-model="displayNote"
-        class="px-2"
-        :icon="SquarePen"
-        :label="labels.note()"
-      />
-      <SettingSwitch
-        v-model="displayTts"
-        class="px-2"
-        :icon="Volume2"
-        :label="t('reader.tts', 'Read aloud')"
-      />
-      <SettingSwitch
-        v-model="displayTranslate"
-        class="px-2"
-        :icon="Languages"
-        :label="labels.translate()"
-      />
-      <SettingSwitch
-        v-model="displayExplain"
-        class="px-2"
-        :icon="MessageCircleQuestionMark"
-        :label="labels.explainPassage()"
-      />
-      <SettingSwitch
-        v-model="displayLookup"
-        class="px-2"
-        :icon="BookA"
-        :label="labels.lookupWord()"
-      />
-      <SettingSwitch
-        v-model="displayAi"
-        class="px-2"
-        :icon="Sparkles"
-        :icon-stroke-width="1.75"
-        :label="labels.askAi()"
-      />
+      <SettingGroup
+        divider-class="divide-border/75 shadow-[0_0_2px_rgb(0_0_0_/_0.20)]"
+        :title="t('reader.toolbarGroupMarks', 'Highlights & notes')"
+      >
+        <SettingSwitch
+          v-model="displayMarkPen"
+          :icon="Highlighter"
+          :label="labels.markPen()"
+        />
+        <SettingSwitch
+          v-model="displayWavy"
+          :icon="SpellCheck2"
+          :label="labels.wavy()"
+        />
+        <SettingSwitch
+          v-model="displayUnderline"
+          :icon="Baseline"
+          :label="labels.underline()"
+        />
+        <SettingSwitch
+          v-model="displayNote"
+          :icon="SquarePen"
+          :label="labels.note()"
+        />
+      </SettingGroup>
+      <SettingGroup divider-class="divide-border/75 shadow-[0_0_2px_rgb(0_0_0_/_0.20)]">
+        <SettingSwitch
+          v-model="displayTts"
+          :icon="Volume2"
+          :label="t('reader.tts', 'Read aloud')"
+        />
+      </SettingGroup>
+      <SettingGroup
+        divider-class="divide-border/75 shadow-[0_0_2px_rgb(0_0_0_/_0.20)]"
+        :title="t('reader.toolbarGroupUnderstand', 'Understand')"
+      >
+        <SettingSwitch
+          v-model="displayTranslate"
+          :icon="Languages"
+          :label="labels.translate()"
+        />
+        <SettingSwitch
+          v-model="displayExplain"
+          :icon="MessageCircleQuestionMark"
+          :label="labels.explainPassage()"
+        />
+        <SettingSwitch
+          v-model="displayLookup"
+          :icon="BookA"
+          :label="labels.lookupWord()"
+        />
+        <SettingSwitch
+          v-model="displayAi"
+          :icon="Sparkles"
+          :icon-stroke-width="1.75"
+          :label="labels.askAi()"
+        />
+      </SettingGroup>
     </div>
   </div>
 </template>
