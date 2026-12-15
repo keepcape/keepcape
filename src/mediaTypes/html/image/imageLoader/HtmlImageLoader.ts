@@ -43,6 +43,7 @@ import {
 } from "./displayDecodeSize";
 import { IMAGE_HEADER_PROBE_BYTES, readBlobImageHeaderSize, readImageHeaderSize } from "./readImageHeaderSize";
 
+const HANDHELD_BACKGROUND_LONG_EDGE = 4096
 const DISPLAY_WIDTH_ATTR = "data-display-width";
 const DISPLAY_HEIGHT_ATTR = "data-display-height";
 const SVG_USER_VIEWBOX_ATTR = "data-svg-view-box";
@@ -119,6 +120,7 @@ export class HtmlImageLoader implements IHtmlImageLoader {
     private readonly documentImageSizeMaps = new Map<IDocument, Map<string, ImageSizeDescriptor>>();
     private readonly blobUrls = new Map<IDocument, string[]>();
     private readonly pendingDisplayUrls = new Set<string>();
+    private readonly handheldSourceBlobs = new WeakMap<ImageElement, { generation: number; blob: Blob | null; sourceUrl?: string }>();
     private readonly events: IEventEmitter;
     private readonly logger: ILogger;
     private isDisposed = false;
@@ -983,6 +985,7 @@ export class HtmlImageLoader implements IHtmlImageLoader {
 
         const imageUrl = await this.resolveLoadUrl(doc, originUrl, element, generation);
         if (imageUrl == null || this.isDisposed || !this.isDisplayGeneration(element, generation)) {
+            this.dropHandheldSource(element);
             if (imageUrl) {
                 this.pendingDisplayUrls.delete(imageUrl);
                 this.revokeObjectURL(imageUrl, doc);
@@ -1009,6 +1012,7 @@ export class HtmlImageLoader implements IHtmlImageLoader {
                 return;
             }
             if (!ready) {
+                this.dropHandheldSource(element);
                 this.revokeObjectURL(imageUrl, doc);
                 this.forgetDisplayUrl(element, imageUrl);
                 this.retryLoadAfterDecodeFailure(doc, imgElement, originUrl);
@@ -1016,10 +1020,12 @@ export class HtmlImageLoader implements IHtmlImageLoader {
             }
             element.setAttribute("data-load-state", "loaded");
             this.applyOnlyOneImageStyles(element.ownerDocument);
+            this.scheduleHandheldDownscale(doc, element, generation, imageUrl);
             return;
         }
         this.setImageSource(element, imageUrl);
         this.applyOnlyOneImageStyles(element.ownerDocument);
+        this.scheduleHandheldDownscale(doc, element, generation, imageUrl);
     }
 
     /**
@@ -1116,6 +1122,160 @@ export class HtmlImageLoader implements IHtmlImageLoader {
             element.removeAttribute("data-display-url");
         }
         this.clearDisplayBitmapMark(element);
+    }
+
+    private isHandheldDevice() {
+        return this.documentsProvider.owner.device.getDeviceType() !== "desktop";
+    }
+
+    private rememberHandheldSource(element: ImageElement, generation: number, blob: Blob | null) {
+        if (!this.isHandheldDevice()) {
+            return;
+        }
+        this.handheldSourceBlobs.set(element, { generation, blob });
+    }
+
+    private dropHandheldSource(element: ImageElement) {
+        this.handheldSourceBlobs.delete(element);
+    }
+
+    /**
+     * Handheld images keep the original bytes on screen.
+     * A long edge above 4096 still records a downscale plan so a later layout pass does not reload the same file.
+     * @returns whether a background downscale should run
+     */
+    private noteHandheldDisplayPlan(element: ImageElement) {
+        const intrinsic = this.readIntrinsicSize(element);
+        const plan = this.planElementDisplay(element);
+        if (!intrinsic || !plan) {
+            return false;
+        }
+        const background = Math.max(intrinsic.width, intrinsic.height) > HANDHELD_BACKGROUND_LONG_EDGE && plan.downscale;
+        if (background) {
+            this.rememberDisplayEdge(element, plan);
+            return true;
+        }
+        element.setAttribute(DISPLAY_EDGE_ATTR, `${plan.longEdge}`);
+        element.setAttribute(DISPLAY_WIDTH_ATTR, `${plan.width}`);
+        element.setAttribute(DISPLAY_HEIGHT_ATTR, `${plan.height}`);
+        element.setAttribute(DISPLAY_NEEDED_ATTR, "false");
+        return false;
+    }
+
+    private readAssignedImageUrl(element: ImageElement) {
+        if (compareTagName(element.tagName, "IMG")) {
+            return (element as HTMLImageElement).getAttribute("src") ?? "";
+        }
+        if (BrowserCapabilities.isSafari()) {
+            return (element as SVGImageElement).href?.baseVal ?? "";
+        }
+        return element.getAttribute("xlink:href") ?? element.getAttribute("href") ?? "";
+    }
+
+    private scheduleHandheldDownscale(doc: IHtmlDocument, element: ImageElement, generation: number, sourceUrl: string) {
+        if (!this.isHandheldDevice() || element.getAttribute(DISPLAY_BITMAP_ATTR) === "true") {
+            this.dropHandheldSource(element);
+            return;
+        }
+        const held = this.handheldSourceBlobs.get(element);
+        if (!held || held.generation !== generation) {
+            return;
+        }
+        if (!this.noteHandheldDisplayPlan(element) && this.readIntrinsicSize(element)) {
+            this.dropHandheldSource(element);
+            return;
+        }
+        held.sourceUrl = sourceUrl;
+        void this.downscaleHugeImageInBackground(doc, element, generation);
+    }
+
+    private async downscaleHugeImageInBackground(doc: IHtmlDocument, element: ImageElement, generation: number) {
+        const held = this.handheldSourceBlobs.get(element);
+        this.dropHandheldSource(element);
+        if (!held || held.generation !== generation || this.isDisposed) {
+            return;
+        }
+        try {
+            if (!this.isDisplayGeneration(element, generation) || !element.isConnected) {
+                return;
+            }
+            let blob = held.blob;
+            let intrinsic = this.readIntrinsicSize(element);
+            if (!intrinsic || Math.max(intrinsic.width, intrinsic.height) > HANDHELD_BACKGROUND_LONG_EDGE) {
+                if (!blob && held.sourceUrl) {
+                    blob = checkIsAbsoluteUrl(held.sourceUrl) || checkIsBlobUrl(held.sourceUrl)
+                        ? await this.tryFetchImageBlob(held.sourceUrl)
+                        : await doc.fileParser.getFile(held.sourceUrl, doc.url, "blob");
+                }
+                if (!blob || !this.isDisplayGeneration(element, generation) || !element.isConnected) {
+                    return;
+                }
+                if (!intrinsic) {
+                    const header = await readBlobImageHeaderSize(blob);
+                    if (header) {
+                        this.rememberIntrinsicSize(element, header.width, header.height);
+                        intrinsic = this.readIntrinsicSize(element);
+                    }
+                }
+                if (!intrinsic) {
+                    const size = await getImageSize(blob);
+                    this.rememberIntrinsicSize(element, size.width, size.height);
+                    intrinsic = this.readIntrinsicSize(element);
+                }
+            }
+            if (!intrinsic || !this.isDisplayGeneration(element, generation) || !element.isConnected) {
+                return;
+            }
+            if (!this.noteHandheldDisplayPlan(element)) {
+                return;
+            }
+            const plan = this.planElementDisplay(element);
+            if (!plan || !blob) {
+                return;
+            }
+            const mime = await this.readBlobMime(blob);
+            if (!canDownscaleImageMime(mime) || !this.isDisplayGeneration(element, generation)) {
+                element.setAttribute(DISPLAY_NEEDED_ATTR, "false");
+                return;
+            }
+            const displayBlob = await createDownscaledImageBlob(blob, plan, mime, "medium");
+            if (!displayBlob || !this.isDisplayGeneration(element, generation) || this.isDisposed || !element.isConnected) {
+                return;
+            }
+            const displayUrl = URL.createObjectURL(displayBlob);
+            const sourceUrl = held.sourceUrl ?? "";
+            if (!this.isDisplayGeneration(element, generation) || this.isDisposed || !element.isConnected || (sourceUrl && this.readAssignedImageUrl(element) !== sourceUrl)) {
+                this.revokeObjectURL(displayUrl, doc);
+                return;
+            }
+            this.addBlobUrl(doc, displayUrl);
+            this.rememberDisplayEdge(element, plan);
+            element.setAttribute(DISPLAY_BITMAP_ATTR, "true");
+            element.setAttribute("data-display-url", displayUrl);
+            this.fitSvgToDisplayBitmap(element);
+            this.setImageSource(element, displayUrl);
+            if (!checkIsBlobUrl(sourceUrl)) {
+                return;
+            }
+            const releaseOriginal = () => {
+                if (this.readAssignedImageUrl(element) === displayUrl) {
+                    this.revokeObjectURL(sourceUrl, doc);
+                }
+            };
+            if (compareTagName(element.tagName, "IMG")) {
+                const imgElement = element as HTMLImageElement;
+                if (imgElement.complete && this.readAssignedImageUrl(element) === displayUrl && imgElement.naturalWidth > 0) {
+                    releaseOriginal();
+                    return;
+                }
+            }
+            element.addEventListener("load", releaseOriginal, { once: true });
+        } catch (e) {
+            this.logger.error(e);
+            if (this.isDisplayGeneration(element, generation)) {
+                element.setAttribute(DISPLAY_NEEDED_ATTR, "false");
+            }
+        }
     }
 
     private readDevicePixelRatio(element: Element) {
@@ -1396,6 +1556,11 @@ export class HtmlImageLoader implements IHtmlImageLoader {
             return null;
         }
         if (checkIsAbsoluteUrl(originUrl)) {
+            if (this.isHandheldDevice()) {
+                this.rememberHandheldSource(element, generation, null);
+                this.noteHandheldDisplayPlan(element);
+                return originUrl;
+            }
             const fetched = await this.tryFetchImageBlob(originUrl);
             if (fetched && this.isDisplayGeneration(element, generation)) {
                 const displayUrl = await this.tryCreateDisplayUrl(doc, fetched, element, generation);
@@ -1415,6 +1580,13 @@ export class HtmlImageLoader implements IHtmlImageLoader {
         const mime = await this.readBlobMime(blob);
         if (mime === "image/svg+xml") {
             return await this.resolveSvgBlobUrl(doc, blob, element, generation);
+        }
+        if (this.isHandheldDevice()) {
+            this.rememberHandheldSource(element, generation, blob);
+            this.noteHandheldDisplayPlan(element);
+            const blobUrl = URL.createObjectURL(blob);
+            this.addBlobUrl(doc, blobUrl);
+            return blobUrl;
         }
         const displayUrl = await this.tryCreateDisplayUrl(doc, blob, element, generation);
         if (displayUrl) {
@@ -1474,7 +1646,10 @@ export class HtmlImageLoader implements IHtmlImageLoader {
             this.logger.error(e);
         }
 
-        if (nestedBlob && this.isDisplayGeneration(element, generation)) {
+        if (this.isHandheldDevice()) {
+            this.rememberHandheldSource(element, generation, nestedBlob);
+            this.noteHandheldDisplayPlan(element);
+        } else if (nestedBlob && this.isDisplayGeneration(element, generation)) {
             const displayUrl = await this.tryCreateDisplayUrl(doc, nestedBlob, element, generation);
             if (displayUrl) {
                 return displayUrl;

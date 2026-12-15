@@ -42,6 +42,7 @@ export const createDownscaledImageBlob = async (
     blob: Blob,
     size: { width: number; height: number },
     mime: string,
+    resizeQuality: ImageBitmapOptions["resizeQuality"] = "high",
 ): Promise<Blob | null> => {
     if (!canDownscaleImageMime(mime) || size.width <= 0 || size.height <= 0) {
         return null
@@ -55,7 +56,7 @@ export const createDownscaledImageBlob = async (
         const resizeOptions: ImageBitmapOptions = {
             resizeWidth: size.width,
             resizeHeight: size.height,
-            resizeQuality: "high",
+            resizeQuality,
         }
         try {
             bitmap = await createImageBitmap(blob, resizeOptions)
