@@ -27,9 +27,22 @@ describe('shouldShowPrivacyConsent', () => {
     expect(show('en-US')).toBe(false)
   })
 
-  it('skips non-Android hosts', () => {
+  it('asks for simplified Chinese on Harmony', () => {
+    expect(show('zh', 'harmony')).toBe(true)
+    expect(show('zh-CN', 'harmony')).toBe(true)
+    expect(show('zh_cn', 'harmony')).toBe(true)
+    expect(show('zh-Hans-CN', 'harmony')).toBe(true)
+  })
+
+  it('skips hosts that do not ask', () => {
     expect(show('zh-CN', 'ios')).toBe(false)
     expect(show('zh', 'web')).toBe(false)
+  })
+
+  it('skips Harmony for other languages and after agreement', () => {
+    expect(show('en-US', 'harmony')).toBe(false)
+    expect(show('zh-TW', 'harmony')).toBe(false)
+    expect(show('zh-CN', 'harmony', true)).toBe(false)
   })
 
   it('skips after the user has agreed', () => {

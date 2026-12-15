@@ -17,8 +17,10 @@ export const isPrivacyConsentLanguage = (language: string) => {
   return code === 'zh' || code.startsWith('zh-cn') || code.startsWith('zh-hans')
 }
 
+const asksPrivacyConsent = (platform: string) => platform === 'android' || platform === 'harmony'
+
 export const shouldShowPrivacyConsent = ({ platform, languageCode, agreed }: PrivacyConsentCheck) => {
-  if (platform !== 'android' || agreed) {
+  if (!asksPrivacyConsent(platform) || agreed) {
     return false
   }
   return isPrivacyConsentLanguage(languageCode)

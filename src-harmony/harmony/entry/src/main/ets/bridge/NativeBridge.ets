@@ -62,6 +62,7 @@ class CallArgs {
   productsJson: string = ''
   purchaseToken: string = ''
   purchaseOrderId: string = ''
+  includeId: boolean = false
 }
 
 class FsStat {
@@ -236,7 +237,7 @@ const readDeviceId = (): string => {
   }
 }
 
-const readProfile = (): DeviceProfile => {
+const readProfile = (includeId: boolean): DeviceProfile => {
   const profile = new DeviceProfile()
   profile.deviceType = deviceInfo.deviceType
   profile.osVersion = deviceInfo.osFullName
@@ -244,7 +245,9 @@ const readProfile = (): DeviceProfile => {
   profile.brand = deviceInfo.brand
   profile.arch = deviceInfo.abiList
   profile.sdkApiVersion = deviceInfo.sdkApiVersion
-  profile.id = readDeviceId()
+  if (includeId) {
+    profile.id = readDeviceId()
+  }
   return profile
 }
 
@@ -990,7 +993,7 @@ export class NativeBridge {
   private async run(id: string, method: string, args: CallArgs): Promise<Object | string | number | boolean | null> {
     void id
     if (method === 'getDevice') {
-      return readProfile()
+      return readProfile(args.includeId === true)
     }
     if (method === 'getSafeInsets') {
       return readInsets()

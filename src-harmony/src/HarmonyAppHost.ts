@@ -16,6 +16,11 @@ import type { IAppWindow } from '@/window/IAppWindow'
 import { AppHost } from '@/AppHost'
 import { exitContentFullscreen } from '@/mediaTypes/html/renderer/exitContentFullscreen'
 import { useMobileHistoryStack } from '@/composables/useMobileHistoryStack'
+import {
+  readPrivacyConsentAgreed,
+  shouldShowPrivacyConsent,
+  writePrivacyConsentAgreed,
+} from '@/privacy/shouldShowPrivacyConsent'
 import { HarmonyAppWindow } from './HarmonyAppWindow'
 import {
   callHarmony,
@@ -56,6 +61,8 @@ export class HarmonyAppHost extends AppHost {
   private applySystemBars?: () => void
   private incomingFileOpens = new Map<string, number>()
   private harmonyPay?: HarmonyPay
+  private privacyDeferred = false
+  private privacyResume?: Promise<void>
 
   protected override async getHttpClient() {
     if (!isHarmonyShell()) {
@@ -74,10 +81,66 @@ export class HarmonyAppHost extends AppHost {
     }
     if (!this.harmonyDevice) {
       this.harmonyDevice = new HarmonyDevice()
-      await this.harmonyDevice.hydrate()
+      this.privacyDeferred = await this.needsPrivacyConsent()
+      await this.harmonyDevice.hydrate({ includeId: !this.privacyDeferred })
       this.desktop = this.harmonyDevice.getDeviceType() === 'desktop'
     }
     return this.harmonyDevice
+  }
+
+  protected override shouldDeferPrivacyStartup() {
+    return this.privacyDeferred
+  }
+
+  protected override createPrivacyConsent(context: IHostContext): IHostContext['privacyConsent'] {
+    return {
+      agree: () => {
+        if (!this.privacyResume) {
+          this.privacyResume = this.finishPrivacyConsent(context).catch((error) => {
+            this.privacyResume = undefined
+            throw error
+          })
+        }
+        return this.privacyResume
+      },
+      decline: async () => {
+        await callHarmony('exitApp').catch(() => undefined)
+      },
+    }
+  }
+
+  private needsPrivacyConsent = async () => {
+    if (!isHarmonyShell()) {
+      return false
+    }
+    if (readPrivacyConsentAgreed(this.privacyStorage())) {
+      return false
+    }
+    try {
+      const languageCode = this.harmonyDevice?.getLanguage() ?? ''
+      return shouldShowPrivacyConsent({
+        platform: 'harmony',
+        languageCode,
+        agreed: false,
+      })
+    } catch {
+      return true
+    }
+  }
+
+  private finishPrivacyConsent = async (context: IHostContext) => {
+    writePrivacyConsentAgreed(this.privacyStorage())
+    await this.harmonyDevice?.readStableId()
+    await this.resumeDeferredStartup(context)
+    context.privacyConsent = undefined
+  }
+
+  private privacyStorage = (): Storage | undefined => {
+    try {
+      return globalThis.localStorage
+    } catch {
+      return undefined
+    }
   }
 
   protected override supportChooseDirectories() {

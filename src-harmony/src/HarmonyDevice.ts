@@ -26,8 +26,20 @@ export class HarmonyDevice implements IDevice {
   private readonly fallback = new WebBrowser()
   private profile?: HarmonyDeviceProfile
 
-  hydrate = async () => {
-    this.profile = await callHarmony<HarmonyDeviceProfile>('getDevice')
+  hydrate = async (options?: { includeId?: boolean }) => {
+    this.profile = await callHarmony<HarmonyDeviceProfile>('getDevice', {
+      includeId: options?.includeId === true,
+    })
+  }
+
+  /** Reads the stable device id. Call only after the privacy consent gate. */
+  readStableId = async () => {
+    const profile = await callHarmony<HarmonyDeviceProfile>('getDevice', { includeId: true })
+    if (this.profile) {
+      this.profile.id = profile.id
+      return
+    }
+    this.profile = profile
   }
 
   getModel() {

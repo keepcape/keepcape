@@ -23,7 +23,7 @@ import type { IPayment } from './payment/IPayment'
 import type { IUrlOpener } from './urlHandlers/IUrlOpener'
 import type { IFontActivator } from './services/font/IFontActivator'
 
-/** Android simplified-Chinese privacy gate. Absent on hosts that do not ask. */
+/** Android and Harmony simplified-Chinese privacy gate. Absent on hosts that do not ask. */
 export interface IPrivacyConsentGate {
   agree: () => Promise<void>
   decline: () => Promise<void>
@@ -127,7 +127,7 @@ export interface IHostContext extends IHostCoreServices {
    */
   openLaunchFile?: () => Promise<boolean>
   /**
-   * Set only while Android must show the privacy consent dialog.
+   * Set only while Android or Harmony must show the privacy consent dialog.
    * Bookshelf, cold start, device id, account, and cloud sync wait on `agree`.
    */
   privacyConsent?: IPrivacyConsentGate
