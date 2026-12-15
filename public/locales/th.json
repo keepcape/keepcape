@@ -10,6 +10,7 @@
   "reader.ttsMenu": "เมนูอ่านออกเสียง",
   "reader.ttsPlay": "เล่น",
   "reader.ttsPause": "หยุดชั่วคราว",
+  "reader.ttsSpaceHint": "Space สลับการเล่น",
   "reader.ttsStop": "หยุดอ่าน",
   "reader.ttsSettings": "ตั้งค่าอ่านออกเสียง",
   "reader.ttsVoice": "เสียง",

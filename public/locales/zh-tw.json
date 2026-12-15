@@ -10,6 +10,7 @@
   "reader.ttsMenu": "朗讀選單",
   "reader.ttsPlay": "朗讀",
   "reader.ttsPause": "暫停",
+  "reader.ttsSpaceHint": "空白鍵切換播放狀態",
   "reader.ttsStop": "停止朗讀",
   "reader.ttsSettings": "朗讀設定",
   "reader.ttsVoice": "語音",

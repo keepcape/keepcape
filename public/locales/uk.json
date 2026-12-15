@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Меню читання вголос",
   "reader.ttsPlay": "Слухати",
   "reader.ttsPause": "Пауза",
+  "reader.ttsSpaceHint": "Пробіл перемикає відтворення",
   "reader.ttsStop": "Зупинити читання",
   "reader.ttsSettings": "Налаштування читання вголос",
   "reader.ttsVoice": "Голос",

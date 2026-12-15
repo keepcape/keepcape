@@ -12,6 +12,7 @@ const props = defineProps<{
   layout?: 'horizontal' | 'vertical'
   plain?: boolean
   strokeWidth?: number
+  showSpaceHint?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -32,6 +33,18 @@ const refreshState = () => {
 }
 
 const isLoading = () => props.loading === true || sessionLoading.value
+
+const primaryTitle = computed(() => {
+  if (isLoading()) {
+    return t('reader.ttsStop', 'Stop reading')
+  }
+  if (props.showSpaceHint) {
+    return t('reader.ttsSpaceHint', 'Space toggles playback')
+  }
+  return speaking.value
+    ? t('reader.ttsPause', 'Pause')
+    : t('reader.ttsPlay', 'Play')
+})
 
 const onPrimary = async () => {
   if (isLoading()) {
@@ -103,11 +116,7 @@ onBeforeUnmount(() => {
       type="button"
       :class="controlButtonClass"
       data-id="tts-toggle"
-      :title="isLoading()
-        ? t('reader.ttsStop', 'Stop reading')
-        : speaking
-          ? t('reader.ttsPause', 'Pause')
-          : t('reader.ttsPlay', 'Play')"
+      :title="primaryTitle"
       @click="onPrimary"
     >
       <span

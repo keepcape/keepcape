@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Menu lettura ad alta voce",
   "reader.ttsPlay": "Leggi",
   "reader.ttsPause": "Pausa",
+  "reader.ttsSpaceHint": "Spazio attiva o mette in pausa",
   "reader.ttsStop": "Interrompi",
   "reader.ttsSettings": "Impostazioni lettura ad alta voce",
   "reader.ttsVoice": "Voce",

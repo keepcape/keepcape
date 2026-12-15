@@ -196,6 +196,19 @@ const currencyAmountLine = (amount: (item: PromotionCurrencySummary) => number |
 
 const fallbackSymbol = computed(() => currencySummaries.value[0]?.currencySymbol?.trim() || '¥')
 
+const last7EarningsLine = computed(() => {
+  const totals = new Map<string, number>()
+  for (const column of trendColumns.value) {
+    for (const segment of column.segments) {
+      totals.set(segment.symbol, (totals.get(segment.symbol) ?? 0) + segment.amount)
+    }
+  }
+  if (totals.size === 0) {
+    return money(0, fallbackSymbol.value)
+  }
+  return [...totals.entries()].map(([symbol, amount]) => money(amount, symbol)).join(' · ')
+})
+
 const moneyLine = (rows: PromotionPayoutTotal[]) => {
   if (rows.length === 0) {
     return money(0, fallbackSymbol.value)
@@ -452,6 +465,13 @@ onMounted(() => {
         >
           <p class="text-xs font-medium text-muted-foreground">
             {{ t('userCenter.promotionLast7Days', 'Earnings, last 7 days') }}
+          </p>
+          <p
+            class="mt-1 text-xs tabular-nums text-muted-foreground"
+            dir="ltr"
+            data-id="user-center-promotion-last7-total"
+          >
+            {{ last7EarningsLine }}
           </p>
           <div
             v-if="legendSegments.length > 1"

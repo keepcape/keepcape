@@ -10,6 +10,7 @@
   "reader.ttsMenu": "読み上げメニュー",
   "reader.ttsPlay": "再生",
   "reader.ttsPause": "一時停止",
+  "reader.ttsSpaceHint": "スペースキーで再生を切り替え",
   "reader.ttsStop": "読み上げ停止",
   "reader.ttsSettings": "読み上げ設定",
   "reader.ttsVoice": "音声",

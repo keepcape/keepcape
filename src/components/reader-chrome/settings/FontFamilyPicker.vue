@@ -923,10 +923,14 @@ onBeforeUnmount(() => {
                   :style="{ fontFamily: previewFamily(font.name) }"
                 >{{ fontPreview?.state.text }}</span>
               </span>
-              <LoaderCircle
+              <span
                 v-if="changingName === font.name"
-                class="size-3.5 shrink-0 animate-spin text-muted-foreground"
-              />
+                class="inline-flex size-3.5 shrink-0 text-muted-foreground [transform:translateZ(0)]"
+              >
+                <span class="inline-flex size-full animate-spin">
+                  <LoaderCircle class="size-3.5" />
+                </span>
+              </span>
             </button>
             <button
               v-if="activeSource === 'imported'"
@@ -985,7 +989,7 @@ onBeforeUnmount(() => {
       <div
         v-if="isScriptMenuOpen"
         ref="scriptMenuEl"
-        class="pop-scale pop-origin-top-end thin-scrollbar min-w-56 max-w-72 max-h-60 overflow-y-auto rounded-md border bg-popover p-2 text-foreground shadow-md"
+        class="pop-scale flex flex-col gap-1 pop-origin-top-end thin-scrollbar min-w-56 max-w-72 max-h-60 overflow-y-auto rounded-md border bg-popover p-2 text-foreground shadow-md"
         data-reader-overlay
         :dir="scriptTriggerDir"
         :style="scriptMenuStyle"
@@ -994,21 +998,21 @@ onBeforeUnmount(() => {
         <button
           v-for="option in GOOGLE_FONT_SCRIPT_OPTIONS"
           :key="option.id"
-          class="flex w-full items-start gap-2 rounded px-2 py-1.5 my-[2px] text-start hover:bg-accent"
+          class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start hover:bg-accent"
           :class="isSubsetSelected(option.id) ? 'bg-accent' : ''"
           :aria-checked="isSubsetSelected(option.id)"
           role="menuitemcheckbox"
           type="button"
           @click="toggleSubset(option.id)"
         >
-          <Check
-            class="mt-0.5 size-3.5 shrink-0"
-            :class="isSubsetSelected(option.id) ? 'opacity-100' : 'opacity-0'"
-          />
-          <span class="min-w-0">
+          <span class="min-w-0 flex-1">
             <span class="block text-sm">{{ t(option.titleKey, option.fallbackTitle) }}</span>
             <span class="mt-0.5 block text-xs text-muted-foreground">{{ t(option.descriptionKey, option.fallbackDescription) }}</span>
           </span>
+          <Check
+            class="size-4 shrink-0 text-primary"
+            :class="isSubsetSelected(option.id) ? 'opacity-100' : 'opacity-0'"
+          />
         </button>
       </div>
       </Transition>

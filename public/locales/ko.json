@@ -10,6 +10,7 @@
   "reader.ttsMenu": "소리내어 읽기 메뉴",
   "reader.ttsPlay": "재생",
   "reader.ttsPause": "일시 정지",
+  "reader.ttsSpaceHint": "스페이스로 재생 상태 전환",
   "reader.ttsStop": "읽기 중지",
   "reader.ttsSettings": "소리내어 읽기 설정",
   "reader.ttsVoice": "음성",

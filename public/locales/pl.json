@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Menu czytania na głos",
   "reader.ttsPlay": "Odtwarzaj",
   "reader.ttsPause": "Wstrzymaj",
+  "reader.ttsSpaceHint": "Spacja przełącza odtwarzanie",
   "reader.ttsStop": "Zatrzymaj czytanie",
   "reader.ttsSettings": "Ustawienia czytania na głos",
   "reader.ttsVoice": "Głos",

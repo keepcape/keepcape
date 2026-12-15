@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Menu lecture à voix haute",
   "reader.ttsPlay": "Lire",
   "reader.ttsPause": "Pause",
+  "reader.ttsSpaceHint": "Espace bascule la lecture",
   "reader.ttsStop": "Arrêter",
   "reader.ttsSettings": "Réglages lecture à voix haute",
   "reader.ttsVoice": "Voix",

@@ -504,6 +504,7 @@ const menuGroupClass = 'min-w-0 truncate px-2 pb-1 pt-1.5 text-xs text-muted-for
     >
       <TtsSessionControls
         plain
+        show-space-hint
         :stroke-width="1.5"
         :tts="tts"
         :loading="ttsLoading"

@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Read-aloud menu",
   "reader.ttsPlay": "Play",
   "reader.ttsPause": "Pause",
+  "reader.ttsSpaceHint": "Space toggles playback",
   "reader.ttsStop": "Stop reading",
   "reader.ttsSettings": "Read-aloud settings",
   "reader.ttsVoice": "Voice",

@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Меню чтения вслух",
   "reader.ttsPlay": "Слушать",
   "reader.ttsPause": "Пауза",
+  "reader.ttsSpaceHint": "Пробел переключает воспроизведение",
   "reader.ttsStop": "Остановить чтение",
   "reader.ttsSettings": "Настройки чтения вслух",
   "reader.ttsVoice": "Голос",

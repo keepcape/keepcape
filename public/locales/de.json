@@ -10,6 +10,7 @@
   "reader.ttsMenu": "Vorlese-Menü",
   "reader.ttsPlay": "Vorlesen",
   "reader.ttsPause": "Pause",
+  "reader.ttsSpaceHint": "Leertaste schaltet die Wiedergabe um",
   "reader.ttsStop": "Vorlesen beenden",
   "reader.ttsSettings": "Vorlese-Einstellungen",
   "reader.ttsVoice": "Stimme",

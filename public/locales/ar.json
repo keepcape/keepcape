@@ -10,6 +10,7 @@
   "reader.ttsMenu": "قائمة القراءة بصوت عالٍ",
   "reader.ttsPlay": "تشغيل",
   "reader.ttsPause": "إيقاف مؤقت",
+  "reader.ttsSpaceHint": "مفتاح المسافة يبدّل التشغيل",
   "reader.ttsStop": "إيقاف القراءة",
   "reader.ttsSettings": "إعدادات القراءة بصوت عالٍ",
   "reader.ttsVoice": "الصوت",
