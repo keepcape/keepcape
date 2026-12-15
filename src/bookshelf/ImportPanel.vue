@@ -9,6 +9,7 @@ import { isExternalFileDrag } from '@/drag-opener/useFileDragOpener'
 import { NetdiskCredentialStore, removeNetdiskCredential } from '@/netdisk/netdiskCredentials'
 import { getHostContext, hasHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
+import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -164,6 +165,16 @@ const panelTitle = computed(() => {
     return t('bookshelf.importOneDriveRoot', 'OneDrive')
   }
   return t('bookshelf.import', 'Import')
+})
+
+const IMPORT_FORMAT_HINT_EXTENSIONS = ['.epub', '.pdf', '.mobi', '.azw3', '.fb2', '.txt'] as const
+
+const importFormatHint = computed(() => {
+  const available = new Set(formatCatalogExtensions())
+  const formats = IMPORT_FORMAT_HINT_EXTENSIONS.filter((extension) => available.has(extension))
+    .map((extension) => extension.slice(1).toUpperCase())
+    .join(' · ')
+  return formats
 })
 
 const canChooseDirectories = computed(() => bookshelf.canChooseDirectories())
@@ -410,6 +421,13 @@ const onDrop = async (event: DragEvent) => {
             <h2 class="truncate text-base font-medium" data-id="bookshelf-import-title">
               {{ panelTitle }}
             </h2>
+            <p
+              v-if="importFormatHint"
+              class="mt-0.5 text-xs leading-relaxed text-muted-foreground"
+              data-id="bookshelf-import-formats"
+            >
+              {{ importFormatHint }}
+            </p>
             <p
               v-if="destinationFolderName"
               class="mt-0.5 truncate text-xs text-muted-foreground"

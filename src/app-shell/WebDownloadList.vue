@@ -6,7 +6,7 @@ import linuxIcon from '@/assets/linux.svg?url'
 
 const DOWNLOAD_URL = 'https://www.keepcape.com/download'
 
-const platforms = ['windows', 'macos', 'linux', 'android', 'ios', 'chrome'] as const
+const platforms = ['windows', 'macos', 'linux', 'android', 'ios' /* , 'chrome' */] as const
 
 type DownloadPlatform = (typeof platforms)[number]
 
@@ -16,7 +16,7 @@ const platformFallback: Record<DownloadPlatform, string> = {
   linux: 'Linux',
   android: 'Android',
   ios: 'iOS',
-  chrome: 'Browser extension',
+  // chrome: 'Browser extension',
 }
 
 const { t } = useLocale()
@@ -119,6 +119,7 @@ const hidePlatform = () => {
             fill="#fff"
           />
         </svg>
+        <!--
         <svg
           v-else
           viewBox="0 0 24 24"
@@ -150,6 +151,7 @@ const hidePlatform = () => {
             fill="#4285F4"
           />
         </svg>
+        -->
       </a>
     </div>
     <p

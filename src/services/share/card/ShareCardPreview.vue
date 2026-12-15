@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Swiper as SwiperInstance } from 'swiper'
+import { Swiper, SwiperSlide } from 'swiper/vue'
+import 'swiper/css'
+import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import ShareCard from './ShareCard.vue'
 import { shareCardThemeIds } from './shareCardThemes'
 import type { ShareCardTheme, ShareResultKind } from './types'
@@ -25,38 +29,24 @@ const emit = defineEmits<{
   layout: []
 }>()
 
+const pageDir = useUiTextDirection()
 const frameWidth = ref(0)
-const cardHeight = ref(480)
 const frameEl = ref<HTMLElement | null>(null)
-const trackEl = ref<HTMLElement | null>(null)
+const swiperInstance = ref<SwiperInstance | null>(null)
 const cardThemes = shareCardThemeIds
-const swipeThreshold = 48
-const resistanceRatio = 0.85
-const trackSlide = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-let swipePointerId: number | null = null
-let swipeStartX = 0
-let swipeStartY = 0
-let swipeAxis: 'unset' | 'horizontal' | 'vertical' = 'unset'
-let swipeDragging = false
-let applyingSwipeTheme = false
-let slideToken = 0
 let measureObserver: ResizeObserver | undefined
+let previewMoved = false
 
-const frameStyle = computed(() => ({
-  height: `${Math.max(1, cardHeight.value)}px`,
-  touchAction: 'pan-y',
-}))
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const slideSpeed = prefersReducedMotion() ? 0 : 300
+
 const themeIndex = computed(() => {
   const index = cardThemes.indexOf(theme.value)
   return index < 0 ? 0 : index
 })
-const trackShift = (index: number, offsetPx = 0) =>
-  `translate3d(calc(${-index * (100 / cardThemes.length)}% + ${offsetPx}px), 0, 0)`
-const trackStyle = computed(() => ({
-  width: `${cardThemes.length * 100}%`,
-  transform: trackShift(themeIndex.value, 0),
-  transition: trackSlide,
-}))
 
 const cardProps = computed(() => ({
   sourceText: props.sourceText,
@@ -70,235 +60,151 @@ const cardProps = computed(() => ({
   fontFamily: props.fontFamily,
 }))
 
-const activePreviewCard = () => {
-  const host = frameEl.value?.querySelector(`[data-share-theme="${theme.value}"]`)
-  const card = host?.querySelector('.share-card')
-  return card instanceof HTMLElement ? card : null
+const layoutWidth = () => frameEl.value?.clientWidth ?? 0
+
+defineExpose({ layoutWidth })
+
+const liveSwiper = () => {
+  const swiper = swiperInstance.value
+  if (!swiper || swiper.destroyed) {
+    return null
+  }
+  return swiper
+}
+
+const updateCardHeight = () => {
+  liveSwiper()?.updateAutoHeight()
+}
+
+const measureWidth = () => {
+  const nextWidth = layoutWidth()
+  if (nextWidth <= 0 || nextWidth === frameWidth.value) {
+    return
+  }
+  frameWidth.value = nextWidth
+  emit('layout')
+  const swiper = liveSwiper()
+  if (!swiper || swiper.activeIndex === themeIndex.value) {
+    return
+  }
+  swiper.update()
+  slideToTheme(0)
 }
 
 const observePreviewCards = () => {
   if (!measureObserver || !frameEl.value) {
     return
   }
+  measureObserver.disconnect()
   measureObserver.observe(frameEl.value)
   frameEl.value.querySelectorAll('.share-card').forEach((card) => {
     measureObserver?.observe(card)
   })
 }
 
-const layoutWidth = () => frameEl.value?.clientWidth ?? 0
-
-const measure = () => {
-  const nextWidth = layoutWidth()
-  if (nextWidth > 0 && nextWidth !== frameWidth.value) {
-    frameWidth.value = nextWidth
-    emit('layout')
+const slideToTheme = (speed: number) => {
+  const swiper = liveSwiper()
+  if (!swiper?.width) {
+    return
   }
-  const card = activePreviewCard()
-  if (card && card.scrollHeight > 0) {
-    cardHeight.value = card.scrollHeight
+  const index = themeIndex.value
+  if (swiper.activeIndex === index) {
+    return
   }
+  swiper.slideTo(index, speed)
 }
 
-defineExpose({ layoutWidth })
+const syncSwiper = (speed: number) => {
+  const swiper = liveSwiper()
+  if (!swiper) {
+    return
+  }
+  swiper.update()
+  slideToTheme(speed)
+  updateCardHeight()
+  measureWidth()
+  observePreviewCards()
+}
 
-const emitSettled = () => {
-  measure()
+const onSwiper = (swiper: SwiperInstance) => {
+  swiperInstance.value = swiper
+  swiper.changeLanguageDirection(pageDir.value)
+  void nextTick(() => {
+    if (swiperInstance.value !== swiper || swiper.destroyed) {
+      return
+    }
+    syncSwiper(0)
+  })
+}
+
+const onSlideChange = (swiper: SwiperInstance) => {
+  if (!swiper.width) {
+    return
+  }
+  const next = cardThemes[swiper.activeIndex]
+  if (!next || next === theme.value) {
+    return
+  }
+  theme.value = next
+}
+
+const onSlideChangeTransitionEnd = (swiper: SwiperInstance) => {
+  if (!swiper.width) {
+    return
+  }
+  updateCardHeight()
   emit('settled')
 }
 
-const resistedDrag = (dx: number) => {
-  const atStart = themeIndex.value <= 0 && dx > 0
-  const atEnd = themeIndex.value >= cardThemes.length - 1 && dx < 0
-  if (!atStart && !atEnd) {
-    return dx
-  }
-  return Math.sign(dx) * Math.max(0, Math.abs(dx) ** resistanceRatio - 1)
+const onTouchStart = () => {
+  previewMoved = false
 }
 
-const settleTrackChange = (token: number) => {
-  const track = trackEl.value
-  if (!track) {
-    emitSettled()
-    return
-  }
-  let settled = false
-  const finish = () => {
-    track.removeEventListener('transitionend', onEnd)
-    track.removeEventListener('transitioncancel', onEnd)
-    if (settled || token !== slideToken) {
-      return
-    }
-    settled = true
-    emitSettled()
-  }
-  const onEnd = (event: TransitionEvent) => {
-    if (event.propertyName !== 'transform' || event.target !== track) {
-      return
-    }
-    finish()
-  }
-  track.addEventListener('transitionend', onEnd)
-  track.addEventListener('transitioncancel', onEnd)
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (token !== slideToken) {
-        return
-      }
-      const running = track.getAnimations().some((animation) => animation.playState === 'running')
-      if (!running) {
-        finish()
-      }
-    })
-  })
+const onPreviewMove = () => {
+  previewMoved = true
 }
 
-const onSwipePointerDown = (event: PointerEvent) => {
-  if (event.button !== 0) {
+const onPreviewClick = (
+  _swiper: SwiperInstance,
+  event: MouseEvent | TouchEvent | PointerEvent,
+) => {
+  if (previewMoved || ('button' in event && event.button !== 0)) {
     return
   }
-  swipeDragging = false
-  swipePointerId = event.pointerId
-  swipeStartX = event.clientX
-  swipeStartY = event.clientY
-  swipeAxis = 'unset'
-}
-
-const onSwipePointerMove = (event: PointerEvent) => {
-  if (event.pointerId !== swipePointerId) {
-    return
-  }
-  const dx = event.clientX - swipeStartX
-  const dy = event.clientY - swipeStartY
-  if (swipeAxis === 'unset') {
-    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-      return
-    }
-    swipeAxis = Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical'
-  }
-  if (swipeAxis !== 'horizontal') {
-    return
-  }
-  const track = trackEl.value
-  if (!track) {
-    return
-  }
-  if (!swipeDragging) {
-    swipeDragging = true
-    slideToken += 1
-    track.style.willChange = 'transform'
-    track.style.transition = 'none'
-    void track.offsetWidth
-  }
-  track.style.transform = trackShift(themeIndex.value, resistedDrag(dx))
-  const current = event.currentTarget
-  if (current instanceof HTMLElement && !current.hasPointerCapture(event.pointerId)) {
-    current.setPointerCapture(event.pointerId)
-  }
-}
-
-const finishSwipe = (event: PointerEvent, cancelled: boolean) => {
-  if (event.pointerId !== swipePointerId) {
-    return
-  }
-  const dx = event.clientX - swipeStartX
-  const dy = event.clientY - swipeStartY
-  const axis = swipeAxis
-  swipePointerId = null
-  swipeAxis = 'unset'
-  swipeDragging = false
-  const current = event.currentTarget
-  if (current instanceof HTMLElement && current.hasPointerCapture(event.pointerId)) {
-    current.releasePointerCapture(event.pointerId)
-  }
-
-  const track = trackEl.value
-  if (axis !== 'horizontal' || !track) {
-    if (!cancelled && Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-      emit('dismiss')
-    }
-    return
-  }
-
-  const shouldCommit =
-    !cancelled &&
-    Math.abs(dx) > Math.abs(dy) &&
-    Math.abs(dx) >= swipeThreshold
-  let nextIndex = themeIndex.value
-  let nextTheme: ShareCardTheme | null = null
-  if (shouldCommit && dx < 0 && nextIndex < cardThemes.length - 1) {
-    nextIndex += 1
-    nextTheme = cardThemes[nextIndex] ?? null
-  } else if (shouldCommit && dx > 0 && nextIndex > 0) {
-    nextIndex -= 1
-    nextTheme = cardThemes[nextIndex] ?? null
-  }
-
-  const token = ++slideToken
-  track.style.transition = 'none'
-  void track.offsetWidth
-  track.style.transition = trackSlide
-  track.style.transform = trackShift(nextIndex, 0)
-
-  let settled = false
-  const commitSlide = () => {
-    track.removeEventListener('transitionend', onEnd)
-    track.removeEventListener('transitioncancel', onEnd)
-    if (settled || token !== slideToken) {
-      return
-    }
-    settled = true
-    track.style.willChange = ''
-    if (!nextTheme) {
-      return
-    }
-    applyingSwipeTheme = true
-    theme.value = nextTheme
-    void nextTick(() => {
-      applyingSwipeTheme = false
-      if (token !== slideToken) {
-        return
-      }
-      emitSettled()
-    })
-  }
-  const onEnd = (endEvent: TransitionEvent) => {
-    if (endEvent.propertyName !== 'transform' || endEvent.target !== track) {
-      return
-    }
-    commitSlide()
-  }
-  track.addEventListener('transitionend', onEnd)
-  track.addEventListener('transitioncancel', onEnd)
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (settled || token !== slideToken) {
-        return
-      }
-      const running = track.getAnimations().some((animation) => animation.playState === 'running')
-      if (!running) {
-        commitSlide()
-      }
-    })
-  })
-}
-
-const onSwipePointerUp = (event: PointerEvent) => {
-  finishSwipe(event, false)
-}
-
-const onSwipePointerCancel = (event: PointerEvent) => {
-  finishSwipe(event, true)
+  emit('dismiss')
 }
 
 onMounted(() => {
-  measure()
-  measureObserver = new ResizeObserver(() => measure())
+  measureObserver = new ResizeObserver((entries) => {
+    let cardChanged = false
+    for (const entry of entries) {
+      if (entry.target === frameEl.value) {
+        measureWidth()
+      } else {
+        cardChanged = true
+      }
+    }
+    if (cardChanged) {
+      updateCardHeight()
+    }
+  })
   observePreviewCards()
+  void nextTick(() => {
+    syncSwiper(0)
+  })
 })
 
 onBeforeUnmount(() => {
   measureObserver?.disconnect()
+  swiperInstance.value = null
+})
+
+watch(pageDir, () => {
+  liveSwiper()?.changeLanguageDirection(pageDir.value)
+})
+
+watch(theme, () => {
+  slideToTheme(slideSpeed)
 })
 
 watch(
@@ -315,16 +221,10 @@ watch(
   ],
   async () => {
     await nextTick()
-    measure()
+    updateCardHeight()
+    observePreviewCards()
   },
 )
-
-watch(theme, () => {
-  if (applyingSwipeTheme) {
-    return
-  }
-  settleTrackChange(++slideToken)
-})
 
 watch(
   () => props.active,
@@ -333,8 +233,7 @@ watch(
       return
     }
     await nextTick()
-    measure()
-    observePreviewCards()
+    syncSwiper(0)
   },
 )
 </script>
@@ -344,36 +243,47 @@ watch(
     ref="frameEl"
     class="my-auto w-full min-w-0 max-w-[420px] select-none"
   >
-    <div
-      class="relative w-full overflow-hidden"
-      :style="frameStyle"
-      @pointerdown="onSwipePointerDown"
-      @pointermove="onSwipePointerMove"
-      @pointerup="onSwipePointerUp"
-      @pointercancel="onSwipePointerCancel"
+    <swiper
+      :key="pageDir"
+      class="share-card-swiper"
+      :dir="pageDir"
+      :initial-slide="themeIndex"
+      :slides-per-view="1"
+      :auto-height="true"
+      :speed="slideSpeed"
+      :threshold="12"
+      :resistance-ratio="0.85"
+      :observer="true"
+      :observe-parents="true"
+      @swiper="onSwiper"
+      @slide-change="onSlideChange"
+      @slide-change-transition-end="onSlideChangeTransitionEnd"
+      @touch-start="onTouchStart"
+      @slider-first-move="onPreviewMove"
+      @touch-move-opposite="onPreviewMove"
+      @click="onPreviewClick"
       @dragstart.prevent
     >
-      <div
-        ref="trackEl"
-        class="absolute inset-y-0 left-0 flex"
-        :style="trackStyle"
+      <swiper-slide
+        v-for="item in cardThemes"
+        :key="item"
+        class="share-card-slide"
+        :data-share-theme="item"
       >
-        <div
-          v-for="item in cardThemes"
-          :key="item"
-          class="share-card-slot relative shrink-0 self-start"
-          :style="{ width: `${100 / cardThemes.length}%` }"
-          :data-share-theme="item"
-        >
-          <ShareCard v-bind="cardProps" :theme="item" />
-        </div>
-      </div>
-    </div>
+        <ShareCard v-bind="cardProps" :theme="item" />
+      </swiper-slide>
+    </swiper>
   </div>
 </template>
 
 <style scoped>
-.share-card-slot {
+.share-card-swiper {
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.share-card-slide {
+  height: auto;
   container-type: inline-size;
 }
 </style>
