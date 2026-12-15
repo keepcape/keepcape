@@ -8,13 +8,59 @@ import { getFullUrl } from '@foxycape/core/kernal/common/url'
 import { getImageSize } from '@foxycape/core/kernal/html/image'
 import { getElementsByTagName } from '@foxycape/core/kernal/html/finder'
 import { getFormatDocumentAsync } from '@foxycape/core/kernal/html/parser'
-import { fillMetadata, type IDisposable, Metadata, Nav, NavPoint } from '@foxycape/core/kernal'
+import { fillMetadata, type FileByteRange, type IDisposable, Metadata, Nav, NavPoint } from '@foxycape/core/kernal'
 import { loadZip } from '@/zip/loadZip'
 import { ByteSourceReader } from './ByteSourceReader'
 
 const META_INF_CONTAINER = 'META-INF/container.xml'
 
 const isZipFile = (entry: Entry): entry is FileEntry => !entry.directory
+
+class FileRangeFilled extends Error {
+  constructor() {
+    super('file-byte-range-filled')
+    this.name = 'FileRangeFilled'
+  }
+}
+
+/** Inflate from the entry's first byte and keep only `[0, endOffset)`. */
+const readEntryPrefix = async (entry: FileEntry, endOffset: number): Promise<Uint8Array> => {
+  const { Writer } = await loadZip()
+  const chunks: Uint8Array[] = []
+  let written = 0
+  const writer = new Writer<Uint8Array>()
+  writer.writeUint8Array = async (array: Uint8Array) => {
+    const remaining = endOffset - written
+    if (remaining <= 0) {
+      throw new FileRangeFilled()
+    }
+    const take = Math.min(remaining, array.byteLength)
+    const copy = new Uint8Array(take)
+    copy.set(array.subarray(0, take))
+    chunks.push(copy)
+    written += take
+    if (written >= endOffset) {
+      throw new FileRangeFilled()
+    }
+  }
+  writer.getData = async () => {
+    const out = new Uint8Array(written)
+    let offset = 0
+    for (const chunk of chunks) {
+      out.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return out
+  }
+  try {
+    return await entry.getData(writer)
+  } catch (error) {
+    if (written >= endOffset) {
+      return writer.getData()
+    }
+    throw error
+  }
+}
 
 const localTexts = (root: Element | undefined, localName: string) => {
   if (!root) {
@@ -164,13 +210,29 @@ export class EpubParser implements IDisposable {
     return await getFormatDocumentAsync(html)
   }
 
-  async getFileBytes(key: string): Promise<Uint8Array> {
+  async getFileBytes(key: string, range?: FileByteRange): Promise<Uint8Array> {
     const entry = this.findEntry(this.normalizeZipPath(key))
     if (!entry) {
       return new Uint8Array()
     }
-    const { Uint8ArrayWriter } = await loadZip()
-    return entry.getData(new Uint8ArrayWriter())
+    const endOffset = range?.endOffset
+    if (endOffset != null && endOffset <= 0) {
+      return new Uint8Array()
+    }
+    const uncompressedSize = entry.uncompressedSize
+    // Deflate has to start at byte 0. Stop once endOffset uncompressed bytes are out;
+    // bytes before startOffset are dropped later by getFile.
+    if (
+      endOffset == null ||
+      !Number.isFinite(endOffset) ||
+      !Number.isFinite(uncompressedSize) ||
+      uncompressedSize <= 0 ||
+      endOffset >= uncompressedSize
+    ) {
+      const { Uint8ArrayWriter } = await loadZip()
+      return entry.getData(new Uint8ArrayWriter())
+    }
+    return readEntryPrefix(entry, endOffset)
   }
 
   /** Uncompressed entry size from the zip central directory. Missing entries are 0. */

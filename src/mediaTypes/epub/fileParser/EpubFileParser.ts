@@ -11,6 +11,7 @@ import {
   FilePackage,
   Nav,
   SpineFile,
+  type FileByteRange,
   type IFileDecrypter,
 } from '@foxycape/core/kernal'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
@@ -140,14 +141,17 @@ export class EpubFileParser extends HtmlFileParser {
   protected override async getFileBytes(
     key: string,
     parentUrl?: string,
+    range?: FileByteRange,
   ): Promise<{ data: Uint8Array; type: string }> {
     let bytes: Uint8Array
     let fullKey = this.buildUrl(key, parentUrl)
+    // A ciphertext prefix does not decrypt, so an encrypted entry is read whole and sliced after decrypt.
+    const entryRange = this.fileDecrypter ? undefined : range
     if (checkIsAbsoluteUrl(key)) {
       const data = await this.httpClient.get(key, { responseType: 'arraybuffer', timeout: 600000 })
       bytes = new Uint8Array(data)
     } else {
-      bytes = await this.parser.getFileBytes(fullKey)
+      bytes = await this.parser.getFileBytes(fullKey, entryRange)
       if (bytes.length == 0) {
         if (startsWithAny(this.base, true, 'http://', 'https://')) {
           const thisFileUrl = combineUrlSegments(this.base, key)
@@ -157,7 +161,7 @@ export class EpubFileParser extends HtmlFileParser {
           })
           bytes = new Uint8Array(data)
         } else {
-          bytes = await this.parser.getFileBytes(key)
+          bytes = await this.parser.getFileBytes(key, entryRange)
         }
       }
       if (bytes.length == 0) {

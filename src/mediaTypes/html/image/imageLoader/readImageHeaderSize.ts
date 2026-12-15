@@ -5,7 +5,7 @@ export type ImageHeaderSize = {
     height: number
 }
 
-const HEADER_PROBE_BYTES = 64 * 1024
+export const IMAGE_HEADER_PROBE_BYTES = 64 * 1024
 
 const positiveSize = (width: number, height: number): ImageHeaderSize | null => {
     if (width <= 0 || height <= 0) {
@@ -220,7 +220,7 @@ export const readBlobImageHeaderSize = async (blob: Blob): Promise<ImageHeaderSi
     if (blob.size <= 0) {
         return null
     }
-    const headLength = Math.min(blob.size, HEADER_PROBE_BYTES)
+    const headLength = Math.min(blob.size, IMAGE_HEADER_PROBE_BYTES)
     const head = new Uint8Array(await blob.slice(0, headLength).arrayBuffer())
     const parsed = readImageHeaderSize(head)
     if (parsed || headLength >= blob.size) {

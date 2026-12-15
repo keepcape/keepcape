@@ -41,7 +41,7 @@ import {
     shouldReloadDisplayBitmap,
     sniffImageMime,
 } from "./displayDecodeSize";
-import { readBlobImageHeaderSize } from "./readImageHeaderSize";
+import { IMAGE_HEADER_PROBE_BYTES, readBlobImageHeaderSize, readImageHeaderSize } from "./readImageHeaderSize";
 
 const DISPLAY_WIDTH_ATTR = "data-display-width";
 const DISPLAY_HEIGHT_ATTR = "data-display-height";
@@ -420,14 +420,24 @@ export class HtmlImageLoader implements IHtmlImageLoader {
                 width = imageSize.width;
                 height = imageSize.height;
             } else {
-                const blob = await doc.fileParser.getFile(imageUrl, doc.url, "blob");
-                const data = blob && blob.size > 0 ? blob : errorImageUrl;
-                try {
-                    const imageSize = await this.readImageSize(data);
-                    width = imageSize.width;
-                    height = imageSize.height;
-                } catch {
-                    // keep 0
+                const prefix = await doc.fileParser.getFile(imageUrl, doc.url, "uint8array", {
+                    startOffset: 0,
+                    endOffset: IMAGE_HEADER_PROBE_BYTES,
+                });
+                const headerSize = prefix?.byteLength ? readImageHeaderSize(prefix) : null;
+                if (headerSize) {
+                    width = headerSize.width;
+                    height = headerSize.height;
+                } else {
+                    const blob = await doc.fileParser.getFile(imageUrl, doc.url, "blob");
+                    const data = blob && blob.size > 0 ? blob : errorImageUrl;
+                    try {
+                        const imageSize = await this.readImageSize(data);
+                        width = imageSize.width;
+                        height = imageSize.height;
+                    } catch {
+                        // keep 0
+                    }
                 }
             }
         } catch (e) {
