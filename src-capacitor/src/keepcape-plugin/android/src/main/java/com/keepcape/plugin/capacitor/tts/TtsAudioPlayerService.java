@@ -896,8 +896,8 @@ public class TtsAudioPlayerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // 返回 START_STICKY 确保服务被系统杀死后重启
-        return START_STICKY;
+        // 不在进程被系统杀死后重启，避免应用退出后被判定为自启动
+        return START_NOT_STICKY;
     }
 
     @Override
