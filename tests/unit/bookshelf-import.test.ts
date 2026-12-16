@@ -1,12 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseDirectoryName } from '@/fileVisitor/getDirectoryName'
-
-const invalidateAppCacheItems = vi.hoisted(() => vi.fn())
-
-vi.mock('@/app-shell/appCache', () => ({
-  invalidateAppCacheItems: () => invalidateAppCacheItems(),
-}))
+import { CacheEventNames } from '@/cache'
 
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import type { BookshelfFolder, Resource } from '@/bookshelf/types'
@@ -15,6 +10,7 @@ import { getHostContext, setHostContext } from '@/hostContext'
 
 const chooseBookFiles = vi.fn()
 const chooseBookDirectories = vi.fn()
+const cacheBytesChanged = vi.fn()
 const getBookFileName = vi.fn(async (handle: string) => handle)
 const importFile = vi.fn(async (handle: string, options?: { fileName?: string }) => ({
   simpleId: `simple-${handle}`,
@@ -184,6 +180,13 @@ describe('bookshelf import', () => {
       },
       fileVisitor: createTreeVisitor(booksTree),
       fileImporter: { importFile },
+      events: {
+        emit: (name: string) => {
+          if (name === CacheEventNames.BytesChanged) {
+            cacheBytesChanged()
+          }
+        },
+      },
     } as never)
     getBookFileName.mockImplementation(async (handle: string) => handle)
     importFile.mockImplementation(async (handle: string, options?: { fileName?: string }) => ({
@@ -392,13 +395,13 @@ describe('bookshelf import', () => {
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['picked.epub'])
     await bookshelf.importFiles()
-    expect(invalidateAppCacheItems).toHaveBeenCalledTimes(1)
+    expect(cacheBytesChanged).toHaveBeenCalledTimes(1)
 
     getHostContext().fileVisitor.getCacheDirectory = async () => 'cache/'
     const saved = bookshelf.resources.find((item) => item.simpleId === 'simple-picked.epub')
     expect(saved?.id).toBeTypeOf('number')
     await bookshelf.deleteResource(saved!)
-    expect(invalidateAppCacheItems).toHaveBeenCalledTimes(2)
+    expect(cacheBytesChanged).toHaveBeenCalledTimes(2)
   })
 
   it('deletes the composed official cache path without requiring handle', async () => {

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  IMPORTED_FONT_DIR,
   canUseAppCache,
   clearAppCacheItems,
   getAppCacheSnapshot,
@@ -9,6 +8,7 @@ import {
   listAppCacheItems,
   subscribeAppCacheChange,
 } from '@/app-shell/appCache'
+import { IMPORTED_FONT_DIR } from '@/services/font/importedFontDir'
 import { COLLECTED_IMAGES_DIR } from '@/image/collectedImage'
 import { FULLTEXT_TRANSLATE_DIR } from '@/fulltext-translate/cache'
 import {
@@ -321,6 +321,41 @@ describe('appCache', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
+    stop()
+  })
+
+  it('drops the size snapshot when cache bytes change', async () => {
+    const listeners = new Set<() => void>()
+    const events = {
+      on: (_name: string, listener: () => void) => {
+        listeners.add(listener)
+        return events
+      },
+      off: (_name: string, listener: () => void) => {
+        listeners.delete(listener)
+        return events
+      },
+      emit: () => {
+        for (const listener of [...listeners]) {
+          listener()
+        }
+        return true
+      },
+    }
+    const host = createHost({
+      sizes: {
+        [FULLTEXT_TRANSLATE_DIR]: 12,
+      },
+    })
+    setHostContext({ ...host, events } as never)
+
+    await listAppCacheItems(true)
+    expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fulltext'])
+    const notified = vi.fn()
+    const stop = subscribeAppCacheChange(notified)
+    events.emit()
+    expect(getAppCacheSnapshot()).toBeNull()
+    expect(notified).toHaveBeenCalledTimes(1)
     stop()
   })
 })

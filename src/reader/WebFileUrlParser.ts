@@ -1,6 +1,6 @@
 import { getFileName } from '@foxycape/core/kernal/common/path'
 import { checkIsHttpUrl } from '@foxycape/core/kernal/common/url'
-import type { ILocale } from '@foxycape/core/kernal'
+import type { IEventEmitter, ILocale } from '@foxycape/core/kernal'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
 import { tryOpenHttpRange } from '@foxycape/core/kernal/io/HttpByteSource'
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
@@ -10,7 +10,7 @@ import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlPars
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import { isLocalFilePath, type IFileVisitor } from '@/fileVisitor'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
-import { invalidateAppCacheItems } from '@/app-shell/appCache'
+import { CacheEventNames } from '@/cache'
 import type { IFilePackageProvider } from './IFilePackageProvider'
 import { lookupBookshelfResource } from './lookupBookshelfResource'
 import { composeRemoteCachePath } from './remoteCachePath'
@@ -33,6 +33,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     private readonly resolvers: readonly RemoteDownloadResolver[] = [],
     private readonly filePackages?: IFilePackageProvider,
     protected readonly fileVisitor?: IFileVisitor,
+    private readonly events?: Pick<IEventEmitter, 'emit'>,
   ) {
     super(httpClient, internalUrlBuilder, locale)
   }
@@ -131,7 +132,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       return undefined
     }
     const visitor = this.fileVisitor
-    const cachePath = await composeRemoteCachePath({
+    const cachePath = await composeRemoteCachePath(visitor, {
       simpleId: options?.id,
       extension: options?.extension,
       fallbackName: getFileName(url),
@@ -282,7 +283,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (!visitor.supportFileSystem()) {
       return { cachePath: '' }
     }
-    const cachePath = await composeRemoteCachePath({
+    const cachePath = await composeRemoteCachePath(visitor, {
       simpleId: options?.id,
       extension: options?.extension,
       fallbackName: getFileName(downloadUrl),
@@ -304,7 +305,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       const downloaded = await this.authorize(requestOptions, (prepared) =>
         this.downloadIntoCache(bytesUrl, cachePath, prepared, progress, expectedSize),
       )
-      invalidateAppCacheItems()
+      this.events?.emit(CacheEventNames.BytesChanged)
       return { cachePath, data: downloaded.data }
     })
   }

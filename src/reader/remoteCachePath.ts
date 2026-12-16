@@ -1,7 +1,10 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IFileVisitor } from '@/fileVisitor'
+import { joinCachePath } from '@/cache'
+import { BOOKS_CACHE_DIR } from './booksCache'
 
-export const BOOKS_CACHE_DIR = 'books'
-export const TTS_CACHE_DIR = 'tts'
+export { BOOKS_CACHE_DIR } from './booksCache'
+export { joinCachePath as joinRemoteCachePath, placeInCache } from '@/cache'
+
 export const CACHE_ROOT_DIR = 'keepcape/cache'
 export const LIBRARY_ROOT_DIR = 'keepcape/books'
 
@@ -15,70 +18,18 @@ export const isLibraryBookPath = (path: string) =>
 export const isCacheBookPath = (path: string) =>
   /(^|\/)keepcape\/cache\/books(\/|$)/i.test(storagePath(path))
 
-export const joinRemoteCachePath = (cacheDir: string, fileName: string) => {
-  if (!cacheDir) {
-    return fileName
-  }
-  const separator = cacheDir.includes('\\') && !cacheDir.includes('/') ? '\\' : '/'
-  const name = fileName.replace(/[\\/]/g, separator)
-  if (cacheDir.endsWith('/') || cacheDir.endsWith('\\')) {
-    return `${cacheDir}${name}`
-  }
-  return `${cacheDir}${separator}${name}`
-}
-
-const isAbsolutePath = (path: string) =>
-  path.includes('://') || path.startsWith('/') || path.startsWith('\\') || /^[a-zA-Z]:[\\/]/.test(path)
-
-const ignorePathCase = () =>
-  (typeof process !== 'undefined' && process.platform === 'win32') ||
-  (typeof navigator !== 'undefined' && /windows/i.test(navigator.userAgent))
-
-const pathKey = (path: string) => {
-  const normalized = path.trim().replace(/\\/g, '/').replace(/\/+$/, '')
-  return ignorePathCase() ? normalized.toLowerCase() : normalized
-}
-
-/** Relative feature paths live under the cache root. Absolute paths and an empty root stay as given. */
-export const placeInCache = (cacheDir: string, path: string) => {
-  const name = path.trim()
-  if (!name || isAbsolutePath(name)) {
-    return name
-  }
-  const root = cacheDir.trim()
-  if (!root) {
-    return name
-  }
-  const file = pathKey(name)
-  const directory = pathKey(root)
-  if (file === directory || file.startsWith(`${directory}/`)) {
-    return name
-  }
-  return joinRemoteCachePath(root, name)
-}
-
-export const resolveCachePath = async (relative: string) => {
-  const name = relative.trim()
-  if (!name) {
-    return ''
-  }
-  if (!hasHostContext()) {
-    return name
-  }
-  const cacheDir = (await getHostContext().fileVisitor.getCacheDirectory())?.trim() ?? ''
-  return placeInCache(cacheDir, name)
-}
+type CachePathVisitor = Pick<IFileVisitor, 'getCacheDirectory'> &
+  Partial<Pick<IFileVisitor, 'exists' | 'moveFile' | 'createDirectory'>>
 
 const parentPath = (path: string) => {
   const index = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   return index > 0 ? path.slice(0, index) : ''
 }
 
-const relocateLegacyFile = async (legacy: string, next: string) => {
-  if (!legacy || !next || legacy === next || !hasHostContext()) {
+const relocateLegacyFile = async (visitor: CachePathVisitor, legacy: string, next: string) => {
+  if (!legacy || !next || legacy === next) {
     return
   }
-  const visitor = getHostContext().fileVisitor
   if (typeof visitor.exists !== 'function' || typeof visitor.moveFile !== 'function') {
     return
   }
@@ -88,7 +39,7 @@ const relocateLegacyFile = async (legacy: string, next: string) => {
     }
     const parent = parentPath(next)
     if (parent) {
-      await visitor.createDirectory(parent).catch(() => undefined)
+      await visitor.createDirectory?.(parent).catch(() => undefined)
     }
     await visitor.moveFile(legacy, next)
   } catch {
@@ -131,22 +82,25 @@ export const remoteCacheFileName = (input: {
   return `${fileName.slice(0, headLength)}_${token}${ext}`
 }
 
-export const composeRemoteCachePath = async (input: {
-  simpleId?: string
-  extension?: string
-  fallbackName?: string
-}) => {
+export const composeRemoteCachePath = async (
+  visitor: CachePathVisitor | undefined,
+  input: {
+    simpleId?: string
+    extension?: string
+    fallbackName?: string
+  },
+) => {
   const fileName = remoteCacheFileName(input)
   if (!fileName) {
     return ''
   }
-  if (!hasHostContext()) {
-    return joinRemoteCachePath(BOOKS_CACHE_DIR, fileName)
+  if (!visitor) {
+    return joinCachePath(BOOKS_CACHE_DIR, fileName)
   }
-  const cacheDir = (await getHostContext().fileVisitor.getCacheDirectory())?.trim() ?? ''
-  const legacy = joinRemoteCachePath(cacheDir, fileName)
-  const next = joinRemoteCachePath(joinRemoteCachePath(cacheDir, BOOKS_CACHE_DIR), fileName)
-  await relocateLegacyFile(legacy, next)
-  await relocateLegacyFile(`${legacy}.part`, `${next}.part`)
+  const cacheDir = (await visitor.getCacheDirectory())?.trim() ?? ''
+  const legacy = joinCachePath(cacheDir, fileName)
+  const next = joinCachePath(joinCachePath(cacheDir, BOOKS_CACHE_DIR), fileName)
+  await relocateLegacyFile(visitor, legacy, next)
+  await relocateLegacyFile(visitor, `${legacy}.part`, `${next}.part`)
   return next
 }

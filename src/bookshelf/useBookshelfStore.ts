@@ -37,7 +37,7 @@ import {
 import { SpineTextsFileStore } from '@/services/texts/SpineTextsFileStore'
 import { purgeBookData } from './purgeBookData'
 import { useWorkspaceStore } from '@/stores'
-import { invalidateAppCacheItems } from '@/app-shell/appCache'
+import { CacheEventNames } from '@/cache'
 import { composeRemoteCachePath } from '@/reader/remoteCachePath'
 import { isShelfAddableSource } from './fileHandle'
 import { openBookshelfResource, openWorkspaceSource } from './openBookshelfResource'
@@ -373,6 +373,13 @@ const compareResources = (
     return primary
   }
   return compareByField(a, b, 'importDate', direction)
+}
+
+const notifyCacheBytesChanged = () => {
+  if (!hasHostContext()) {
+    return
+  }
+  getHostContext().events?.emit(CacheEventNames.BytesChanged)
 }
 
 export const useBookshelfStore = defineStore('bookshelf', () => {
@@ -762,7 +769,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
         }
       }
       if (opfs || removedPreviousPrivateCopy) {
-        invalidateAppCacheItems()
+        notifyCacheBytesChanged()
       }
       return updated
     }
@@ -784,7 +791,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       folderId: nextFolderId,
     })
     if (opfs) {
-      invalidateAppCacheItems()
+      notifyCacheBytesChanged()
     }
     return added
   }
@@ -1810,7 +1817,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       await deleteLocalFile(resource.handle)
     }
     await deleteLocalFile(
-      await composeRemoteCachePath({
+      await composeRemoteCachePath(fileVisitor, {
         simpleId: resource.simpleId,
         extension: resource.extension,
       }),
@@ -1884,7 +1891,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       await removeLocalOnlyBookData(resource)
       await purgeRelatedBookData(resource)
       dropShelfResource(resource)
-      invalidateAppCacheItems()
+      notifyCacheBytesChanged()
       return
     }
     const resource = asChangedResource(payload.content)
@@ -2043,7 +2050,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     })
     await forgetReading(full?.simpleId || resource.simpleId)
     dropShelfResource(resource)
-    invalidateAppCacheItems()
+    notifyCacheBytesChanged()
   }
 
   const ensureCoverLoaded = async (simpleId: string) => {

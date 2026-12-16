@@ -1,0 +1,6 @@
+export { CacheEventNames } from './CacheEventNames'
+export { cacheDirectorySize, deleteCacheDirectory } from './cacheDirectory'
+export { joinCachePath, placeInCache, resolveCachePath } from './cachePath'
+export { createAppCache, type AppCachePorts } from './createAppCache'
+export type { AppCacheItem, IAppCache } from './IAppCache'
+export type { CacheFeatureContext, CacheFeatureId, ICacheFeature } from './ICacheFeature'

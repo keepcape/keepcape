@@ -37,6 +37,7 @@ import { WebPayment } from "./payment/WebPayment";
 import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsyncIterator";
 import type { IUrlOpener } from "./urlHandlers/IUrlOpener";
 import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
+import { bindAppCache } from "./app-shell/appCache";
 
 export type { IHostContext } from "./IHostContext";
 
@@ -162,6 +163,11 @@ export abstract class AppHost {
         const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
         const { FilePackageProvider } = await import("./reader/FilePackageProvider");
         const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
+        bindAppCache({
+            fileVisitor,
+            storage: services.storage,
+            events: services.events,
+        });
         return new WebFileUrlParser(
             services.httpClient,
             services.internalUrlBuilder,
@@ -169,6 +175,7 @@ export abstract class AppHost {
             createRemoteDownloadResolvers(),
             new FilePackageProvider({ apiClient: services.apiClient }),
             fileVisitor,
+            services.events,
         );
     }
 

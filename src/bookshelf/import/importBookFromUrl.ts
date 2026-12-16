@@ -1,7 +1,7 @@
 import { getExtension, getFileName, getFileNameWithoutExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
+import { BOOKS_CACHE_DIR } from '@/reader/booksCache'
 import type { FileHandle } from '@/fileVisitor'
 import type { Resource } from '../types'
 import { getHostContext, hasHostContext } from '@/hostContext'

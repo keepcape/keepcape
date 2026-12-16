@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { setHostContext } from '@/hostContext'
+import { describe, expect, it } from 'vitest'
 import {
   composeRemoteCachePath,
   isCacheBookPath,
@@ -10,10 +9,6 @@ import {
 } from '@/reader/remoteCachePath'
 
 describe('remoteCachePath', () => {
-  afterEach(() => {
-    setHostContext(undefined as never)
-  })
-
   it('joins a cache directory and file name', () => {
     expect(joinRemoteCachePath('', 'simple-1.epub')).toBe('simple-1.epub')
     expect(joinRemoteCachePath('cache/', 'simple-1.epub')).toBe('cache/simple-1.epub')
@@ -35,12 +30,10 @@ describe('remoteCachePath', () => {
     )
   })
 
-  it('uses the host cache directory when composing a path', async () => {
-    setHostContext({
-      fileVisitor: { getCacheDirectory: async () => 'cache/' },
-    } as never)
+  it('uses the cache directory when composing a path', async () => {
+    const visitor = { getCacheDirectory: async () => 'cache/' }
     await expect(
-      composeRemoteCachePath({ simpleId: 'simple-1', extension: '.epub' }),
+      composeRemoteCachePath(visitor, { simpleId: 'simple-1', extension: '.epub' }),
     ).resolves.toBe('cache/books/simple-1.epub')
   })
 
@@ -54,20 +47,18 @@ describe('remoteCachePath', () => {
   it('moves a legacy root file into the books directory', async () => {
     const moved: Array<{ from: string; to: string }> = []
     const present = new Set(['cache/simple-1.epub', 'cache/simple-1.epub.part'])
-    setHostContext({
-      fileVisitor: {
-        getCacheDirectory: async () => 'cache/',
-        exists: async (path: string) => present.has(path),
-        createDirectory: async () => 'cache/books',
-        moveFile: async (from: string, to: string) => {
-          moved.push({ from, to })
-          present.delete(from)
-          present.add(to)
-        },
+    const visitor = {
+      getCacheDirectory: async () => 'cache/',
+      exists: async (path: string) => present.has(path),
+      createDirectory: async () => 'cache/books',
+      moveFile: async (from: string, to: string) => {
+        moved.push({ from, to })
+        present.delete(from)
+        present.add(to)
       },
-    } as never)
+    }
 
-    await expect(composeRemoteCachePath({ simpleId: 'simple-1', extension: '.epub' })).resolves.toBe(
+    await expect(composeRemoteCachePath(visitor, { simpleId: 'simple-1', extension: '.epub' })).resolves.toBe(
       'cache/books/simple-1.epub',
     )
     expect(moved).toEqual([

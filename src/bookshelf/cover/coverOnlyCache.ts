@@ -32,7 +32,7 @@ const hasUsableRemoteCache = async (
   if (!visitor.supportFileSystem?.()) {
     return false
   }
-  const cachePath = await composeRemoteCachePath({
+  const cachePath = await composeRemoteCachePath(visitor, {
     simpleId: resource.simpleId,
     extension: resource.extension,
   })
@@ -83,10 +83,13 @@ export const finishCoverOnlyCache = async (
   }
   let cachePath = ''
   try {
-    cachePath = await composeRemoteCachePath({
-      simpleId: id,
-      extension: resource.extension,
-    })
+    cachePath = await composeRemoteCachePath(
+      hasHostContext() ? getHostContext().fileVisitor : undefined,
+      {
+        simpleId: id,
+        extension: resource.extension,
+      },
+    )
   } catch {
     cachePath = ''
   }

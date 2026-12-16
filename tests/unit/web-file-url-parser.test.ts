@@ -5,15 +5,12 @@ import type { ILocale } from '@foxycape/core/kernal'
 import { dropboxShelfHandle } from '@/bookshelf/dropbox/dropbox'
 import { googleDriveMediaUrl } from '@/bookshelf/google-drive/googleDrive'
 import { oneDriveContentUrl } from '@/bookshelf/onedrive/oneDrive'
+import { CacheEventNames } from '@/cache'
 import type { IFileVisitor } from '@/fileVisitor'
 import { setHostContext } from '@/hostContext'
 import { setCurrentUser, type User } from '@/user'
 
-const invalidateAppCacheItems = vi.hoisted(() => vi.fn())
-
-vi.mock('@/app-shell/appCache', () => ({
-  invalidateAppCacheItems,
-}))
+const cacheBytesChanged = vi.hoisted(() => vi.fn())
 
 import { createRemoteDownloadResolvers } from '@/bookshelf/remoteDownloadResolvers'
 import { FilePackageProvider } from '@/reader/FilePackageProvider'
@@ -48,6 +45,7 @@ const createParser = (
     createRemoteDownloadResolvers(),
     filePackages,
     fileVisitor,
+    { emit: cacheBytesChanged },
   )
 }
 
@@ -68,7 +66,7 @@ describe('WebFileUrlParser', () => {
     resetRemoteDownloadSessions()
     setHostContext(undefined as never)
     setCurrentUser(undefined)
-    invalidateAppCacheItems.mockClear()
+    cacheBytesChanged.mockClear()
   })
 
   it('reads content URIs through fileVisitor and never fetches them', async () => {
@@ -240,7 +238,8 @@ describe('WebFileUrlParser', () => {
     )
     expect(httpGet).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
-    expect(invalidateAppCacheItems).toHaveBeenCalledTimes(1)
+    expect(cacheBytesChanged).toHaveBeenCalledTimes(1)
+    expect(cacheBytesChanged).toHaveBeenCalledWith(CacheEventNames.BytesChanged)
     expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
   })
 
@@ -286,7 +285,7 @@ describe('WebFileUrlParser', () => {
     expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
     expect(downloadFile).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
-    expect(invalidateAppCacheItems).not.toHaveBeenCalled()
+    expect(cacheBytesChanged).not.toHaveBeenCalled()
     expect(httpGet).not.toHaveBeenCalled()
     expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
   })
@@ -481,7 +480,8 @@ describe('WebFileUrlParser', () => {
       expect.objectContaining({ id: 'simple-1' }),
     )
     expect(httpGet).not.toHaveBeenCalled()
-    expect(invalidateAppCacheItems).toHaveBeenCalledTimes(1)
+    expect(cacheBytesChanged).toHaveBeenCalledTimes(1)
+    expect(cacheBytesChanged).toHaveBeenCalledWith(CacheEventNames.BytesChanged)
     const bytes = await result.byteSource?.read(1, 3)
     expect(Array.from(bytes ?? [])).toEqual([2, 3])
     expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
@@ -527,7 +527,7 @@ describe('WebFileUrlParser', () => {
 
     expect(downloadFile).not.toHaveBeenCalled()
     expect(httpGet).not.toHaveBeenCalled()
-    expect(invalidateAppCacheItems).not.toHaveBeenCalled()
+    expect(cacheBytesChanged).not.toHaveBeenCalled()
     const bytes = await result.byteSource?.read(0, 2)
     expect(Array.from(bytes ?? [])).toEqual([1, 2])
     expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')

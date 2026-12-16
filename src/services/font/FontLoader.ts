@@ -15,6 +15,7 @@ import {
 import { parseFontFamilyName } from './parseFontFamilyName'
 import type { IFontActivator } from './IFontActivator'
 import { formatFontFamily } from './fontFamily'
+import { IMPORTED_FONT_DIR } from './importedFontDir'
 
 type LocalFontData = {
   family: string
@@ -37,7 +38,6 @@ export type FontLoaderDependencies = {
   fontActivator: IFontActivator
 }
 
-const IMPORTED_FONT_DIR = 'fonts/imported'
 const IMPORTED_EXTENSIONS = ['.ttf', '.otf']
 
 const toErrorMessage = (error: unknown) => {
