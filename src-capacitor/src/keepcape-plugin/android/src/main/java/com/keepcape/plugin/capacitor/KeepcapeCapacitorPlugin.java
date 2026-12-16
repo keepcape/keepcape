@@ -105,6 +105,14 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
         }
     }
 
+    @Override
+    protected void handleOnDestroy() {
+        if (iTextToSpeech != null) {
+            iTextToSpeech.shutdown();
+        }
+        super.handleOnDestroy();
+    }
+
     @PluginMethod
     public void aliPay(PluginCall call) {
         getBridge().saveCall(call);

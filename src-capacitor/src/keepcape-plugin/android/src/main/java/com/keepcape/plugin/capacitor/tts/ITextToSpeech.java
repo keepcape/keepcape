@@ -26,6 +26,8 @@ public interface ITextToSpeech {
 
     void ttsDispose(PluginCall call);
 
+    void shutdown();
+
     void setNotifyListeners(INotifyListeners iNotifyListeners);
 
     void setAppInForeground(boolean isForeground);

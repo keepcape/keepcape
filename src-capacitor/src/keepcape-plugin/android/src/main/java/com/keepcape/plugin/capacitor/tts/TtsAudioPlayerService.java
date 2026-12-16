@@ -8,6 +8,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
@@ -26,6 +27,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
 import androidx.media3.common.MediaItem;
@@ -108,6 +110,12 @@ public class TtsAudioPlayerService extends Service {
      * 供 Binder/后台线程安全读取，避免跨线程访问 ExoPlayer。
      */
     private volatile boolean playbackIsPlaying;
+    /**
+     * 停止或退出后不再切下一条，也不再让播放失败把服务重新绑起来。
+     */
+    private volatile boolean playbackShutdown;
+    private TtsMediaButtonReceiver mediaButtonReceiver;
+    private boolean mediaButtonReceiverRegistered;
 
     public class LocalBinder extends Binder {
         TtsAudioPlayerService getService() {
@@ -139,8 +147,6 @@ public class TtsAudioPlayerService extends Service {
         PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
         wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG);
         wakeLock.setReferenceCounted(false);
-
-        acquireWifiLock();
 
         // 创建通知渠道
         createNotificationChannel();
@@ -346,7 +352,7 @@ public class TtsAudioPlayerService extends Service {
 //                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
 //        );
 
-        // 使用显式 action 的 PendingIntent，避免部分机型对 MEDIA_BUTTON+KeyEvent 只展示部分控件
+        // 三个按钮仍用各自的 action。不带组件名，只由播放期间动态注册的 Receiver 接收。
         boolean isPlaying = isPlaying();
         int playPauseIcon = isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play;
         String playPauseAction = isPlaying ? TtsDefinitionsType.ACTION_PAUSE : TtsDefinitionsType.ACTION_PLAY;
@@ -413,6 +419,7 @@ public class TtsAudioPlayerService extends Service {
     }
 
     private void showMediaForegroundNotification() {
+        registerMediaButtonReceiver();
         mediaForegroundNotificationShown = true;
         startForeground(NOTIFICATION_ID, createNotification());
     }
@@ -716,6 +723,9 @@ public class TtsAudioPlayerService extends Service {
      * 仅在主线程调用（例如 ExoPlayer 回调），避免与 {@link #playNext()} 重复 post。
      */
     private void playNextInternal(boolean notifyEnd) {
+        if (playbackShutdown) {
+            return;
+        }
         stopCurrentPlaybackForTrackChange();
         TtsPlaybackCallbacks cb = playbackCallbacks;
         if (cb != null) {
@@ -732,6 +742,9 @@ public class TtsAudioPlayerService extends Service {
     }
 
     private void playPreviousOnMainThread() {
+        if (playbackShutdown) {
+            return;
+        }
         stopCurrentPlaybackForTrackChange();
         TtsPlaybackCallbacks cb = playbackCallbacks;
         if (cb != null) {
@@ -889,8 +902,30 @@ public class TtsAudioPlayerService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        // 不在进程被系统杀死后重启，避免应用退出后被判定为自启动
+        // 空 Intent 是系统在进程被杀后的重启。立刻拆掉，避免退出后被判定为自启动。
+        if (intent == null) {
+            TextToSpeech existing = TextToSpeech.peekInstance();
+            if (existing != null) {
+                existing.shutdown();
+            }
+            if (!playbackShutdown) {
+                shutdownPlayback();
+            }
+            return START_NOT_STICKY;
+        }
         return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        TextToSpeech existing = TextToSpeech.peekInstance();
+        if (existing != null) {
+            existing.shutdown();
+        }
+        if (!playbackShutdown) {
+            shutdownPlayback();
+        }
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
@@ -967,8 +1002,10 @@ public class TtsAudioPlayerService extends Service {
                 if (!wakeLock.isHeld()) {
                     acquireWakeLockForPlayback();
                 }
+                acquireWifiLock();
             } else {
                 releaseWakeLock();
+                releaseWifiLock();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error refreshing WakeLock, shouldHold=" + shouldHold, e);
@@ -977,9 +1014,85 @@ public class TtsAudioPlayerService extends Service {
 
     private void releaseResources() {
         abandonAudioFocus();
+        if (playbackShutdown) {
+            return;
+        }
         TtsPlaybackCallbacks cb = playbackCallbacks;
         if (cb != null) {
             cb.requestPlayNextFromPlayer();
+        }
+    }
+
+    /**
+     * 停止或退出：先停播并释放会话、锁和通知，再 {@link #stopSelf()}。
+     * 调用方须在此之后再 unbind，否则前台服务会留在进程里。
+     */
+    public void shutdownPlayback() {
+        runBlockingOnMainThread(this::shutdownOnMainThread);
+    }
+
+    private void shutdownOnMainThread() {
+        if (playbackShutdown) {
+            return;
+        }
+        playbackShutdown = true;
+        pendingStartAfterPrepare = false;
+        unregisterMediaButtonReceiver();
+        stopPlayingOnMainThread();
+        releaseMediaSession();
+        releaseWakeLock();
+        releaseWifiLock();
+        mediaForegroundNotificationShown = false;
+        try {
+            stopForeground(true);
+        } catch (Exception e) {
+            Log.e(TAG, "shutdown stopForeground failed", e);
+        }
+        if (notificationManager != null) {
+            notificationManager.cancel(NOTIFICATION_ID);
+        }
+        stopSelf();
+    }
+
+    private void releaseMediaSession() {
+        if (mediaSession == null) {
+            return;
+        }
+        try {
+            mediaSession.release();
+        } catch (Exception e) {
+            Log.e(TAG, "Error releasing MediaSession", e);
+        }
+        mediaSession = null;
+        sessionPlayer = null;
+    }
+
+    private void registerMediaButtonReceiver() {
+        if (mediaButtonReceiverRegistered || playbackShutdown) {
+            return;
+        }
+        if (mediaButtonReceiver == null) {
+            mediaButtonReceiver = new TtsMediaButtonReceiver();
+        }
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(TtsDefinitionsType.ACTION_PLAY);
+        filter.addAction(TtsDefinitionsType.ACTION_PAUSE);
+        filter.addAction(TtsDefinitionsType.ACTION_STOP);
+        filter.addAction(TtsDefinitionsType.ACTION_PREVIOUS);
+        filter.addAction(TtsDefinitionsType.ACTION_NEXT);
+        ContextCompat.registerReceiver(this, mediaButtonReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        mediaButtonReceiverRegistered = true;
+    }
+
+    private void unregisterMediaButtonReceiver() {
+        if (!mediaButtonReceiverRegistered) {
+            return;
+        }
+        mediaButtonReceiverRegistered = false;
+        try {
+            unregisterReceiver(mediaButtonReceiver);
+        } catch (Exception e) {
+            Log.e(TAG, "unregister media button receiver failed", e);
         }
     }
 
@@ -990,20 +1103,13 @@ public class TtsAudioPlayerService extends Service {
 
         detachCallbacks();
         serviceInitialized = false;
+        playbackShutdown = true;
+        unregisterMediaButtonReceiver();
 
         // 停止位置更新
         stopPositionUpdates();
 
-        // 先释放 MediaSession（持有对 Player 的引用），再释放 ExoPlayer
-        if (mediaSession != null) {
-            try {
-                mediaSession.release();
-            } catch (Exception e) {
-                Log.e(TAG, "Error releasing MediaSession", e);
-            }
-            mediaSession = null;
-        }
-        sessionPlayer = null;
+        releaseMediaSession();
 
         if (exoPlayer != null) {
             playbackIsPlaying = false;

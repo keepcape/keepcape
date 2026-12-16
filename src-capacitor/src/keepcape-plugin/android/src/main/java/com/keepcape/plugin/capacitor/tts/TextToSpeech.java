@@ -53,6 +53,11 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
 
     // 添加服务连接相关变量
     private boolean serviceBound = false;
+    private boolean bindInFlight = false;
+    private volatile boolean shuttingDown = false;
+    private Runnable pendingWhenBound;
+    private float cachedRate = 1f;
+    private float cachedVolume = 1f;
     private TtsAudioPlayerService ttsAudioPlayerService;
     private final ServiceConnection serviceConnection = new ServiceConnection() {
         @Override
@@ -60,7 +65,19 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
             TtsAudioPlayerService.LocalBinder binder = (TtsAudioPlayerService.LocalBinder) service;
             ttsAudioPlayerService = binder.getService();
             serviceBound = true;
+            bindInFlight = false;
             ttsAudioPlayerService.attachCallbacks(TextToSpeech.this);
+            if (shuttingDown) {
+                ttsAudioPlayerService.shutdownPlayback();
+                unbindTtsAudioPlayerService();
+                return;
+            }
+            applyCachedPlaybackSettings();
+            Runnable pending = pendingWhenBound;
+            pendingWhenBound = null;
+            if (pending != null) {
+                pending.run();
+            }
         }
 
         @Override
@@ -69,6 +86,7 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
                 ttsAudioPlayerService.detachCallbacks();
             }
             serviceBound = false;
+            bindInFlight = false;
             ttsAudioPlayerService = null;
         }
     };
@@ -107,19 +125,57 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
         return instance;
     }
 
+    public static synchronized TextToSpeech peekInstance() {
+        return instance;
+    }
+
+    public boolean isShuttingDown() {
+        return shuttingDown;
+    }
+
     private TextToSpeech(Context context) {
         this.context = context;
         this.ttsFileHandler = new TtsFileHandler(context, this);
-        bindTtsAudioPlayerService();
     }
 
     private void bindTtsAudioPlayerService() {
+        if (context == null || shuttingDown || serviceBound || bindInFlight) {
+            return;
+        }
+        bindInFlight = true;
         Intent serviceIntent = new Intent(context, TtsAudioPlayerService.class);
         try {
             context.bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
         } catch (Exception e) {
-            // 如果绑定失败，记录错误但不影响正常功能
-            e.printStackTrace();
+            bindInFlight = false;
+            Log.e(TAG, "bindService failed", e);
+        }
+    }
+
+    /**
+     * 服务未连上时只记下动作并 bind，不在主线程等待。
+     * {@link ServiceConnection#onServiceConnected} 与播放请求都在主线程，sleep 会卡死连接回调。
+     */
+    private void requestServiceThen(Runnable action) {
+        if (shuttingDown || action == null) {
+            return;
+        }
+        if (isServiceRunning()) {
+            action.run();
+            return;
+        }
+        pendingWhenBound = action;
+        bindTtsAudioPlayerService();
+    }
+
+    private void applyCachedPlaybackSettings() {
+        if (!isServiceRunning()) {
+            return;
+        }
+        ttsAudioPlayerService.setPlaybackSpeed(cachedRate);
+        ttsAudioPlayerService.setVolume(cachedVolume);
+        if (title != null || coverUrl != null) {
+            ttsAudioPlayerService.updateMetadata(title, coverUrl);
         }
     }
 
@@ -144,38 +200,8 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
         return serviceBound && ttsAudioPlayerService != null && ttsAudioPlayerService.isServiceReady();
     }
 
-    /**
-     * 确保服务已绑定且准备就绪，如果未绑定则尝试绑定
-     */
-    private boolean ensureServiceBound() {
-        if (isServiceRunning()) {
-            return true;
-        }
-
-        // 如果服务未绑定，尝试绑定
-        if (!serviceBound && context != null) {
-            bindTtsAudioPlayerService();
-        }
-
-        // 等待一段时间让服务连接
-        if (!serviceBound && ttsAudioPlayerService != null) {
-            // 尝试等待服务连接完成
-            int maxWaitTime = 1000; // 最多等待1秒
-            int waitedTime = 0;
-            while (!serviceBound && waitedTime < maxWaitTime) {
-                try {
-                    Thread.sleep(100);
-                    waitedTime += 100;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        }
-        return isServiceRunning();
-    }
-
     public void ttsPlay(String filePath, String textId) {
+        shuttingDown = false;
         stopPlaying();
         this.ttsFileHandler.resetTextAudios();
         this.playingIndex = -1;
@@ -202,6 +228,9 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void playPrevious() {
+        if (shuttingDown) {
+            return;
+        }
         try {
             long index = this.playingIndex - 1;
             Utterance tempUtterance = this.ttsFileHandler.getUtteranceByIndex(index);
@@ -215,6 +244,9 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void playNext() {
+        if (shuttingDown) {
+            return;
+        }
         try {
             long index = this.playingIndex + 1;
             Utterance tempUtterance = this.ttsFileHandler.getUtteranceByIndex(index);
@@ -231,6 +263,9 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void checkPlay(Utterance utterance) {
+        if (shuttingDown) {
+            return;
+        }
         if (utterance == null) {
             Log.w(TAG, "checkPlay skipped: utterance is null");
             return;
@@ -246,33 +281,33 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
         this.playingIndex = utterance.index;
 
         mainHandler.post(() -> {
-            // 确保服务已绑定并存在
-            boolean isReady = ensureServiceBound();
-            Log.d(TAG, "checkPlay mainThread index=" + utterance.index
-                    + ", textId=" + utterance.textId
-                    + ", serviceReady=" + isReady
-                    + ", hasAudioUrl=" + (utterance.audioUrl != null));
-            if (isReady) {
-                ttsAudioPlayerService.updateMetadata(title, coverUrl);
-                ttsAudioPlayerService.setCurrentText(utterance.text);
-                if (utterance.audioUrl != null) {
-                    loadingRetryToken++;
-                    try {
-                        this.playingUtteranceObj = new JSObject(GsonUtils.toJson(utterance));
-                    } catch (JSONException e) {
-                        throw new RuntimeException(e);
-                    }
-                    Log.d(TAG, "checkPlay -> playUrl index=" + utterance.index + ", textId=" + utterance.textId);
-                    ttsAudioPlayerService.playUrl(utterance.audioUrl);
-                } else {
-                    Log.d(TAG, "checkPlay -> notify loading index=" + utterance.index + ", textId=" + utterance.textId);
-                    notify(TtsDefinitionsType.notify_state_loading);
-                    scheduleLoadingRetry(utterance, 1, loadingRetryToken + 1);
-                }
-            } else {
-                Log.w(TAG, "checkPlay skipped play: service not ready, index=" + utterance.index + ", textId=" + utterance.textId);
-            }
+            requestServiceThen(() -> playBoundUtterance(utterance));
         });
+    }
+
+    private void playBoundUtterance(Utterance utterance) {
+        if (shuttingDown || utterance == null || !isServiceRunning()) {
+            return;
+        }
+        Log.d(TAG, "checkPlay mainThread index=" + utterance.index
+                + ", textId=" + utterance.textId
+                + ", hasAudioUrl=" + (utterance.audioUrl != null));
+        ttsAudioPlayerService.updateMetadata(title, coverUrl);
+        ttsAudioPlayerService.setCurrentText(utterance.text);
+        if (utterance.audioUrl != null) {
+            loadingRetryToken++;
+            try {
+                this.playingUtteranceObj = new JSObject(GsonUtils.toJson(utterance));
+            } catch (JSONException e) {
+                throw new RuntimeException(e);
+            }
+            Log.d(TAG, "checkPlay -> playUrl index=" + utterance.index + ", textId=" + utterance.textId);
+            ttsAudioPlayerService.playUrl(utterance.audioUrl);
+        } else {
+            Log.d(TAG, "checkPlay -> notify loading index=" + utterance.index + ", textId=" + utterance.textId);
+            notify(TtsDefinitionsType.notify_state_loading);
+            scheduleLoadingRetry(utterance, 1, loadingRetryToken + 1);
+        }
     }
 
     private void scheduleLoadingRetry(Utterance targetUtterance, int attempt, long token) {
@@ -414,25 +449,28 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void resume() {
-        if (ensureServiceBound()) {
-            ttsAudioPlayerService.play();
-        } else {
-            notify(TtsDefinitionsType.notify_state_start);
+        if (shuttingDown) {
+            return;
         }
+        requestServiceThen(() -> {
+            if (!shuttingDown && isServiceRunning()) {
+                ttsAudioPlayerService.play();
+            }
+        });
     }
 
     public void Previous() {
-        if (!ensureServiceBound()) {
+        if (shuttingDown) {
             return;
         }
-        playPrevious();
+        requestServiceThen(this::playPrevious);
     }
 
     public void Next() {
-        if (!ensureServiceBound()) {
+        if (shuttingDown) {
             return;
         }
-        playNext();
+        requestServiceThen(this::playNext);
     }
 
     @Override
@@ -466,11 +504,7 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     }
 
     public void stop() {
-        if (isServiceRunning()) {
-            // 必须等主线程停完 ExoPlayer，否则 onIsPlayingChanged(false) 会在 notify(stop) 之后才到 JS，顺序变成 stop→pause，TS 层会把 paused 又设为 true
-            ttsAudioPlayerService.stopAndAwaitMainThread();
-        }
-
+        shutdownService();
         if (ttsFileHandler != null) {
             ttsFileHandler.resetTextAudios();
         }
@@ -481,30 +515,52 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
         }
     }
 
-    public void dispose() {
+    @Override
+    public void shutdown() {
+        shutdownService();
+    }
+
+    /**
+     * 先在 Binder 仍有效时停播并 stopSelf，再 unbind。
+     */
+    private void shutdownService() {
+        shuttingDown = true;
+        loadingRetryToken++;
+        pendingWhenBound = null;
+        TtsAudioPlayerService service = ttsAudioPlayerService;
+        if (service != null) {
+            service.shutdownPlayback();
+        }
         unbindTtsAudioPlayerService();
+    }
+
+    public void dispose() {
+        shutdownService();
         executorService.execute(() -> {
-            stop();
             if (ttsFileHandler != null) {
                 ttsFileHandler.dispose();
             }
         });
-
     }
 
     public void unbindTtsAudioPlayerService() {
-        if (serviceBound && context != null) {
-            try {
-                if (ttsAudioPlayerService != null) {
-                    ttsAudioPlayerService.detachCallbacks();
-                }
-                context.unbindService(serviceConnection);
-                serviceBound = false;
-                ttsAudioPlayerService = null;
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+        if ((!serviceBound && !bindInFlight) || context == null) {
+            serviceBound = false;
+            bindInFlight = false;
+            ttsAudioPlayerService = null;
+            return;
         }
+        try {
+            if (ttsAudioPlayerService != null) {
+                ttsAudioPlayerService.detachCallbacks();
+            }
+            context.unbindService(serviceConnection);
+        } catch (Exception e) {
+            Log.e(TAG, "unbindService failed", e);
+        }
+        serviceBound = false;
+        bindInFlight = false;
+        ttsAudioPlayerService = null;
     }
 
     @Override
@@ -548,10 +604,11 @@ public class TextToSpeech implements ITextToSpeech, IAudioLoadListener, TtsPlayb
     public void ttsSetSettings(PluginCall call) {
         Float rate = call.getFloat("rate");
         Float volume = call.getFloat("volume");
-
-        if (ensureServiceBound()) {
-            ttsAudioPlayerService.setPlaybackSpeed(rate != null ? rate : 1.0f);
-            ttsAudioPlayerService.setVolume(volume != null ? volume : 1.0f);
+        cachedRate = rate != null ? rate : 1.0f;
+        cachedVolume = volume != null ? volume : 1.0f;
+        if (isServiceRunning()) {
+            ttsAudioPlayerService.setPlaybackSpeed(cachedRate);
+            ttsAudioPlayerService.setVolume(cachedVolume);
         }
         call.resolve();
     }

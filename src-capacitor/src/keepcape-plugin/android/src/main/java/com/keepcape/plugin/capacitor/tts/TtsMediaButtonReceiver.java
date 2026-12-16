@@ -23,7 +23,10 @@ public class TtsMediaButtonReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
-        TextToSpeech manager = TextToSpeech.getInstance(context.getApplicationContext());
+        TextToSpeech manager = TextToSpeech.peekInstance();
+        if (manager == null || manager.isShuttingDown()) {
+            return;
+        }
 
         if (TtsDefinitionsType.ACTION_PLAY.equals(action)) {
             manager.resume();
@@ -63,18 +66,18 @@ public class TtsMediaButtonReceiver extends BroadcastReceiver {
 
     public static PendingIntent buildMediaButtonPendingIntent(Context context, long action) {
         Intent intent = new Intent(Intent.ACTION_MEDIA_BUTTON);
-        intent.setClass(context, TtsMediaButtonReceiver.class);
+        intent.setPackage(context.getPackageName());
         intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, getKeyCodeForAction(action)));
         return PendingIntent.getBroadcast(context, (int) action, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     /**
-     * 通知栏媒体按钮使用显式 action（与 manifest intent-filter 一致），避免 OEM 对 MEDIA_BUTTON 解析不一致导致缺键。
+     * 通知栏按钮只投递给当前进程里动态注册的 Receiver。
+     * 不指定组件：带组件名的广播会按清单实例化 Receiver，进程退出后仍会被拉起。
      */
     public static PendingIntent buildTransportActionPendingIntent(Context context, String action, int requestCode) {
         Intent intent = new Intent(action);
         intent.setPackage(context.getPackageName());
-        intent.setClass(context, TtsMediaButtonReceiver.class);
         return PendingIntent.getBroadcast(
                 context,
                 requestCode,
