@@ -42,6 +42,40 @@ export const canRequestAppReview = (context?: AppReviewHost) => {
   return true
 }
 
+const isIosDevice = () => {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  const ua = navigator.userAgent || ''
+  if (/iPad|iPhone|iPod/i.test(ua)) {
+    return true
+  }
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+}
+
+const isAppleStoreHost = (hostname: string) => {
+  const host = hostname.toLowerCase()
+  return host === 'apps.apple.com' || host === 'itunes.apple.com' || host.endsWith('.apps.apple.com')
+}
+
+/** Apple product pages become the write-review composer. iOS opens the App Store app. */
+export const toWriteReviewUrl = (reviewUrl: string) => {
+  let url: URL
+  try {
+    url = new URL(reviewUrl)
+  } catch {
+    return reviewUrl
+  }
+  if (!isAppleStoreHost(url.hostname)) {
+    return reviewUrl
+  }
+  url.searchParams.set('action', 'write-review')
+  if (isIosDevice()) {
+    return `itms-apps://${url.host}${url.pathname}${url.search}${url.hash}`
+  }
+  return url.toString()
+}
+
 export const openAppReviewUrl = (url: string) => {
   if (typeof window === 'undefined') {
     return
@@ -54,16 +88,8 @@ export const requestAppReview = async (context?: AppReviewHost) => {
   if (!host) {
     return
   }
-  if (host.requestReview) {
-    try {
-      await host.requestReview()
-      return
-    } catch {
-      // Native review is quota-gated and may fail on sideloads; fall back to the store page.
-    }
-  }
   const url = getAppReviewUrl(host.appConfig)
   if (url) {
-    openAppReviewUrl(url)
+    openAppReviewUrl(toWriteReviewUrl(url))
   }
 }

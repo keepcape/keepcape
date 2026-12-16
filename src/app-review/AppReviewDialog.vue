@@ -143,7 +143,7 @@ watch([() => workspace.view, isForeignBlocked], () => {
       {{
         t(
           'app.rateAppHint',
-          'If it helped while you were reading, a store rating is welcome.',
+          'If it helped while you were reading, a written review in the store is welcome.',
         )
       }}
     </p>
@@ -154,7 +154,7 @@ watch([() => workspace.view, isForeignBlocked], () => {
         data-id="app-review-go"
         @click="onGoReview"
       >
-        {{ t('app.rateAppGo', 'Rate now') }}
+        {{ t('app.rateAppGo', 'Write a review') }}
       </Button>
       <Button
         v-if="showAlreadyReviewed"

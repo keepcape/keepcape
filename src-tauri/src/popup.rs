@@ -10,7 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 static POPUP_IDS: AtomicU64 = AtomicU64::new(1);
 
 fn opens_externally(url: &Url) -> bool {
-    matches!(url.scheme(), "http" | "https" | "mailto")
+    matches!(url.scheme(), "http" | "https" | "mailto" | "ms-windows-store")
 }
 
 fn popup_bounds(parent: &WebviewWindow) -> (f64, f64, f64, f64) {

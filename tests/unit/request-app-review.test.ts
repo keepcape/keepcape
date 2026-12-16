@@ -3,12 +3,14 @@ import {
   canRequestAppReview,
   getAppReviewUrl,
   requestAppReview,
+  toWriteReviewUrl,
 } from '@/app-review/requestAppReview'
 
 const open = vi.fn()
 
 afterEach(() => {
   open.mockReset()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -78,31 +80,79 @@ describe('canRequestAppReview', () => {
   })
 })
 
+describe('toWriteReviewUrl', () => {
+  it('adds the Apple write-review action on macOS', () => {
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+    })
+    expect(toWriteReviewUrl('https://apps.apple.com/app/id6814303783')).toBe(
+      'https://apps.apple.com/app/id6814303783?action=write-review',
+    )
+  })
+
+  it('opens the App Store app on iPhone and iPad', () => {
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+    })
+    expect(toWriteReviewUrl('https://apps.apple.com/app/id6814303783')).toBe(
+      'itms-apps://apps.apple.com/app/id6814303783?action=write-review',
+    )
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+      platform: 'MacIntel',
+      maxTouchPoints: 5,
+    })
+    expect(toWriteReviewUrl('https://apps.apple.com/cn/app/id6814303783')).toBe(
+      'itms-apps://apps.apple.com/cn/app/id6814303783?action=write-review',
+    )
+  })
+
+  it('leaves Play and Microsoft Store links unchanged', () => {
+    expect(
+      toWriteReviewUrl('https://play.google.com/store/apps/details?id=com.keepcape.reader'),
+    ).toBe('https://play.google.com/store/apps/details?id=com.keepcape.reader')
+    expect(toWriteReviewUrl('ms-windows-store://review/?ProductId=9N2WXR544G8X')).toBe(
+      'ms-windows-store://review/?ProductId=9N2WXR544G8X',
+    )
+  })
+})
+
 describe('requestAppReview', () => {
-  it('prefers the native review hook', async () => {
-    vi.stubGlobal('window', { ...window, open })
+  it('opens the store page instead of the native rating sheet', async () => {
+    vi.spyOn(window, 'open').mockImplementation(open)
     const requestReview = vi.fn(async () => undefined)
     await requestAppReview({
       requestReview,
       appConfig: { store: { reviewUrl: 'https://example.com/review' } },
     })
-    expect(requestReview).toHaveBeenCalledTimes(1)
-    expect(open).not.toHaveBeenCalled()
-  })
-
-  it('opens the store URL when native review fails', async () => {
-    vi.stubGlobal('open', open)
-    await requestAppReview({
-      requestReview: async () => {
-        throw new Error('quota')
-      },
-      appConfig: { store: { reviewUrl: 'https://example.com/review' } },
-    })
+    expect(requestReview).not.toHaveBeenCalled()
     expect(open).toHaveBeenCalledWith('https://example.com/review', '_blank', 'noopener,noreferrer')
   })
 
+  it('opens an Apple write-review link', async () => {
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+    })
+    vi.spyOn(window, 'open').mockImplementation(open)
+    await requestAppReview({
+      requestReview: async () => undefined,
+      appConfig: { store: { reviewUrl: 'https://apps.apple.com/app/id6814303783' } },
+    })
+    expect(open).toHaveBeenCalledWith(
+      'https://apps.apple.com/app/id6814303783?action=write-review',
+      '_blank',
+      'noopener,noreferrer',
+    )
+  })
+
   it('opens the store URL when there is no native hook', async () => {
-    vi.stubGlobal('open', open)
+    vi.spyOn(window, 'open').mockImplementation(open)
     await requestAppReview({
       appConfig: { store: { reviewUrl: 'https://example.com/review' } },
     })
