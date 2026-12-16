@@ -85,6 +85,8 @@ export interface IHostContext extends IHostCoreServices {
   createTts?: () => Promise<ITextToSpeech>
   /** Native in-app review (Play / App Store). Store URL fallback is handled in JS. */
   requestReview?: () => Promise<void>
+  /** Opens the brand store review page on the shared mainland Android package. */
+  openCnStoreReview?: () => Promise<void>
   /** Native shells authorize netdisk accounts in the in-app WebView. */
   usesEmbeddedOauth?: boolean
   /**

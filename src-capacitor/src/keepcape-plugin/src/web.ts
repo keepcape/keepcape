@@ -113,4 +113,8 @@ export class KeepcapeCapacitorWeb extends WebPlugin implements KeepcapeCapacitor
   requestReview(): Promise<void> {
     return Promise.resolve();
   }
+
+  openCnStoreReview(): Promise<void> {
+    return Promise.reject(new Error('Store review is not available'));
+  }
 }

@@ -82,8 +82,12 @@ export type FeaturesConfigFile = {
   enableFormatCodeBlock?: boolean
 }
 
+export type StoreReviewKind = 'cn-oem'
+
 export type StoreConfigFile = {
   reviewUrl?: string
+  /** Mainland Android package that picks a store from the device brand. */
+  reviewKind?: StoreReviewKind
 }
 
 export type AppPackageConfigFile = {

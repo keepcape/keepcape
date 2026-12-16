@@ -31,6 +31,7 @@ npx cap sync
 * [`copyImageToClipboard(...)`](#copyimagetoclipboard)
 * [`saveImageToGallery(...)`](#saveimagetogallery)
 * [`requestReview()`](#requestreview)
+* [`openCnStoreReview()`](#opencnstorereview)
 * [`startServer(...)`](#startserver)
 * [`stopServer()`](#stopserver)
 * [`readFileChunk(...)`](#readfilechunk)
@@ -303,6 +304,17 @@ saveImageToGallery(options: { data: string; fileName?: string; mimeType?: string
 ```typescript
 requestReview() => Promise<void>
 ```
+
+--------------------
+
+
+### openCnStoreReview()
+
+```typescript
+openCnStoreReview() => Promise<void>
+```
+
+Opens the OEM store review page for the shared mainland Android package.
 
 --------------------
 

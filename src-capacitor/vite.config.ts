@@ -64,10 +64,14 @@ const updateChannelPlugin = (): Plugin => ({
     if (channel === 'google_play') {
       payment.platforms = ['googlepay']
       apiSettings.appId = 15
+      appConfig.store = {
+        reviewUrl: 'https://play.google.com/store/apps/details?id=com.keepcape.reader',
+      }
     } else if (channel === 'ios_store') {
       payment.platforms = ['applepay']
     } else if (channel === 'general') {
       payment.platforms = ['alipay', 'wechatpay','paypal']
+      appConfig.store = { reviewKind: 'cn-oem' }
       // payment.platforms = ['alipay','paypal']
     }
     appConfig.apiSettings = apiSettings

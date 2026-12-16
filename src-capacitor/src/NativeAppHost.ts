@@ -284,6 +284,12 @@ export class NativeAppHost extends AppHost {
     }
   }
 
+  protected override createOpenCnStoreReview(): IHostContext['openCnStoreReview'] {
+    return async () => {
+      await KeepcapeCapacitor.openCnStoreReview()
+    }
+  }
+
   protected override createOpenLaunchFile(): IHostContext['openLaunchFile'] {
     return () => this.consumeLaunchFile()
   }

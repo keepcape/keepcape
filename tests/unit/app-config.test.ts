@@ -92,4 +92,11 @@ describe('mergeAppConfig', () => {
       'https://play.google.com/store/apps/details?id=com.keepcape.reader',
     )
   })
+
+  it('merges store.reviewKind from a production overlay', () => {
+    const merged = mergeAppConfig(APP_CONFIG_DEFAULTS, {
+      store: { reviewKind: 'cn-oem' },
+    })
+    expect(merged.store?.reviewKind).toBe('cn-oem')
+  })
 })

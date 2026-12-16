@@ -7,8 +7,11 @@ import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.UriPermission;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
@@ -64,6 +67,14 @@ import java.util.UUID;
 public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners {
     private static final String GALLERY_ALBUM = "Keepcape";
     private static final String TAG = "KeepcapeOpenFile";
+    private static final String XIAOMI_MARKET = "com.xiaomi.market";
+    private static final String HEYTAP_MARKET = "com.heytap.market";
+    private static final String OPPO_MARKET = "com.oppo.market";
+    private static final String VIVO_MARKET = "com.bbk.appstore";
+    private static final String HONOR_MARKET = "com.hihonor.appmarket";
+    private static final long OPPO_MIN_VERSION = 84000L;
+    private static final long VIVO_MIN_VERSION = 5020L;
+    private static final int CN_STORE_REVIEW_REQUEST = 100;
 
     private KeepcapeCapacitor implementation;
     private IHttpFileServer httpFileServer;
@@ -931,6 +942,95 @@ public class KeepcapeCapacitorPlugin extends Plugin implements INotifyListeners 
             return "bmp";
         }
         return "png";
+    }
+
+    @PluginMethod
+    public void openCnStoreReview(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Activity is not available");
+            return;
+        }
+        String brand = deviceBrand();
+        String packageName = activity.getPackageName();
+        try {
+            if (matchesBrand(brand, "xiaomi", "redmi", "poco")) {
+                openStore(activity, Uri.parse("market://comments?id=" + packageName), XIAOMI_MARKET, false);
+            } else if (matchesBrand(brand, "oppo", "oneplus", "realme")) {
+                openOppoStore(activity, packageName);
+            } else if (matchesBrand(brand, "vivo", "iqoo")) {
+                if (storeVersionCode(activity, VIVO_MARKET) < VIVO_MIN_VERSION) {
+                    call.reject("Store review is not available");
+                    return;
+                }
+                openStore(
+                        activity,
+                        Uri.parse("market://details?id=" + packageName + "&th_name=need_comment"),
+                        VIVO_MARKET,
+                        false
+                );
+            } else if (matchesBrand(brand, "honor", "honour")) {
+                openStore(activity, Uri.parse("honormarket://details?id=" + packageName), HONOR_MARKET, false);
+            } else {
+                call.reject("Store review is not available");
+                return;
+            }
+            call.resolve();
+        } catch (ActivityNotFoundException error) {
+            call.reject("Store review is not available");
+        }
+    }
+
+    private String deviceBrand() {
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(Locale.US);
+        String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(Locale.US);
+        return manufacturer + " " + brand;
+    }
+
+    private boolean matchesBrand(String value, String... keys) {
+        for (String key : keys) {
+            if (value.contains(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private long storeVersionCode(Context context, String packageName) {
+        try {
+            PackageInfo info = context.getPackageManager().getPackageInfo(packageName, 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return info.getLongVersionCode();
+            }
+            return info.versionCode;
+        } catch (PackageManager.NameNotFoundException error) {
+            return -1;
+        }
+    }
+
+    private void openOppoStore(Activity activity, String packageName) {
+        Uri uri = Uri.parse("oaps://mk/developer/comment?pkg=" + packageName);
+        if (storeVersionCode(activity, HEYTAP_MARKET) >= OPPO_MIN_VERSION) {
+            openStore(activity, uri, HEYTAP_MARKET, true);
+            return;
+        }
+        if (storeVersionCode(activity, OPPO_MARKET) >= OPPO_MIN_VERSION) {
+            openStore(activity, uri, OPPO_MARKET, true);
+            return;
+        }
+        throw new ActivityNotFoundException("Store review is not available");
+    }
+
+    private void openStore(Activity activity, Uri uri, String storePackage, boolean forResult) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+        intent.setPackage(storePackage);
+        intent.addCategory(Intent.CATEGORY_DEFAULT);
+        if (forResult) {
+            activity.startActivityForResult(intent, CN_STORE_REVIEW_REQUEST);
+            return;
+        }
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        activity.startActivity(intent);
     }
 
     @PluginMethod

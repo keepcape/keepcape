@@ -23,6 +23,8 @@ export interface KeepcapeCapacitorPlugin {
   copyImageToClipboard(options: { data: string; mimeType?: string }): Promise<void>;
   saveImageToGallery(options: { data: string; fileName?: string; mimeType?: string }): Promise<{ uri: string }>;
   requestReview(): Promise<void>;
+  /** Opens the OEM store review page for the shared mainland Android package. */
+  openCnStoreReview(): Promise<void>;
 
   startServer(options: any): Promise<any>;
   stopServer(): Promise<void>;

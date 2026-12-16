@@ -63,6 +63,10 @@ describe('canRequestAppReview', () => {
     ).toBe(true)
   })
 
+  it('shows the mainland entry without a store URL', () => {
+    expect(canRequestAppReview({ appConfig: { store: { reviewKind: 'cn-oem' } } })).toBe(true)
+  })
+
   it('keeps other store links visible', () => {
     expect(
       canRequestAppReview({
@@ -149,6 +153,34 @@ describe('requestAppReview', () => {
       '_blank',
       'noopener,noreferrer',
     )
+  })
+
+  it('opens the brand store for the shared mainland package', async () => {
+    vi.spyOn(window, 'open').mockImplementation(open)
+    const openCnStoreReview = vi.fn(async () => undefined)
+    await requestAppReview({
+      openCnStoreReview,
+      appConfig: {
+        store: {
+          reviewKind: 'cn-oem',
+          reviewUrl: 'https://play.google.com/store/apps/details?id=com.keepcape.reader',
+        },
+      },
+    })
+    expect(openCnStoreReview).toHaveBeenCalledTimes(1)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('ignores a mainland store that cannot open', async () => {
+    const openCnStoreReview = vi.fn(async () => {
+      throw new Error('Store review is not available')
+    })
+    await expect(
+      requestAppReview({
+        openCnStoreReview,
+        appConfig: { store: { reviewKind: 'cn-oem' } },
+      }),
+    ).resolves.toBeUndefined()
   })
 
   it('opens the store URL when there is no native hook', async () => {
