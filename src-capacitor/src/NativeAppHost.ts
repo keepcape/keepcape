@@ -8,14 +8,11 @@ import { KeepcapeCapacitor } from 'keepcape-plugin'
 import { useNotifier } from '@/notifier/useNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IFileImporter } from '@/resource'
-import type { IClipboard, IFileVisitor } from '@/fileVisitor'
+import type { IClipboard } from '@/fileVisitor'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
-import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
-import type { AppConfigFile } from '@/config/appConfig'
-import type { IHostContext, IHostCoreServices } from '@/IHostContext'
-import type { DomNotifier } from '@/notifier/DomNotifier'
+import type { IHostContext } from '@/IHostContext'
+import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
 import { AppHost } from '@/AppHost'
 import { NativeDevice } from './NativeDevice'
 import { NativeFileImporter } from './NativeFileImporter'
@@ -44,9 +41,15 @@ const isIncomingFileUrl = (url: string) => {
 export class NativeAppHost extends AppHost {
   private httpProxy?: HttpClientProxy
   private nativeDevice?: NativeDevice
-  private fileVisitor?: NativeFileVisitor
+  private nativeFiles?: NativeFileVisitor
+  private nativeImporter?: IFileImporter
+  private nativeParser?: IFileUrlParser
+  private nativeClipboard?: IClipboard
+  private nativeUrlOpener?: IUrlOpener
   private oauthSettings: NativeOauthSettings = {}
   private driveOauth?: NativeOauthAuthorize
+  private nativeNetdisk?: INetdiskAuthorize
+  private nativePayment?: IHostContext['payment']
   private incomingFileOpens = new Map<string, number>()
   /** False until the bookshelf mounts and can open a book without racing cold-start resume. */
   private shellReady = false
@@ -147,34 +150,38 @@ export class NativeAppHost extends AppHost {
     return os == "ios" ? "Safari" : "";
   }
 
-  protected override async createFileVisitor(_services: IHostCoreServices): Promise<IFileVisitor> {
-    if (!this.fileVisitor) {
-      this.fileVisitor = new NativeFileVisitor()
+  protected override async getFileVisitor(): Promise<NativeFileVisitor> {
+    if (!this.nativeFiles) {
+      this.nativeFiles = new NativeFileVisitor(await this.getHttpClient())
     }
-    return this.fileVisitor
+    return this.nativeFiles
   }
 
-  protected override async createFileImporter(
-    fileVisitor: IFileVisitor,
-    simpleIdProvider: ISimpleIdProvider,
-  ): Promise<IFileImporter> {
-    return new NativeFileImporter(fileVisitor, simpleIdProvider)
+  protected override async getFileImporter(): Promise<IFileImporter> {
+    if (!this.nativeImporter) {
+      this.nativeImporter = new NativeFileImporter(
+        await this.getFileVisitor(),
+        await this.getSimpleIdProvider(),
+      )
+    }
+    return this.nativeImporter
   }
 
-  protected override async createFileUrlParser(
-    services: IHostCoreServices,
-    fileVisitor: IFileVisitor,
-  ): Promise<IFileUrlParser> {
-    const { FileUrlParser } = await import('./FileUrlParser')
-    const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
-    return new FileUrlParser(
-      services.httpClient,
-      services.internalUrlBuilder,
-      services.locale,
-      [],
-      new FilePackageProvider({ apiClient: services.apiClient }),
-      fileVisitor,
-    )
+  protected override async getFileUrlParser(): Promise<IFileUrlParser> {
+    if (!this.nativeParser) {
+      const { FileUrlParser } = await import('./FileUrlParser')
+      const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
+      const httpClient = await this.getHttpClient()
+      this.nativeParser = new FileUrlParser(
+        httpClient,
+        await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
+        await this.getLocale(await this.getDevice(), httpClient),
+        [],
+        new FilePackageProvider({ apiClient: await this.getApiClient() }),
+        await this.getFileVisitor(),
+      )
+    }
+    return this.nativeParser
   }
 
   protected override supportChooseDirectories() {
@@ -206,50 +213,17 @@ export class NativeAppHost extends AppHost {
     this.applySystemBars?.()
   }
 
-  protected override createClipboard(): IClipboard {
-    return new NativeClipboard()
-  }
-
-  protected override createOauthAuthorize(deps: {
-    apiClient: IHostCoreServices['apiClient']
-    account: IHostContext['account']
-    events: IHostCoreServices['events']
-    notifier: DomNotifier
-    registerDevice?: () => Promise<void>
-    fileConfig: AppConfigFile
-  }): IOauthAuthorize {
-    this.oauthSettings = {
-      weiXinAppId: deps.fileConfig.oauth?.weixin?.appId,
-      weixinUniversalLink: deps.fileConfig.oauth?.weixin?.universalLink,
-      googleWebClientId: deps.fileConfig.oauth?.google?.webClientId,
-      googleIOSClientId: deps.fileConfig.oauth?.google?.iosClientId,
-      googleIOSServerClientId: deps.fileConfig.oauth?.google?.iosServerClientId,
-      appleClientId: deps.fileConfig.oauth?.apple?.clientId,
-      appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
+  protected override getClipboard(): IClipboard {
+    if (!this.nativeClipboard) {
+      this.nativeClipboard = new NativeClipboard()
     }
-    this.driveOauth = new NativeOauthAuthorize({
-      apiClient: deps.apiClient,
-      account: deps.account,
-      events: deps.events,
-      notifier: deps.notifier,
-      settings: this.oauthSettings,
-      registerDevice: deps.registerDevice,
-    })
-    return this.driveOauth
+    return this.nativeClipboard
   }
 
-  protected override createNetdiskAuthorize(deps: {
-    apiClient: IHostCoreServices['apiClient']
-    account: IHostContext['account']
-    events: IHostCoreServices['events']
-    notifier: DomNotifier
-    registerDevice?: () => Promise<void>
-    fileConfig: AppConfigFile
-  }): INetdiskAuthorize {
-    return new NativeNetdiskAuthorize({
-      apiClient: deps.apiClient,
-      notifier: deps.notifier,
-      settings: {
+  protected override async getOauthAuthorize(): Promise<NativeOauthAuthorize> {
+    if (!this.driveOauth) {
+      const deps = await this.getAuthorizeDeps()
+      this.oauthSettings = {
         weiXinAppId: deps.fileConfig.oauth?.weixin?.appId,
         weixinUniversalLink: deps.fileConfig.oauth?.weixin?.universalLink,
         googleWebClientId: deps.fileConfig.oauth?.google?.webClientId,
@@ -257,9 +231,38 @@ export class NativeAppHost extends AppHost {
         googleIOSServerClientId: deps.fileConfig.oauth?.google?.iosServerClientId,
         appleClientId: deps.fileConfig.oauth?.apple?.clientId,
         appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
-      },
-      registerDevice: deps.registerDevice,
-    })
+      }
+      this.driveOauth = new NativeOauthAuthorize({
+        apiClient: deps.apiClient,
+        account: deps.account,
+        events: deps.events,
+        notifier: deps.notifier,
+        settings: this.oauthSettings,
+        registerDevice: deps.registerDevice,
+      })
+    }
+    return this.driveOauth
+  }
+
+  protected override async getNetdiskAuthorize(): Promise<INetdiskAuthorize> {
+    if (!this.nativeNetdisk) {
+      const deps = await this.getAuthorizeDeps()
+      this.nativeNetdisk = new NativeNetdiskAuthorize({
+        apiClient: deps.apiClient,
+        notifier: deps.notifier,
+        settings: {
+          weiXinAppId: deps.fileConfig.oauth?.weixin?.appId,
+          weixinUniversalLink: deps.fileConfig.oauth?.weixin?.universalLink,
+          googleWebClientId: deps.fileConfig.oauth?.google?.webClientId,
+          googleIOSClientId: deps.fileConfig.oauth?.google?.iosClientId,
+          googleIOSServerClientId: deps.fileConfig.oauth?.google?.iosServerClientId,
+          appleClientId: deps.fileConfig.oauth?.apple?.clientId,
+          appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
+        },
+        registerDevice: deps.registerDevice,
+      })
+    }
+    return this.nativeNetdisk
   }
 
   protected override usesEmbeddedOauth() {
@@ -267,15 +270,28 @@ export class NativeAppHost extends AppHost {
   }
 
   protected override createGoogleDrivePicker(): IHostContext['pickGoogleDriveFiles'] {
-    return () => this.driveOauth?.pickGoogleDriveFiles() ?? Promise.resolve(null)
+    return async () => (await this.getOauthAuthorize()).pickGoogleDriveFiles()
   }
 
   protected override createTtsFactory(): IHostContext['createTts'] {
-    return () => createNativeTts(this.fileVisitor ?? new NativeFileVisitor())
+    return async () => {
+      const visitor = await this.getFileVisitor()
+      const storage = await this.getStorage()
+      const events = await this.getEvents()
+      const locale = await this.getLocale(await this.getDevice(), await this.getHttpClient())
+      return createNativeTts(visitor, {
+        storage: storage.kv,
+        events,
+        getText: (key, defaultText) => locale.getText(key, defaultText),
+      })
+    }
   }
 
-  protected override createUrlOpener() {
-    return new NativeUrlOpener()
+  protected override getUrlOpener(): IUrlOpener {
+    if (!this.nativeUrlOpener) {
+      this.nativeUrlOpener = new NativeUrlOpener()
+    }
+    return this.nativeUrlOpener
   }
 
   protected override createRequestReview(): IHostContext['requestReview'] {
@@ -292,21 +308,24 @@ export class NativeAppHost extends AppHost {
     return () => this.consumeLaunchFile()
   }
 
-  protected override createPayment(context: IHostContext): IHostContext['payment'] {
-    const pay = new NativePay({
-      apiClient: context.apiClient,
-      account: context.account,
-      appConfig: context.appConfig,
-    })
-    return {
-      purchase: (platform, goodsId, skuId, options) =>
-        pay.purchase(platform as PaymentPlatformName, goodsId, skuId, options),
-      cancel: () => pay.cancel(),
-      restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
-      listStorePrices: (products, platform) => pay.listStorePrices(products, platform),
-      quoteStoreOfferPrice: (quote) => pay.quoteStoreOfferPrice(quote),
-      isNative: true,
+  protected override getPayment(context: IHostContext): IHostContext['payment'] {
+    if (!this.nativePayment) {
+      const pay = new NativePay({
+        apiClient: context.apiClient,
+        account: context.account,
+        appConfig: context.appConfig,
+      })
+      this.nativePayment = {
+        purchase: (platform, goodsId, skuId, options) =>
+          pay.purchase(platform as PaymentPlatformName, goodsId, skuId, options),
+        cancel: () => pay.cancel(),
+        restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+        listStorePrices: (products, platform) => pay.listStorePrices(products, platform),
+        quoteStoreOfferPrice: (quote) => pay.quoteStoreOfferPrice(quote),
+        isNative: true,
+      }
     }
+    return this.nativePayment
   }
 
   protected override async onStarted(_context: IHostContext) {

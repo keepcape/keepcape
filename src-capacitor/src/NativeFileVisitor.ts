@@ -13,6 +13,7 @@ import {
   getFileNameWithoutExtension,
 } from '@foxycape/core/kernal/common/path'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import { isContentUri, isFileSystemFileHandle } from '@/fileVisitor/fileHandle'
@@ -27,7 +28,6 @@ import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { isImageFileName, numberedFileName } from '@/fileVisitor/visibleSave'
 import { nextCacheSegment, toStableCacheRelativePath } from '@/fileVisitor/stableCachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import { CACHE_ROOT_DIR, LIBRARY_ROOT_DIR } from '@/reader/remoteCachePath'
 import { copyFileNatively } from './nativeFileCopy'
@@ -88,6 +88,8 @@ const shareWasCancelled = (error: unknown) => {
 }
 
 export class NativeFileVisitor implements IFileVisitor {
+  constructor(private readonly httpClient: IHttpClient) {}
+
   private readonly segmentSize = 2 * 1024 * 1024
   private cacheFolder: string | undefined
   private containerPrefix: string | undefined
@@ -751,7 +753,7 @@ export class NativeFileVisitor implements IFileVisitor {
         }
       }
       await pullRemoteFile({
-        httpClient: getHostContext().httpClient,
+        httpClient: this.httpClient,
         url,
         headers,
         options: tracked.options,
@@ -774,7 +776,7 @@ export class NativeFileVisitor implements IFileVisitor {
   }
 
   downloadFile = async (url: string, targetPath: string, options?: FileUrlParserOptions) => {
-    if (hasHostContext() && typeof getHostContext().httpClient?.getRange === 'function') {
+    if (typeof this.httpClient.getRange === 'function') {
       return this.downloadByRange(url, targetPath, options)
     }
     const headers: Record<string, string> = {}

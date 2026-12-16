@@ -50,15 +50,43 @@ let startPromise: Promise<IHostContext> | undefined;
  * and override storage, http, device, or locale factories.
  */
 export abstract class AppHost {
-    private httpClient: IHttpClient;
-    private internalUrlBuilder: IInternalUrlBuilder;
-    private device: IDevice;
-    private locale: ILocale;
-    private storage: IStorage;
+    private httpClient?: IHttpClient;
+    private internalUrlBuilder?: IInternalUrlBuilder;
+    private device?: IDevice;
+    private locale?: ILocale;
+    private storage?: IStorage;
     private rawStorage?: IStorage;
     private readonly storageOptions: VueStorageOptions = {};
-    private events: IEventEmitter;
-    private crypto: ICrypto;
+    private events?: IEventEmitter;
+    private crypto?: ICrypto;
+    private appConfig?: AppConfigFile;
+    private apiClient?: IHostCoreServices["apiClient"];
+    private notifier?: DomNotifier;
+    private account?: IHostContext["account"];
+    private verifyCode?: IHostContext["verifyCode"];
+    private aiQuota?: IHostContext["aiQuota"];
+    private passport?: IHostContext["passport"];
+    private settings?: IHostContext["settings"];
+    private registerDevice?: () => Promise<void>;
+    private globalWorker?: IGlobalWorker;
+    private opfsWorker?: IOPFSWorker;
+    private fileVisitor?: IFileVisitor;
+    private fileUrlParser?: IFileUrlParser;
+    private simpleIdProvider?: ISimpleIdProvider;
+    private fileImporter?: IFileImporter;
+    private fontActivator?: IHostContext["fontActivator"];
+    private fontLoader?: IFontLoader;
+    private oss?: IHostContext["oss"];
+    private objectBackend?: IHostContext["objectBackend"];
+    private cloudSyncSettings?: IHostContext["cloudSyncSettings"];
+    private cloudAccountPrefs?: IHostContext["cloudAccountPrefs"];
+    private cloudSynchronizer?: IHostContext["cloudSynchronizer"];
+    private createCloudSynchronizer?: (context: IHostContext) => IHostContext["cloudSynchronizer"];
+    private clipboard?: IClipboard;
+    private urlOpener?: IUrlOpener;
+    private oauthAuthorize?: IOauthAuthorize;
+    private netdiskAuthorize?: INetdiskAuthorize;
+    private payment?: IHostContext["payment"];
 
     protected async getHttpClient() {
         if (!this.httpClient) {
@@ -131,52 +159,271 @@ export abstract class AppHost {
         return this.locale;
     }
 
-    protected async createGlobalWorker(): Promise<IGlobalWorker> {
-        const { GlobalWorker } = await import("./workers");
-        const WorkerCtor = (await import("./workers/global.worker.ts?worker")).default;
-        return new GlobalWorker(new WorkerCtor());
+    protected async getAppConfig(): Promise<AppConfigFile> {
+        if (!this.appConfig) {
+            this.appConfig = await loadAppConfig(
+                await this.getHttpClient(),
+                await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
+            );
+        }
+        return this.appConfig;
     }
 
-    protected async createOpfsWorker(): Promise<IOPFSWorker> {
-        const { OPFSWorker } = await import("./fileVisitor");
-        const WorkerCtor = (await import("./fileVisitor/opfs.worker.ts?worker")).default;
-        return new OPFSWorker(new WorkerCtor());
+    protected async getApiClient(): Promise<IHostCoreServices["apiClient"]> {
+        if (!this.apiClient) {
+            const httpClient = await this.getHttpClient();
+            const device = await this.getDevice();
+            const internalUrlBuilder = await this.getInternalUrlBuilder(
+                await this.getBaseUrl(),
+                this.getPreventCacheHash(),
+            );
+            const { ApiClient } = await import("./api/ApiClient");
+            const apiSettings = await createRuntimeApiSettings(
+                (await this.getAppConfig()).apiSettings,
+                internalUrlBuilder,
+                async () => device.getId(),
+            );
+            this.apiClient = new ApiClient(httpClient, device, await this.getCrypto(), apiSettings);
+        }
+        return this.apiClient;
     }
 
-    protected async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
-        const { WebFileVisitor } = await import("./fileVisitor");
-        return new WebFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker());
+    protected getNotifier(): DomNotifier {
+        if (!this.notifier) {
+            this.notifier = new DomNotifier();
+        }
+        return this.notifier;
     }
 
-    protected async createFileImporter(
-        fileVisitor: IFileVisitor,
-        simpleIdProvider: ISimpleIdProvider,
-    ): Promise<IFileImporter> {
-        const { WebFileImporter } = await import("@/resource/import");
-        return new WebFileImporter(fileVisitor, simpleIdProvider);
+    protected async getAccount(): Promise<IHostContext["account"]> {
+        if (!this.account) {
+            const storage = await this.getStorage();
+            this.account = new Account({
+                apiClient: await this.getApiClient(),
+                storage: this.rawStorage?.kv ?? storage.kv,
+                events: await this.getEvents(),
+            });
+            this.storageOptions.owner = this.account;
+        }
+        return this.account;
     }
 
-    protected async createFileUrlParser(
-        services: IHostCoreServices,
-        fileVisitor: IFileVisitor,
-    ): Promise<IFileUrlParser> {
-        const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
-        const { FilePackageProvider } = await import("./reader/FilePackageProvider");
-        const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
-        bindAppCache({
-            fileVisitor,
-            storage: services.storage,
-            events: services.events,
-        });
-        return new WebFileUrlParser(
-            services.httpClient,
-            services.internalUrlBuilder,
-            services.locale,
-            createRemoteDownloadResolvers(),
-            new FilePackageProvider({ apiClient: services.apiClient }),
-            fileVisitor,
-            services.events,
-        );
+    protected async getVerifyCode(): Promise<IHostContext["verifyCode"]> {
+        if (!this.verifyCode) {
+            this.verifyCode = new VerifyCode(await this.getApiClient());
+        }
+        return this.verifyCode;
+    }
+
+    protected async getAiQuota(): Promise<IHostContext["aiQuota"]> {
+        if (!this.aiQuota) {
+            this.aiQuota = new AiQuota({
+                apiClient: await this.getApiClient(),
+                account: await this.getAccount(),
+                locale: await this.getLocale(await this.getDevice(), await this.getHttpClient()),
+                notifier: this.getNotifier(),
+            });
+        }
+        return this.aiQuota;
+    }
+
+    protected async getAuthorizeDeps() {
+        return {
+            apiClient: await this.getApiClient(),
+            account: await this.getAccount(),
+            events: await this.getEvents(),
+            notifier: this.getNotifier(),
+            registerDevice: this.registerDevice,
+            fileConfig: await this.getAppConfig(),
+        };
+    }
+
+    protected async getOauthAuthorize(): Promise<IOauthAuthorize> {
+        if (!this.oauthAuthorize) {
+            const deps = await this.getAuthorizeDeps();
+            this.oauthAuthorize = new WebOauthAuthorize({
+                apiClient: deps.apiClient,
+                account: deps.account,
+                events: deps.events,
+                openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
+            });
+        }
+        return this.oauthAuthorize;
+    }
+
+    protected async getNetdiskAuthorize(): Promise<INetdiskAuthorize> {
+        if (!this.netdiskAuthorize) {
+            const deps = await this.getAuthorizeDeps();
+            this.netdiskAuthorize = new WebNetdiskAuthorize({
+                apiClient: deps.apiClient,
+                openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
+            });
+        }
+        return this.netdiskAuthorize;
+    }
+
+    protected async getPassport(): Promise<IHostContext["passport"]> {
+        if (!this.passport) {
+            const httpClient = await this.getHttpClient();
+            this.passport = new WebPassport({
+                apiClient: await this.getApiClient(),
+                account: await this.getAccount(),
+                crypto: await this.getCrypto(),
+                events: await this.getEvents(),
+                locale: await this.getLocale(await this.getDevice(), httpClient),
+                notifier: this.getNotifier(),
+                registerDevice: this.registerDevice,
+                oauthAuthorize: await this.getOauthAuthorize(),
+            });
+        }
+        return this.passport;
+    }
+
+    protected async getSettings(): Promise<IHostContext["settings"]> {
+        if (!this.settings) {
+            this.settings = new AppSettings((await this.getStorage()).kv);
+        }
+        return this.settings;
+    }
+
+    protected async getGlobalWorker(): Promise<IGlobalWorker> {
+        if (!this.globalWorker) {
+            const { GlobalWorker } = await import("./workers");
+            const WorkerCtor = (await import("./workers/global.worker.ts?worker")).default;
+            this.globalWorker = new GlobalWorker(new WorkerCtor());
+        }
+        return this.globalWorker;
+    }
+
+    protected async getOpfsWorker(): Promise<IOPFSWorker> {
+        if (!this.opfsWorker) {
+            const { OPFSWorker } = await import("./fileVisitor");
+            const WorkerCtor = (await import("./fileVisitor/opfs.worker.ts?worker")).default;
+            this.opfsWorker = new OPFSWorker(new WorkerCtor());
+        }
+        return this.opfsWorker;
+    }
+
+    protected async getFileVisitor(): Promise<IFileVisitor> {
+        if (!this.fileVisitor) {
+            const { WebFileVisitor } = await import("./fileVisitor");
+            this.fileVisitor = new WebFileVisitor(
+                await this.getHttpClient(),
+                (await this.getStorage()).kv,
+                await this.getOpfsWorker(),
+            );
+        }
+        return this.fileVisitor;
+    }
+
+    protected async getFileUrlParser(): Promise<IFileUrlParser> {
+        if (!this.fileUrlParser) {
+            const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
+            const { FilePackageProvider } = await import("./reader/FilePackageProvider");
+            const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
+            const httpClient = await this.getHttpClient();
+            this.fileUrlParser = new WebFileUrlParser(
+                httpClient,
+                await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
+                await this.getLocale(await this.getDevice(), httpClient),
+                createRemoteDownloadResolvers(),
+                new FilePackageProvider({ apiClient: await this.getApiClient() }),
+                await this.getFileVisitor(),
+                await this.getEvents(),
+            );
+        }
+        return this.fileUrlParser;
+    }
+
+    protected async getSimpleIdProvider(): Promise<ISimpleIdProvider> {
+        if (!this.simpleIdProvider) {
+            const { SimpleIdProvider } = await import("./fileVisitor/SimpleIdProvider");
+            this.simpleIdProvider = new SimpleIdProvider(
+                await this.getFileUrlParser(),
+                await this.getGlobalWorker(),
+            );
+        }
+        return this.simpleIdProvider;
+    }
+
+    protected async getFileImporter(): Promise<IFileImporter> {
+        if (!this.fileImporter) {
+            const { WebFileImporter } = await import("@/resource/import");
+            this.fileImporter = new WebFileImporter(
+                await this.getFileVisitor(),
+                await this.getSimpleIdProvider(),
+            );
+        }
+        return this.fileImporter;
+    }
+
+    protected async getFontActivator(): Promise<IHostContext["fontActivator"]> {
+        if (!this.fontActivator) {
+            this.fontActivator = new FontActivator({
+                httpClient: await this.getHttpClient(),
+                internalUrlBuilder: await this.getInternalUrlBuilder(
+                    await this.getBaseUrl(),
+                    this.getPreventCacheHash(),
+                ),
+                fileVisitor: await this.getFileVisitor(),
+            });
+        }
+        return this.fontActivator;
+    }
+
+    protected async getOss(): Promise<IHostContext["oss"]> {
+        if (!this.oss) {
+            const { OssUploader } = await import("./oss");
+            this.oss = new OssUploader({
+                apiClient: await this.getApiClient(),
+                globalWorker: await this.getGlobalWorker(),
+            });
+        }
+        return this.oss;
+    }
+
+    protected async getObjectBackend(): Promise<IHostContext["objectBackend"]> {
+        if (!this.objectBackend) {
+            const { OfficialObjectBackend } = await import("./object-store");
+            this.objectBackend = new OfficialObjectBackend(await this.getOss());
+        }
+        return this.objectBackend;
+    }
+
+    protected async getCloudSyncSettings(): Promise<IHostContext["cloudSyncSettings"]> {
+        if (!this.cloudSyncSettings) {
+            const { CloudSyncSettingsStore } = await import("./cloud");
+            this.cloudSyncSettings = new CloudSyncSettingsStore((await this.getStorage()).kv);
+        }
+        return this.cloudSyncSettings;
+    }
+
+    protected async getCloudAccountPrefs(): Promise<IHostContext["cloudAccountPrefs"]> {
+        if (!this.cloudAccountPrefs) {
+            const { CloudAccountPrefs } = await import("./cloud");
+            this.cloudAccountPrefs = new CloudAccountPrefs({
+                apiClient: await this.getApiClient(),
+                account: await this.getAccount(),
+            });
+        }
+        return this.cloudAccountPrefs;
+    }
+
+    protected bindCloudSynchronizerFactory(
+        create: (context: IHostContext) => IHostContext["cloudSynchronizer"],
+    ) {
+        this.createCloudSynchronizer = create;
+    }
+
+    protected getCloudSynchronizer(context: IHostContext): IHostContext["cloudSynchronizer"] {
+        if (!this.cloudSynchronizer) {
+            const create = this.createCloudSynchronizer;
+            if (!create) {
+                throw new Error("Cloud synchronizer is unavailable");
+            }
+            this.cloudSynchronizer = create(context);
+        }
+        return this.cloudSynchronizer;
     }
 
     /**
@@ -204,6 +451,23 @@ export abstract class AppHost {
         return new FontLoader(dependencies);
     }
 
+    protected async getFontLoader(): Promise<IFontLoader> {
+        if (!this.fontLoader) {
+            const httpClient = await this.getHttpClient();
+            this.fontLoader = this.createFontLoader({
+                notifier: {
+                    error: (message, options) => useNotifier().error(message, options),
+                },
+                locale: await this.getLocale(await this.getDevice(), httpClient),
+                device: await this.getDevice(),
+                storage: (await this.getStorage()).kv,
+                fileVisitor: await this.getFileVisitor(),
+                fontActivator: await this.getFontActivator(),
+            });
+        }
+        return this.fontLoader;
+    }
+
     protected createAppWindow(): IAppWindow | undefined {
         return undefined;
     }
@@ -224,8 +488,11 @@ export abstract class AppHost {
         return;
     }
 
-    protected createClipboard(): IClipboard {
-        return new WebClipboard();
+    protected getClipboard(): IClipboard {
+        if (!this.clipboard) {
+            this.clipboard = new WebClipboard();
+        }
+        return this.clipboard;
     }
 
     protected createRequestReview(): IHostContext["requestReview"] {
@@ -241,59 +508,35 @@ export abstract class AppHost {
         return undefined;
     }
 
-    protected createUrlOpener(): IUrlOpener {
-        return new DefaultUrlOpener();
+    protected getUrlOpener(): IUrlOpener {
+        if (!this.urlOpener) {
+            this.urlOpener = new DefaultUrlOpener();
+        }
+        return this.urlOpener;
     }
 
     protected usesEmbeddedOauth() {
         return false;
     }
 
-    protected createOauthAuthorize(deps: {
-        apiClient: IHostCoreServices["apiClient"]
-        account: IHostContext["account"]
-        events: IHostCoreServices["events"]
-        notifier: DomNotifier
-        registerDevice?: () => Promise<void>
-        fileConfig: AppConfigFile
-    }): IOauthAuthorize {
-        return new WebOauthAuthorize({
-            apiClient: deps.apiClient,
-            account: deps.account,
-            events: deps.events,
-            openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
-        });
-    }
-
-    protected createNetdiskAuthorize(deps: {
-        apiClient: IHostCoreServices["apiClient"]
-        account: IHostContext["account"]
-        events: IHostCoreServices["events"]
-        notifier: DomNotifier
-        registerDevice?: () => Promise<void>
-        fileConfig: AppConfigFile
-    }): INetdiskAuthorize {
-        return new WebNetdiskAuthorize({
-            apiClient: deps.apiClient,
-            openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
-        });
-    }
-
     protected createTtsFactory(): IHostContext["createTts"] {
         return undefined;
     }
 
-    protected createPayment(context: IHostContext): IHostContext["payment"] {
-        const pay = new WebPayment({
-            apiClient: context.apiClient,
-            account: context.account,
-            appConfig: context.appConfig,
-        });
-        return {
-            purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
-            cancel: () => pay.cancel(),
-            restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
-        };
+    protected getPayment(context: IHostContext): IHostContext["payment"] {
+        if (!this.payment) {
+            const pay = new WebPayment({
+                apiClient: context.apiClient,
+                account: context.account,
+                appConfig: context.appConfig,
+            });
+            this.payment = {
+                purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
+                cancel: () => pay.cancel(),
+                restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+            };
+        }
+        return this.payment;
     }
 
     protected resolveAppPackageHref(): Promise<string | undefined> {
@@ -306,24 +549,19 @@ export abstract class AppHost {
 
     private async buildHostCoreServices(): Promise<IHostCoreServices> {
         BrowserCapabilities.setBrowserName(await this.getBrowserName());
-        const baseUrl = await this.getBaseUrl();
-        const preventCacheHash = this.getPreventCacheHash();
         const httpClient = await this.getHttpClient();
         const device = await this.getDevice();
         this.applyHandheldDefaults(device);
         const events = await this.getEvents();
         const storage = await this.getStorage();
-        const internalUrlBuilder = await this.getInternalUrlBuilder(baseUrl, preventCacheHash);
-        const locale = await this.getLocale(device, httpClient);
-        const fileConfig = await loadAppConfig(httpClient, internalUrlBuilder);
-        const crypto = await this.getCrypto();
-        const { ApiClient } = await import("./api/ApiClient");
-        const apiSettings = await createRuntimeApiSettings(
-            fileConfig.apiSettings,
-            internalUrlBuilder,
-            async () => device.getId(),
+        const internalUrlBuilder = await this.getInternalUrlBuilder(
+            await this.getBaseUrl(),
+            this.getPreventCacheHash(),
         );
-        const apiClient = new ApiClient(httpClient, device, crypto, apiSettings);
+        const locale = await this.getLocale(device, httpClient);
+        const crypto = await this.getCrypto();
+        const appConfig = await this.getAppConfig();
+        const apiClient = await this.getApiClient();
         apiClient.responseHandler = async (response) => {
             if (isNotLoginResponse(response)) {
                 requestLogin(events);
@@ -338,7 +576,7 @@ export abstract class AppHost {
             device,
             locale,
             crypto,
-            appConfig: fileConfig,
+            appConfig,
         };
     }
 
@@ -368,90 +606,59 @@ export abstract class AppHost {
             getCurrentLanguage: () => services.locale.getCurrentLanguage(),
         });
         const registerDevice = () => deviceService.ensureRegistered();
+        this.registerDevice = registerDevice;
         services.apiClient.setEnsureDeviceRegistered(registerDevice);
-        const notifier = new DomNotifier();
-        const account = new Account({
-            apiClient: services.apiClient,
-            storage: rawKv,
-            events: services.events,
-        });
-        this.storageOptions.owner = account;
-        const verifyCode = new VerifyCode(services.apiClient);
+        const account = await this.getAccount();
+        const verifyCode = await this.getVerifyCode();
         const accessTokenAppender = new AccessTokenAppender(account);
         services.apiClient.requestHandler = (data, options) =>
             accessTokenAppender.appendAccessToken(data, options);
-        const aiQuota = new AiQuota({
-            apiClient: services.apiClient,
-            account,
-            locale: services.locale,
-            notifier,
-        });
-        const authorizeDeps = {
-            apiClient: services.apiClient,
-            account,
-            events: services.events,
-            notifier,
-            registerDevice,
-            fileConfig: services.appConfig,
-        };
-        const oauthAuthorize = this.createOauthAuthorize(authorizeDeps);
-        const netdiskAuthorize = this.createNetdiskAuthorize(authorizeDeps);
-        const passport = new WebPassport({
-            apiClient: services.apiClient,
-            account,
-            crypto: services.crypto,
-            events: services.events,
-            locale: services.locale,
-            notifier,
-            registerDevice,
-            oauthAuthorize,
-        });
+        const aiQuota = await this.getAiQuota();
+        const oauthAuthorize = await this.getOauthAuthorize();
+        const netdiskAuthorize = await this.getNetdiskAuthorize();
+        const passport = await this.getPassport();
         const isWXAppInstalled = () => this.isWXAppInstalled();
         await services.locale.changeLanguage(services.device.getLanguage());
 
-        const settings = new AppSettings(services.storage.kv);
+        const settings = await this.getSettings();
         await settings.hydrate({
             supportedLanguages: services.locale.getSupportedLanguages().map((item) => item.code),
         });
 
-        const globalWorker = await this.createGlobalWorker();
-        const fileVisitor = await this.createFileVisitor(services);
-        const fileUrlParser = await this.createFileUrlParser(services, fileVisitor);
-        const { SimpleIdProvider } = await import("./fileVisitor/SimpleIdProvider");
-        const simpleIdProvider = new SimpleIdProvider(fileUrlParser, globalWorker);
-        const fileImporter = await this.createFileImporter(fileVisitor, simpleIdProvider);
-        const fontActivator = new FontActivator({
-            httpClient: services.httpClient,
-            internalUrlBuilder: services.internalUrlBuilder,
+        const globalWorker = await this.getGlobalWorker();
+        const fileVisitor = await this.getFileVisitor();
+        bindAppCache({
             fileVisitor,
+            storage: services.storage,
+            events: services.events,
         });
-        const fontLoader = this.createFontLoader({
-            notifier: {
-                error: (message, options) => useNotifier().error(message, options),
-            },
-            locale: services.locale,
-            device: services.device,
-            storage: services.storage.kv,
-            fileVisitor,
-            fontActivator,
-        });
+        const fileUrlParser = await this.getFileUrlParser();
+        const simpleIdProvider = await this.getSimpleIdProvider();
+        const fileImporter = await this.getFileImporter();
+        const fontActivator = await this.getFontActivator();
+        const fontLoader = await this.getFontLoader();
         await fontLoader.initialize();
-        const { OssUploader } = await import("./oss");
-        const { OfficialObjectBackend } = await import("./object-store");
-        const { CloudSyncSettingsStore, CloudAccountPrefs, CloudDataSynchronizer } = await import("./cloud");
+        const oss = await this.getOss();
+        const objectBackend = await this.getObjectBackend();
+        const cloudSyncSettings = await this.getCloudSyncSettings();
+        const cloudAccountPrefs = await this.getCloudAccountPrefs();
+        const { CloudDataSynchronizer } = await import("./cloud");
         const { isPaidPlanTier, resolveUserPlanTier } = await import("./user-center/plans/planTypes");
-        const oss = new OssUploader({
-            apiClient: services.apiClient,
-            globalWorker,
-        });
-        const objectBackend = new OfficialObjectBackend(oss);
-        const cloudSyncSettings = new CloudSyncSettingsStore(services.storage.kv);
-        const cloudAccountPrefs = new CloudAccountPrefs({
-            apiClient: services.apiClient,
-            account,
-        });
-        let payment: IHostContext["payment"];
-        let cloudSynchronizer: InstanceType<typeof CloudDataSynchronizer> | undefined;
+        this.bindCloudSynchronizerFactory(
+            (context) =>
+                new CloudDataSynchronizer({
+                    events: context.events,
+                    apiClient: context.apiClient,
+                    httpClient: context.httpClient,
+                    storage: context.storage,
+                    account: context.account,
+                    objectBackend,
+                    fileVisitor,
+                    globalWorker,
+                    settings: cloudSyncSettings,
+                    canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
+                }),
+        );
         const host = this;
         const context: IHostContext = {
             ...services,
@@ -475,19 +682,7 @@ export abstract class AppHost {
             cloudSyncSettings,
             cloudAccountPrefs,
             get cloudSynchronizer() {
-                cloudSynchronizer ??= new CloudDataSynchronizer({
-                    events: context.events,
-                    apiClient: context.apiClient,
-                    httpClient: context.httpClient,
-                    storage: context.storage,
-                    account: context.account,
-                    objectBackend,
-                    fileVisitor,
-                    globalWorker,
-                    settings: cloudSyncSettings,
-                    canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
-                });
-                return cloudSynchronizer;
+                return host.getCloudSynchronizer(context);
             },
             touchReadingProgress: (input) =>
                 import("./bookshelf/applyReadingProgress").then(({ applyReadingProgress }) =>
@@ -526,17 +721,16 @@ export abstract class AppHost {
             setSystemMenuDisabled: (disabled) => this.setSystemMenuDisabled(disabled),
             setSystemStatusBarHidden: (hidden) => this.setSystemStatusBarHidden(hidden),
             setSystemBarsContentStyle: (style) => this.setSystemBarsContentStyle(style),
-            clipboard: this.createClipboard(),
+            clipboard: this.getClipboard(),
             createTts: this.createTtsFactory(),
             requestReview: this.createRequestReview(),
             openLaunchFile: this.createOpenLaunchFile(),
             usesEmbeddedOauth: this.usesEmbeddedOauth(),
             pickGoogleDriveFiles: this.createGoogleDrivePicker(),
             get payment() {
-                payment ??= host.createPayment(context);
-                return payment;
+                return host.getPayment(context);
             },
-            urlOpener: this.createUrlOpener(),
+            urlOpener: this.getUrlOpener(),
             resolveAppPackageHref: () => this.resolveAppPackageHref(),
         };
         await this.applyAppearance(context);

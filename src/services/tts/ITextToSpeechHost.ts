@@ -11,3 +11,5 @@ export interface ITextToSpeechHost {
   audioProviders: ITtsAudioProvider[]
   players: ITtsPlayer[]
 }
+
+export type TtsRuntimeDeps = Pick<ITextToSpeechHost, 'storage' | 'events' | 'getText'>

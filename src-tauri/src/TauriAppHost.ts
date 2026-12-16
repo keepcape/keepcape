@@ -12,15 +12,13 @@ import type { IFileVisitor } from '@/fileVisitor'
 import { WebOauthAuthorize, type IOauthAuthorize } from '@/account'
 import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
 import { WebNetdiskAuthorize } from '@/netdisk/WebNetdiskAuthorize'
-import type { AppConfigFile } from '@/config/appConfig'
-import { getHostContext } from '@/hostContext'
-import type { IHostContext, IHostCoreServices } from '@/IHostContext'
+import type { IHostContext } from '@/IHostContext'
 import { DomNotifier } from '@/notifier/DomNotifier'
+import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
 import { OnlineTtsPlayer } from '@/services/tts/players/OnlineTtsPlayer'
 import { TextToSpeech } from '@/services/tts/TextToSpeech'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IAppWindow } from '@/window/IAppWindow'
 import type { IDevice } from '@foxycape/core/kernal'
 import { bindAppUpdateInstaller, showDownloadedUpdate } from '@/app-shell/appUpdatePrompt'
@@ -38,6 +36,13 @@ import { TauriUrlOpener } from './TauriUrlOpener'
 export class TauriAppHost extends AppHost {
   private tauriDevice?: IDevice
   private tauriHttp?: IHttpClient
+  private tauriFiles?: IFileVisitor
+  private tauriImporter?: IFileImporter
+  private tauriParser?: IFileUrlParser
+  private tauriUrlOpener?: IUrlOpener
+  private tauriOauth?: IOauthAuthorize
+  private tauriNetdisk?: INetdiskAuthorize
+  private tauriPayment?: IHostContext['payment']
 
   protected override async getHttpClient() {
     if (!this.tauriHttp) {
@@ -62,31 +67,41 @@ export class TauriAppHost extends AppHost {
     return ''
   }
 
-  protected override async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
-    return new TauriFileVisitor(services.httpClient, services.storage.kv)
+  protected override async getFileVisitor(): Promise<IFileVisitor> {
+    if (!this.tauriFiles) {
+      this.tauriFiles = new TauriFileVisitor(
+        await this.getHttpClient(),
+        (await this.getStorage()).kv,
+      )
+    }
+    return this.tauriFiles
   }
 
-  protected override async createFileImporter(
-    fileVisitor: IFileVisitor,
-    simpleIdProvider: ISimpleIdProvider,
-  ): Promise<IFileImporter> {
-    return new TauriFileImporter(fileVisitor, simpleIdProvider)
+  protected override async getFileImporter(): Promise<IFileImporter> {
+    if (!this.tauriImporter) {
+      this.tauriImporter = new TauriFileImporter(
+        await this.getFileVisitor(),
+        await this.getSimpleIdProvider(),
+      )
+    }
+    return this.tauriImporter
   }
 
-  protected override async createFileUrlParser(
-    services: IHostCoreServices,
-    fileVisitor: IFileVisitor,
-  ): Promise<IFileUrlParser> {
-    const { FileUrlParser } = await import('./FileUrlParser')
-    const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
-    return new FileUrlParser(
-      services.httpClient,
-      services.internalUrlBuilder,
-      services.locale,
-      [],
-      new FilePackageProvider({ apiClient: services.apiClient }),
-      fileVisitor,
-    )
+  protected override async getFileUrlParser(): Promise<IFileUrlParser> {
+    if (!this.tauriParser) {
+      const { FileUrlParser } = await import('./FileUrlParser')
+      const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
+      const httpClient = await this.getHttpClient()
+      this.tauriParser = new FileUrlParser(
+        httpClient,
+        await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
+        await this.getLocale(await this.getDevice(), httpClient),
+        [],
+        new FilePackageProvider({ apiClient: await this.getApiClient() }),
+        await this.getFileVisitor(),
+      )
+    }
+    return this.tauriParser
   }
 
   protected override supportChooseDirectories() {
@@ -97,8 +112,11 @@ export class TauriAppHost extends AppHost {
     return new TauriAppWindow()
   }
 
-  protected override createUrlOpener() {
-    return new TauriUrlOpener()
+  protected override getUrlOpener(): IUrlOpener {
+    if (!this.tauriUrlOpener) {
+      this.tauriUrlOpener = new TauriUrlOpener()
+    }
+    return this.tauriUrlOpener
   }
 
   protected override createTtsFactory(): IHostContext['createTts'] {
@@ -106,67 +124,66 @@ export class TauriAppHost extends AppHost {
       return undefined
     }
     return async () => {
-      const ctx = getHostContext()
-      const edge = new TauriEdgeTtsAudioProvider(ctx.storage.kv)
+      const storage = (await this.getStorage()).kv
+      const events = await this.getEvents()
+      const locale = await this.getLocale(await this.getDevice(), await this.getHttpClient())
+      const edge = new TauriEdgeTtsAudioProvider(storage)
       if (!(await edge.initialize())) {
         throw new Error('Edge TTS is not available')
       }
       return new TextToSpeech({
-        storage: ctx.storage.kv,
-        events: ctx.events,
+        storage,
+        events,
         notifier: new DomNotifier(),
-        getText: (key, defaultText) => ctx.locale.getText(key, defaultText),
+        getText: (key, defaultText) => locale.getText(key, defaultText),
         audioProviders: [edge],
         players: [new OnlineTtsPlayer()],
       })
     }
   }
 
-  protected override createOauthAuthorize(deps: {
-    apiClient: IHostCoreServices['apiClient']
-    account: IHostContext['account']
-    events: IHostCoreServices['events']
-    notifier: DomNotifier
-    registerDevice?: () => Promise<void>
-    fileConfig: AppConfigFile
-  }): IOauthAuthorize {
-    return new WebOauthAuthorize({
-      apiClient: deps.apiClient,
-      account: deps.account,
-      events: deps.events,
-      openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
-      closeWindow: closeOwnedPopup,
-    })
-  }
-
-  protected override createNetdiskAuthorize(deps: {
-    apiClient: IHostCoreServices['apiClient']
-    account: IHostContext['account']
-    events: IHostCoreServices['events']
-    notifier: DomNotifier
-    registerDevice?: () => Promise<void>
-    fileConfig: AppConfigFile
-  }): INetdiskAuthorize {
-    return new WebNetdiskAuthorize({
-      apiClient: deps.apiClient,
-      openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
-      closeWindow: closeOwnedPopup,
-    })
-  }
-
-  protected override createPayment(context: IHostContext): IHostContext['payment'] {
-    const pay = new TauriPay({
-      apiClient: context.apiClient,
-      account: context.account,
-      appConfig: context.appConfig,
-    })
-    return {
-      purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
-      cancel: () => pay.cancel(),
-      restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
-      listStorePrices: (products) => pay.listStorePrices(products),
-      isNative: import.meta.env.VITE_DISTRIBUTION === 'mas',
+  protected override async getOauthAuthorize(): Promise<IOauthAuthorize> {
+    if (!this.tauriOauth) {
+      const deps = await this.getAuthorizeDeps()
+      this.tauriOauth = new WebOauthAuthorize({
+        apiClient: deps.apiClient,
+        account: deps.account,
+        events: deps.events,
+        openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
+        closeWindow: closeOwnedPopup,
+      })
     }
+    return this.tauriOauth
+  }
+
+  protected override async getNetdiskAuthorize(): Promise<INetdiskAuthorize> {
+    if (!this.tauriNetdisk) {
+      const deps = await this.getAuthorizeDeps()
+      this.tauriNetdisk = new WebNetdiskAuthorize({
+        apiClient: deps.apiClient,
+        openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
+        closeWindow: closeOwnedPopup,
+      })
+    }
+    return this.tauriNetdisk
+  }
+
+  protected override getPayment(context: IHostContext): IHostContext['payment'] {
+    if (!this.tauriPayment) {
+      const pay = new TauriPay({
+        apiClient: context.apiClient,
+        account: context.account,
+        appConfig: context.appConfig,
+      })
+      this.tauriPayment = {
+        purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
+        cancel: () => pay.cancel(),
+        restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+        listStorePrices: (products) => pay.listStorePrices(products),
+        isNative: import.meta.env.VITE_DISTRIBUTION === 'mas',
+      }
+    }
+    return this.tauriPayment
   }
 
   protected override createGoogleDrivePicker(): IHostContext['pickGoogleDriveFiles'] {
@@ -209,7 +226,8 @@ export class TauriAppHost extends AppHost {
     if (arch !== 'x64' && arch !== 'arm64') {
       return undefined
     }
-    return selectLinuxAppPackageHref(getHostContext().appConfig.appPackages, format, arch)
+    const appConfig = await this.getAppConfig()
+    return selectLinuxAppPackageHref(appConfig.appPackages, format, arch)
   }
 
   protected override async onStarted(_context: IHostContext) {

@@ -3,14 +3,11 @@ import { useNotifier } from '@/notifier/useNotifier'
 import type { IDevice } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import type { ISimpleIdProvider } from '@foxycape/core/kernal/services/identity/ISimpleIdProvider'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
 import type { IFileImporter } from '@/resource'
-import type { AppConfigFile } from '@/config/appConfig'
 import type { IClipboard, IFileVisitor } from '@/fileVisitor'
-import type { IHostContext, IHostCoreServices } from '@/IHostContext'
-import type { DomNotifier } from '@/notifier/DomNotifier'
+import type { IHostContext } from '@/IHostContext'
 import type { IUrlOpener } from '@/urlHandlers/IUrlOpener'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { AppHost } from '@/AppHost'
@@ -55,6 +52,13 @@ export class HarmonyAppHost extends AppHost {
   private harmonyDevice?: HarmonyDevice
   private harmonyHttp?: IHttpClient
   private harmonyFiles?: IFileVisitor
+  private harmonyImporter?: IFileImporter
+  private harmonyParser?: IFileUrlParser
+  private harmonyClipboard?: IClipboard
+  private harmonyUrlOpener?: IUrlOpener
+  private harmonyOauth?: IOauthAuthorize
+  private harmonyNetdisk?: INetdiskAuthorize
+  private harmonyPayment?: IHostContext['payment']
   private desktop = false
   /** Dark when the reading surface behind the system bars is dark. Null follows the app theme. */
   private systemBarsContentDark: boolean | null = null
@@ -147,46 +151,59 @@ export class HarmonyAppHost extends AppHost {
     return false
   }
 
-  protected override async createFileVisitor(services: IHostCoreServices): Promise<IFileVisitor> {
-    const { HarmonyFileVisitor } = await import('./HarmonyFileVisitor')
-    const visitor = new HarmonyFileVisitor(services.httpClient, services.storage.kv, await this.createOpfsWorker())
-    this.harmonyFiles = visitor
-    return visitor
+  protected override async getFileVisitor(): Promise<IFileVisitor> {
+    if (!this.harmonyFiles) {
+      const { HarmonyFileVisitor } = await import('./HarmonyFileVisitor')
+      this.harmonyFiles = new HarmonyFileVisitor(
+        await this.getHttpClient(),
+        (await this.getStorage()).kv,
+        await this.getOpfsWorker(),
+      )
+    }
+    return this.harmonyFiles
   }
 
   protected override createTtsFactory(): IHostContext['createTts'] {
     return async () => {
-      const visitor = this.harmonyFiles
-      if (!visitor) {
-        throw new Error('Harmony file visitor is unavailable')
-      }
+      const visitor = await this.getFileVisitor()
+      const storage = await this.getStorage()
+      const events = await this.getEvents()
+      const locale = await this.getLocale(await this.getDevice(), await this.getHttpClient())
       const { createHarmonyTts } = await import('./createHarmonyTts')
-      return createHarmonyTts(visitor)
+      return createHarmonyTts(visitor, {
+        storage: storage.kv,
+        events,
+        getText: (key, defaultText) => locale.getText(key, defaultText),
+      })
     }
   }
 
-  protected override async createFileImporter(
-    fileVisitor: IFileVisitor,
-    simpleIdProvider: ISimpleIdProvider,
-  ): Promise<IFileImporter> {
-    const { HarmonyFileImporter } = await import('./HarmonyFileImporter')
-    return new HarmonyFileImporter(fileVisitor, simpleIdProvider)
+  protected override async getFileImporter(): Promise<IFileImporter> {
+    if (!this.harmonyImporter) {
+      const { HarmonyFileImporter } = await import('./HarmonyFileImporter')
+      this.harmonyImporter = new HarmonyFileImporter(
+        await this.getFileVisitor(),
+        await this.getSimpleIdProvider(),
+      )
+    }
+    return this.harmonyImporter
   }
 
-  protected override async createFileUrlParser(
-    services: IHostCoreServices,
-    fileVisitor: IFileVisitor,
-  ): Promise<IFileUrlParser> {
-    const { FileUrlParser } = await import('./FileUrlParser')
-    const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
-    return new FileUrlParser(
-      services.httpClient,
-      services.internalUrlBuilder,
-      services.locale,
-      [],
-      new FilePackageProvider({ apiClient: services.apiClient }),
-      fileVisitor,
-    )
+  protected override async getFileUrlParser(): Promise<IFileUrlParser> {
+    if (!this.harmonyParser) {
+      const { FileUrlParser } = await import('./FileUrlParser')
+      const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
+      const httpClient = await this.getHttpClient()
+      this.harmonyParser = new FileUrlParser(
+        httpClient,
+        await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
+        await this.getLocale(await this.getDevice(), httpClient),
+        [],
+        new FilePackageProvider({ apiClient: await this.getApiClient() }),
+        await this.getFileVisitor(),
+      )
+    }
+    return this.harmonyParser
   }
 
   protected override async isWXAppInstalled() {
@@ -201,8 +218,11 @@ export class HarmonyAppHost extends AppHost {
     return !isHarmonyShell()
   }
 
-  protected override createUrlOpener(): IUrlOpener {
-    return new HarmonyUrlOpener()
+  protected override getUrlOpener(): IUrlOpener {
+    if (!this.harmonyUrlOpener) {
+      this.harmonyUrlOpener = new HarmonyUrlOpener()
+    }
+    return this.harmonyUrlOpener
   }
 
   protected override createRequestReview(): IHostContext['requestReview'] {
@@ -222,54 +242,54 @@ export class HarmonyAppHost extends AppHost {
     return this.harmonyPay
   }
 
-  protected override createPayment(context: IHostContext): IHostContext['payment'] {
+  protected override getPayment(context: IHostContext): IHostContext['payment'] {
     if (!isHarmonyShell()) {
-      return super.createPayment(context)
+      return super.getPayment(context)
     }
-    const pay = this.ensureHarmonyPay(context)
-    return {
-      purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
-      cancel: () => pay.cancel(),
-      restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
-      listStorePrices: (products) => pay.listStorePrices(products),
-      canNative: (platform) => pay.canNative(platform),
-      isNative: true,
+    if (!this.harmonyPayment) {
+      const pay = this.ensureHarmonyPay(context)
+      this.harmonyPayment = {
+        purchase: (platform, goodsId, skuId, options) => pay.purchase(platform, goodsId, skuId, options),
+        cancel: () => pay.cancel(),
+        restoreCompletedTransactions: (products) => pay.restoreCompletedTransactions(products),
+        listStorePrices: (products) => pay.listStorePrices(products),
+        canNative: (platform) => pay.canNative(platform),
+        isNative: true,
+      }
     }
+    return this.harmonyPayment
   }
 
-  protected override createClipboard(): IClipboard {
+  protected override getClipboard(): IClipboard {
     if (!isHarmonyShell()) {
-      return super.createClipboard()
+      return super.getClipboard()
     }
-    return new HarmonyClipboard()
+    if (!this.harmonyClipboard) {
+      this.harmonyClipboard = new HarmonyClipboard()
+    }
+    return this.harmonyClipboard
   }
 
-  protected override createOauthAuthorize(deps: {
-    apiClient: IHostCoreServices['apiClient']
-    account: IHostContext['account']
-    events: IHostCoreServices['events']
-    notifier: DomNotifier
-    registerDevice?: () => Promise<void>
-    fileConfig: AppConfigFile
-  }): IOauthAuthorize {
-    return new HarmonyOauthAuthorize({
-      apiClient: deps.apiClient,
-      account: deps.account,
-      events: deps.events,
-    })
+  protected override async getOauthAuthorize(): Promise<IOauthAuthorize> {
+    if (!this.harmonyOauth) {
+      const deps = await this.getAuthorizeDeps()
+      this.harmonyOauth = new HarmonyOauthAuthorize({
+        apiClient: deps.apiClient,
+        account: deps.account,
+        events: deps.events,
+      })
+    }
+    return this.harmonyOauth
   }
 
-  protected override createNetdiskAuthorize(deps: {
-    apiClient: IHostCoreServices['apiClient']
-    account: IHostContext['account']
-    events: IHostCoreServices['events']
-    notifier: DomNotifier
-    registerDevice?: () => Promise<void>
-    fileConfig: AppConfigFile
-  }): INetdiskAuthorize {
-    return new HarmonyNetdiskAuthorize({
-      apiClient: deps.apiClient,
-    })
+  protected override async getNetdiskAuthorize(): Promise<INetdiskAuthorize> {
+    if (!this.harmonyNetdisk) {
+      const deps = await this.getAuthorizeDeps()
+      this.harmonyNetdisk = new HarmonyNetdiskAuthorize({
+        apiClient: deps.apiClient,
+      })
+    }
+    return this.harmonyNetdisk
   }
 
   protected override createAppWindow(): IAppWindow | undefined {

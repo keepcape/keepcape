@@ -1,8 +1,8 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { DomNotifier } from '@/notifier/DomNotifier'
-import { getHostContext } from '@/hostContext'
 import { TextToSpeech } from '@/services/tts/TextToSpeech'
 import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
+import type { TtsRuntimeDeps } from '@/services/tts/ITextToSpeechHost'
 import type { TtsPlayMetadata } from '@/services/tts/ITtsPlayer'
 import type { IFileVisitor } from '@/fileVisitor'
 import { joinRemoteCachePath } from '@/reader/remoteCachePath'
@@ -12,9 +12,11 @@ import { HarmonyTtsPlayer } from './tts/HarmonyTtsPlayer'
 
 const TTS_ARTWORK_DIR = 'tts-artwork'
 
-export const createHarmonyTts = async (fileVisitor: IFileVisitor): Promise<ITextToSpeech> => {
-  const ctx = getHostContext()
-  const edge = new HarmonyEdgeTtsAudioProvider(ctx.storage.kv, () => fileVisitor.getCacheDirectory())
+export const createHarmonyTts = async (
+  fileVisitor: IFileVisitor,
+  deps: TtsRuntimeDeps,
+): Promise<ITextToSpeech> => {
+  const edge = new HarmonyEdgeTtsAudioProvider(deps.storage, () => fileVisitor.getCacheDirectory())
   await edge.initialize()
   const player = new HarmonyTtsPlayer({
     persistQueue: async (utterances) => {
@@ -42,10 +44,10 @@ export const createHarmonyTts = async (fileVisitor: IFileVisitor): Promise<IText
   }
   const notifier = new DomNotifier()
   return new TextToSpeech({
-    storage: ctx.storage.kv,
-    events: ctx.events,
+    storage: deps.storage,
+    events: deps.events,
     notifier,
-    getText: (key, defaultText) => ctx.locale.getText(key, defaultText),
+    getText: deps.getText,
     audioProviders: [edge],
     players: [player],
   })

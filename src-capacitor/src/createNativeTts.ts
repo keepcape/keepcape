@@ -1,8 +1,8 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { DomNotifier } from '@/notifier/DomNotifier'
-import { getHostContext } from '@/hostContext'
 import { TextToSpeech } from '@/services/tts/TextToSpeech'
 import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
+import type { TtsRuntimeDeps } from '@/services/tts/ITextToSpeechHost'
 import type { TtsPlayMetadata } from '@/services/tts/ITtsPlayer'
 import { NativeEdgeTtsAudioProvider } from './tts/NativeEdgeTtsAudioProvider'
 import { NativeTtsPlayer } from './tts/NativeTtsPlayer'
@@ -13,9 +13,11 @@ import { TTS_CACHE_DIR } from '@/services/tts/ttsCache'
 const TTS_ARTWORK_DIR = 'tts-artwork'
 const TTS_ARTWORK_FILE = 'cover.png'
 
-export const createNativeTts = async (fileVisitor: NativeFileVisitor): Promise<ITextToSpeech> => {
-  const ctx = getHostContext()
-  const edge = new NativeEdgeTtsAudioProvider(ctx.storage.kv, () => fileVisitor.getCacheDirectory())
+export const createNativeTts = async (
+  fileVisitor: NativeFileVisitor,
+  deps: TtsRuntimeDeps,
+): Promise<ITextToSpeech> => {
+  const edge = new NativeEdgeTtsAudioProvider(deps.storage, () => fileVisitor.getCacheDirectory())
   await edge.initialize()
   const player = new NativeTtsPlayer({
     persistQueue: async (utterances) => {
@@ -35,10 +37,10 @@ export const createNativeTts = async (fileVisitor: NativeFileVisitor): Promise<I
   }
   const notifier = new DomNotifier()
   return new TextToSpeech({
-    storage: ctx.storage.kv,
-    events: ctx.events,
+    storage: deps.storage,
+    events: deps.events,
     notifier,
-    getText: (key, defaultText) => ctx.locale.getText(key, defaultText),
+    getText: deps.getText,
     audioProviders: [edge],
     players: [player],
   })
