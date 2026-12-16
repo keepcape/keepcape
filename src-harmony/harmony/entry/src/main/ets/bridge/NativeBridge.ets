@@ -12,6 +12,7 @@ import { AppWindowHost } from '../host/AppWindowHost'
 import { markOpenFileReady, pickAndCopyFiles } from '../host/IncomingFile'
 import { abortHarmonyHttp, HttpCallArgs, requestHarmonyHttp } from '../host/HarmonyHttp'
 import { openSystemMail } from '../host/SystemMail'
+import { openStoreReview } from '../host/StoreReview'
 import { createIapPurchase, finishIapPurchase, queryIapProducts, queryIapPurchases } from '../host/HarmonyIap'
 import { HarmonyTextToSpeech, readTtsArgs } from '../tts/HarmonyTextToSpeech'
 
@@ -1146,6 +1147,10 @@ export class NativeBridge {
     }
     if (method === 'openMail') {
       await openMail(args)
+      return null
+    }
+    if (method === 'openStoreReview') {
+      await openStoreReview()
       return null
     }
     if (method === 'closeOauth') {

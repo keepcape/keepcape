@@ -205,6 +205,12 @@ export class HarmonyAppHost extends AppHost {
     return new HarmonyUrlOpener()
   }
 
+  protected override createRequestReview(): IHostContext['requestReview'] {
+    return async () => {
+      await callHarmony('openStoreReview')
+    }
+  }
+
   private ensureHarmonyPay = (context: IHostContext) => {
     if (!this.harmonyPay) {
       this.harmonyPay = new HarmonyPay({

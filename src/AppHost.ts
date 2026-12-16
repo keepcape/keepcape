@@ -225,10 +225,6 @@ export abstract class AppHost {
         return undefined;
     }
 
-    protected createOpenCnStoreReview(): IHostContext["openCnStoreReview"] {
-        return undefined;
-    }
-
     /** Native hosts open a book that arrived with the process launch. */
     protected createOpenLaunchFile(): IHostContext["openLaunchFile"] {
         return undefined;
@@ -526,7 +522,6 @@ export abstract class AppHost {
             clipboard: this.createClipboard(),
             createTts: this.createTtsFactory(),
             requestReview: this.createRequestReview(),
-            openCnStoreReview: this.createOpenCnStoreReview(),
             openLaunchFile: this.createOpenLaunchFile(),
             usesEmbeddedOauth: this.usesEmbeddedOauth(),
             pickGoogleDriveFiles: this.createGoogleDrivePicker(),

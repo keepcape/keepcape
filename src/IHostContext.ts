@@ -83,10 +83,8 @@ export interface IHostContext extends IHostCoreServices {
   clipboard: IClipboard
   /** Host-specific TTS factory (native player + notification metadata). */
   createTts?: () => Promise<ITextToSpeech>
-  /** Native in-app review (Play / App Store). Store URL fallback is handled in JS. */
+  /** Native store review. JS chooses this or a store URL from the app config. */
   requestReview?: () => Promise<void>
-  /** Opens the brand store review page on the shared mainland Android package. */
-  openCnStoreReview?: () => Promise<void>
   /** Native shells authorize netdisk accounts in the in-app WebView. */
   usesEmbeddedOauth?: boolean
   /**

@@ -14,7 +14,8 @@
     "pages": "$profile:main_pages",
     "querySchemes": [
       "mailto",
-      "https"
+      "https",
+      "store"
     ],
     "metadata": [
       {

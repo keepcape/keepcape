@@ -82,11 +82,11 @@ export type FeaturesConfigFile = {
   enableFormatCodeBlock?: boolean
 }
 
-export type StoreReviewKind = 'cn-oem'
+export type StoreReviewKind = 'cn-oem' | 'app-gallery'
 
 export type StoreConfigFile = {
   reviewUrl?: string
-  /** Mainland Android package that picks a store from the device brand. */
+  /** Mainland Android brand dispatch, or the Harmony AppGallery review dialog. */
   reviewKind?: StoreReviewKind
 }
 

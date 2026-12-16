@@ -2,7 +2,7 @@ import type { AppConfigFile } from '@/config/appConfig'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IHostContext } from '@/IHostContext'
 
-export type AppReviewHost = Pick<IHostContext, 'requestReview' | 'openCnStoreReview' | 'appConfig'>
+export type AppReviewHost = Pick<IHostContext, 'requestReview' | 'appConfig'>
 
 export const getAppReviewUrl = (config?: AppConfigFile) => {
   const url = config?.store?.reviewUrl?.trim()
@@ -29,12 +29,15 @@ const isGooglePlayPackage = (config?: AppConfigFile) =>
 
 export const isCnOemReview = (config?: AppConfigFile) => config?.store?.reviewKind === 'cn-oem'
 
+export const isAppGalleryReview = (config?: AppConfigFile) =>
+  config?.store?.reviewKind === 'app-gallery'
+
 export const canRequestAppReview = (context?: AppReviewHost) => {
   const host = context ?? (hasHostContext() ? getHostContext() : undefined)
   if (!host) {
     return false
   }
-  if (isCnOemReview(host.appConfig)) {
+  if (isCnOemReview(host.appConfig) || isAppGalleryReview(host.appConfig)) {
     return true
   }
   const url = getAppReviewUrl(host.appConfig)
@@ -93,11 +96,11 @@ export const requestAppReview = async (context?: AppReviewHost) => {
   if (!host) {
     return
   }
-  if (isCnOemReview(host.appConfig)) {
+  if (isCnOemReview(host.appConfig) || isAppGalleryReview(host.appConfig)) {
     try {
-      await host.openCnStoreReview?.()
+      await host.requestReview?.()
     } catch {
-      // The phone brand or store app cannot open a review page. The dialog is already closed.
+      // The native review page could not open. The dialog is already closed.
     }
     return
   }

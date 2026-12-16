@@ -67,6 +67,10 @@ describe('canRequestAppReview', () => {
     expect(canRequestAppReview({ appConfig: { store: { reviewKind: 'cn-oem' } } })).toBe(true)
   })
 
+  it('shows the AppGallery entry without a store URL', () => {
+    expect(canRequestAppReview({ appConfig: { store: { reviewKind: 'app-gallery' } } })).toBe(true)
+  })
+
   it('keeps other store links visible', () => {
     expect(
       canRequestAppReview({
@@ -157,9 +161,9 @@ describe('requestAppReview', () => {
 
   it('opens the brand store for the shared mainland package', async () => {
     vi.spyOn(window, 'open').mockImplementation(open)
-    const openCnStoreReview = vi.fn(async () => undefined)
+    const requestReview = vi.fn(async () => undefined)
     await requestAppReview({
-      openCnStoreReview,
+      requestReview,
       appConfig: {
         store: {
           reviewKind: 'cn-oem',
@@ -167,17 +171,34 @@ describe('requestAppReview', () => {
         },
       },
     })
-    expect(openCnStoreReview).toHaveBeenCalledTimes(1)
+    expect(requestReview).toHaveBeenCalledTimes(1)
     expect(open).not.toHaveBeenCalled()
   })
 
-  it('ignores a mainland store that cannot open', async () => {
-    const openCnStoreReview = vi.fn(async () => {
+  it('opens the AppGallery review for the Harmony package', async () => {
+    vi.spyOn(window, 'open').mockImplementation(open)
+    const requestReview = vi.fn(async () => undefined)
+    await requestAppReview({
+      requestReview,
+      appConfig: { store: { reviewKind: 'app-gallery', reviewUrl: 'https://example.com/review' } },
+    })
+    expect(requestReview).toHaveBeenCalledTimes(1)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('ignores a native review that cannot open', async () => {
+    const requestReview = vi.fn(async () => {
       throw new Error('Store review is not available')
     })
     await expect(
       requestAppReview({
-        openCnStoreReview,
+        requestReview,
+        appConfig: { store: { reviewKind: 'app-gallery' } },
+      }),
+    ).resolves.toBeUndefined()
+    await expect(
+      requestAppReview({
+        requestReview,
         appConfig: { store: { reviewKind: 'cn-oem' } },
       }),
     ).resolves.toBeUndefined()

@@ -99,4 +99,11 @@ describe('mergeAppConfig', () => {
     })
     expect(merged.store?.reviewKind).toBe('cn-oem')
   })
+
+  it('merges the AppGallery review kind', () => {
+    const merged = mergeAppConfig(APP_CONFIG_DEFAULTS, {
+      store: { reviewKind: 'app-gallery' },
+    })
+    expect(merged.store?.reviewKind).toBe('app-gallery')
+  })
 })

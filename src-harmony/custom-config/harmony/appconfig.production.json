@@ -42,6 +42,6 @@
     "enableFormatCodeBlock": true
   },
   "store": {
-    "reviewUrl": ""
+    "reviewKind": "app-gallery"
   }
 }

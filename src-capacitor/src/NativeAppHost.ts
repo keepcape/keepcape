@@ -280,13 +280,11 @@ export class NativeAppHost extends AppHost {
 
   protected override createRequestReview(): IHostContext['requestReview'] {
     return async () => {
+      if (Capacitor.getPlatform() === 'android') {
+        await KeepcapeCapacitor.openCnStoreReview()
+        return
+      }
       await KeepcapeCapacitor.requestReview()
-    }
-  }
-
-  protected override createOpenCnStoreReview(): IHostContext['openCnStoreReview'] {
-    return async () => {
-      await KeepcapeCapacitor.openCnStoreReview()
     }
   }
 
