@@ -21,7 +21,6 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
-import android.os.SystemClock;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.util.Log;
 
@@ -55,9 +54,6 @@ public class TtsAudioPlayerService extends Service {
     private static final String TAG = "AudioPlayerService";
     private static final String CHANNEL_ID = "tts_player_channel";
     private static final int NOTIFICATION_ID = 1001;
-    private static final long WAKE_LOCK_TIMEOUT = 30 * 60 * 1000L;
-    /** 到期前 10 分钟先放开再重新申请，避免第一次排好的释放到点把锁放开。 */
-    private static final long WAKE_LOCK_RENEW_AFTER_MS = 20 * 60 * 1000L;
     private static final int POSITION_UPDATE_INTERVAL_MS = 300; // 1 second
     private static final long MAIN_THREAD_TASK_TIMEOUT_MS = 10_000L;
     private static final int COVER_MAX_PX = 512;
@@ -73,8 +69,6 @@ public class TtsAudioPlayerService extends Service {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private PowerManager.WakeLock wakeLock;
-    /** {@link SystemClock#elapsedRealtime()}，本次 {@link #acquireWakeLockForPlayback()} 的时刻。 */
-    private long wakeLockAcquiredElapsedMs;
     private WifiManager.WifiLock wifiLock;
 
     private final IBinder binder = new LocalBinder();
@@ -861,7 +855,6 @@ public class TtsAudioPlayerService extends Service {
                     return;
                 }
                 if (isPlaying()) {
-                    renewWakeLockForOngoingPlayback();
                     try {
                         long currentPosition = exoPlayer.getCurrentPosition();
                         long duration = exoPlayer.getDuration();
@@ -953,41 +946,16 @@ public class TtsAudioPlayerService extends Service {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error releasing WakeLock", e);
-        } finally {
-            wakeLockAcquiredElapsedMs = 0L;
         }
-    }
-
-    private void acquireWakeLockForPlayback() {
-        wakeLock.acquire(WAKE_LOCK_TIMEOUT);
-        wakeLockAcquiredElapsedMs = SystemClock.elapsedRealtime();
     }
 
     /**
-     * 播放过程中由进度循环调用。锁已掉，或距离本次申请已超过 {@link #WAKE_LOCK_RENEW_AFTER_MS} 时，
-     * 先放开再 {@link #acquireWakeLockForPlayback()}，让 30 分钟窗口重新计算。
+     * 播放会话期间一直持有。暂停、停止和 {@link #onDestroy()} 会释放。
+     * 不使用 {@link PowerManager.WakeLock#acquire(long)}：到点释放后进度轮询一旦中断就无法再续上。
      */
-    private void renewWakeLockForOngoingPlayback() {
-        if (wakeLock == null || !playbackIsPlaying) {
-            return;
-        }
-        try {
-            boolean dropped = !wakeLock.isHeld();
-            long heldForMs = wakeLockAcquiredElapsedMs > 0L
-                    ? SystemClock.elapsedRealtime() - wakeLockAcquiredElapsedMs
-                    : 0L;
-            boolean aged = wakeLock.isHeld() && heldForMs >= WAKE_LOCK_RENEW_AFTER_MS;
-            if (!dropped && !aged) {
-                return;
-            }
-            if (wakeLock.isHeld()) {
-                wakeLock.release();
-            }
-            acquireWakeLockForPlayback();
-            Log.d(TAG, dropped ? "WakeLock reacquired after drop" : "WakeLock renewed");
-        } catch (Exception e) {
-            Log.e(TAG, "Error renewing WakeLock", e);
-        }
+    @SuppressLint("WakelockTimeout")
+    private void acquireWakeLockForPlayback() {
+        wakeLock.acquire();
     }
 
     private void refreshWakeLockForPlayback(boolean shouldHold) {
