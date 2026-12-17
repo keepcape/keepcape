@@ -419,7 +419,7 @@ onBeforeUnmount(() => {
 .reader-layer {
   z-index: 40;
   transform: translate3d(0, 0, 0);
-  transition: transform var(--reader-layer-ms, 350ms) cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--reader-layer-ms, 350ms) linear;
 }
 
 .reader-layer.is-offscreen {
