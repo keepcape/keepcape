@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppShell from '@/app-shell/AppShell.vue'
 import AiSettingsOverlay from '@/components/reader-chrome/ai/AiSettingsOverlay.vue'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
+import { pageTransitionDuration } from '@/motion/pageTransition'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 import { useLocale } from '@/i18n'
 import { useFileDragOpener } from '@/drag-opener/useFileDragOpener'
@@ -40,6 +41,76 @@ const { isShareRewardOpen, isShareRewardEligible, openShareReward, closeShareRew
 const notifier = new DomNotifier()
 const { overlay: fileDragOverlay } = useFileDragOpener()
 const isWorkspaceSessionOpen = computed(() => workspace.hasOpenedWorkspace)
+const isReaderLayerMounted = computed(
+  () => workspace.hasOpenedWorkspace || workspace.isExitSettling,
+)
+const isReaderOnscreen = ref(false)
+const isReaderCovering = ref(false)
+const shelfUnderReader = ref(false)
+const isReaderMounted = ref(false)
+const readerLayerMs = `${pageTransitionDuration()}ms`
+let readerRevealAlive = true
+
+const showShelf = computed(
+  () =>
+    !workspace.isColdStartPending &&
+    (workspace.view === 'home' || (shelfUnderReader.value && !isReaderCovering.value)),
+)
+
+const coverShelf = () => {
+  if (workspace.view !== 'workspace') {
+    return
+  }
+  isReaderCovering.value = true
+}
+
+const slideReaderOut = () => {
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      if (!readerRevealAlive || workspace.view === 'workspace' || !isReaderLayerMounted.value) {
+        return
+      }
+      isReaderOnscreen.value = false
+    })
+  })
+}
+
+const onReaderMounted = () => {
+  isReaderMounted.value = true
+  if (workspace.view !== 'workspace') {
+    return
+  }
+  isReaderOnscreen.value = true
+  coverShelf()
+}
+
+watch(isReaderLayerMounted, (mounted) => {
+  if (!mounted) {
+    isReaderMounted.value = false
+  }
+})
+
+watch(
+  () => workspace.view === 'workspace' && isReaderLayerMounted.value,
+  (open) => {
+    if (!open) {
+      isReaderCovering.value = false
+      shelfUnderReader.value = false
+      if (pageTransitionDuration() === 0) {
+        isReaderOnscreen.value = false
+        return
+      }
+      // Show the shelf first. Sliding in that same frame is dropped, so the
+      // reader stays put until the next paint and then moves off.
+      isReaderOnscreen.value = true
+      slideReaderOut()
+      return
+    }
+    shelfUnderReader.value = !workspace.isColdStartPending
+    isReaderOnscreen.value = true
+    isReaderCovering.value = isReaderMounted.value
+  },
+)
 const isModelSettingsOpen = computed(() => workspace.showAiModelSettings)
 const isLanguageSettingsOpen = computed(() => workspace.showAiLanguageSettings)
 const modelSettingsDeps = computed(() => {
@@ -250,6 +321,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  readerRevealAlive = false
   if (hasHostContext()) {
     getHostContext().events.off(UserEventNames.NeedLogin, applyNeedLogin)
     getHostContext().events.off(UserEventNames.AiQuotaExhausted, applyAiQuotaNotice)
@@ -263,14 +335,18 @@ onBeforeUnmount(() => {
     <AppShell
       v-if="!privacyConsentPending"
       class="absolute inset-0"
-      v-show="workspace.view === 'home' && !workspace.isColdStartPending"
+      v-show="showShelf"
     />
     <PrivacyConsentDialog v-if="privacyConsentPending" @agreed="dismissPrivacyConsent" />
-    <WorkspaceView
-      v-if="workspace.hasOpenedWorkspace"
-      class="absolute inset-0"
-      v-show="workspace.view === 'workspace'"
-    />
+    <div
+      v-if="isReaderLayerMounted"
+      class="reader-layer absolute inset-0"
+      :class="{ 'is-offscreen': !isReaderOnscreen }"
+      :style="{ '--reader-layer-ms': readerLayerMs }"
+      data-id="reader-layer"
+    >
+      <WorkspaceView class="h-full w-full" @vue:mounted="onReaderMounted" />
+    </div>
     <div
       v-if="fileDragOverlay"
       class="pointer-events-none fixed z-[80] bg-black/10"
@@ -338,3 +414,26 @@ onBeforeUnmount(() => {
     <ShareRewardDialog />
   </main>
 </template>
+
+<style scoped>
+.reader-layer {
+  z-index: 40;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--reader-layer-ms, 350ms) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reader-layer.is-offscreen {
+  transform: translate3d(100%, 0, 0);
+  pointer-events: none;
+}
+
+[dir='rtl'] .reader-layer.is-offscreen {
+  transform: translate3d(-100%, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-layer {
+    transition: none;
+  }
+}
+</style>

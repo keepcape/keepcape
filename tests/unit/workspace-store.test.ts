@@ -1,8 +1,15 @@
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageExitHoldMs } from '@/motion/pageTransition'
 import { bindTabReader } from '@/reader/tabReader'
 import { useWorkspaceStore } from '@/stores'
+
+const useExitTimers = () => {
+  vi.useFakeTimers()
+}
+
+const settleExit = () => vi.advanceTimersByTimeAsync(pageExitHoldMs())
 
 describe('useWorkspaceStore', () => {
   beforeEach(() => {
@@ -10,6 +17,7 @@ describe('useWorkspaceStore', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     const leftover = [...ReaderHub.readers]
     for (const reader of leftover) {
       await ReaderHub.disposeReader(reader)
@@ -61,23 +69,32 @@ describe('useWorkspaceStore', () => {
     expect(workspace.isShelfFromWorkspace).toBe(false)
   })
 
-  it('exits the workspace session and resets tabs', () => {
+  it('exits the workspace session and resets tabs', async () => {
+    useExitTimers()
     const workspace = useWorkspaceStore()
     workspace.showWorkspace()
     const previousTabId = workspace.columns[0]!.tabIds[0]!
     workspace.addTab(workspace.columns[0]!.id, { title: 'second' })
-    workspace.exitWorkspace()
+    const pending = workspace.exitWorkspace()
 
     expect(workspace.view).toBe('home')
     expect(workspace.hasOpenedWorkspace).toBe(false)
+    expect(workspace.isExitSettling).toBe(true)
+    expect(workspace.tabs[previousTabId]).toBeDefined()
+
+    await settleExit()
+    await pending
     expect(workspace.columns).toHaveLength(1)
     expect(workspace.columns[0]?.tabIds).toHaveLength(1)
     expect(workspace.columns[0]?.tabIds[0]).not.toBe(previousTabId)
     expect(workspace.tabs[previousTabId]).toBeUndefined()
     expect(workspace.isShelfFromWorkspace).toBe(false)
+    expect(workspace.isExitSettling).toBe(false)
+    vi.useRealTimers()
   })
 
   it('disposes leftover readers when exiting workspace', async () => {
+    useExitTimers()
     const leftover = {
       id: 'leftover-reader',
       dispose: vi.fn(async () => undefined),
@@ -86,13 +103,19 @@ describe('useWorkspaceStore', () => {
     ReaderHub.addReader(leftover as never)
     const workspace = useWorkspaceStore()
     workspace.showWorkspace()
-    await workspace.exitWorkspace()
+    const pending = workspace.exitWorkspace()
+    expect(leftover.dispose).not.toHaveBeenCalled()
+
+    await settleExit()
+    await pending
 
     expect(leftover.dispose).toHaveBeenCalledTimes(1)
     expect(ReaderHub.readers).toHaveLength(0)
+    vi.useRealTimers()
   })
 
   it('shows the home shelf before leftover readers finish disposing', async () => {
+    useExitTimers()
     let releaseDispose: () => void = () => {}
     const dispose = vi.fn(
       () =>
@@ -111,13 +134,43 @@ describe('useWorkspaceStore', () => {
 
     const pending = workspace.exitWorkspace()
 
-    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(dispose).not.toHaveBeenCalled()
     expect(workspace.view).toBe('home')
     expect(workspace.hasOpenedWorkspace).toBe(false)
+    expect(ReaderHub.readers).toHaveLength(1)
+
+    await settleExit()
+    expect(dispose).toHaveBeenCalledTimes(1)
     expect(ReaderHub.readers).toHaveLength(0)
 
     releaseDispose()
     await pending
+    vi.useRealTimers()
+  })
+
+  it('cancels a pending exit when the workspace opens again', async () => {
+    useExitTimers()
+    const leftover = {
+      id: 'kept-reader',
+      dispose: vi.fn(async () => undefined),
+      events: { on: vi.fn(), off: vi.fn() },
+    }
+    ReaderHub.addReader(leftover as never)
+    const workspace = useWorkspaceStore()
+    workspace.showWorkspace()
+    const previousTabId = workspace.columns[0]!.tabIds[0]!
+    const pending = workspace.exitWorkspace()
+    workspace.showWorkspace()
+
+    await settleExit()
+    await pending
+
+    expect(leftover.dispose).not.toHaveBeenCalled()
+    expect(workspace.view).toBe('workspace')
+    expect(workspace.hasOpenedWorkspace).toBe(true)
+    expect(workspace.isExitSettling).toBe(false)
+    expect(workspace.tabs[previousTabId]).toBeDefined()
+    vi.useRealTimers()
   })
 
   it('starts with one equal column and one resource tab', () => {
@@ -240,7 +293,8 @@ describe('useWorkspaceStore', () => {
     expect(workspace.tabs[secondTabId]).toBeUndefined()
   })
 
-  it('returns to the bookshelf when the last column is closed', () => {
+  it('returns to the bookshelf when the last column is closed', async () => {
+    useExitTimers()
     const workspace = useWorkspaceStore()
     workspace.showWorkspace()
     const previousTabId = workspace.columns[0]!.tabIds[0]!
@@ -248,13 +302,18 @@ describe('useWorkspaceStore', () => {
 
     expect(workspace.view).toBe('home')
     expect(workspace.hasOpenedWorkspace).toBe(false)
+    expect(workspace.tabs[previousTabId]).toBeDefined()
+
+    await settleExit()
     expect(workspace.columns).toHaveLength(1)
     expect(workspace.columns[0]?.tabIds).toHaveLength(1)
     expect(workspace.columns[0]?.tabIds[0]).not.toBe(previousTabId)
     expect(workspace.tabs[previousTabId]).toBeUndefined()
+    vi.useRealTimers()
   })
 
-  it('returns to the bookshelf when the last tab of the last column is closed', () => {
+  it('returns to the bookshelf when the last tab of the last column is closed', async () => {
+    useExitTimers()
     const workspace = useWorkspaceStore()
     workspace.showWorkspace()
     const columnId = workspace.columns[0]!.id
@@ -263,9 +322,13 @@ describe('useWorkspaceStore', () => {
 
     expect(workspace.view).toBe('home')
     expect(workspace.hasOpenedWorkspace).toBe(false)
+    expect(workspace.tabs[tabId]).toBeDefined()
+
+    await settleExit()
     expect(workspace.columns).toHaveLength(1)
     expect(workspace.columns[0]?.tabIds).toHaveLength(1)
     expect(workspace.tabs[tabId]).toBeUndefined()
+    vi.useRealTimers()
   })
 
   it('stays in workspace when a column remains after close', () => {

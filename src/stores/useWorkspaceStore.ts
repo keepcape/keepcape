@@ -3,6 +3,7 @@ import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { AiDraft } from '@/ai/chat/types'
+import { pageExitHoldMs } from '@/motion/pageTransition'
 import { getTabUrlKey, type OpenTabInput, type TabContent, type WorkspaceColumn } from '@/tabs/types'
 import { disposeTabReader } from '@/reader/tabReader'
 import { isLoggedIn } from '@/user/userQueries'
@@ -70,6 +71,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const hasOpenedWorkspace = ref(false)
   const isColdStartPending = ref(true)
   const isShelfFromWorkspace = ref(false)
+  const isExitSettling = ref(false)
+  let exitToken = 0
   const tabs = ref<Record<string, TabContent>>({ [initialTab.id]: initialTab })
   const columns = ref<WorkspaceColumn[]>([initialColumn])
   const activeColumnId = ref<string | null>(initialColumn.id)
@@ -168,8 +171,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (!column) {
       return
     }
-    for (const tabId of column.tabIds) {
-      void disposeTabReader(tabId)
+    // The last column slides back to the shelf. Keep its readers until that
+    // transition ends so the page does not go blank on the first frame.
+    if (columns.value.length > 1) {
+      for (const tabId of column.tabIds) {
+        void disposeTabReader(tabId)
+      }
     }
     finishRemoveColumn(columnId)
   }
@@ -433,6 +440,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   const showWorkspace = () => {
+    exitToken += 1
+    isExitSettling.value = false
     isShelfFromWorkspace.value = false
     view.value = 'workspace'
     hasOpenedWorkspace.value = true
@@ -450,25 +459,37 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     aiSheetDiscardNonce.value += 1
   }
 
-  const disposeOpenReaders = () => {
-    const leftover = [...ReaderHub.readers]
+  const disposeReaders = (leftover: readonly { id: string; disposed?: boolean }[]) => {
     const pending: Promise<void>[] = []
     for (const reader of leftover) {
-      if (reader.disposed || !ReaderHub.getReader(reader.id)) {
+      const live = ReaderHub.getReader(reader.id)
+      if (!live || reader.disposed || live.disposed) {
         continue
       }
-      pending.push(ReaderHub.disposeReader(reader).then(() => undefined))
+      pending.push(ReaderHub.disposeReader(live).then(() => undefined))
     }
     return Promise.all(pending).then(() => undefined)
   }
 
   const exitWorkspace = () => {
+    const token = ++exitToken
     isShelfFromWorkspace.value = false
-    const disposing = disposeOpenReaders()
     hasOpenedWorkspace.value = false
-    resetWorkspace()
+    isExitSettling.value = true
     showHome()
-    return disposing
+    const readersAtExit = [...ReaderHub.readers]
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        if (token !== exitToken) {
+          resolve()
+          return
+        }
+        const disposing = disposeReaders(readersAtExit)
+        resetWorkspace()
+        isExitSettling.value = false
+        void disposing.then(() => resolve())
+      }, pageExitHoldMs())
+    })
   }
 
   return {
@@ -476,6 +497,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     hasOpenedWorkspace,
     isColdStartPending,
     isShelfFromWorkspace,
+    isExitSettling,
     tabs,
     columns,
     activeColumnId,

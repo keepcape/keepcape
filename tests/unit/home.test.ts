@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openBookshelfResource, openWorkspaceSource } from '@/bookshelf/openBookshelfResource'
 import { resetMobileHistoryStack } from '@/composables'
+import { pageExitHoldMs } from '@/motion/pageTransition'
 import HomePage from '@/pages/HomePage.vue'
 import { useWorkspaceStore } from '@/stores'
 
@@ -65,13 +66,21 @@ const settleAsyncViews = async () => {
   await nextTick()
 }
 
+let activeWrapper: { unmount: () => void } | undefined
+
+const trackWrapper = <T extends { unmount: () => void }>(wrapper: T) => {
+  activeWrapper?.unmount()
+  activeWrapper = wrapper
+  return wrapper
+}
+
 const openWorkspace = async () => {
   const pinia = createPinia()
-  const wrapper = mount(HomePage, {
+  const wrapper = trackWrapper(mount(HomePage, {
     global: {
       plugins: [pinia],
     },
-  })
+  }))
   const workspace = useWorkspaceStore()
   workspace.showWorkspace()
   await settleAsyncViews()
@@ -87,17 +96,19 @@ describe('HomePage', () => {
   })
 
   afterEach(() => {
+    activeWrapper?.unmount()
+    activeWrapper = undefined
     resetMobileHistoryStack()
     document.querySelectorAll('[data-id="close-section-tip"]').forEach((node) => node.remove())
     vi.unstubAllGlobals()
   })
 
   it('shows the bookshelf as the entry page', () => {
-    const wrapper = mount(HomePage, {
+    const wrapper = trackWrapper(mount(HomePage, {
       global: {
         plugins: [createPinia()],
       },
-    })
+    }))
     const workspace = useWorkspaceStore()
     expect(workspace.view).toBe('home')
     expect(wrapper.find('[data-id="app-shell"]').exists()).toBe(true)
@@ -166,9 +177,20 @@ describe('HomePage', () => {
   it('hides the bookshelf without unmounting after opening workspace', async () => {
     const { wrapper, workspace } = await openWorkspace()
     expect(workspace.view).toBe('workspace')
+    expect(wrapper.find('[data-id="bookshelf-page"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="workspace"]').exists()).toBe(true)
+    expect(wrapper.find('[data-id="workspace-column"]').exists()).toBe(true)
+
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    })
+    wrapper.get('[data-id="reader-layer"]').element.dispatchEvent(
+      new TransitionEvent('transitionend', { propertyName: 'transform' }),
+    )
+    await nextTick()
+    expect(wrapper.find('[data-id="bookshelf-page"]').exists()).toBe(true)
     expect(wrapper.find('[data-id="bookshelf-page"]').isVisible()).toBe(false)
     expect(wrapper.find('[data-id="workspace"]').isVisible()).toBe(true)
-    expect(wrapper.find('[data-id="workspace-column"]').exists()).toBe(true)
   })
 
   it('adds another reader column from the tab strip', async () => {
@@ -230,25 +252,43 @@ describe('HomePage', () => {
 
   it('returns to the bookshelf after closing the last column', async () => {
     const { wrapper, workspace } = await openWorkspace()
-    workspace.removeColumn(workspace.columns[0]!.id)
-    await nextTick()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      workspace.removeColumn(workspace.columns[0]!.id)
+      await nextTick()
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve())
+      })
+      await nextTick()
 
-    expect(workspace.view).toBe('home')
-    expect(workspace.hasOpenedWorkspace).toBe(false)
-    expect(wrapper.find('[data-id="bookshelf-page"]').isVisible()).toBe(true)
-    expect(wrapper.find('[data-id="workspace"]').exists()).toBe(false)
+      expect(workspace.view).toBe('home')
+      expect(workspace.hasOpenedWorkspace).toBe(false)
+      expect(wrapper.find('[data-id="bookshelf-page"]').isVisible()).toBe(true)
+      expect(wrapper.find('[data-id="reader-layer"]').classes()).toContain('is-offscreen')
+      expect(wrapper.find('[data-id="workspace"]').exists()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(pageExitHoldMs())
+      await nextTick()
+      expect(wrapper.find('[data-id="workspace"]').exists()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps workspace mounted when returning via the shelf button', async () => {
     const { wrapper, workspace } = await openWorkspace()
     workspace.showBookshelf()
     await nextTick()
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve())
+    })
+    await nextTick()
 
     expect(workspace.view).toBe('home')
     expect(workspace.hasOpenedWorkspace).toBe(true)
     expect(wrapper.find('[data-id="bookshelf-page"]').isVisible()).toBe(true)
     expect(wrapper.find('[data-id="workspace"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="workspace"]').isVisible()).toBe(false)
+    expect(wrapper.find('[data-id="reader-layer"]').classes()).toContain('is-offscreen')
   })
 
   it('shows the empty open actions in the initial workspace tab', async () => {

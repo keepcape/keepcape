@@ -8,6 +8,7 @@ import { useBookshelfStore } from '@/bookshelf'
 import { resolveUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
+import { pageTransitionDuration } from '@/motion/pageTransition'
 import { useHomeShellStore } from '@/stores'
 import type { MobileHomeTab } from '@/stores/useHomeShellStore'
 import { isSettingsDrillSection } from '@/user-center/userSectionNav'
@@ -21,6 +22,7 @@ const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
 const { language } = useLocale()
 const swiperInstance = ref<SwiperInstance | null>(null)
+const homePagerSpeed = pageTransitionDuration()
 let programmaticSlides = 0
 const pageDir = computed(() => {
   void language.value
@@ -42,7 +44,8 @@ const slideToUnderlay = (tab: MobileHomeTab, speed?: number) => {
     return
   }
   programmaticSlides += 1
-  swiper.slideTo(index, tab === 'settings' ? 0 : (speed ?? 0))
+  const slideSpeed = tab === 'settings' ? 0 : (speed ?? homePagerSpeed)
+  swiper.slideTo(index, slideSpeed)
   void nextTick(() => {
     programmaticSlides = Math.max(0, programmaticSlides - 1)
   })
@@ -147,6 +150,7 @@ useHistoryLayer(
       class="home-pager__swiper h-full w-full"
       :dir="pageDir"
       :initial-slide="underlayIndex(homeShell.mobileHomeTab)"
+      :speed="homePagerSpeed"
       :threshold="12"
       :resistance-ratio="0.85"
       :round-lengths="true"
