@@ -121,16 +121,16 @@ const onOpenLanguageSettings = (event: MouseEvent) => {
         <X class="size-4" />
       </Button>
       <h2 class="mb-4 pe-8 text-sm font-medium ps-2">
-        {{ t('bookshelf.autoEnrichSettings', 'Enrich settings') }}
+        {{ t('bookshelf.autoEnrichSettings', 'Synopsis settings') }}
       </h2>
       <div class="flex flex-col gap-3">
         <div class="flex items-start gap-3 ps-2">
           <div class="min-w-0 flex-1">
             <p class="text-sm leading-5">
-              {{ t('bookshelf.autoEnrichDetails', 'Auto-enrich details') }}
+              {{ t('bookshelf.autoEnrichDetails', 'Auto-generate synopsis') }}
             </p>
             <p class="mt-0.5 text-xs leading-4 text-muted-foreground">
-              {{ t('bookshelf.autoEnrichHint', 'Allow AI to fill in basic book details automatically.') }}
+              {{ t('bookshelf.autoEnrichHint', 'When you open a book, AI writes the synopsis, the section about the author, and the historical background.') }}
             </p>
           </div>
           <button

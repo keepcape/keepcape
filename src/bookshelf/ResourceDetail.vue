@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Sparkles, BookOpen, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Settings2, Trash2 } from '@lucide/vue'
+import { Sparkles, BookOpen, ChevronDown, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Trash2 } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -71,12 +71,17 @@ const fullResource = ref<Resource | null>(null)
 const isManualRetry = ref(false)
 const sawRunningJob = ref(false)
 const isMarkOpen = ref(false)
+const isEnrichMenuOpen = ref(false)
 const isCoverBusy = ref(false)
 const coverInputRef = ref<HTMLInputElement | null>(null)
 let loadSeq = 0
 
 useHistoryLayer(isMarkOpen, () => {
   isMarkOpen.value = false
+})
+
+useHistoryLayer(isEnrichMenuOpen, () => {
+  isEnrichMenuOpen.value = false
 })
 
 const loadFull = async () => {
@@ -147,7 +152,7 @@ const enrichStatusTitle = computed(() => {
   if (hasSucceededEnrich.value) {
     return t('bookshelf.regenerateEnrich', 'Regenerate')
   }
-  return t('bookshelf.enrichDetails', 'Enrich details')
+  return t('bookshelf.enrichDetails', 'Generate synopsis')
 })
 
 const startReading = () => {
@@ -237,6 +242,11 @@ const onEnrichStatusClick = () => {
     isManualRetry.value = true
     void bookshelf.retryAiMetadataExtract(props.summaryDeps, fullResource.value)
   }
+}
+
+const onOpenEnrichSettings = () => {
+  isEnrichMenuOpen.value = false
+  bookshelf.openAutoEnrichSettings()
 }
 
 const pickMetaText = (field: keyof DocumentMetadata) => {
@@ -393,6 +403,7 @@ watch(
   () => props.resource.id,
   () => {
     isMarkOpen.value = false
+    isEnrichMenuOpen.value = false
   },
 )
 
@@ -614,42 +625,66 @@ const editIconClass =
           </p>
         </div>
         <div class="flex flex-col gap-2">
-          <div class="flex min-w-0 items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              class="shrink-0"
-              data-id="resource-detail-enrich"
-              :title="enrichStatusTitle"
-              @click="onEnrichStatusClick"
-            >
-              <LoaderCircle
-                v-if="enrichStatusKind === 'running'"
-                class="animate-spin"
-              />
-              <RefreshCw
-                v-else-if="enrichStatusKind === 'failed'"
-                :class="hasSucceededEnrich ? undefined : 'text-destructive'"
-              />
-              <Sparkles v-else :stroke-width="1.75" />
-              {{ t('bookshelf.enrichDetails', 'Enrich details') }}
-            </Button>
-            <div class="ms-auto flex min-w-0 items-center">
-              <span class="min-w-0 truncate text-start text-[13px] leading-5">
-                {{ t('bookshelf.autoEnrichSettings', 'Enrich settings') }}
-              </span>
+          <div class="flex min-w-0 items-center justify-end">
+            <div class="inline-flex">
               <Button
                 type="button"
-                size="icon-xs"
-                variant="ghost"
-                class="shrink-0 text-muted-foreground size-8"
-                data-id="resource-detail-enrich-settings"
-                :title="t('bookshelf.autoEnrichSettings', 'Enrich settings')"
-                @click="bookshelf.openAutoEnrichSettings()"
+                size="sm"
+                variant="outline"
+                class="rounded-e-none"
+                data-id="resource-detail-enrich"
+                :title="enrichStatusTitle"
+                @click="onEnrichStatusClick"
               >
-                <Settings2 class="size-4" />
+                <LoaderCircle
+                  v-if="enrichStatusKind === 'running'"
+                  class="animate-spin"
+                />
+                <RefreshCw
+                  v-else-if="enrichStatusKind === 'failed'"
+                  :class="hasSucceededEnrich ? undefined : 'text-destructive'"
+                />
+                <Sparkles v-else :stroke-width="1.75" />
+                {{ t('bookshelf.enrichDetails', 'Generate synopsis') }}
               </Button>
+              <PopoverRoot v-model:open="isEnrichMenuOpen">
+                <PopoverTrigger as-child>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    class="-ms-px rounded-s-none px-1.5"
+                    data-id="resource-detail-enrich-menu"
+                    :title="t('bookshelf.settings', 'Settings')"
+                    :aria-label="t('bookshelf.settings', 'Settings')"
+                    :aria-expanded="isEnrichMenuOpen"
+                    @click.stop
+                  >
+                    <ChevronDown
+                      class="size-3.5 transition-transform"
+                      :class="isEnrichMenuOpen ? 'rotate-180' : ''"
+                    />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverPortal>
+                  <PopoverContent
+                    side="bottom"
+                    align="end"
+                    :side-offset="4"
+                    class="z-50 min-w-28 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+                    data-id="resource-detail-enrich-menu-panel"
+                  >
+                    <button
+                      type="button"
+                      class="flex w-full items-center whitespace-nowrap rounded-sm px-2.5 py-1.5 text-start text-sm hover:bg-accent"
+                      data-id="resource-detail-enrich-settings"
+                      @click="onOpenEnrichSettings"
+                    >
+                      {{ t('bookshelf.settings', 'Settings') }}
+                    </button>
+                  </PopoverContent>
+                </PopoverPortal>
+              </PopoverRoot>
             </div>
           </div>
 

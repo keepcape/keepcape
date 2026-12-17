@@ -234,7 +234,7 @@ export const resolveAiMetadataFailNotice = (input: {
   if (message && !message.startsWith('{') && message !== 'Unknown error,please retry.') {
     return { key: '', fallback: message }
   }
-  return { key: 'bookshelf.enrichFailed', fallback: 'Could not enrich details' }
+  return { key: 'bookshelf.enrichFailed', fallback: 'Could not generate the synopsis' }
 }
 
 export const flattenNavOutlineTitles = (
