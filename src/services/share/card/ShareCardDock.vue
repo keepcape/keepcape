@@ -508,18 +508,22 @@ defineExpose({ closePanels })
               v-for="item in shareCardThemes"
               :key="item.id"
               type="button"
-              class="inline-flex size-7 items-center justify-center rounded-full border"
-              :class="sharePaperIsLight(item.palette.background) ? 'border-black/10' : 'border-white/20'"
-              :style="{ background: item.palette.background }"
+              class="inline-flex size-8 items-center justify-center"
               :aria-label="t(item.labelKey, item.labelFallback)"
               :aria-pressed="theme === item.id"
               @click="theme = item.id"
             >
-              <Check
-                v-if="theme === item.id"
-                class="size-3.5"
-                :style="{ color: item.palette.ink }"
-              />
+              <span
+                class="inline-flex size-7 origin-center items-center justify-center rounded-full border transition-transform duration-150 ease-out hover:scale-[calc(8/7)]"
+                :class="sharePaperIsLight(item.palette.background) ? 'border-black/10' : 'border-white/20'"
+                :style="{ background: item.palette.background }"
+              >
+                <Check
+                  v-if="theme === item.id"
+                  class="size-3.5"
+                  :style="{ color: item.palette.ink }"
+                />
+              </span>
             </button>
           </div>
         </div>

@@ -89,7 +89,7 @@ const isExpanded = (node: NavPoint) =>
         <template v-if="showExpander">
           <button
             v-if="hasChildren(node)"
-            class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
             type="button"
             :aria-expanded="isExpanded(node)"
             :aria-label="isExpanded(node)

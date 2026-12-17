@@ -517,7 +517,7 @@ onBeforeUnmount(() => {
             size="icon-sm"
             :variant="selection.selecting.value ? 'secondary' : 'ghost'"
             type="button"
-            class="size-7 text-muted-foreground"
+            class="size-8 text-muted-foreground"
             :title="t('reader.annotationSelect', 'Select')"
             :aria-label="t('reader.annotationSelect', 'Select')"
             :aria-pressed="selection.selecting.value"
@@ -525,13 +525,13 @@ onBeforeUnmount(() => {
           >
             <ListChecks class="size-3.5" />
           </Button>
-          <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
+          <Button size="icon-sm" :variant="filterOpen ? 'secondary' : 'ghost'" type="button" class="size-8 text-muted-foreground"
             :title="t('reader.filterMarks', 'Filter highlights')" :aria-label="t('reader.filterMarks', 'Filter highlights')"
             :aria-expanded="filterOpen" :aria-pressed="hasActiveFilters" @click="toggleFilter">
             <ListFilter class="size-3.5" :class="hasActiveFilters ? 'text-primary' : ''" />
           </Button>
           <div ref="sortMenuRoot" class="relative">
-            <Button size="icon-sm" :variant="sortMenuOpen ? 'secondary' : 'ghost'" type="button" class="size-7 text-muted-foreground"
+            <Button size="icon-sm" :variant="sortMenuOpen ? 'secondary' : 'ghost'" type="button" class="size-8 text-muted-foreground"
               :title="t('reader.sortMarks', 'Sort')" :aria-label="t('reader.sortMarks', 'Sort')"
               :aria-expanded="sortMenuOpen" @click="toggleSortMenu">
               <ArrowUpDown  class="size-3.5"/>
@@ -573,7 +573,7 @@ onBeforeUnmount(() => {
     <div v-if="filterOpen && marks.length > 0" class="flex shrink-0 flex-col gap-3 border-b p-3">
       <div class="flex min-w-0 flex-wrap gap-1.5">
         <button v-for="option in filterKindOptions" :key="option.kind" type="button"
-          class="inline-flex size-7 items-center justify-center rounded-md transition-colors" :class="isKindActive(option.kind)
+          class="inline-flex size-8 items-center justify-center rounded-md transition-colors" :class="isKindActive(option.kind)
             ? 'bg-primary/20 text-primary hover:bg-primary/30'
             : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'" :title="option.label"
           :aria-label="option.label" :aria-pressed="isKindActive(option.kind)" @click="toggleKind(option.kind)">

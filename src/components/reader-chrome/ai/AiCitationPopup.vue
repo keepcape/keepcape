@@ -157,7 +157,7 @@ const onGoto = () => {
         type="button"
         size="icon-xs"
         variant="ghost"
-        class="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+        class="size-8 shrink-0 text-muted-foreground hover:text-foreground"
         :title="t('reader.jumpToOriginal', 'Go to original')"
         :aria-label="t('reader.jumpToOriginal', 'Go to original')"
         @click="onGoto"

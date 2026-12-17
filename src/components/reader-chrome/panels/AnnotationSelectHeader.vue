@@ -22,7 +22,7 @@ const { t } = useLocale()
       type="button"
       size="icon-sm"
       variant="ghost"
-      class="size-7 text-muted-foreground"
+      class="size-8 text-muted-foreground"
       :title="t('reader.annotationSelectCancel', 'Cancel')"
       :aria-label="t('reader.annotationSelectCancel', 'Cancel')"
       @click="emit('cancel')"
@@ -34,7 +34,7 @@ const { t } = useLocale()
     </span>
     <button
       type="button"
-      class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground"
+      class="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground"
       :title="t('reader.annotationSelectAll', 'Select all')"
       :aria-label="t('reader.annotationSelectAll', 'Select all')"
       :aria-pressed="allSelected"

@@ -43,7 +43,7 @@ const onPickSwatch = (event: MouseEvent) => {
           type="button"
           size="icon-sm"
           variant="ghost"
-          class="size-7"
+          class="size-8"
           :aria-label="t('reader.backToToolbar', 'Back')"
           :title="t('reader.backToToolbar', 'Back')"
           @click.stop="emit('back')"

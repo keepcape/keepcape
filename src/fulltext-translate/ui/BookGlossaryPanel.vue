@@ -74,7 +74,7 @@ const onTargetClick = (entry: BookGlossaryEntry) => {
         size="icon-sm"
         variant="ghost"
         type="button"
-        class="size-7"
+        class="size-8"
         :title="t('reader.back', 'Back')"
         :aria-label="t('reader.back', 'Back')"
         @click="emit('back')"

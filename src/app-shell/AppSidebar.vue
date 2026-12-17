@@ -74,7 +74,7 @@ const {
 })
 
 const menuItemClass = (isSelected: boolean) =>
-  `flex w-full items-center gap-3 px-3 py-3 text-start text-sm ${
+  `flex w-full min-h-8 items-center gap-3 px-3 py-1.5 text-start text-sm ${
     isSelected ? 'bg-foreground/10 font-medium hover:bg-foreground/15' : 'hover:bg-foreground/5'
   } ${isCoarsePointer.value ? 'min-h-11' : ''}`
 
@@ -230,7 +230,7 @@ const backLabel = computed(() =>
             aria-hidden="true"
             data-id="menu-panel-logo"
           >
-          <span class="truncate">{{ menuTitle }}</span>
+          <span class="min-h-8 min-w-0 leading-8 truncate">{{ menuTitle }}</span>
         </h2>
         <div
           v-if="!homeShell.isWide"
@@ -289,7 +289,7 @@ const backLabel = computed(() =>
                 @click="onOpenDialog('clearCache')"
               >
                 <Trash2 class="size-4 shrink-0 text-muted-foreground" />
-                <span class="min-w-0 flex-1 truncate">{{ t('app.clearCache', 'Clear cache') }}</span>
+                <span class="min-h-8 min-w-0 flex-1 leading-8 truncate">{{ t('app.clearCache', 'Clear cache') }}</span>
                 <LoaderCircle
                   v-if="isCacheSizeLoading && !cacheSizeLabel"
                   class="size-3.5 shrink-0 animate-spin text-muted-foreground"
@@ -297,7 +297,7 @@ const backLabel = computed(() =>
                 />
                 <span
                   v-else-if="cacheSizeLabel"
-                  class="shrink-0 text-xs text-muted-foreground"
+                  class="min-h-8 shrink-0 leading-8 text-xs text-muted-foreground"
                   dir="ltr"
                   data-id="app-clear-cache-size"
                 >{{ cacheSizeLabel }}</span>
@@ -320,7 +320,7 @@ const backLabel = computed(() =>
                   :is="item.icon"
                   class="size-4 shrink-0 text-muted-foreground"
                 />
-                <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                <span class="min-h-8 min-w-0 flex-1 leading-8 truncate">{{ item.label }}</span>
                 <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
               </button>
               
@@ -331,7 +331,7 @@ const backLabel = computed(() =>
                 @click="onNav({ id: 'about', icon: Info, label: t('app.about', 'About') })"
               >
                 <Info class="size-4 shrink-0 text-muted-foreground" />
-                <span class="min-w-0 flex-1 truncate">{{ t('app.about', 'About') }}</span>
+                <span class="min-h-8 min-w-0 flex-1 leading-8 truncate">{{ t('app.about', 'About') }}</span>
                 <ChevronRight class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100" />
               </button>
              
@@ -343,7 +343,7 @@ const backLabel = computed(() =>
                 @click="onOpenDialog('appReview')"
               >
                 <Star class="size-4 shrink-0 text-muted-foreground" />
-                <span class="min-w-0 flex-1 truncate">{{ t('app.rateApp', 'Rate the app') }}</span>
+                <span class="min-h-8 min-w-0 flex-1 leading-8 truncate">{{ t('app.rateApp', 'Rate the app') }}</span>
               </button>
             </SettingGroup>
           </nav>

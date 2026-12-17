@@ -537,7 +537,7 @@ const tabClass = (tab: LeftNavTab) =>
             size="icon-sm"
             variant="ghost"
             type="button"
-            class="size-7 text-muted-foreground"
+            class="size-8 text-muted-foreground"
             :title="isAllExpanded
               ? t('reader.tocCollapseAll', 'Collapse all')
               : t('reader.tocExpandAll', 'Expand all')"
@@ -554,7 +554,7 @@ const tabClass = (tab: LeftNavTab) =>
             size="icon-sm"
             variant="ghost"
             type="button"
-            class="size-7 text-muted-foreground"
+            class="size-8 text-muted-foreground"
             :title="t('reader.searchToc', 'Filter contents')"
             :aria-label="t('reader.searchToc', 'Filter contents')"
             @click="openSearch"

@@ -487,7 +487,7 @@ const onAvatarCropped = async (blob: Blob) => {
             v-if="isLoggedIn"
             type="button"
             size="icon-sm"
-            class="absolute -bottom-0.5 -end-0.5 size-7 rounded-full border bg-background text-foreground shadow-sm hover:bg-accent"
+            class="absolute -bottom-0.5 -end-0.5 size-8 rounded-full border bg-background text-foreground shadow-sm hover:bg-accent"
             :disabled="isUploadingAvatar"
             data-id="user-center-change-avatar"
             :title="t('userCenter.changeAvatar', 'Change avatar')"

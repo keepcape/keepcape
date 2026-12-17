@@ -790,7 +790,7 @@ onBeforeUnmount(() => {
             v-for="platform in platforms"
             :key="platform"
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-start text-base hover:bg-accent"
+            class="flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start text-base hover:bg-accent"
             :class="selectedPlatform === platform ? 'border-primary/40 bg-primary/5' : ''"
             :disabled="isPaying"
             :data-id="`user-center-checkout-${platform}`"
@@ -802,12 +802,12 @@ onBeforeUnmount(() => {
             >
               <span
                 v-if="platform === 'applepay'"
-                class="size-7 text-foreground [&_svg]:size-full"
+                class="size-8 text-foreground [&_svg]:size-full"
                 v-html="applePayLogo"
               />
               <img
                 v-else
-                class="size-7 object-contain"
+                class="size-8 object-contain"
                 :src="platformLogos[platform]"
                 alt=""
               >
@@ -825,7 +825,7 @@ onBeforeUnmount(() => {
         <Button
           v-if="selectedPlatform"
           type="button"
-          :class="isAppleIapOnly ? 'w-full' : 'mt-4 w-full'"
+          :class="isAppleIapOnly ? 'w-full text-base' : 'mt-4 w-full min-h-12 text-base'"
           :disabled="isPaying || !hasPricedStoreCheckout"
           data-id="user-center-checkout-confirm"
           @click="confirmPay"

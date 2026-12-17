@@ -83,7 +83,7 @@ const select = (value: string) => {
     :class="
       cn(
         isRow
-          ? 'flex gap-2 w-full items-stretch px-3 py-3 text-start text-sm hover:bg-foreground/5'
+          ? 'flex gap-2 w-full items-stretch px-3 py-1.5 text-start text-sm hover:bg-foreground/5'
           : 'relative flex items-center justify-between gap-2 px-2 py-0.5',
         isRow && isOpen ? 'bg-foreground/5' : '',
         isRow && isCoarsePointer ? 'min-h-11' : '',
@@ -95,14 +95,14 @@ const select = (value: string) => {
     <button
       v-if="isRow"
       type="button"
-      class="flex min-w-0 items-center gap-3 text-start"
+      class="flex min-h-8 min-w-0 items-center gap-3 text-start"
       :aria-expanded="isOpen"
       @click.stop="toggle"
     >
-      <span class="shrink-0">
+      <span class="flex min-h-8 shrink-0 items-center">
         <slot name="icon" />
       </span>
-      <span class="truncate">{{ label }}</span>
+      <span class="min-h-8 min-w-0 leading-8 truncate">{{ label }}</span>
     </button>
     <span
       v-else
@@ -115,14 +115,17 @@ const select = (value: string) => {
       class="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
       :class="
         isRow
-          ? 'flex-1 justify-end'
+          ? 'min-h-8 flex-1 justify-end'
           : ['max-w-[70%] rounded px-2 py-1.5 hover:bg-accent', isOpen ? 'bg-accent' : '']
       "
       type="button"
       :aria-expanded="isRow ? undefined : isOpen"
       @click.stop="toggle"
     >
-      <span class="truncate">{{ selectedLabel }}</span>
+      <span
+        class="truncate"
+        :class="isRow ? 'min-h-8 min-w-0 leading-8' : ''"
+      >{{ selectedLabel }}</span>
       <ChevronsUpDown class="size-3.5 shrink-0 opacity-70" />
     </button>
     <Teleport
@@ -144,7 +147,7 @@ const select = (value: string) => {
           <button
             v-for="option in options"
             :key="option.value"
-            class="flex w-full rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
+            class="flex min-h-8 w-full items-center rounded px-2 py-1.5 text-start text-sm hover:bg-accent"
             :class="model === option.value ? 'bg-accent' : ''"
             :aria-selected="model === option.value"
             type="button"

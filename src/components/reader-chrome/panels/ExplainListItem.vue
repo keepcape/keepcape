@@ -292,7 +292,7 @@ const onDeleteRecord = async () => {
           size="icon-sm"
           :variant="menuOpen ? 'secondary' : 'ghost'"
           type="button"
-          class="size-7 text-muted-foreground opacity-90 hover:text-foreground hover:opacity-100 group-hover:opacity-70"
+          class="size-8 text-muted-foreground opacity-90 hover:text-foreground hover:opacity-100 group-hover:opacity-70"
           :title="t('reader.more', 'More')"
           :aria-label="t('reader.more', 'More')"
           :aria-expanded="menuOpen"

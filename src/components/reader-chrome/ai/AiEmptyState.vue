@@ -54,7 +54,7 @@ onBeforeUnmount(() => {
       v-else
       class="flex h-20 w-16 items-center justify-center rounded-md bg-muted text-muted-foreground"
     >
-      <BookOpen class="size-7" :stroke-width="1.5" />
+      <BookOpen class="size-8" :stroke-width="1.5" />
     </div>
     <p v-if="title" class="mt-3 w-full line-clamp-5 text-sm font-medium">{{ title }}</p>
     <p class="mt-1.5 max-w-56 text-xs leading-relaxed text-muted-foreground">

@@ -97,20 +97,24 @@ onBeforeUnmount(() => {
     <button
       v-for="theme in themes"
       :key="theme.name"
-      class="flex size-7 shrink-0 items-center justify-center rounded-full"
+      class="flex size-8 shrink-0 items-center justify-center"
       type="button"
-      :style="[{ backgroundColor: theme.themeRepresentativeColor },{ backgroundColor:currentThemeName!='default'&&theme.colorMode=='light' ? '#fff' : theme.themeRepresentativeColor }]"
       :aria-pressed="currentThemeName === theme.name"
       :aria-label="theme.title"
       :title="theme.title"
       @click="selectTheme(theme.name)"
     >
-      <Check
-        v-if="currentThemeName === theme.name"
-        class="size-3.5"
-        :stroke-width="2.75"
-        :style="{ color: theme.colorMode === 'dark' ? '#fff' : '#222' }"
-      />
+      <span
+        class="flex size-7 origin-center items-center justify-center rounded-full transition-transform duration-150 ease-out hover:scale-[calc(8/7)]"
+        :style="[{ backgroundColor: theme.themeRepresentativeColor },{ backgroundColor:currentThemeName!='default'&&theme.colorMode=='light' ? '#fff' : theme.themeRepresentativeColor }]"
+      >
+        <Check
+          v-if="currentThemeName === theme.name"
+          class="size-3.5"
+          :stroke-width="2.75"
+          :style="{ color: theme.colorMode === 'dark' ? '#fff' : '#222' }"
+        />
+      </span>
     </button>
   </div>
 </template>

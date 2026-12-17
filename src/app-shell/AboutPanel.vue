@@ -48,7 +48,7 @@ const onOpenWebsite = () => {
         aria-hidden="true"
       >
       <div class="flex flex-col items-start gap-0.5 text-start">
-        <span class="text-lg font-medium">{{ t('app.title', 'Keepcape') }}</span>
+        <span class="min-h-8 leading-8 text-lg font-medium">{{ t('app.title', 'Keepcape') }}</span>
         <p
           class="text-xs text-muted-foreground"
           data-id="app-about-version"
@@ -61,12 +61,12 @@ const onOpenWebsite = () => {
       {{ t('app.slogan', 'Make clear what you don\'t understand.') }}
     </p>
     <button
-      class="group inline-flex items-center gap-1 text-sm text-muted-foreground"
+      class="group inline-flex min-h-8 items-center gap-1 text-sm text-muted-foreground"
       type="button"
       data-id="app-about-website"
       @click="onOpenWebsite"
     >
-      <span class="underline-offset-4 group-hover:underline">
+      <span class="min-h-8 leading-8 underline-offset-4 group-hover:underline">
         {{ t('bookshelf.emptyWebsite', 'See the full introduction') }}
       </span>
       <ExternalLink
