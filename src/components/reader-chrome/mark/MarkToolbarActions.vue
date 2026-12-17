@@ -50,7 +50,7 @@ const showLookup = computed(() => visibility.value.displayLookupWordInToolbar)
 const showAi = computed(() => visibility.value.displayAiInToolbar)
 
 const actionBtnClass =
-  'inline-flex min-h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent px-2 py-1 text-foreground/80 hover:bg-accent'
+  'inline-flex min-h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent px-2 py-1 text-foreground/80 hover:bg-accent'
 // const actionIconClass = 'block size-4 shrink-0 fill-current opacity-90'
 const styleDotClass = 'absolute bottom-[-1px] size-1 rounded-full'
 // const spriteViewBox = '0 0 1024 1024'

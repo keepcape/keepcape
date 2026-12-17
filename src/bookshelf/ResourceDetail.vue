@@ -403,7 +403,7 @@ const defaultCoverSrc = computed(() => {
 })
 const emptyHint = computed(() => t('bookshelf.detailEmpty', 'None'))
 const editIconClass =
-  'size-6 invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible'
+  'group/hit -m-1 size-8 bg-transparent p-0 hover:bg-transparent invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible'
 </script>
 
 <template>
@@ -458,12 +458,14 @@ const editIconClass =
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                :class="['mt-0.5 shrink-0', editIconClass]"
+                :class="['group/hit -mx-1 -mt-0.5 -mb-1 size-8 shrink-0 bg-transparent p-0 hover:bg-transparent invisible text-muted-foreground group-hover:visible group-focus-within:visible [@media(hover:none)]:visible']"
                 data-id="resource-detail-edit-title"
                 :title="t('bookshelf.editBook', 'Edit')"
                 @click="emit('edit')"
               >
-                <Pencil class="size-3" />
+                <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+                  <Pencil class="size-3" />
+                </span>
               </Button>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
@@ -569,7 +571,9 @@ const editIconClass =
                 :title="t('bookshelf.moveTo', 'Move to…')"
                 @click="emit('move')"
               >
-                <Pencil class="size-3" />
+                <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+                  <Pencil class="size-3" />
+                </span>
               </Button>
             </div>
           </div>
@@ -665,7 +669,9 @@ const editIconClass =
               :title="t('bookshelf.editBook', 'Edit')"
               @click="emit('editDetail', 'abstract')"
             >
-              <Pencil class="size-3" />
+              <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+                <Pencil class="size-3" />
+              </span>
             </Button>
           </h3>
           <div
@@ -703,7 +709,9 @@ const editIconClass =
               :title="t('bookshelf.editBook', 'Edit')"
               @click="emit('editDetail', 'authorInfo')"
             >
-              <Pencil class="size-3" />
+              <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+                <Pencil class="size-3" />
+              </span>
             </Button>
           </h3>
           <p
@@ -732,7 +740,9 @@ const editIconClass =
               :title="t('bookshelf.editBook', 'Edit')"
               @click="emit('editDetail', 'backgroundInfo')"
             >
-              <Pencil class="size-3" />
+              <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+                <Pencil class="size-3" />
+              </span>
             </Button>
           </h3>
           <p

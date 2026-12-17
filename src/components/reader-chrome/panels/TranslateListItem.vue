@@ -212,7 +212,7 @@ const deleteRecord = async () => {
             type="button"
             size="xs"
             variant="ghost"
-            class="h-5 px-1.5 text-xs text-muted-foreground hover:text-destructive focus-visible:opacity-100"
+            class="-my-1.5 h-8 bg-transparent px-1.5 text-xs text-muted-foreground hover:bg-transparent hover:text-destructive focus-visible:opacity-100"
             :class="recordConfirmId === record.id
               ? 'text-destructive opacity-100'
               : 'opacity-0 group-hover/record:opacity-100'"

@@ -62,8 +62,7 @@ const toggle = () => {
       </span>
     </span>
     <button
-      class="relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors"
-      :class="model ? 'bg-brand-primary' : 'bg-muted-foreground/35'"
+      class="-m-1.5 inline-flex h-8 w-12 shrink-0 items-center justify-center"
       type="button"
       role="switch"
       :aria-checked="model"
@@ -71,9 +70,14 @@ const toggle = () => {
       @click="toggle"
     >
       <span
-        class="pointer-events-none absolute top-0.5 size-4 rounded-full bg-brand-primary-foreground shadow-sm transition-[inset-inline-start]"
-        :class="model ? 'start-[calc(100%-1.125rem)]' : 'start-0.5'"
-      />
+        class="pointer-events-none relative h-5 w-9 rounded-full transition-colors"
+        :class="model ? 'bg-brand-primary' : 'bg-muted-foreground/35'"
+      >
+        <span
+          class="absolute top-0.5 size-4 rounded-full bg-brand-primary-foreground shadow-sm transition-[inset-inline-start]"
+          :class="model ? 'start-[calc(100%-1.125rem)]' : 'start-0.5'"
+        />
+      </span>
     </button>
   </div>
 </template>

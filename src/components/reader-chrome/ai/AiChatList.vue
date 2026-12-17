@@ -559,7 +559,7 @@ onMounted(() => {
                     type="button"
                     size="icon-xs"
                     variant="ghost"
-                    class="text-muted-foreground"
+                    class="-m-1 size-8 text-muted-foreground"
                     :title="t('reader.delete', 'Delete')"
                     @click.stop="askRemove(item.chat, $event)"
                   >

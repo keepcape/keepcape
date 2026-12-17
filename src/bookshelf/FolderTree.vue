@@ -1416,12 +1416,14 @@ defineExpose({
               type="button"
               size="icon-xs"
               variant="ghost"
-              class="text-muted-foreground hover:bg-accent hover:text-foreground [@media(hover:hover)]:absolute [@media(hover:hover)]:end-0 [@media(hover:hover)]:top-1/2 [@media(hover:hover)]:-translate-y-1/2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100"
+              class="group/hit -m-1 size-8 bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:m-0 [@media(hover:hover)]:-end-1 [@media(hover:hover)]:top-1/2 [@media(hover:hover)]:-translate-y-1/2 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100"
               :class="openMenuId === row.node.id ? '[@media(hover:hover)]:pointer-events-auto [@media(hover:hover)]:opacity-100' : ''"
               :data-id="`bookshelf-folder-more-${row.node.id}`"
               @pointerdown.stop
             >
-              <MoreHorizontal class="size-4" />
+              <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+                <MoreHorizontal class="size-4" />
+              </span>
             </Button>
           </PopoverTrigger>
         </div>

@@ -274,12 +274,14 @@ onBeforeUnmount(() => {
           size="icon-sm"
           variant="ghost"
           type="button"
-          class="size-6 text-muted-foreground hover:text-foreground"
+          class="group/hit -m-1 size-8 bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground"
           :title="t('reader.gotoFootnote', 'Go to footnote')"
           :aria-label="t('reader.gotoFootnote', 'Go to footnote')"
           @click="gotoFootnote"
         >
-          <ArrowRight class="rtl:-scale-x-100" />
+          <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
+            <ArrowRight class="rtl:-scale-x-100" />
+          </span>
         </Button>
       </div>
       <p class="whitespace-pre-wrap">{{ footnote?.footnote?.trim() }}</p>

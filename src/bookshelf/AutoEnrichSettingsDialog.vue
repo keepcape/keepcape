@@ -134,18 +134,22 @@ const onOpenLanguageSettings = (event: MouseEvent) => {
             </p>
           </div>
           <button
-            class="relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full transition-colors"
+            class="-mx-1.5 -mt-1 -mb-1.5 inline-flex h-8 w-12 shrink-0 items-center justify-center"
             type="button"
             data-id="auto-enrich-settings-switch"
             role="switch"
             :aria-checked="bookshelf.autoEnrichBookDetails"
-            :class="bookshelf.autoEnrichBookDetails ? 'bg-primary' : 'bg-muted-foreground/35'"
             @click="toggleAutoEnrich"
           >
             <span
-              class="pointer-events-none absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-[inset-inline-start]"
-              :class="bookshelf.autoEnrichBookDetails ? 'start-[calc(100%-1.125rem)]' : 'start-0.5'"
-            />
+              class="pointer-events-none relative h-5 w-9 rounded-full transition-colors"
+              :class="bookshelf.autoEnrichBookDetails ? 'bg-primary' : 'bg-muted-foreground/35'"
+            >
+              <span
+                class="absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-[inset-inline-start]"
+                :class="bookshelf.autoEnrichBookDetails ? 'start-[calc(100%-1.125rem)]' : 'start-0.5'"
+              />
+            </span>
           </button>
         </div>
         <StackedChoiceButton

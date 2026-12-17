@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
       size="icon-xs"
       variant="secondary"
       :class="cn(
-        'absolute end-0.5 bottom-0.5 z-10 size-6 cursor-pointer shadow-sm hover:bg-secondary hover:opacity-100 focus-visible:opacity-100',
+        'group/hit absolute -end-0.5 -bottom-0.5 z-10 size-8 cursor-pointer bg-transparent p-0 shadow-none hover:bg-transparent hover:opacity-100 focus-visible:opacity-100',
         isHovering ? 'opacity-100' : 'opacity-0',
       )"
       :title="isExpanded
@@ -178,8 +178,10 @@ onBeforeUnmount(() => {
       :aria-expanded="isExpanded"
       @click="toggleExpand"
     >
-      <ChevronUp v-if="isExpanded" class="size-3" />
-      <ChevronDown v-else class="size-3" />
+      <span class="inline-flex size-6 items-center justify-center rounded-md bg-secondary shadow-sm">
+        <ChevronUp v-if="isExpanded" class="size-3" />
+        <ChevronDown v-else class="size-3" />
+      </span>
     </Button>
   </div>
 </template>

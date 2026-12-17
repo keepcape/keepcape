@@ -587,10 +587,14 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="usedColors.length > 1" class="flex flex-wrap gap-1.5">
         <button v-for="color in usedColors" :key="color" type="button"
-          class="flex size-5 items-center justify-center rounded-full border border-black/10 dark:border-white/15"
-          :style="{ backgroundColor: color, color: getMarkCheckColor(color) }" :aria-pressed="isColorActive(color)"
+          class="-m-1.5 flex size-8 items-center justify-center" :aria-pressed="isColorActive(color)"
           :aria-label="color" @click="toggleColor(color)">
-          <Check v-if="isColorActive(color)" class="size-3.5" :stroke-width="2.75" />
+          <span
+            class="flex size-5 items-center justify-center rounded-full border border-black/10 dark:border-white/15"
+            :style="{ backgroundColor: color, color: getMarkCheckColor(color) }"
+          >
+            <Check v-if="isColorActive(color)" class="size-3.5" :stroke-width="2.75" />
+          </span>
         </button>
       </div>
       <button v-if="hasActiveFilters" type="button"

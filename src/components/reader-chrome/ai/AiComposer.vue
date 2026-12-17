@@ -202,7 +202,7 @@ watch(
         </button>
         <button
           type="button"
-          class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground"
+          class="-mx-2 -mt-1.5 -mb-2 flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-muted hover:text-foreground"
           :title="t('reader.removeQuote', 'Remove quote')"
           @click="emit('clear-quote')"
         >
@@ -218,11 +218,13 @@ watch(
           >
           <button
             type="button"
-            class="absolute -end-1 -top-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground [@media(hover:hover)]:hover:bg-primary/90"
+            class="absolute -end-3 -top-2.5 flex size-8 items-center justify-center rounded-full text-primary-foreground [@media(hover:hover)]:hover:bg-primary/90"
             :title="t('reader.removeImage', 'Remove image')"
             @click="removeImage(item.key)"
           >
-            <X class="size-2.5" />
+            <span class="flex size-4 items-center justify-center rounded-full bg-primary">
+              <X class="size-2.5" />
+            </span>
           </button>
         </div>
         <div

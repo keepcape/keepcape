@@ -638,59 +638,69 @@ watch(toolbarVisibilityKey, async () => {
       >
         <button
           type="button"
-          class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 p-0 text-[#222]"
-          :style="{
-            background: getDisplayMarkColor(state.defaultColor),
-            color: getMarkCheckColor(state.defaultColor),
-          }"
+          class="-m-1.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center border-0 p-0"
           :aria-label="labels.defaultColor()"
           @click.stop="setColor(state.defaultColor)"
         >
-          <svg
-            v-if="isColorActive(state.defaultColor)"
-            class="size-3.5 shrink-0 fill-current opacity-90"
-            viewBox="0 0 1024 1024"
-            aria-hidden="true"
+          <span
+            class="inline-flex size-5 items-center justify-center rounded-full text-[#222]"
+            :style="{
+              background: getDisplayMarkColor(state.defaultColor),
+              color: getMarkCheckColor(state.defaultColor),
+            }"
           >
-            <use href="#icon-check-line" />
-          </svg>
+            <svg
+              v-if="isColorActive(state.defaultColor)"
+              class="size-3.5 shrink-0 fill-current opacity-90"
+              viewBox="0 0 1024 1024"
+              aria-hidden="true"
+            >
+              <use href="#icon-check-line" />
+            </svg>
+          </span>
         </button>
 
         <button
           v-for="color in state.colors"
           :key="color"
           type="button"
-          class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 p-0 text-[#222]"
-          :style="{
-            background: getDisplayMarkColor(color),
-            color: getMarkCheckColor(color),
-          }"
+          class="-m-1.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center border-0 p-0"
           :aria-label="color"
           @click.stop="setColor(color)"
         >
-          <svg
-            v-if="isColorActive(color)"
-            class="size-3.5 shrink-0 fill-current opacity-90"
-            viewBox="0 0 1024 1024"
-            aria-hidden="true"
+          <span
+            class="inline-flex size-5 items-center justify-center rounded-full text-[#222]"
+            :style="{
+              background: getDisplayMarkColor(color),
+              color: getMarkCheckColor(color),
+            }"
           >
-            <use href="#icon-check-line" />
-          </svg>
+            <svg
+              v-if="isColorActive(color)"
+              class="size-3.5 shrink-0 fill-current opacity-90"
+              viewBox="0 0 1024 1024"
+              aria-hidden="true"
+            >
+              <use href="#icon-check-line" />
+            </svg>
+          </span>
         </button>
 
         <button
           type="button"
-          class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-secondary p-0 text-popover-foreground"
+          class="-m-1.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center border-0 p-0"
           :aria-label="labels.moreColors()"
           @click.stop="onOpenColors"
         >
-          <svg
-            class="size-3.5 shrink-0 fill-current opacity-70"
-            viewBox="0 0 1024 1024"
-            aria-hidden="true"
-          >
-            <use href="#icon-more" />
-          </svg>
+          <span class="inline-flex size-5 items-center justify-center rounded-full bg-secondary text-popover-foreground">
+            <svg
+              class="size-3.5 shrink-0 fill-current opacity-70"
+              viewBox="0 0 1024 1024"
+              aria-hidden="true"
+            >
+              <use href="#icon-more" />
+            </svg>
+          </span>
         </button>
       </div>
 

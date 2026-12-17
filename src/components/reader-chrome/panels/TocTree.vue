@@ -80,12 +80,12 @@ const isExpanded = (node: NavPoint) =>
 </script>
 
 <template>
-  <ul class="flex flex-col gap-1">
+  <ul class="flex flex-col gap-0.5">
     <li
       v-for="node in visibleNodes"
       :key="node.key"
     >
-      <div class="flex min-h-7 items-center">
+      <div class="flex min-h-8 items-center">
         <template v-if="showExpander">
           <button
             v-if="hasChildren(node)"
@@ -113,7 +113,7 @@ const isExpanded = (node: NavPoint) =>
           />
         </template>
         <button
-          class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm"
+          class="flex min-w-0 min-h-8 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-start text-sm"
           :class="cn(
             node.key === selectedKey
               ? 'text-brand-primary'

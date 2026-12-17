@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .setting-slider-track {
   --thumb-size: 14px;
-  --thumb-hit: 28px;
+  --thumb-hit: 32px;
   --slider-fill: color-mix(in oklch, var(--primary) 46%, var(--border));
   --slider-rail: color-mix(in oklch, var(--muted-foreground) 18%, transparent);
   --slider-thumb: color-mix(in oklch, var(--primary) 55%, var(--muted-foreground));
