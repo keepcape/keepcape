@@ -1,6 +1,6 @@
 /**
  * Copy reader/package.json version into the Harmony package metadata.
- * versionCode keeps the existing layout: 2.3.2 -> 2030002.
+ * versionCode drops the dots, matching Android: 2.3.8 -> 238.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -14,10 +14,9 @@ const readReaderVersion = () => {
   if (!/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error('reader/package.json version must be major.minor.patch')
   }
-  const [major, minor, patch] = version.split('.').map((part) => Number(part))
   return {
     version,
-    versionCode: major * 1000000 + minor * 10000 + patch,
+    versionCode: Number(version.replaceAll('.', '')),
   }
 }
 

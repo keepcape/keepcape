@@ -407,7 +407,7 @@ export class HarmonyAppHost extends AppHost {
         const { useWorkspaceStore } = await import('@/stores/useWorkspaceStore')
         await useWorkspaceStore().exitWorkspace()
       },
-      exitApp: () => callHarmony('exitApp').catch(() => undefined),
+      exitApp: () => void callHarmony('exitApp').catch(() => undefined),
       notifyExit: () => {
         useNotifier().info(context.locale.getText('share_prompt_exit', '再按一次返回键，退出应用程序'))
       },

@@ -8,6 +8,8 @@ export type IDataSynchronizer = IDisposable & {
   startIfEnabled: () => Promise<void>
   start: () => Promise<void>
   stop: () => Promise<void>
+  /** Resume the listen stream and pull once after the app returns to the foreground. */
+  onAppForeground: () => void
   /** Defer event-driven sync until `releaseSync`. */
   holdSync: () => void
   /** Wait for in-flight tombstones, then sync once. */
