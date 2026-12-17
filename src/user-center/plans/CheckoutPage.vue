@@ -656,7 +656,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex shrink-0 flex-col items-end">
             <p
-              class="text-2xl font-semibold tracking-tight"
+              class="text-2xl font-semibold tracking-tight "
               dir="ltr"
               data-id="user-center-checkout-price"
             >
@@ -684,7 +684,7 @@ onBeforeUnmount(() => {
           <button
             v-if="!isCodeOpen && !appliedCode"
             type="button"
-            class="text-sm text-primary"
+            class="inline-flex min-h-8 items-center rounded-md px-2 text-sm text-primary hover:bg-accent"
             data-id="user-center-checkout-have-code"
             @click="isCodeOpen = true"
           >
@@ -712,7 +712,7 @@ onBeforeUnmount(() => {
             <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="flex size-9 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-40"
+                class="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
                 :disabled="isApplyingCode"
                 :aria-label="t('reader.close', 'Close')"
                 data-id="user-center-checkout-close-code"

@@ -18,12 +18,10 @@ const { t } = useLocale()
         type="button"
         size="icon-xs"
         variant="ghost"
-        class="group/hit -m-1 size-8 shrink-0 bg-transparent p-0 text-muted-foreground hover:bg-transparent"
+        class="-m-1 size-8 shrink-0 text-muted-foreground"
         :aria-label="t('userCenter.promotionAmountHelp', 'About this amount')"
       >
-        <span class="inline-flex size-6 items-center justify-center rounded-md group-hover/hit:bg-accent">
-          <CircleHelp class="size-3.5" :stroke-width="1.5" />
-        </span>
+        <CircleHelp class="size-3.5" :stroke-width="1.5" />
       </Button>
     </PopoverTrigger>
     <PopoverPortal>

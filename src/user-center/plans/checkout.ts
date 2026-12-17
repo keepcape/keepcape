@@ -95,11 +95,13 @@ export const listCheckoutPlatforms = (language: string): CheckoutPlatform[] => {
     return preferred
   }
   const preferredRank = new Map(preferred.map((item, index) => [item, index]))
-  return [...configured].sort((left, right) => {
-    const leftRank = preferredRank.get(left) ?? preferred.length
-    const rightRank = preferredRank.get(right) ?? preferred.length
-    return leftRank - rightRank
-  })
+  const rank = (item: CheckoutPlatform) => {
+    if (item === 'paypal') {
+      return Number.POSITIVE_INFINITY
+    }
+    return preferredRank.get(item) ?? preferred.length
+  }
+  return [...configured].sort((left, right) => rank(left) - rank(right))
 }
 
 export const checkoutSku = async (

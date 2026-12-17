@@ -304,7 +304,7 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
     </div>
     <p
       v-else
-      class="mt-2 text-2xl font-semibold tracking-tight"
+      class="mt-2 text-3xl font-semibold tracking-tight text-brand-primary"
     >
       <span
         v-if="priceLabel"
@@ -334,15 +334,16 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
     </p>
     <ul
       v-if="showBenefits"
-      class="mt-3 flex list-disc flex-col gap-1.5 ps-4 text-xs leading-5 text-muted-foreground"
+      class="mt-3 flex list-disc flex-col ps-4 text-xs leading-5 text-foreground/80 [&>li]:min-h-8"
     >
       <li
         v-if="isMembership"
         data-id="user-center-plan-all-features"
       >
-        {{ t('userCenter.plansBenefitAllFeatures', 'Unlock all features') }}<button
+        <span>{{ t('userCenter.plansBenefitAllFeatures', 'Unlock all features') }}</span>
+        <button
           type="button"
-          class="ms-1 inline-flex align-middle text-muted-foreground hover:text-foreground"
+          class="ms-0.25 mt-[-0.15rem] inline-flex h-8 w-8 items-center justify-center rounded-md align-middle text-muted-foreground hover:bg-accent hover:text-foreground"
           data-id="user-center-plan-all-features-more"
           :aria-label="t('userCenter.plansBenefitAllFeaturesHelp', 'What\'s included')"
           @click="onOpenAllFeatures"
@@ -357,9 +358,10 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
         v-if="isMembership"
         data-id="user-center-plan-sync-benefit"
       >
-        {{ t('userCenter.plansBenefitSync', 'Multi-device sync') }}<button
+        <span>{{ t('userCenter.plansBenefitSync', 'Multi-device sync') }}</span>
+        <button
           type="button"
-          class="ms-1 inline-flex align-middle text-muted-foreground hover:text-foreground"
+          class="ms-0.25 mt-[-0.15rem] inline-flex h-8 w-8 items-center justify-center rounded-md align-middle text-muted-foreground hover:bg-accent hover:text-foreground"
           data-id="user-center-plan-sync-more"
           :aria-label="learnMoreLabel"
           @click="onOpenSync"
@@ -371,24 +373,25 @@ const badgeLabel = computed(() => props.sku.badge?.trim() || '')
         </button>
       </li>
       <li v-if="storageBenefit">
-        {{ storageBenefit.before }}<span class="font-semibold text-foreground">{{ storageBenefit.value }}</span>{{ storageBenefit.after }}
+        <span>{{ storageBenefit.before }}<span class="font-semibold text-foreground">{{ storageBenefit.value }}</span>{{ storageBenefit.after }}</span>
       </li>
       <li
         v-if="showMembershipTokens"
         data-id="user-center-plan-token-benefit"
       >
-        {{ tokenBenefit.before }}<span class="font-semibold text-foreground">{{ tokenBenefit.value }}</span>{{ tokenBenefit.after }}{{ learnMoreWrap.open }}<button
+        <span>{{ tokenBenefit.before }}<span class="font-semibold text-foreground">{{ tokenBenefit.value }}</span>{{ tokenBenefit.after }}</span>
+        <button
           type="button"
-          class="text-primary underline-offset-2 hover:underline"
+          class="mt-[-0.15rem] inline-flex h-8 items-center align-middle text-muted-foreground underline-offset-2 hover:underline"
           data-id="user-center-plan-token-more"
           @click="onOpenTokenQuota"
-        >{{ learnMoreLabel }}</button>{{ learnMoreWrap.close }}
+        >{{ learnMoreWrap.open }}{{ learnMoreLabel }}{{ learnMoreWrap.close }}</button>
       </li>
       <li
         v-for="line in extraBenefits"
         :key="line"
       >
-        {{ line }}
+        <span>{{ line }}</span>
       </li>
     </ul>
     <AllFeaturesDialog

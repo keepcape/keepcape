@@ -33,13 +33,18 @@ const fontSourceLabel = computed(() => {
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-3 px-3 py-3">
-    <SettingLabel class="min-w-0 max-w-[40%] truncate" :title="t('reader.fontFamily', 'Font family')">{{ t('reader.fontFamily', 'Font family') }}</SettingLabel>
-    <button
-      class="inline-flex min-w-0 flex-1 origin-center items-center justify-end gap-1 overflow-hidden text-sm"
+  <button
+    class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm hover:bg-accent"
+    type="button"
+    @click="emit('click')"
+  >
+    <SettingLabel
+      class="min-w-0 max-w-[40%] truncate"
+      :title="t('reader.fontFamily', 'Font family')"
+    >{{ t('reader.fontFamily', 'Font family') }}</SettingLabel>
+    <span
+      class="inline-flex min-w-0 flex-1 origin-center items-center justify-end gap-1 overflow-hidden"
       :class="highlight ? 'setting-select-highlight' : 'text-muted-foreground'"
-      type="button"
-      @click="emit('click')"
       @animationend="emit('animationend')"
     >
       <SettingValue
@@ -49,8 +54,8 @@ const fontSourceLabel = computed(() => {
       >{{ fontFamilyTitle }}</SettingValue>
       <SettingValue class="shrink-0">{{ fontSourceLabel }}</SettingValue>
       <ChevronRight class="size-3.5 shrink-0 opacity-70 rtl:-scale-x-100" />
-    </button>
-  </div>
+    </span>
+  </button>
 </template>
 
 <style scoped>

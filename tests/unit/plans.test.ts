@@ -371,8 +371,8 @@ describe('plan catalog and checkout helpers', () => {
     setHostContext({
       appConfig: { payment: { platforms: ['alipay', 'wechatpay', 'paypal'] } },
     } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['alipay', 'paypal', 'wechatpay'])
-    expect(listCheckoutPlatforms('en-US')).toEqual(['alipay', 'paypal', 'wechatpay'])
+    expect(listCheckoutPlatforms('zh-CN')).toEqual(['alipay', 'wechatpay', 'paypal'])
+    expect(listCheckoutPlatforms('en-US')).toEqual(['alipay', 'wechatpay', 'paypal'])
     setHostContext({
       appConfig: { payment: { platforms: ['paypal'] } },
     } as never)

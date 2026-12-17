@@ -727,7 +727,7 @@ onBeforeUnmount(() => {
       </div>
       <button
         v-if="page === 'sources'"
-        class="ms-auto shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        class="ms-auto shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground min-h-8"
         type="button"
         :disabled="isChanging"
         :title="t('reader.useDefaultFontHint', 'Uses fonts specified by the document first; falls back to system fonts if none are set.')"
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
     >
       <button
         v-if="catalog?.supportLocalFonts"
-        class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm"
+        class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm hover:bg-accent"
         type="button"
         @click="openSource('system')"
       >
@@ -780,7 +780,7 @@ onBeforeUnmount(() => {
         </span>
       </button>
       <button
-        class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm"
+        class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm hover:bg-accent"
         type="button"
         @click="openSource('google')"
       >
@@ -796,7 +796,7 @@ onBeforeUnmount(() => {
       </button>
       <button
         v-if="canImportFonts"
-        class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm"
+        class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-start text-sm hover:bg-accent"
         type="button"
         @click="openSource('imported')"
       >
