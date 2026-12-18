@@ -201,7 +201,7 @@
 
 ## 在你已经在的地方读
 
-网页、Windows、macOS、Linux、Android、iOS，或浏览器插件。书跟着你。
+网页、Windows、macOS、Linux、Android、iOS。书跟着你。
 
 EPUB、PDF、MOBI、AZW3、TXT、FB2、HTML。
 
@@ -213,7 +213,6 @@ EPUB、PDF、MOBI、AZW3、TXT、FB2、HTML。
 - <img src="docs/images/platforms/linux.svg" alt="" width="20" height="20" align="absmiddle" /> [Linux](https://www.keepcape.com/download) — x64 / ARM64 的 .deb、.rpm
 - <img src="docs/images/platforms/android.svg" alt="" width="20" height="20" align="absmiddle" /> [Android](https://www.keepcape.com/download) — Google Play，以及 APK安装包
 - <img src="docs/images/platforms/apple.svg" alt="" width="20" height="20" align="absmiddle" /> [iOS](https://www.keepcape.com/download) — Apple App Store
-- <img src="docs/images/platforms/chrome.svg" alt="" width="20" height="20" align="absmiddle" /> [浏览器插件](https://www.keepcape.com/download) — Chrome 网上应用店、Edge 加载项
 
 ## 开发
 

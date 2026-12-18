@@ -201,7 +201,7 @@ Progress, highlights, and notes stay on this device by default. There is no soci
 
 ## Read where you already are
 
-Web, Windows, macOS, Linux, Android, iOS, or a browser extension. The book stays with you.
+Web, Windows, macOS, Linux, Android, iOS. The book stays with you.
 
 EPUB, PDF, MOBI, AZW3, TXT, FB2, HTML.
 
@@ -213,7 +213,6 @@ EPUB, PDF, MOBI, AZW3, TXT, FB2, HTML.
 - <img src="docs/images/platforms/linux.svg" alt="" width="20" height="20" align="absmiddle" /> [Linux](https://www.keepcape.com/download) — .deb and .rpm for x64 and ARM64
 - <img src="docs/images/platforms/android.svg" alt="" width="20" height="20" align="absmiddle" /> [Android](https://www.keepcape.com/download) — Google Play, or an APK installer
 - <img src="docs/images/platforms/apple.svg" alt="" width="20" height="20" align="absmiddle" /> [iOS](https://www.keepcape.com/download) — Apple App Store
-- <img src="docs/images/platforms/chrome.svg" alt="" width="20" height="20" align="absmiddle" /> [Browser extension](https://www.keepcape.com/download) — Chrome Web Store and Edge Add-ons
 
 ## Develop
 
