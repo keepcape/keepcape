@@ -269,6 +269,48 @@ const closeFolderMenu = () => {
   openMenuId.value = ''
 }
 
+let removeMenuToggleSwallow = () => {}
+
+const armMenuToggleSwallow = () => {
+  removeMenuToggleSwallow()
+  const swallow = (event: Event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    removeMenuToggleSwallow()
+  }
+  document.addEventListener('click', swallow, true)
+  removeMenuToggleSwallow = () => {
+    document.removeEventListener('click', swallow, true)
+  }
+}
+
+const onFolderMenuTriggerPointerDown = (event: PointerEvent) => {
+  const id = openMenuId.value
+  const root = rootRef.value
+  if (!id || !root) {
+    return
+  }
+  const target = event.target
+  if (!(target instanceof Element)) {
+    return
+  }
+  const trigger = target.closest('[data-id^="bookshelf-folder-more-"]')
+  if (!(trigger instanceof HTMLElement) || !root.contains(trigger)) {
+    return
+  }
+  if (trigger.getAttribute('data-id') !== `bookshelf-folder-more-${id}`) {
+    return
+  }
+  // Outside-dismiss runs on this same pointerdown and clears the menu, then
+  // PopoverTrigger's click toggles it open again. Close here and drop that click.
+  closeFolderMenu()
+  armMenuToggleSwallow()
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onFolderMenuTriggerPointerDown, true)
+})
+
 const isFolderMenuOpen = computed(() => !!openMenuId.value)
 
 useHistoryLayer(isFolderMenuOpen, closeFolderMenu)
@@ -287,7 +329,9 @@ useHistoryLayer(
 useDismissOnOutside({
   isOpen: isFolderMenuOpen,
   getRoots: () => [
-    document.querySelector<HTMLElement>(`[data-id="bookshelf-folder-more-${openMenuId.value}"]`),
+    rootRef.value?.querySelector<HTMLElement>(
+      `[data-id="bookshelf-folder-more-${openMenuId.value}"]`,
+    ) ?? null,
     document.querySelector<HTMLElement>('[data-id="bookshelf-folder-more-menu"]'),
   ],
   onDismiss: closeFolderMenu,
@@ -1276,6 +1320,8 @@ onBeforeUnmount(() => {
   rowRestoreToken += 1
   menuCloseWait += 1
   menuActionQueued = false
+  removeMenuToggleSwallow()
+  document.removeEventListener('pointerdown', onFolderMenuTriggerPointerDown, true)
   endFolderDrag()
   endRowGesture()
   clearFolderGestureHint()
