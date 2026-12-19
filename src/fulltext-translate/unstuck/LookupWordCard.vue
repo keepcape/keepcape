@@ -47,6 +47,7 @@ const props = defineProps<{
   abstract?: string
   backgroundInfo?: string
   nearbyText?: string
+  currentSentence?: string
   active: boolean
 }>()
 
@@ -101,6 +102,14 @@ const bookContext = (): LookupWordBookContext => ({
   abstract: props.abstract,
   backgroundInfo: props.backgroundInfo,
   nearbyText: props.nearbyText,
+  currentSentence: props.currentSentence,
+})
+
+const currentSentenceText = computed(() => props.currentSentence?.trim() ?? '')
+const showCurrentSentence = computed(() => {
+  const sentence = currentSentenceText.value
+  const selection = props.sourceText.trim()
+  return !!sentence && sentence !== selection
 })
 
 const detailOptions = [
@@ -680,10 +689,10 @@ onBeforeUnmount(() => {
                 @pointerdown.stop
               >
                 <p class="m-0">
-                  <span class="text-foreground">{{ t('reader.lookupWordBrief', 'Brief') }}</span>{{ t('reader.lookupWordDetailBriefHint', ': Gives the meaning.') }}
+                  <span class="text-foreground">{{ t('reader.lookupWordBrief', 'Brief') }}</span>{{ t('reader.lookupWordDetailBriefHint', ': Gives this sense and how it is used in the sentence.') }}
                 </p>
                 <p class="m-0 mt-1">
-                  <span class="text-foreground">{{ t('reader.lookupWordDetailed', 'Detailed') }}</span>{{ t('reader.lookupWordDetailDetailedHint', ': Also covers how it is used.') }}
+                  <span class="text-foreground">{{ t('reader.lookupWordDetailed', 'Detailed') }}</span>{{ t('reader.lookupWordDetailDetailedHint', ': Adds why this word is used here, plus a short example or its tone.') }}
                 </p>
               </PopoverContent>
             </PopoverPortal>
@@ -786,6 +795,14 @@ onBeforeUnmount(() => {
           />
         </button>
       </div>
+      <p
+        v-if="showCurrentSentence"
+        class="m-0 max-h-16 overflow-auto whitespace-pre-wrap break-words text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]"
+        :class="[THIN_SCROLLBAR_CLASS]"
+        :title="currentSentenceText"
+      >
+        {{ currentSentenceText }}
+      </p>
       <p
         v-if="isLoading"
         class="m-0 flex items-center gap-2 text-sm leading-6 text-muted-foreground"

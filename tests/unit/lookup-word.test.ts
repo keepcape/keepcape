@@ -14,105 +14,111 @@ import {
 } from '@/fulltext-translate/unstuck/lookupMark'
 
 describe('buildLookupWordPrompt', () => {
-  it('asks for a brief dictionary gloss in context', () => {
+  it('sends the selection and sentence context without repeating the system rules', () => {
     const prompt = buildLookupWordPrompt({
-      passage: 'The ward collapsed.',
+      passage: 'ward',
       language: 'zh-cn',
       uiLanguage: 'zh-CN',
       bookTitle: 'The Silent City',
       nearbyText: 'Before that the bells rang.',
+      currentSentence: 'The ward collapsed.',
     })
-    expect(prompt).toContain('at most two short sentences')
-    expect(prompt).toContain('at most one hard word')
-    expect(prompt).toContain('part of speech')
-    expect(prompt).toContain('immediately after the word')
-    expect(prompt).toContain('only for a proper name')
-    expect(prompt).toContain('Reply language: zh-cn')
-    expect(prompt).toContain('Interface language: zh-CN')
-    expect(prompt).toContain('zh-CN and zh-cn are the same language')
-    expect(prompt).toContain('Stop at the first match')
-    expect(prompt).toContain('Do not say which situation you chose')
-    expect(prompt).toContain('Do not translate into zh-CN')
-    expect(prompt).toContain('卡住你的是')
+    expect(prompt).toContain('Write in zh-cn.')
+    expect(prompt).toContain('Explain this selection as it is used in the current sentence.')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('Before that the bells rang.')
+    expect(prompt).toContain('### Current sentence')
     expect(prompt).toContain('The ward collapsed.')
-    expect(prompt).toContain('If a later event fixes this sense')
-    expect(prompt).not.toContain('Do not spoil')
-    expect(prompt).toContain('tone-marked pinyin')
-    expect(prompt).toContain('reading aid')
-    expect(prompt).not.toContain('same sentence as the meaning')
+    expect(prompt).toContain('### Selection')
+    expect(prompt).toContain('ward')
+    expect(prompt).not.toContain('Stop at the first match')
+    expect(prompt).not.toContain('coldly /ˈkəʊldli/ adv.')
+    expect(prompt).not.toContain('Keep the reply short')
+    expect(prompt).not.toContain('Three lines are usual')
   })
 
-  it('asks for a longer lexical explanation in detailed mode', () => {
+  it('keeps the same context shape in detailed mode', () => {
     const prompt = buildLookupWordPrompt({
       passage: 'ward',
       language: 'zh-cn',
       uiLanguage: 'en-US',
       detail: 'detailed',
+      currentSentence: 'The ward collapsed.',
     })
-    expect(prompt).toContain('at most 3 short lines')
-    expect(prompt).toContain('one collocation')
-    expect(prompt).toContain('register or era')
-    expect(prompt).toContain('Skip the example unless the sense depends on a collocation')
-    expect(prompt).toContain('IPA for English')
-    expect(prompt).toContain('Do not invent one')
-    expect(prompt).toContain('Interface language: en-US')
+    expect(prompt).toContain('Write in zh-cn.')
+    expect(prompt).toContain('### Current sentence')
+    expect(prompt).toContain('The ward collapsed.')
+    expect(prompt).not.toContain('Three lines are usual')
+    expect(prompt).not.toContain('Interface language: en-US')
   })
 })
 
 describe('lookupWordSystemPrompt', () => {
-  it('states both pronunciation timings so they do not cancel each other', () => {
-    const brief = lookupWordSystemPrompt('brief', 'en', 'zh-CN')
+  it('keeps brief rules, headword, and pronunciation in the system prompt', () => {
+    const brief = lookupWordSystemPrompt('brief', 'zh-Hans', 'zh-cn')
     const detailed = lookupWordSystemPrompt('detailed', 'en', 'zh-CN')
-    expect(brief).toContain('immediately after the word')
+    expect(brief).toContain('Keep the reply short')
+    expect(brief).toContain('why this word is used here')
+    expect(brief).toContain('add another sentence or two only if needed')
+    expect(brief).toContain('coldly /ˈkəʊldli/ adv.')
+    expect(brief).toContain('English IPA goes in slashes')
+    expect(brief).toContain('do not add a reading to a gloss')
     expect(brief).toContain('only for a proper name')
-    expect(brief).toContain('Do not invent one')
-    expect(brief).toContain('Reply language: en')
-    expect(detailed).toContain('immediately after the word')
-    expect(detailed).toContain('only for a proper name')
-    expect(detailed).toContain('one collocation')
-    expect(detailed).toContain('register or era')
+    expect(brief).toContain('Reply language: zh-Hans')
+    expect(brief).toContain('Interface language: zh-cn')
+    expect(brief).toContain('zh-Hans, zh-CN, and zh-cn are the same language')
+    expect(brief).toContain('Stop at the first match')
+    expect(brief).toContain('Do not switch to the interface language')
+    expect(brief).toContain('If a later event fixes this sense')
+    expect(brief).not.toContain('Do not spoil')
+    expect(brief).not.toContain('at most two short sentences')
+    expect(brief).not.toContain('Three short lines are usual')
+    expect(brief).not.toContain('卡住你的是')
+    expect(detailed).toContain('Three short lines are usual')
+    expect(detailed).toContain('why this word is used rather than a nearby one')
+    expect(detailed).toContain('register only when it changes the sense')
+    expect(detailed).toContain('Line 1 is the headword and this sense')
+    expect(detailed).toContain('coldly /ˈkəʊldli/ adv.')
+    expect(detailed).not.toContain('Keep the reply short')
+    expect(detailed).not.toContain('at most 3 short lines')
   })
 })
 
 describe('buildDeeperLookupPrompt', () => {
   it('asks to expand a short gloss without summarizing the book', () => {
     const prompt = buildDeeperLookupPrompt({
-      passage: 'The ward collapsed.',
+      passage: 'ward',
       language: 'zh-cn',
       uiLanguage: 'zh-CN',
       briefLookup: '结界垮了。',
+      currentSentence: 'The ward collapsed.',
     })
     expect(prompt).toContain('next layer')
     expect(prompt).toContain('easily confused word')
     expect(prompt).toContain('later chapters')
-    expect(prompt).toContain('Do not lay out the whole word family')
-    expect(prompt).toContain('Do not give the etymology')
-    expect(prompt).toContain('not the usual one')
+    expect(prompt).toContain('Do not give the etymology or the whole word family')
+    expect(prompt).toContain('not a nearby one')
     expect(prompt).toContain('If a later event fixes this sense')
     expect(prompt).not.toContain('Do not spoil')
     expect(prompt).toContain('Do not repeat the card')
-    expect(prompt).toContain('Do not open by saying the card was already shown')
     expect(prompt).not.toContain('why the wording is hard')
     expect(prompt).toContain('Brief: 结界垮了。')
-    expect(prompt).toContain('kana for Japanese')
-    expect(prompt).toContain('immediately after that word')
-    expect(prompt).toContain('Do not say which situation you chose')
+    expect(prompt).toContain('/pronunciation/')
+    expect(prompt).not.toContain('Stop at the first match')
+    expect(prompt).toContain('### Current sentence')
+    expect(prompt).toContain('The ward collapsed.')
+    expect(prompt).toContain('sentence explanation')
   })
 })
 
 describe('normalizeLookupWord', () => {
-  it('keeps at most two sentences in brief mode', () => {
-    expect(normalizeLookupWord('一。二。三。四。')).toBe('一。二。')
+  it('keeps every brief sentence so a short reply can still make the word clear', () => {
+    expect(normalizeLookupWord('一。二。三。四。')).toBe('一。二。三。四。')
+    expect(normalizeLookupWord('一。二。三。', 'brief')).toBe('一。二。三。')
   })
 
-  it('keeps one sentence for a word and at most three lines when detailed', () => {
-    expect(normalizeLookupWord('一。二。三。', 'brief', 'ward')).toBe('一。')
-    expect(normalizeLookupWord('一。二。三。', 'brief', '一二三四')).toBe('一。')
-    expect(normalizeLookupWord('一。二。三。', 'brief', '一二三四五六七八')).toBe('一。二。')
-    expect(normalizeLookupWord('一。二。三。', 'brief', 'あいうえおかきく')).toBe('一。二。')
-    expect(normalizeLookupWord('一。二。三。四。五。六。七。', 'detailed')).toBe('一。\n二。\n三。')
+  it('keeps detailed lines without a hard three-line cut', () => {
+    expect(normalizeLookupWord('- 一。\n- 二。\n- 三。\n- 四。', 'detailed')).toBe('一。\n二。\n三。\n四。')
   })
 })
 

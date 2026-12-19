@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildDeeperExplainPrompt,
   buildExplainPassagePrompt,
+  clipCurrentSentence,
   clipNearbyText,
   clipUnstuckPassage,
   normalizeExplainPassage,
@@ -26,6 +27,30 @@ describe('clipUnstuckPassage', () => {
   it('does not send a whole-book excerpt', () => {
     const clipped = clipUnstuckPassage('字'.repeat(UNSTUCK_MAX_SOURCE_CHARS + 80))
     expect(clipped.length).toBe(UNSTUCK_MAX_SOURCE_CHARS)
+  })
+})
+
+describe('clipCurrentSentence', () => {
+  it('returns the sentence that contains the selected word', () => {
+    const text = 'Before that the bells rang. The ward collapsed. After that they ran.'
+    const start = text.indexOf('ward')
+    expect(clipCurrentSentence(text, start, start + 4)).toBe('The ward collapsed.')
+  })
+
+  it('keeps the selected word inside a sentence with no earlier boundary', () => {
+    const text = 'The ward collapsed. Next came the bells.'
+    expect(clipCurrentSentence(text, 4, 8)).toBe('The ward collapsed.')
+  })
+
+  it('does not split decimals or abbreviations inside the current sentence', () => {
+    expect(clipCurrentSentence('Ask Dr. Smith about the ward now.', 24, 28)).toBe(
+      'Ask Dr. Smith about the ward now.',
+    )
+  })
+
+  it('returns the whole sentence when the selection is already that sentence', () => {
+    const text = 'The ward collapsed.'
+    expect(clipCurrentSentence(text, 0, text.length)).toBe('The ward collapsed.')
   })
 })
 
@@ -183,11 +208,11 @@ describe('buildExplainPassagePrompt', () => {
     })
     expect(prompt).toContain('1 to 2 short sentences')
     expect(prompt).toContain('Name that blocker in one clause')
-    expect(prompt).toContain('卡住你的是')
+    expect(prompt).toContain('Do not talk about the reader being stuck')
     expect(prompt).not.toContain('ward /wɔːrd/')
     expect(prompt).not.toContain('one thing blocking')
     expect(prompt).toContain('Do not paraphrase the passage line by line')
-    expect(prompt).toContain('Do not translate into ja')
+    expect(prompt).toContain('Do not switch to the interface language')
     expect(prompt).toContain('later identity, relation, or outcome')
     expect(prompt).not.toContain('Do not spoil')
     expect(prompt).toContain('The Silent City')

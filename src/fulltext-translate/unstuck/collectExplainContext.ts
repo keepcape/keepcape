@@ -5,7 +5,7 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import type { Resource } from '@/resource'
 import { loadReadingOrientation } from '@/fulltext-translate/readingBackground/readingBackground'
-import { clipNearbyText, type ExplainPassageBookContext } from './explainPassage'
+import { clipCurrentSentence, clipNearbyText, type ExplainPassageBookContext } from './explainPassage'
 
 const pickText = (...values: Array<string | undefined>) => {
   for (const value of values) {
@@ -144,15 +144,25 @@ export const resolveSelectionNav = async (input: {
   }
 }
 
-const resolveNearbyText = (range: Range | null, contentRoot?: Element | null) => {
+const passageContextFromPlainText = (text: string, start?: number, end?: number) => {
+  if (!hasTextOffsets(start, end)) {
+    return { nearbyText: '', currentSentence: '' }
+  }
+  return {
+    nearbyText: clipNearbyText(text, start, end),
+    currentSentence: clipCurrentSentence(text, start, end),
+  }
+}
+
+const resolvePassageContext = (range: Range | null, contentRoot?: Element | null) => {
   const root =
     contentRoot ?? (range?.startContainer.ownerDocument?.body as Element | undefined)
   if (!range || !root) {
-    return ''
+    return { nearbyText: '', currentSentence: '' }
   }
   const start = getTextOffsetInElement(root, range.startContainer, range.startOffset)
   const end = getTextOffsetInElement(root, range.endContainer, range.endOffset)
-  return clipNearbyText(root.textContent ?? '', start, end)
+  return passageContextFromPlainText(root.textContent ?? '', start, end)
 }
 
 const resolveContentDocument = (reader: Reader, range: Range | null) => {
@@ -200,17 +210,10 @@ const hasTextOffsets = (
 ): start is number =>
   start != null && end != null && Number.isFinite(start) && Number.isFinite(end) && end >= start
 
-const nearbyFromPlainText = (text: string, start?: number, end?: number) => {
-  if (!hasTextOffsets(start, end)) {
-    return ''
-  }
-  return clipNearbyText(text, start, end)
-}
-
-const nearbyFromLoadedDocument = (reader: Reader, location: StoredPassageLocation) => {
+const passageContextFromLoadedDocument = (reader: Reader, location: StoredPassageLocation) => {
   const url = location.url?.trim()
   if (!url) {
-    return ''
+    return { nearbyText: '', currentSentence: '' }
   }
   const renderer = reader.getRenderer()
   const docs = (renderer?.getLoadedDocuments?.() ??
@@ -218,22 +221,26 @@ const nearbyFromLoadedDocument = (reader: Reader, location: StoredPassageLocatio
     []) as LoadedContentDocument[]
   const contentRoot = docs.find((item) => item.url === url)?.getContentContainer?.()
   if (!contentRoot) {
-    return ''
+    return { nearbyText: '', currentSentence: '' }
   }
-  return nearbyFromPlainText(contentRoot.textContent ?? '', location.startTextOffset, location.endTextOffset)
+  return passageContextFromPlainText(
+    contentRoot.textContent ?? '',
+    location.startTextOffset,
+    location.endTextOffset,
+  )
 }
 
-const nearbyFromFile = async (reader: Reader, location: StoredPassageLocation) => {
+const passageContextFromFile = async (reader: Reader, location: StoredPassageLocation) => {
   const url = location.url?.trim()
   if (!url) {
-    return ''
+    return { nearbyText: '', currentSentence: '' }
   }
   try {
     const documents = await reader.getFileParser()?.getTextDocuments()
     const text = await documents?.find((item) => item.url === url)?.getPlaintext()
-    return nearbyFromPlainText(text ?? '', location.startTextOffset, location.endTextOffset)
+    return passageContextFromPlainText(text ?? '', location.startTextOffset, location.endTextOffset)
   } catch {
-    return ''
+    return { nearbyText: '', currentSentence: '' }
   }
 }
 
@@ -254,10 +261,15 @@ export const restoreStoredBookContext = async (
     ? (context?.metadata?.author ?? []).filter(Boolean).join(' / ')
     : ''
   let nearbyText = ''
+  let currentSentence = ''
   if (reader) {
-    nearbyText = nearbyFromLoadedDocument(reader, location)
-    if (!nearbyText) {
-      nearbyText = await nearbyFromFile(reader, location)
+    const loaded = passageContextFromLoadedDocument(reader, location)
+    nearbyText = loaded.nearbyText
+    currentSentence = loaded.currentSentence
+    if (!nearbyText && !currentSentence) {
+      const fromFile = await passageContextFromFile(reader, location)
+      nearbyText = fromFile.nearbyText
+      currentSentence = fromFile.currentSentence
     }
   }
   return {
@@ -271,6 +283,7 @@ export const restoreStoredBookContext = async (
     abstract: blurb.abstract,
     backgroundInfo: blurb.backgroundInfo,
     nearbyText,
+    currentSentence,
   }
 }
 
@@ -319,6 +332,7 @@ export const collectExplainContext = async (input: {
     url: doc?.url,
     pageNumber,
   })
+  const passageContext = resolvePassageContext(input.range, contentRoot)
   return {
     book: {
       bookTitle,
@@ -326,7 +340,8 @@ export const collectExplainContext = async (input: {
       chapterTitle: nav.navTitle ?? '',
       abstract: blurb.abstract,
       backgroundInfo: blurb.backgroundInfo,
-      nearbyText: resolveNearbyText(input.range, contentRoot),
+      nearbyText: passageContext.nearbyText,
+      currentSentence: passageContext.currentSentence,
     },
     citation: createSelectionCitation({
       simpleId: getSimpleId(input.reader),

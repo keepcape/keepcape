@@ -5,7 +5,7 @@ import {
   clipUnstuckBlurb,
   clipUnstuckPassage,
 } from './explainPassage'
-import { plainVoice, pronunciationForm, scenarioChoice } from './replyScenario'
+import { plainVoice, scenarioChoice } from './replyScenario'
 
 export type LookupWordDetail = 'brief' | 'detailed'
 
@@ -16,6 +16,7 @@ export type LookupWordBookContext = {
   abstract?: string
   backgroundInfo?: string
   nearbyText?: string
+  currentSentence?: string
 }
 
 export type LookupWordInput = {
@@ -41,39 +42,22 @@ export type DeeperLookupPromptInput = {
   detailedLookup?: string
 } & LookupWordBookContext
 
-export const LOOKUP_PROMPT_REVISION = 7
-
-const BRIEF_WORD_SENTENCE_LIMIT = 1
-const BRIEF_SENTENCE_LIMIT = 2
-const DETAILED_LINE_LIMIT = 3
+export const LOOKUP_PROMPT_REVISION = 10
 
 const selectionShape =
   'A selection with no sentence-ending punctuation that is one word or a short phrase is a word. A selection that is a clause or a sentence is a sentence.'
 
-const briefEmphasis =
-  `${selectionShape} When the first or third match applies and the selection is a word: one sentence. Put the pronunciation immediately after the word, add the part of speech when that is clear, then give only its sense in this sentence. Do not add collocations, examples, or other senses. When the second match applies and the selection is a word: restate only its sense in this sentence in plainer words. Give the pronunciation only for a proper name, or when the pronunciation itself blocks understanding. When the first or third match applies and the selection is a sentence: at most two sentences. The first says what the sentence means in the reply language. The second points at most one hard word, with the pronunciation beside that word and its sense here. Do not explain grammar, omitted subjects, honorifics, or allusions. When the second match applies and the selection is a sentence: the first sentence says what the sentence is doing in plainer words, and the second points at most one hard word.`
+const lookupHeadword =
+  'On the first match, a word or short phrase starts with the source word, then pronunciation, then part of speech, as in coldly /ˈkəʊldli/ adv. English IPA goes in slashes. Use tone-marked pinyin for Chinese, kana for Japanese, and the usual guide or IPA for other languages. If the reader cannot read that notation, one reading aid in the reply language may follow the source pronunciation. Pronunciation belongs only to the source word; do not add a reading to a gloss in the reply language. Omit pronunciation when unsure. On the second or third match, give pronunciation only for a proper name, or when the sound itself blocks understanding.'
 
-const detailedEmphasis =
-  `${selectionShape} When the first or third match applies and the selection is a word: Line 1 is the sense in this sentence, with the pronunciation immediately after the word. Line 2 is its role in this sentence, or one collocation. Line 3 is one short example fitted to this book. Mention the register only when it changes the sense. Do not repeat the pronunciation on a later line. When the second match applies and the selection is a word: Line 1 restates the sense in plainer words. Line 2 is its role in this sentence. Line 3 is the register or era only when that is what makes the sense. Skip the example unless the sense depends on a collocation. When the selection is a sentence: Line 1 is what the sentence means. Line 2 is the one hard word, with its pronunciation and its sense. Line 3 is one short example of that word fitted to this book. Do not explain grammar or allusions. Do not list every sense or the etymology.`
+const briefTask =
+  `${selectionShape} Keep the reply short, and make the selection clear in the current sentence. After the headword, give this sense, then say what the sentence is saying and why this word is used here. Stop when that is clear; add another sentence or two only if needed. On the second or third match, restate the sense in plainer words. For a sentence, first say what it means, then point at the one hard word.`
 
-const deeperEmphasis =
-  'Do not repeat the card\'s sense, its example, or its pronunciation. When the first or third match applies: say why this is this sense and not a nearby one; name at most one easily confused word, with the difference; say how this word is used elsewhere in the book, including later chapters. If a later event fixes this sense, state that fact. Do not lay out the whole word family. Do not give the etymology. Mention the word\'s form in one sentence only when mixing up the form would misread this sentence. When you mark a new word, put the pronunciation immediately after that word. When the second match applies, say why this is this sense and not the usual one. Mention a related word only when mixing them up would misread this sentence.'
+const detailedTask =
+  `${selectionShape} Make the selection clear in the current sentence. Three short lines are usual; add another only if the word is still unclear. Line 1 is the headword and this sense. Line 2 is what the sentence is saying and the word's role in it. Line 3 is why this word is used rather than a nearby one, or one collocation. Mention register only when it changes the sense. On the second or third match, line 1 restates the sense in plainer words. For a sentence, line 1 is the meaning, line 2 is the hard word, line 3 is why that word is used here.`
 
-const selectionIsSentence = (passage: string | undefined) => {
-  const text = passage?.trim() ?? ''
-  if (!text) {
-    return true
-  }
-  if (/[。！？.!?]/.test(text)) {
-    return true
-  }
-  const words = text.split(/\s+/).filter(Boolean)
-  if (words.length >= 6) {
-    return true
-  }
-  const cjk = text.match(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/g)?.length ?? 0
-  return cjk >= 8
-}
+const deeperTask =
+  'Say why this is this sense and not a nearby one; name at most one easily confused word; say how this word is used elsewhere in the book, including later chapters. If a later event fixes this sense, state that fact. Do not give the etymology or the whole word family. When you mark a new word, put /pronunciation/ immediately after that word.'
 
 const splitSentences = (text: string) =>
   text
@@ -91,12 +75,6 @@ const cleanLines = (content: string) =>
 const joinBriefSentences = (sentences: string[]) => {
   const joiner = sentences.some((item) => /[。！？]$/.test(item)) ? '' : ' '
   return sentences.join(joiner)
-}
-
-const normalizeDetailedLines = (content: string) => {
-  const lines = cleanLines(content)
-  const rows = lines.length > 1 ? lines : splitSentences(lines[0] ?? '')
-  return rows.slice(0, DETAILED_LINE_LIMIT).join('\n')
 }
 
 const appendShownCard = (
@@ -121,6 +99,7 @@ const appendBookContext = (lines: string[], context: LookupWordBookContext) => {
   const chapter = context.chapterTitle?.trim()
   const abstract = context.abstract ? clipUnstuckBlurb(context.abstract) : ''
   const background = context.backgroundInfo ? clipUnstuckBlurb(context.backgroundInfo) : ''
+  const currentSentence = context.currentSentence?.trim()
   const nearby = context.nearbyText?.trim()
   if (title || author || chapter) {
     lines.push('', '### Book')
@@ -140,31 +119,19 @@ const appendBookContext = (lines: string[], context: LookupWordBookContext) => {
   if (background) {
     lines.push('', '### Historical background', background)
   }
+  if (currentSentence) {
+    lines.push('', '### Current sentence', currentSentence)
+  }
   if (nearby) {
-    lines.push(
-      '',
-      '### Nearby text',
-      'Use nearby text and later events to choose the right sense. Do not define this block. If a later event is why this sense is the one, say that event.',
-      nearby,
-    )
+    lines.push('', '### Nearby text', nearby)
   }
 }
 
 export const buildLookupWordPrompt = (input: LookupWordPromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
-  const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
   const lines = [
-    'Look up this selection for the current sentence.',
-    detail === 'detailed'
-      ? `Write at most 3 short lines in ${input.language}, each on its own line.`
-      : `If it is a word or short phrase, write one short sentence in ${input.language}. If it is a sentence, write at most two short sentences in ${input.language}.`,
-    scenarioChoice(input.language, input.uiLanguage),
-    detail === 'detailed' ? detailedEmphasis : briefEmphasis,
-    pronunciationForm,
-    'Book blurb and nearby text are for choosing the sense. Do not recap them. Do not write a separate explanation of the nearby block.',
-    'If a later event fixes this sense, state that fact in half a sentence.',
-    plainVoice,
-    'No headings, lists, or translator notes.',
+    `Write in ${input.language}.`,
+    'Explain this selection as it is used in the current sentence.',
   ]
   appendBookContext(lines, input)
   lines.push('', '### Selection', passage)
@@ -174,15 +141,10 @@ export const buildLookupWordPrompt = (input: LookupWordPromptInput) => {
 export const buildDeeperLookupPrompt = (input: DeeperLookupPromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
   const lines = [
-    'The reader already saw the dictionary card for this same selection and wants the next layer.',
-    `Write in ${input.language}. Start with the new point. Do not open by saying the card was already shown.`,
-    'Do not repeat the card\'s sense, its example, or its pronunciation at the end.',
-    scenarioChoice(input.language, input.uiLanguage),
-    deeperEmphasis,
-    pronunciationForm,
-    'Do not turn this into a literary reading of the passage.',
-    'Do not recap the blurb. If a later event fixes this sense, state that fact.',
-    plainVoice,
+    'The reader already saw the card for this same selection and wants the next layer.',
+    `Write in ${input.language}. Start with the new point.`,
+    'Do not repeat the card\'s sense, its sentence explanation, its example, or its pronunciation.',
+    deeperTask,
   ]
   appendBookContext(lines, input)
   appendShownCard(lines, [
@@ -198,23 +160,27 @@ export const lookupWordSystemPrompt = (
   replyLanguage: string,
   uiLanguage: string,
 ) => {
-  const choice = scenarioChoice(replyLanguage, uiLanguage)
-  return detail === 'detailed'
-    ? `You are a reading dictionary. Use at most 3 short lines. ${choice} ${detailedEmphasis} Stay on this selection's sense. ${pronunciationForm} ${plainVoice}`
-    : `You are a reading dictionary. Give only the sense in this sentence. For a word or short phrase, use one sentence. For a sentence, use at most two: first what the sentence means, then at most one hard word. ${choice} ${briefEmphasis} Stay on this selection's sense. ${pronunciationForm} ${plainVoice}`
+  const task = detail === 'detailed' ? detailedTask : briefTask
+  return [
+    'You are a reading helper. Explain the selection as it is used in the current sentence.',
+    scenarioChoice(replyLanguage, uiLanguage),
+    lookupHeadword,
+    task,
+    'Give only this sense. Use nearby text and the book blurb only to choose the sense and see why this word is used. If a later event fixes this sense, state that fact in half a sentence.',
+    plainVoice,
+    'No headings, lists, or translator notes.',
+  ].join(' ')
 }
 
 export const normalizeLookupWord = (
   content: string,
   detail: LookupWordDetail | undefined = 'brief',
-  passage?: string,
 ): string => {
   if (detail === 'detailed') {
-    return normalizeDetailedLines(content)
+    return cleanLines(content).join('\n')
   }
   const text = cleanLines(content).join(' ').replace(/\s+/g, ' ').trim()
-  const limit = selectionIsSentence(passage) ? BRIEF_SENTENCE_LIMIT : BRIEF_WORD_SENTENCE_LIMIT
-  return joinBriefSentences(splitSentences(text).slice(0, limit))
+  return joinBriefSentences(splitSentences(text))
 }
 
 export const lookupWord = async (
@@ -257,6 +223,7 @@ export const lookupWord = async (
           abstract: input.abstract,
           backgroundInfo: input.backgroundInfo,
           nearbyText: input.nearbyText,
+          currentSentence: input.currentSentence,
         }),
       },
     ],
@@ -268,5 +235,5 @@ export const lookupWord = async (
   if (!result?.success) {
     return ''
   }
-  return normalizeLookupWord(result.content, detail, passage)
+  return normalizeLookupWord(result.content, detail)
 }

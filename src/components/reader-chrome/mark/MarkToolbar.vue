@@ -622,6 +622,7 @@ watch(toolbarVisibilityKey, async () => {
         :abstract="state.lookupBook?.abstract"
         :background-info="state.lookupBook?.backgroundInfo"
         :nearby-text="state.lookupBook?.nearbyText"
+        :current-sentence="state.lookupBook?.currentSentence"
         :active="state.panelMode === 'lookup'"
         @back="onBackFromLookup"
         @deeper="onDeeperFromLookup"

@@ -24,6 +24,7 @@ export type ExplainPassageBookContext = {
   abstract?: string
   backgroundInfo?: string
   nearbyText?: string
+  currentSentence?: string
 }
 
 export type ExplainPassageInput = {
@@ -271,6 +272,54 @@ const snapNearbyAfter = (text: string, from: number, to: number) => {
 }
 
 const tidyNearby = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+const skipNearbySpaces = (text: string, from: number, limit: number) => {
+  let index = from
+  while (index < limit && isNearbySpace(text.charCodeAt(index))) {
+    index += 1
+  }
+  return index
+}
+
+const containingSentenceStart = (text: string, selectionStart: number) => {
+  if (selectionStart <= 0 || startsAfterSentenceEnd(text, selectionStart)) {
+    return skipNearbySpaces(text, selectionStart, text.length)
+  }
+  for (let index = selectionStart - 1; index >= 0; index -= 1) {
+    const boundary = sentenceBoundaryEnd(text, index)
+    if (boundary >= 0 && boundary <= selectionStart) {
+      return skipNearbySpaces(text, boundary, text.length)
+    }
+  }
+  return 0
+}
+
+const containingSentenceEnd = (text: string, selectionStart: number, selectionEnd: number) => {
+  for (let index = selectionStart; index < text.length; index += 1) {
+    const boundary = sentenceBoundaryEnd(text, index)
+    if (boundary < selectionEnd) {
+      continue
+    }
+    return boundary
+  }
+  return text.length
+}
+
+/** The sentence that contains the selection, including the selected word. */
+export const clipCurrentSentence = (
+  fullText: string,
+  start: number,
+  end: number,
+): string => {
+  if (!fullText || !Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    return ''
+  }
+  const selectionStart = Math.max(0, Math.min(start, fullText.length))
+  const selectionEnd = Math.max(selectionStart, Math.min(end, fullText.length))
+  const sentenceStart = containingSentenceStart(fullText, selectionStart)
+  const sentenceEnd = containingSentenceEnd(fullText, selectionStart, selectionEnd)
+  return clipUnstuckPassage(tidyNearby(fullText.slice(sentenceStart, Math.max(sentenceStart, sentenceEnd))))
+}
 
 export const clipNearbyText = (
   fullText: string,
