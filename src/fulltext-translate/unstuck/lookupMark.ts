@@ -121,6 +121,7 @@ export const upsertLookupRecord = (
     existing.lookup = input.lookup
     existing.promptRevision = LOOKUP_PROMPT_REVISION
     existing.updatedAt = now
+    mark.results = [existing]
     mark.updatedAt = now
     return existing
   }
@@ -131,7 +132,7 @@ export const upsertLookupRecord = (
     promptRevision: LOOKUP_PROMPT_REVISION,
     updatedAt: now,
   }
-  mark.results.push(record)
+  mark.results = [record]
   mark.updatedAt = now
   return record
 }
@@ -149,9 +150,13 @@ export const removeLookupRecord = (mark: LookupMark, recordId: string): boolean 
   return true
 }
 
-/** Prefer a detailed result. A brief result is shown only when no detailed text exists. */
+/** Show the current card. Older brief or detailed records stay visible until the next lookup. */
 export const visibleLookupRecords = (mark: Pick<LookupMark, 'results'>): LookupRecord[] => {
   const filled = (mark.results ?? []).filter((item) => item.lookup.trim())
+  const current = filled.filter((item) => item.promptRevision === LOOKUP_PROMPT_REVISION)
+  if (current.length > 0) {
+    return current
+  }
   const detailed = filled.filter((item) => normalizeLookupDetail(item.detail) === 'detailed')
   if (detailed.length > 0) {
     return detailed
@@ -161,11 +166,11 @@ export const visibleLookupRecords = (mark: Pick<LookupMark, 'results'>): LookupR
 
 export const findLookupRecord = (
   mark: LookupMark | undefined,
-  detail: LookupWordDetail,
+  detail?: LookupWordDetail,
 ): LookupRecord | undefined =>
   mark?.results?.find(
     (item) =>
-      item.detail === normalizeLookupDetail(detail)
+      (detail == null || item.detail === normalizeLookupDetail(detail))
       && item.promptRevision === LOOKUP_PROMPT_REVISION
       && !!item.lookup.trim(),
   )

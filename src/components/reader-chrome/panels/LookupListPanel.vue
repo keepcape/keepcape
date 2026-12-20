@@ -98,10 +98,6 @@ const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId)
 const allIds = computed(() => marks.value.map((item) => item.markId))
 const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
-const lookupSectionTitle = (detail: string) =>
-  detail === 'detailed'
-    ? t('reader.lookupWordDetailed', 'Detailed')
-    : t('reader.lookupWordBrief', 'Brief')
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
   kind: 'lookup',
@@ -110,7 +106,7 @@ const exportActions = useAnnotationExportActions({
     const selected = new Set(ids)
     return marks.value
       .filter((item) => selected.has(item.markId))
-      .map((item) => mapLookupItem(item, lookupSectionTitle))
+      .map((item) => mapLookupItem(item, () => ''))
   },
 })
 

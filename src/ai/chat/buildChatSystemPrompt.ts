@@ -55,7 +55,7 @@ const appendUnanalyzedBooks = (lines: string[], books: UnanalyzedBookPrompt[], h
 
 const deeperOpening = (kind: DeeperKind) =>
   kind === 'lookup'
-    ? 'The reader already has a dictionary card for this selection. Do not define it again, and do not turn it into a literary reading of the passage. Start with the new point: why this sense and not a nearby one, at most one easily confused word, or another use in the book. If a later event fixes the sense, state that fact. You may search the book, including later chapters. Do not give the etymology or the whole word family.'
+    ? 'The reader already has a dictionary card for this selection. Do not define it again, and do not turn it into a literary reading of the passage. Start with the new point: another use in the book, including later chapters. If a later event fixes the sense, state that fact. You may search the book, including later chapters. Do not give the etymology or the whole word family. If there is no search result, do not invent citation numbers.'
     : 'The reader already has a card explaining this passage. Do not explain the passage again. Start with the new point: where the wording or the construction comes from, or why this reading and not the usual one. Evidence from anywhere in the book may be used, including a later identity or outcome.'
 
 export const buildChatSystemPrompt = (input: {

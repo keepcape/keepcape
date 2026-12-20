@@ -17,7 +17,6 @@ import {
   deleteLookupRecord,
 } from '@/fulltext-translate/unstuck/lookupStore'
 import {
-  findLookupRecord,
   lookupMarkToCitation,
   visibleLookupRecords,
   type LookupMark,
@@ -150,8 +149,7 @@ const onDeeper = async () => {
       passage: props.mark.text,
       language: await resolveReplyLanguage(),
       uiLanguage: language.value,
-      briefLookup: findLookupRecord(props.mark, 'brief')?.lookup,
-      detailedLookup: findLookupRecord(props.mark, 'detailed')?.lookup,
+      cardLookup: records.value[0]?.lookup,
       ...book,
     }),
     citation: lookupMarkToCitation(props.mark, simpleId),

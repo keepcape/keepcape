@@ -619,6 +619,7 @@ watch(toolbarVisibilityKey, async () => {
         :book-title="state.lookupBook?.bookTitle"
         :author="state.lookupBook?.author"
         :chapter-title="state.lookupBook?.chapterTitle"
+        :book-language="state.lookupBook?.bookLanguage"
         :abstract="state.lookupBook?.abstract"
         :background-info="state.lookupBook?.backgroundInfo"
         :nearby-text="state.lookupBook?.nearbyText"

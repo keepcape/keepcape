@@ -160,7 +160,7 @@ export const mapExplainItem = (
 
 export const mapLookupItem = (
   mark: LookupMark,
-  sectionTitle: (detail: string) => string,
+  sectionTitle: (detail: string) => string = () => '',
 ): AnnotationExportItem => ({
   id: mark.markId,
   kind: 'lookup',

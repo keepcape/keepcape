@@ -372,9 +372,14 @@ watch(
 watch(
   () => props.active,
   (active) => {
-    if (active) {
-      void onInputsChanged()
+    if (!active) {
+      return
     }
+    if (inputsReady && isLoading.value && !text.value && !errorMessage.value) {
+      void runExplain()
+      return
+    }
+    void onInputsChanged()
   },
 )
 
@@ -427,7 +432,9 @@ onMounted(async () => {
   removeInuseModelListener = onInuseModelChange(() => {
     void onInputsChanged()
   })
-  await runExplain()
+  if (props.active) {
+    await runExplain()
+  }
 })
 
 onBeforeUnmount(() => {

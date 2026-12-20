@@ -9,7 +9,6 @@ import {
   removeLookupRecord,
   upsertLookupRecord,
 } from './lookupMark'
-import type { LookupWordDetail } from './lookupWord'
 
 type LookupChangeAction = 'create' | 'update' | 'delete'
 
@@ -38,7 +37,6 @@ const emitLookupChange = (
 
 export const findCachedLookup = async (
   markId: string,
-  detail: LookupWordDetail,
 ): Promise<string | undefined> => {
   const host = await resolveStorage()
   const id = markId.trim()
@@ -46,14 +44,13 @@ export const findCachedLookup = async (
     return undefined
   }
   const mark = await host.storage.get(host.ownerId, id)
-  return findLookupRecord(mark, detail)?.lookup
+  return findLookupRecord(mark)?.lookup
 }
 
 export const upsertLookupWord = async (input: {
   markId: string
   simpleId: string
   text: string
-  detail: LookupWordDetail
   lookup: string
   citation?: DocumentCitation | null
   chapterTitle?: string
@@ -70,7 +67,7 @@ export const upsertLookupWord = async (input: {
   const mark = existing ?? buildLookupMark({ simpleId, text: input.text, markId })
   applyLookupCitation(mark, input.citation, input.chapterTitle)
   upsertLookupRecord(mark, {
-    detail: input.detail,
+    detail: 'brief',
     lookup,
   })
   await host.storage.put(host.ownerId, mark)

@@ -1045,12 +1045,13 @@ export const useMarkToolbar = (options: {
       range: activeRange ?? media.getActiveRange(),
       untitledTitle: options.t('reader.untitledDocument', 'Untitled'),
     })
-    state.explainSourceText = text
+    const markId = await resolvePositionMarkId(text)
     state.explainBook = collected.book
     state.explainCitation = collected.citation ?? null
     state.explainSimpleId = getSimpleId(options.reader)
-    state.explainMarkId = await resolvePositionMarkId(text)
+    state.explainMarkId = markId
     state.panelMode = 'explain'
+    state.explainSourceText = text
     return true
   }
 
@@ -1077,12 +1078,13 @@ export const useMarkToolbar = (options: {
       range: activeRange ?? media.getActiveRange(),
       untitledTitle: options.t('reader.untitledDocument', 'Untitled'),
     })
-    state.lookupSourceText = text
+    const markId = await resolvePositionMarkId(text)
     state.lookupBook = collected.book
     state.lookupCitation = collected.citation ?? null
     state.lookupSimpleId = getSimpleId(options.reader)
-    state.lookupMarkId = await resolvePositionMarkId(text)
+    state.lookupMarkId = markId
     state.panelMode = 'lookup'
+    state.lookupSourceText = text
     return true
   }
 

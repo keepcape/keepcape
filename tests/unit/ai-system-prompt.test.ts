@@ -43,6 +43,9 @@ describe('buildChatSystemPrompt', () => {
       deeperKind: 'lookup',
     })
     expect(lookup).toContain('Do not define it again')
+    expect(lookup).toContain('another use in the book, including later chapters')
+    expect(lookup).toContain('do not invent citation numbers')
+    expect(lookup).not.toContain('easily confused')
     expect(lookup).not.toContain('Selected passage is what to explain')
     expect(lookup).not.toContain('MUST first call tools')
   })

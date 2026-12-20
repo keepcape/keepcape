@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ChevronDown, ChevronLeft, ChevronsUpDown, CircleHelp, LoaderCircle, Pause, RefreshCw, Settings, Share2, Volume2 } from '@lucide/vue'
-import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
+import { ChevronLeft, ChevronsUpDown, LoaderCircle, Pause, RefreshCw, Settings, Share2, Volume2 } from '@lucide/vue'
 import type { DocumentCitation } from '@/ai/chat'
 import { loadAiReplyLanguage, resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
 import { useModelProvider } from '@/ai/llm'
@@ -11,7 +10,6 @@ import { CustomError } from '@/lib/error'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
-import { useDismissOnOutside } from '@/composables'
 import { useLocale } from '@/i18n'
 import { useWorkspaceStore } from '@/stores'
 import TtsVoices from '@/services/tts/ui/TtsVoices.vue'
@@ -22,10 +20,8 @@ import {
   buildDeeperLookupPrompt,
   lookupWord,
   type LookupWordBookContext,
-  type LookupWordDetail,
 } from './lookupWord'
 import { findCachedLookup, upsertLookupWord } from './lookupStore'
-import { loadLookupWordPrefs, saveLookupWordPrefs } from './lookupPrefs'
 import {
   createLookupSpeaker,
   loadLookupSpeakVoice,
@@ -44,6 +40,7 @@ const props = defineProps<{
   bookTitle?: string
   author?: string
   chapterTitle?: string
+  bookLanguage?: string
   abstract?: string
   backgroundInfo?: string
   nearbyText?: string
@@ -74,19 +71,11 @@ const speaker = createLookupSpeaker({
     speakPhase.value = 'idle'
   },
 })
-const detail = ref<LookupWordDetail>('brief')
-const preferredDetail = ref<LookupWordDetail>('brief')
 const settingsOpen = ref(false)
-const detailOpen = ref(false)
-const furtherOpen = ref(false)
-const furtherTriggerEl = ref<HTMLElement | null>(null)
-const furtherMenuEl = ref<HTMLElement | null>(null)
 const voiceOpen = ref(false)
 const voices = ref<TtsVoice[]>([])
 const bookVoice = ref<LookupVoice | undefined>()
 const ttsVoice = ref<LookupVoice | undefined>()
-const detailTriggerEl = ref<HTMLElement | null>(null)
-const detailMenuEl = ref<HTMLElement | null>(null)
 let abort: AbortController | null = null
 let requestSeq = 0
 let inputSyncSeq = 0
@@ -99,6 +88,7 @@ const bookContext = (): LookupWordBookContext => ({
   bookTitle: props.bookTitle,
   author: props.author,
   chapterTitle: props.chapterTitle,
+  bookLanguage: props.bookLanguage,
   abstract: props.abstract,
   backgroundInfo: props.backgroundInfo,
   nearbyText: props.nearbyText,
@@ -111,14 +101,6 @@ const showCurrentSentence = computed(() => {
   const selection = props.sourceText.trim()
   return !!sentence && sentence !== selection
 })
-
-const detailOptions = [
-  { value: 'brief' as const, label: () => t('reader.lookupWordBrief', 'Brief') },
-  { value: 'detailed' as const, label: () => t('reader.lookupWordDetailed', 'Detailed') },
-]
-
-const detailLabel = () =>
-  detailOptions.find((option) => option.value === preferredDetail.value)?.label() ?? preferredDetail.value
 
 const inuseModelLabel = ref('')
 const replyLanguageTitle = ref('')
@@ -186,12 +168,11 @@ const requestLayout = async () => {
 }
 
 const closeMenus = () => {
-  const wasOpen = settingsOpen.value || detailOpen.value
-  settingsOpen.value = false
-  detailOpen.value = false
-  if (wasOpen) {
-    void requestLayout()
+  if (!settingsOpen.value) {
+    return
   }
+  settingsOpen.value = false
+  void requestLayout()
 }
 
 const closeVoiceMenu = () => {
@@ -203,10 +184,6 @@ const closeVoiceMenu = () => {
 }
 
 const onHeaderBack = () => {
-  if (furtherOpen.value) {
-    furtherOpen.value = false
-    return
-  }
   if (settingsOpen.value) {
     closeMenus()
     return
@@ -217,27 +194,6 @@ const onHeaderBack = () => {
   }
   emit('back')
 }
-
-const onPickFurtherDeeper = () => {
-  furtherOpen.value = false
-  void onDeeper()
-}
-
-useDismissOnOutside({
-  isOpen: furtherOpen,
-  getRoots: () => [furtherTriggerEl.value, furtherMenuEl.value],
-  onDismiss: () => {
-    furtherOpen.value = false
-  },
-})
-
-useDismissOnOutside({
-  isOpen: detailOpen,
-  getRoots: () => [detailTriggerEl.value, detailMenuEl.value],
-  onDismiss: () => {
-    detailOpen.value = false
-  },
-})
 
 const lookupFailureText = (reason?: string) => {
   const headline = t('reader.lookupWordFailed', 'Could not look this up.')
@@ -261,7 +217,7 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
   const simpleId = props.simpleId?.trim() ?? ''
   const markId = props.markId?.trim() ?? ''
   if (markId && !options?.bypassCache) {
-    const cached = await findCachedLookup(markId, detail.value)
+    const cached = await findCachedLookup(markId)
     if (seq !== requestSeq || abort.signal.aborted) {
       return
     }
@@ -285,7 +241,6 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
       passage: props.sourceText,
       responseLanguage,
       uiLanguage: language.value,
-      detail: detail.value,
       signal: abort.signal,
       ...bookContext(),
     })
@@ -304,7 +259,6 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
         markId,
         simpleId,
         text: props.sourceText,
-        detail: detail.value,
         lookup: result,
         citation: props.citation,
         chapterTitle: props.chapterTitle,
@@ -331,9 +285,7 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
 
 const toggleSettings = () => {
   settingsOpen.value = !settingsOpen.value
-  if (!settingsOpen.value) {
-    detailOpen.value = false
-  } else {
+  if (settingsOpen.value) {
     voiceOpen.value = false
     void refreshModelLabel()
     void resolveReplyLanguage()
@@ -343,7 +295,6 @@ const toggleSettings = () => {
 
 const closeSettings = () => {
   settingsOpen.value = false
-  detailOpen.value = false
 }
 
 const openModelSettings = () => {
@@ -354,33 +305,6 @@ const openModelSettings = () => {
 const openLanguageSettings = () => {
   closeSettings()
   emit('openLanguageSettings')
-}
-
-const toggleDetailMenu = () => {
-  detailOpen.value = !detailOpen.value
-  void requestLayout()
-}
-
-const onPickDetail = async (next: LookupWordDetail) => {
-  furtherOpen.value = false
-  detailOpen.value = false
-  preferredDetail.value = next
-  await saveLookupWordPrefs({ detail: next })
-  if (detail.value === next) {
-    void requestLayout()
-    return
-  }
-  detail.value = next
-  await runLookup()
-}
-
-const onFurther = async () => {
-  furtherOpen.value = false
-  if (detail.value === 'detailed') {
-    return
-  }
-  detail.value = 'detailed'
-  await runLookup()
 }
 
 const onInputsChanged = async () => {
@@ -416,9 +340,14 @@ watch(
 watch(
   () => props.active,
   (active) => {
-    if (active) {
-      void onInputsChanged()
+    if (!active) {
+      return
     }
+    if (inputsReady && isLoading.value && !text.value && !errorMessage.value) {
+      void runLookup()
+      return
+    }
+    void onInputsChanged()
   },
 )
 
@@ -502,7 +431,6 @@ const toggleVoiceMenu = () => {
   voiceOpen.value = !voiceOpen.value
   if (voiceOpen.value) {
     settingsOpen.value = false
-    detailOpen.value = false
   }
   void requestLayout()
 }
@@ -546,22 +474,13 @@ const onRetry = () => {
 }
 
 const onDeeper = async () => {
-  const markId = props.markId?.trim() ?? ''
-  const [cachedBrief, cachedDetailed] = markId
-    ? await Promise.all([
-        findCachedLookup(markId, 'brief'),
-        findCachedLookup(markId, 'detailed'),
-      ])
-    : [undefined, undefined]
-  const visible = visibleCardText()
   emit(
     'deeper',
     buildDeeperLookupPrompt({
       passage: props.sourceText,
       language: await resolveReplyLanguage(),
       uiLanguage: language.value,
-      briefLookup: detail.value === 'brief' ? visible || cachedBrief : cachedBrief,
-      detailedLookup: detail.value === 'detailed' ? visible || cachedDetailed : cachedDetailed,
+      cardLookup: visibleCardText(),
       ...bookContext(),
     }),
   )
@@ -570,9 +489,6 @@ const onDeeper = async () => {
 onMounted(async () => {
   await requestLayout()
   void refreshSpeakVoice()
-  const prefs = await loadLookupWordPrefs()
-  detail.value = prefs.detail
-  preferredDetail.value = prefs.detail
   const [model, languageCode] = await Promise.all([
     readModelKey(),
     resolveReplyLanguage(),
@@ -584,7 +500,9 @@ onMounted(async () => {
   removeInuseModelListener = onInuseModelChange(() => {
     void onInputsChanged()
   })
-  await runLookup()
+  if (props.active) {
+    await runLookup()
+  }
 })
 
 onBeforeUnmount(() => {
@@ -602,9 +520,7 @@ onBeforeUnmount(() => {
     class="flex max-h-[min(70vh,480px,var(--mark-panel-max-h,70vh))] w-full max-w-full min-w-0 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-md"
     :class="voiceOpen
       ? 'min-h-[min(50vh,20rem)] overflow-hidden'
-      : detailOpen
-        ? 'overflow-visible'
-        : 'overflow-hidden'"
+      : 'overflow-hidden'"
     :aria-busy="isLoading"
     @pointerdown.stop
   >
@@ -663,75 +579,6 @@ onBeforeUnmount(() => {
       v-else-if="settingsOpen"
       class="flex flex-col px-1.5 pb-2"
     >
-      <div class="flex items-center justify-between gap-3 px-3 py-2">
-        <span class="flex min-w-0 items-center gap-0.5">
-          <span class="min-w-0 text-sm">
-            {{ t('reader.lookupWordDetail', 'Default detail') }}
-          </span>
-          <PopoverRoot>
-            <PopoverTrigger as-child>
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                class="-m-1 size-8 shrink-0 text-muted-foreground"
-                :aria-label="t('reader.lookupWordDetail', 'Default detail')"
-              >
-                <CircleHelp class="size-3.5" :stroke-width="1.5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverPortal>
-              <PopoverContent
-                side="bottom"
-                align="start"
-                :side-offset="4"
-                class="z-[90] w-56 rounded-md border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-md"
-                @pointerdown.stop
-              >
-                <p class="m-0">
-                  <span class="text-foreground">{{ t('reader.lookupWordBrief', 'Brief') }}</span>{{ t('reader.lookupWordDetailBriefHint', ': Gives this sense and how it is used in the sentence.') }}
-                </p>
-                <p class="m-0 mt-1">
-                  <span class="text-foreground">{{ t('reader.lookupWordDetailed', 'Detailed') }}</span>{{ t('reader.lookupWordDetailDetailedHint', ': Adds why this word is used here, plus a short example or its tone.') }}
-                </p>
-              </PopoverContent>
-            </PopoverPortal>
-          </PopoverRoot>
-        </span>
-        <div class="relative shrink-0">
-          <button
-            ref="detailTriggerEl"
-            type="button"
-            class="inline-flex h-7 min-w-0 items-center justify-center gap-0.5 rounded-md bg-brand-primary px-2 text-xs text-white hover:bg-brand-primary/90"
-            :aria-expanded="detailOpen"
-            @click.stop="toggleDetailMenu"
-          >
-            <span class="min-w-0 whitespace-nowrap">{{ detailLabel() }}</span>
-            <ChevronsUpDown class="size-3 shrink-0 text-white" />
-          </button>
-          <Transition name="pop-scale">
-            <div
-              v-if="detailOpen"
-              ref="detailMenuEl"
-              class="pop-scale pop-origin-top-end absolute end-0 top-full z-30 mt-0.5 flex w-max min-w-24 flex-col gap-1 overflow-hidden rounded-md border border-border bg-popover py-2 px-3 shadow-md"
-              @pointerdown.stop
-            >
-              <button
-                v-for="option in detailOptions"
-                :key="option.value"
-                type="button"
-                class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
-                :class="preferredDetail === option.value ? 'bg-accent' : ''"
-                :aria-selected="preferredDetail === option.value"
-                @click.stop="onPickDetail(option.value)"
-              >
-                {{ option.label() }}
-              </button>
-            </div>
-          </Transition>
-        </div>
-      </div>
-      <div class="my-1 h-px bg-border" />
       <StackedChoiceButton
         class="px-3"
         :label="t('reader.modelConfig', 'Model configuration')"
@@ -849,62 +696,11 @@ onBeforeUnmount(() => {
         >
           <Share2 class="size-3.5" />
         </Button>
-        <div
-          v-if="detail === 'brief'"
-          class="inline-flex overflow-hidden rounded-md"
-        >
-          <Button
-            type="button"
-            size="xs"
-            class="rounded-none px-3 leading-none"
-            :disabled="isLoading"
-            @click.stop="onFurther"
-          >
-            {{ t('reader.lookupWordFurther', 'A bit more') }}
-          </Button>
-          <span ref="furtherTriggerEl" class="inline-flex">
-            <PopoverRoot v-model:open="furtherOpen">
-              <PopoverTrigger as-child>
-                <Button
-                  type="button"
-                  size="xs"
-                  class="rounded-none border-s border-primary-foreground/30 px-1.5"
-                  :disabled="isLoading"
-                  :aria-expanded="furtherOpen"
-                  :aria-label="t('reader.lookupWordDeeper', 'Learn more')"
-                  @click.stop
-                >
-                  <ChevronDown class="size-3.5" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverPortal>
-                <PopoverContent
-                  side="bottom"
-                  align="end"
-                  :side-offset="4"
-                  class="z-[90] w-max rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
-                  @pointerdown.stop
-                >
-                  <div ref="furtherMenuEl">
-                    <button
-                      type="button"
-                      class="flex w-full whitespace-nowrap rounded-md px-2 py-1.5 text-start text-xs hover:bg-accent"
-                      @click.stop="onPickFurtherDeeper"
-                    >
-                      {{ t('reader.lookupWordDeeper', 'Learn more') }}
-                    </button>
-                  </div>
-                </PopoverContent>
-              </PopoverPortal>
-            </PopoverRoot>
-          </span>
-        </div>
         <Button
-          v-else
           type="button"
           size="xs"
           class="px-3 leading-none"
-          :disabled="isLoading"
+          :disabled="isLoading || !text.trim()"
           @click.stop="onDeeper"
         >
           {{ t('reader.lookupWordDeeper', 'Learn more') }}

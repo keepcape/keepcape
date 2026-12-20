@@ -21,6 +21,7 @@ export type ExplainPassageBookContext = {
   bookTitle?: string
   author?: string
   chapterTitle?: string
+  bookLanguage?: string
   abstract?: string
   backgroundInfo?: string
   nearbyText?: string
