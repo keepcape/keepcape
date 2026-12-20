@@ -304,6 +304,10 @@
   [data-reka-popper-content-wrapper] > *[data-state='closed'] {
     animation: none;
   }
+
+  button:not(:disabled):not([role='slider']):not(.inset-0):active {
+    scale: 1;
+  }
 }
 
 :root {
@@ -423,6 +427,16 @@
   select,
   textarea {
     font-family: var(--font-sans);
+  }
+
+  button:not(:disabled):not([role='slider']):not(.inset-0) {
+    transition-property: scale, color, background-color, border-color, opacity, box-shadow;
+    transition-duration: 120ms;
+    transition-timing-function: ease-out;
+  }
+
+  button:not(:disabled):not([role='slider']):not(.inset-0):active {
+    scale: 0.95;
   }
 
   /*
