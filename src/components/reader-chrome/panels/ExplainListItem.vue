@@ -150,8 +150,8 @@ const onDeeper = async () => {
       passage: props.mark.text,
       language: await resolveReplyLanguage(),
       uiLanguage: language.value,
-      briefExplanation: findExplainRecord(props.mark, 'brief')?.explanation,
-      detailedExplanation: findExplainRecord(props.mark, 'detailed')?.explanation,
+      cardExplanation: findExplainRecord(props.mark)?.explanation
+        ?? visibleExplainRecords(props.mark)[0]?.explanation,
       ...book,
     }),
     citation: explainMarkToCitation(props.mark, simpleId),

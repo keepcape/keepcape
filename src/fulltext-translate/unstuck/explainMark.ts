@@ -30,7 +30,7 @@ export type ExplainMark = {
 }
 
 export type UpsertExplainRecordInput = {
-  detail: ExplainPassageDetail
+  detail?: ExplainPassageDetail
   explanation: string
 }
 
@@ -124,6 +124,7 @@ export const upsertExplainRecord = (
     existing.explanation = input.explanation
     existing.promptRevision = EXPLAIN_PROMPT_REVISION
     existing.updatedAt = now
+    mark.results = [existing]
     mark.updatedAt = now
     return existing
   }
@@ -134,7 +135,7 @@ export const upsertExplainRecord = (
     promptRevision: EXPLAIN_PROMPT_REVISION,
     updatedAt: now,
   }
-  mark.results.push(record)
+  mark.results = [record]
   mark.updatedAt = now
   return record
 }
@@ -152,9 +153,13 @@ export const removeExplainRecord = (mark: ExplainMark, recordId: string): boolea
   return true
 }
 
-/** Prefer a detailed result. A brief result is shown only when no detailed text exists. */
+/** Show the current card. Older brief or detailed records stay visible until the next explanation. */
 export const visibleExplainRecords = (mark: Pick<ExplainMark, 'results'>): ExplainRecord[] => {
   const filled = (mark.results ?? []).filter((item) => item.explanation.trim())
+  const current = filled.filter((item) => item.promptRevision === EXPLAIN_PROMPT_REVISION)
+  if (current.length > 0) {
+    return current
+  }
   const detailed = filled.filter((item) => normalizeExplainDetail(item.detail) === 'detailed')
   if (detailed.length > 0) {
     return detailed
@@ -164,11 +169,11 @@ export const visibleExplainRecords = (mark: Pick<ExplainMark, 'results'>): Expla
 
 export const findExplainRecord = (
   mark: ExplainMark | undefined,
-  detail: ExplainPassageDetail,
+  detail?: ExplainPassageDetail,
 ): ExplainRecord | undefined =>
   mark?.results?.find(
     (item) =>
-      item.detail === normalizeExplainDetail(detail)
+      (detail == null || item.detail === normalizeExplainDetail(detail))
       && item.promptRevision === EXPLAIN_PROMPT_REVISION
       && !!item.explanation.trim(),
   )

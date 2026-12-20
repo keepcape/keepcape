@@ -9,8 +9,6 @@ import {
   removeExplainRecord,
   upsertExplainRecord,
 } from './explainMark'
-import type { ExplainPassageDetail } from './explainPassage'
-
 type ExplainChangeAction = 'create' | 'update' | 'delete'
 
 const resolveStorage = async () => {
@@ -38,7 +36,6 @@ const emitExplainChange = (
 
 export const findCachedExplanation = async (
   markId: string,
-  detail: ExplainPassageDetail,
 ): Promise<string | undefined> => {
   const host = await resolveStorage()
   const id = markId.trim()
@@ -46,14 +43,13 @@ export const findCachedExplanation = async (
     return undefined
   }
   const mark = await host.storage.get(host.ownerId, id)
-  return findExplainRecord(mark, detail)?.explanation
+  return findExplainRecord(mark)?.explanation
 }
 
 export const upsertExplainPassage = async (input: {
   markId: string
   simpleId: string
   text: string
-  detail: ExplainPassageDetail
   explanation: string
   citation?: DocumentCitation | null
   chapterTitle?: string
@@ -70,7 +66,7 @@ export const upsertExplainPassage = async (input: {
   const mark = existing ?? buildExplainMark({ simpleId, text: input.text, markId })
   applyExplainCitation(mark, input.citation, input.chapterTitle)
   upsertExplainRecord(mark, {
-    detail: input.detail,
+    detail: 'brief',
     explanation,
   })
   await host.storage.put(host.ownerId, mark)

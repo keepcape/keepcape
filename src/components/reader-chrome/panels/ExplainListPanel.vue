@@ -98,10 +98,6 @@ const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId)
 const allIds = computed(() => marks.value.map((item) => item.markId))
 const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
-const explainSectionTitle = (detail: string) =>
-  detail === 'detailed'
-    ? t('reader.explainPassageDetailed', 'Detailed')
-    : t('reader.explainPassageBrief', 'Brief')
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
   kind: 'explain',
@@ -110,7 +106,7 @@ const exportActions = useAnnotationExportActions({
     const selected = new Set(ids)
     return marks.value
       .filter((item) => selected.has(item.markId))
-      .map((item) => mapExplainItem(item, explainSectionTitle))
+      .map((item) => mapExplainItem(item, () => ''))
   },
 })
 

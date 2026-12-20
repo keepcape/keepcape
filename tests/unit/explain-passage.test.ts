@@ -5,6 +5,7 @@ import {
   clipCurrentSentence,
   clipNearbyText,
   clipUnstuckPassage,
+  explainPassageSystemPrompt,
   normalizeExplainPassage,
   UNSTUCK_MAX_SOURCE_CHARS,
 } from '@/fulltext-translate/unstuck/explainPassage'
@@ -16,6 +17,7 @@ import {
   explainMarkToCitation,
   findExplainRecord,
   upsertExplainRecord,
+  visibleExplainRecords,
 } from '@/fulltext-translate/unstuck/explainMark'
 import type { Reader } from '@foxycape/core/kernal'
 
@@ -197,41 +199,69 @@ describe('chooseExplainBlurb', () => {
 })
 
 describe('buildExplainPassagePrompt', () => {
-  it('asks for a brief in-place explanation with book background', () => {
+  it('sends the passage and sentence context without repeating the system rules', () => {
     const prompt = buildExplainPassagePrompt({
-      passage: 'The ward collapsed.',
+      passage: 'ward collapsed',
       language: 'zh-cn',
       uiLanguage: 'ja',
       bookTitle: 'The Silent City',
       abstract: 'A city loses its last ward.',
       nearbyText: 'Before that the bells rang.',
+      currentSentence: 'The ward collapsed.',
     })
-    expect(prompt).toContain('1 to 2 short sentences')
-    expect(prompt).toContain('Name that blocker in one clause')
-    expect(prompt).toContain('Do not talk about the reader being stuck')
-    expect(prompt).not.toContain('ward /wɔːrd/')
-    expect(prompt).not.toContain('one thing blocking')
-    expect(prompt).toContain('Do not paraphrase the passage line by line')
-    expect(prompt).toContain('Do not switch to the interface language')
-    expect(prompt).toContain('later identity, relation, or outcome')
-    expect(prompt).not.toContain('Do not spoil')
+    expect(prompt).toContain('Write in zh-cn.')
+    expect(prompt).toContain('Explain the selected passage. Nearby text is context only.')
     expect(prompt).toContain('The Silent City')
     expect(prompt).toContain('A city loses its last ward.')
     expect(prompt).toContain('Before that the bells rang.')
+    expect(prompt).toContain('### Current sentence')
     expect(prompt).toContain('The ward collapsed.')
+    expect(prompt).toContain('### Passage')
+    expect(prompt).toContain('ward collapsed')
+    expect(prompt).not.toContain('1 to 2 short sentences')
+    expect(prompt).not.toContain('at most 3 short lines')
+    expect(prompt).not.toContain('Stop at the first match')
+    expect(prompt).not.toContain('Say directly what this passage is saying')
+    expect(prompt).not.toContain('Do not talk about the reader being stuck')
   })
 
-  it('asks for a longer answer in detailed mode', () => {
+  it('writes the book language when metadata has one', () => {
     const prompt = buildExplainPassagePrompt({
       passage: 'The ward collapsed.',
-      language: 'zh-cn',
-      uiLanguage: 'zh-cn',
-      detail: 'detailed',
+      language: 'ja',
+      uiLanguage: 'ja',
+      bookTitle: 'The Silent City',
+      bookLanguage: 'en',
+      currentSentence: 'The ward collapsed.',
     })
-    expect(prompt).toContain('at most 3 short lines')
-    expect(prompt).toContain('who refers to whom')
-    expect(prompt).toContain('later identity, relation, or outcome')
-    expect(prompt).not.toContain('Do not give allusion sources')
+    expect(prompt).toContain('Book language: en')
+    expect(prompt).not.toContain('### Current sentence')
+  })
+})
+
+describe('explainPassageSystemPrompt', () => {
+  it('asks the card to say what the passage is saying and stop when clear', () => {
+    const prompt = explainPassageSystemPrompt('zh-Hans', 'zh-cn')
+    expect(prompt).toContain('Say directly what this passage is saying')
+    expect(prompt).toContain('Do not stop at a translation')
+    expect(prompt).toContain('Do not give a dictionary entry')
+    expect(prompt).toContain('Do not give a pronunciation by default')
+    expect(prompt).toContain('Write the whole reply in the reply language')
+    expect(prompt).toContain('Use nearby text only to fill an omitted subject')
+    expect(prompt).toContain('Do not explain the nearby block itself')
+    expect(prompt).toContain('A translation alone is not an explanation')
+    expect(prompt).toContain('Do not retell the passage action by action')
+    expect(prompt).toContain('Do not present a later event as if it came before')
+    expect(prompt).toContain('Reply language: zh-Hans')
+    expect(prompt).toContain('Interface language: zh-cn')
+    expect(prompt).toContain('Do not switch to the interface language')
+    expect(prompt).not.toContain('Start with the selected passage')
+    expect(prompt).not.toContain('Do not give a pronunciation on this card by default')
+    expect(prompt).not.toContain('Give a pronunciation only for a proper name')
+    expect(prompt).not.toContain('1 to 2 short sentences')
+    expect(prompt).not.toContain('at most 3 short lines')
+    expect(prompt).not.toContain('When the first or third match applies')
+    expect(prompt).not.toContain('Line 1: what this sentence is actually saying')
   })
 })
 
@@ -241,7 +271,7 @@ describe('buildDeeperExplainPrompt', () => {
       passage: 'The ward collapsed.',
       language: 'zh-cn',
       uiLanguage: 'ja',
-      briefExplanation: 'The last protection failed.',
+      cardExplanation: 'The last protection failed.',
     })
     expect(prompt).toContain('already saw the card')
     expect(prompt).toContain('Do not repeat the card')
@@ -251,7 +281,7 @@ describe('buildDeeperExplainPrompt', () => {
     expect(prompt).toContain('Do not open by saying the card was already shown')
     expect(prompt).not.toContain('still does not understand')
     expect(prompt).not.toContain('why this passage is hard')
-    expect(prompt).toContain('Brief: The last protection failed.')
+    expect(prompt).toContain('Card: The last protection failed.')
     expect(prompt).toContain('The ward collapsed.')
   })
 })
@@ -273,17 +303,15 @@ describe('computeExplainMarkId', () => {
 })
 
 describe('upsertExplainRecord', () => {
-  it('keeps brief and detailed on the same mark', () => {
+  it('keeps one card result after a new explanation', () => {
     const mark = buildExplainMark({ simpleId: 'book-1', text: 'The ward collapsed.' })
     upsertExplainRecord(mark, { detail: 'brief', explanation: '最后的防护失效了。' })
     upsertExplainRecord(mark, { detail: 'detailed', explanation: '城中最后一道结界垮了。' })
-    expect(mark.results).toHaveLength(2)
-    expect(findExplainRecord(mark, 'brief')?.explanation).toBe('最后的防护失效了。')
-    expect(findExplainRecord(mark, 'detailed')?.explanation).toBe('城中最后一道结界垮了。')
+    expect(mark.results).toHaveLength(1)
+    expect(findExplainRecord(mark)?.explanation).toBe('城中最后一道结界垮了。')
     upsertExplainRecord(mark, { detail: 'brief', explanation: '结界已经守不住了。' })
-    expect(mark.results).toHaveLength(2)
-    expect(findExplainRecord(mark, 'brief')?.explanation).toBe('结界已经守不住了。')
-    expect(findExplainRecord(mark, 'detailed')?.explanation).toBe('城中最后一道结界垮了。')
+    expect(mark.results).toHaveLength(1)
+    expect(findExplainRecord(mark)?.explanation).toBe('结界已经守不住了。')
   })
 
   it('ignores a cached explanation from an older prompt', () => {
@@ -294,7 +322,9 @@ describe('upsertExplainRecord', () => {
       explanation: '结界垮了。',
       updatedAt: 1,
     }]
-    expect(findExplainRecord(mark, 'brief')).toBeUndefined()
+    expect(findExplainRecord(mark)).toBeUndefined()
+    expect(visibleExplainRecords(mark)).toHaveLength(1)
+    expect(visibleExplainRecords(mark)[0]?.explanation).toBe('结界垮了。')
   })
 
   it('uses the same markId for the same book and text', () => {
@@ -393,13 +423,12 @@ describe('applyExplainCitation', () => {
 })
 
 describe('normalizeExplainPassage', () => {
-  it('keeps at most two sentences in brief mode', () => {
-    const text = normalizeExplainPassage('一。二。三。四。')
-    expect(text).toBe('一。二。')
+  it('keeps every sentence so a short card can still make the passage clear', () => {
+    expect(normalizeExplainPassage('一。二。三。四。')).toBe('一。二。三。四。')
+    expect(normalizeExplainPassage('一。二。三。')).toBe('一。二。三。')
   })
 
-  it('keeps at most three lines in detailed mode', () => {
-    expect(normalizeExplainPassage('一。二。三。四。五。六。七。', 'detailed')).toBe('一。\n二。\n三。')
-    expect(normalizeExplainPassage('一。\n二。\n三。\n四。', 'detailed')).toBe('一。\n二。\n三。')
+  it('joins list lines into one card reply', () => {
+    expect(normalizeExplainPassage('- 一。\n- 二。\n- 三。\n- 四。')).toBe('一。 二。 三。 四。')
   })
 })

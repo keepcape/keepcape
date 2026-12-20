@@ -143,7 +143,7 @@ export const mapTranslateItem = (mark: TranslateMark): AnnotationExportItem => (
 
 export const mapExplainItem = (
   mark: ExplainMark,
-  sectionTitle: (detail: string) => string,
+  sectionTitle: (detail: string) => string = () => '',
 ): AnnotationExportItem => ({
   id: mark.markId,
   kind: 'explain',

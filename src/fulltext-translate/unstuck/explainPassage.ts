@@ -8,7 +8,7 @@ import {
   type LlmModelProviderDeps,
 } from '@/ai/llm'
 import { isLoggedIn } from '@/user'
-import { plainVoice, pronunciationForm, scenarioChoice } from './replyScenario'
+import { plainVoice, scenarioChoice } from './replyScenario'
 
 export const UNSTUCK_MAX_SOURCE_CHARS = 1600
 export const UNSTUCK_MAX_BLURB_CHARS = 1500
@@ -32,7 +32,6 @@ export type ExplainPassageInput = {
   passage: string
   responseLanguage: string
   uiLanguage?: string
-  detail?: ExplainPassageDetail
   signal?: AbortSignal
 } & ExplainPassageBookContext
 
@@ -40,24 +39,30 @@ export type ExplainPassagePromptInput = {
   passage: string
   language: string
   uiLanguage: string
-  detail?: ExplainPassageDetail
 } & ExplainPassageBookContext
 
 export type DeeperExplainPromptInput = {
   passage: string
   language: string
   uiLanguage: string
+  cardExplanation?: string
   briefExplanation?: string
   detailedExplanation?: string
 } & ExplainPassageBookContext
 
-export const EXPLAIN_PROMPT_REVISION = 3
+export const EXPLAIN_PROMPT_REVISION = 7
 
-const briefExplainTask =
-  'When the first or third match applies: sentence 1 says what this passage is saying, in the reply language. On the third match, use simple reply language and do not translate into the interface language. Sentence 2 only when one blocker remains: an omitted subject, who refers to whom, one grammar point, one honorific, or one allusion. Name that blocker in one clause. If sentence 1 is enough, stop at one sentence. When the second match applies: sentence 1 says what the sentence is doing in plainer words. Sentence 2 only for who refers to whom, or what is left unsaid. Name an allusion in one clause only when that allusion is the blocker. Do not expand on tone or the era. Do not give a pronunciation unless the blocker is a proper name, or the sound itself is why the sentence is unclear. Then put it once, immediately after that word. A bad reply labels the difficulty and then defines a word. A good reply states the meaning first, and adds the one blocker only when the meaning alone is not enough. Do not paraphrase the passage line by line. Do not give a dictionary gloss.'
+const cardTask =
+  'Say directly what this passage is saying, in the reply language. Do not stop at a translation. Do not give a dictionary entry. Do not give a pronunciation by default.'
 
-const detailedExplainTask =
-  'Line 1: what this sentence is actually saying. On the first or third match, line 1 is that meaning in the reply language. On the third match, stay in simple reply language. Line 2: who refers to whom, what is omitted, or the one grammar point or honorific. Line 3 only when tone (irony, rebuke, hesitation, or saying the opposite), one allusion, or a later identity, relation, or outcome changes the meaning. When a later fact changes the meaning, state that fact. Omit line 3 otherwise. Do not give a dictionary entry.'
+const nearbyTask =
+  'Use nearby text only to fill an omitted subject, a reference, or a later fact that changes this passage. Do not explain the nearby block itself.'
+
+const translationTask =
+  'A translation alone is not an explanation. If you first give a translation, then say in the reply language the point, tone, or contradiction of this passage.'
+
+const orderTask =
+  'Do not retell the passage action by action. If you use nearby text, keep its original order and facts. Do not present a later event as if it came before.'
 
 export const clipUnstuckPassage = (text: string): string => {
   const trimmed = text.trim()
@@ -340,32 +345,12 @@ export const clipNearbyText = (
   return [before, after].filter(Boolean).join('\n…\n')
 }
 
-const BRIEF_SENTENCE_LIMIT = 2
-const DETAILED_LINE_LIMIT = 3
-
-const splitSentences = (text: string) =>
-  text
-    .split(/(?<=[。！？.!?])(?:\s+)?/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-
 const cleanLines = (content: string) =>
   content
     .replace(/```[\s\S]*?```/g, ' ')
     .split(/\n+/)
     .map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim())
     .filter(Boolean)
-
-const joinBriefSentences = (sentences: string[]) => {
-  const joiner = sentences.some((item) => /[。！？]$/.test(item)) ? '' : ' '
-  return sentences.join(joiner)
-}
-
-const normalizeDetailedLines = (content: string) => {
-  const lines = cleanLines(content)
-  const rows = lines.length > 1 ? lines : splitSentences(lines[0] ?? '')
-  return rows.slice(0, DETAILED_LINE_LIMIT).join('\n')
-}
 
 const appendShownCard = (
   lines: string[],
@@ -383,14 +368,20 @@ const appendShownCard = (
   lines.push('Do not repeat any of this.', ...rows)
 }
 
-const appendBookContext = (lines: string[], context: ExplainPassageBookContext) => {
+const appendBookContext = (
+  lines: string[],
+  context: ExplainPassageBookContext,
+  passage?: string,
+) => {
   const title = context.bookTitle?.trim()
   const author = context.author?.trim()
   const chapter = context.chapterTitle?.trim()
+  const bookLanguage = context.bookLanguage?.trim()
   const abstract = context.abstract ? clipUnstuckBlurb(context.abstract) : ''
   const background = context.backgroundInfo ? clipUnstuckBlurb(context.backgroundInfo) : ''
+  const currentSentence = context.currentSentence?.trim()
   const nearby = context.nearbyText?.trim()
-  if (title || author || chapter) {
+  if (title || author || chapter || bookLanguage) {
     lines.push('', '### Book')
     if (title) {
       lines.push(`Title: ${title}`)
@@ -401,6 +392,9 @@ const appendBookContext = (lines: string[], context: ExplainPassageBookContext) 
     if (chapter) {
       lines.push(`Chapter: ${chapter}`)
     }
+    if (bookLanguage) {
+      lines.push(`Book language: ${bookLanguage}`)
+    }
   }
   if (abstract) {
     lines.push('', '### Blurb', abstract)
@@ -408,33 +402,21 @@ const appendBookContext = (lines: string[], context: ExplainPassageBookContext) 
   if (background) {
     lines.push('', '### Historical background', background)
   }
+  if (currentSentence && currentSentence !== passage) {
+    lines.push('', '### Current sentence', currentSentence)
+  }
   if (nearby) {
-    lines.push(
-      '',
-      '### Nearby text',
-      'Use nearby text and later events to make this passage clear. Do not explain this block as its own passage. If a later identity, relation, or outcome is what the sentence depends on, say it.',
-      nearby,
-    )
+    lines.push('', '### Nearby text', nearby)
   }
 }
 
 export const buildExplainPassagePrompt = (input: ExplainPassagePromptInput) => {
   const passage = clipUnstuckPassage(input.passage)
-  const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
   const lines = [
-    'Explain this passage so the reader can understand it.',
-    detail === 'detailed'
-      ? `Write at most 3 short lines in ${input.language}, one sentence each, each on its own line.`
-      : `Write 1 to 2 short sentences in ${input.language}.`,
-    scenarioChoice(input.language, input.uiLanguage),
-    detail === 'detailed' ? detailedExplainTask : briefExplainTask,
-    pronunciationForm,
-    'Use nearby text and later events to make this passage clear. Do not explain the nearby block itself.',
-    'Book blurb and era are there to make this passage clear. Do not recap them as the answer.',
-    plainVoice,
-    'No headings, lists, or translator notes.',
+    `Write in ${input.language}.`,
+    'Explain the selected passage. Nearby text is context only.',
   ]
-  appendBookContext(lines, input)
+  appendBookContext(lines, input, passage)
   lines.push('', '### Passage', passage)
   return lines.join('\n')
 }
@@ -449,8 +431,9 @@ export const buildDeeperExplainPrompt = (input: DeeperExplainPromptInput) => {
     scenarioChoice(input.language, input.uiLanguage),
     plainVoice,
   ]
-  appendBookContext(lines, input)
+  appendBookContext(lines, input, passage)
   appendShownCard(lines, [
+    { label: 'Card', text: input.cardExplanation },
     { label: 'Brief', text: input.briefExplanation },
     { label: 'Detailed', text: input.detailedExplanation },
   ])
@@ -459,26 +442,23 @@ export const buildDeeperExplainPrompt = (input: DeeperExplainPromptInput) => {
 }
 
 export const explainPassageSystemPrompt = (
-  detail: ExplainPassageDetail | undefined,
   replyLanguage: string,
   uiLanguage: string,
-) => {
-  const choice = scenarioChoice(replyLanguage, uiLanguage)
-  return detail === 'detailed'
-    ? `Make this passage clear. Use at most 3 short lines, one sentence each. ${choice} ${detailedExplainTask} Use the book blurb and era to make this passage clear. ${pronunciationForm} ${plainVoice}`
-    : `Explain this passage in 1-2 short sentences. ${choice} ${briefExplainTask} Use the book blurb and era to make this passage clear. ${pronunciationForm} ${plainVoice}`
-}
+) =>
+  [
+    'You are a reading helper. Explain this passage so the reader can understand it.',
+    scenarioChoice(replyLanguage, uiLanguage),
+    'Write the whole reply in the reply language. Even if the book is in a third language, do not switch to the language of the book.',
+    cardTask,
+    nearbyTask,
+    translationTask,
+    orderTask,
+    plainVoice,
+    'No headings, lists, or translator notes.',
+  ].join(' ')
 
-export const normalizeExplainPassage = (
-  content: string,
-  detail: ExplainPassageDetail | undefined = 'brief',
-): string => {
-  if (detail === 'detailed') {
-    return normalizeDetailedLines(content)
-  }
-  const text = cleanLines(content).join(' ').replace(/\s+/g, ' ').trim()
-  return joinBriefSentences(splitSentences(text).slice(0, BRIEF_SENTENCE_LIMIT))
-}
+export const normalizeExplainPassage = (content: string): string =>
+  cleanLines(content).join(' ').replace(/\s+/g, ' ').trim()
 
 export const needsExplainAccessChoice = async (
   deps: LlmModelProviderDeps,
@@ -511,7 +491,6 @@ export const explainPassage = async (
   if (!passage) {
     return ''
   }
-  const detail = input.detail === 'detailed' ? 'detailed' : 'brief'
   const uiLanguage = input.uiLanguage?.trim() || deps.locale.getCurrentLanguage() || 'en'
   const inuse = await useModelProvider(
     { kv: deps.kv, account: deps.account, locale: deps.locale },
@@ -528,7 +507,7 @@ export const explainPassage = async (
     messages: [
       {
         role: 'system',
-        content: explainPassageSystemPrompt(detail, input.responseLanguage, uiLanguage),
+        content: explainPassageSystemPrompt(input.responseLanguage, uiLanguage),
       },
       {
         role: 'user',
@@ -536,13 +515,14 @@ export const explainPassage = async (
           passage,
           language: input.responseLanguage,
           uiLanguage,
-          detail,
           bookTitle: input.bookTitle,
           author: input.author,
           chapterTitle: input.chapterTitle,
+          bookLanguage: input.bookLanguage,
           abstract: input.abstract,
           backgroundInfo: input.backgroundInfo,
           nearbyText: input.nearbyText,
+          currentSentence: input.currentSentence,
         }),
       },
     ],
@@ -554,5 +534,5 @@ export const explainPassage = async (
   if (!result?.success) {
     return ''
   }
-  return normalizeExplainPassage(result.content, detail)
+  return normalizeExplainPassage(result.content)
 }
