@@ -24,6 +24,7 @@ import { useLocale } from '@/i18n'
 import { isLoggedIn as checkIsLoggedIn } from '@/user/userQueries'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import { canRequestAppReview } from '@/app-review/requestAppReview'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import {
   isSettingsDrillSection,
   userSectionTitles,
@@ -54,7 +55,11 @@ const props = withDefaults(
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
 const { isCoarsePointer } = useAdaptiveChrome()
-const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const wideDetailHost = ref<HTMLElement | null>(null)
@@ -71,6 +76,8 @@ const {
   onSelectLanguage,
 } = useAppAppearance({
   refreshWhen: () => homeShell.isSettingsSurfaceActive,
+  locale: hasHostContext() ? getHostContext().locale : undefined,
+  settingsHub: hasHostContext() ? getHostContext().settings : undefined,
 })
 
 const menuItemClass = (isSelected: boolean) =>
@@ -155,7 +162,7 @@ const onHeaderBack = () => {
   homeShell.closeRailOverlay()
 }
 
-const canRateApp = computed(() => canRequestAppReview())
+const canRateApp = computed(() => hasHostContext() && canRequestAppReview(getHostContext()))
 
 const onOpenDialog = (dialog: AppMoreDialog) => {
   homeShell.openMoreDialog(dialog)

@@ -1,5 +1,4 @@
 import { onBeforeUnmount, watch, type WatchSource } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
 
 export type SystemBarsContentReport = {
   active: boolean
@@ -11,6 +10,7 @@ const reports = new Map<string, SystemBarsContentReport>()
 let nextId = 0
 let scheduled = false
 let applied: 'dark' | 'light' | null | undefined
+let setSystemBarsContentStyle: ((style: 'dark' | 'light' | null) => Promise<void>) | undefined
 
 const resolvedStyle = (): 'dark' | 'light' | null => {
   const active = [...reports.values()].find((report) => report.active)
@@ -22,7 +22,7 @@ const resolvedStyle = (): 'dark' | 'light' | null => {
 
 const flush = () => {
   scheduled = false
-  if (!hasHostContext()) {
+  if (!setSystemBarsContentStyle) {
     return
   }
   const next = resolvedStyle()
@@ -30,7 +30,7 @@ const flush = () => {
     return
   }
   applied = next
-  void getHostContext().setSystemBarsContentStyle?.(next)
+  void setSystemBarsContentStyle(next)
 }
 
 const schedule = () => {
@@ -42,7 +42,11 @@ const schedule = () => {
 }
 
 /** Icon color follows the active reading surface, or the app theme when nothing covers the bars. */
-export const useSystemBarsContentStyle = (report: WatchSource<SystemBarsContentReport>) => {
+export const useSystemBarsContentStyle = (
+  report: WatchSource<SystemBarsContentReport>,
+  applyContentStyle?: (style: 'dark' | 'light' | null) => Promise<void>,
+) => {
+  setSystemBarsContentStyle = applyContentStyle
   const id = `system-bars-content-${++nextId}`
   watch(
     report,

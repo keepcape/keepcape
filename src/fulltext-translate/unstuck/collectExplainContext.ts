@@ -1,10 +1,14 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import { createSelectionCitation, type DocumentCitation } from '@/ai/chat'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IOwner } from '@/identity/IOwner'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import type { Resource } from '@/resource'
-import { loadReadingOrientation } from '@/fulltext-translate/readingBackground/readingBackground'
+import type { IStorage } from '@/storage/IStorage'
+import {
+  loadReadingOrientation,
+  type ReadingOrientationPorts,
+} from '@/fulltext-translate/readingBackground/readingBackground'
 import { clipCurrentSentence, clipNearbyText, type ExplainPassageBookContext } from './explainPassage'
 
 const pickText = (...values: Array<string | undefined>) => {
@@ -41,7 +45,13 @@ export const chooseExplainBlurb = (
   }
 }
 
+export type ExplainContextPorts = ReadingOrientationPorts & {
+  storage: Pick<IStorage, 'resource' | 'readingBackground'>
+  owner: IOwner
+}
+
 const withReadingOrientation = async (
+  ports: ExplainContextPorts | undefined,
   simpleId: string | undefined,
   resource: Resource | null | undefined,
   fileDescription?: string,
@@ -50,21 +60,23 @@ const withReadingOrientation = async (
   if (metadata.abstract || metadata.backgroundInfo) {
     return metadata
   }
-  return chooseExplainBlurb(resource, fileDescription, await loadReadingOrientation(simpleId))
+  return chooseExplainBlurb(resource, fileDescription, await loadReadingOrientation(ports, simpleId))
 }
 
-const loadBookshelfResource = async (simpleId?: string): Promise<Resource | undefined> => {
+const loadBookshelfResource = async (
+  ports: ExplainContextPorts | undefined,
+  simpleId?: string,
+): Promise<Resource | undefined> => {
   const id = simpleId?.trim()
-  if (!id || !hasHostContext()) {
+  if (!id || !ports) {
     return undefined
   }
   try {
-    const { storage, owner } = getHostContext()
-    const ownerId = await owner.getOwnerId()
+    const ownerId = await ports.owner.getOwnerId()
     if (!ownerId) {
       return undefined
     }
-    return await storage.resource.getBySimpleId(ownerId, id)
+    return await ports.storage.resource.getBySimpleId(ownerId, id)
   } catch {
     return undefined
   }
@@ -246,13 +258,15 @@ const passageContextFromFile = async (reader: Reader, location: StoredPassageLoc
 
 /** Book context for a saved explain or lookup row. Nearby text is omitted when the chapter text cannot be read. */
 export const restoreStoredBookContext = async (
+  ports: ExplainContextPorts | undefined,
   reader: Reader | null,
   location: StoredPassageLocation,
 ): Promise<ExplainPassageBookContext> => {
   const context = reader?.context
   const sameBook = !!reader && getSimpleId(reader) === location.simpleId.trim()
-  const resource = await loadBookshelfResource(location.simpleId)
+  const resource = await loadBookshelfResource(ports, location.simpleId)
   const blurb = await withReadingOrientation(
+    ports,
     location.simpleId,
     resource,
     sameBook ? context?.metadata?.description : undefined,
@@ -288,7 +302,9 @@ export const restoreStoredBookContext = async (
   }
 }
 
-export const collectExplainContext = async (input: {
+export const collectExplainContext = async (
+  ports: ExplainContextPorts | undefined,
+  input: {
   reader: Reader
   passage: string
   range: Range | null
@@ -299,8 +315,9 @@ export const collectExplainContext = async (input: {
 }> => {
   const context = input.reader.context
   const { doc, contentRoot } = resolveContentDocument(input.reader, input.range)
-  const resource = await loadBookshelfResource(context?.id)
+  const resource = await loadBookshelfResource(ports, context?.id)
   const blurb = await withReadingOrientation(
+    ports,
     context?.id,
     resource,
     context?.metadata?.description,

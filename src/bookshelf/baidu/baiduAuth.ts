@@ -1,7 +1,6 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { readNetdiskAccessToken } from '@/netdisk/netdiskCredentials'
-import { hasHostContext } from '@/hostContext'
-import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
+import { lookupBookshelfResource, type BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 
 export class BaiduAuthError extends Error {
   constructor() {
@@ -61,28 +60,30 @@ export const isBaiduUnauthorized = (error: unknown) => {
 }
 
 /** Access token stored on this device. The refresh token stays on the server. */
-export const baiduAccessToken = async (forceRefresh = false) => {
-  if (!hasHostContext()) {
-    return ''
-  }
-  return readNetdiskAccessToken('baidu', forceRefresh)
-}
+export const baiduAccessToken = async (credentials: INetdiskCredentials, forceRefresh = false) =>
+  credentials.readAccessToken('baidu', forceRefresh)
 
-export const isBaiduShelfFile = async (options?: FileUrlParserOptions) => {
+export const isBaiduShelfFile = async (
+  options: FileUrlParserOptions | undefined,
+  lookup: BookshelfResourceLookup,
+) => {
   const simpleId = options?.id?.trim()
   if (!simpleId) {
     return false
   }
-  const resource = await lookupBookshelfResource({ simpleId })
+  const resource = await lookupBookshelfResource({ simpleId }, lookup)
   return resource?.from === 'baidu'
 }
 
-export const baiduShelfFileId = async (options?: FileUrlParserOptions) => {
+export const baiduShelfFileId = async (
+  options: FileUrlParserOptions | undefined,
+  lookup: BookshelfResourceLookup,
+) => {
   const simpleId = options?.id?.trim()
   if (!simpleId) {
     return ''
   }
-  const resource = await lookupBookshelfResource({ simpleId })
+  const resource = await lookupBookshelfResource({ simpleId }, lookup)
   if (resource?.from !== 'baidu') {
     return ''
   }

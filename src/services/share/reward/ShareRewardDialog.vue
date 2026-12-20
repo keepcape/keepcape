@@ -20,7 +20,7 @@ import { markShareRewardClaimed, useShareReward } from './useShareReward'
 
 type ShareMode = 'desktop' | 'system' | 'fallback'
 
-const { isShareRewardOpen, closeShareReward } = useShareReward()
+const { isShareRewardOpen, closeShareReward } = useShareReward(hasHostContext() ? getHostContext().apiClient : undefined)
 const { t, language } = useLocale()
 const workspace = useWorkspaceStore()
 const homeShell = useHomeShellStore()

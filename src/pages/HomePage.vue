@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppShell from '@/app-shell/AppShell.vue'
 import AiSettingsOverlay from '@/components/reader-chrome/ai/AiSettingsOverlay.vue'
@@ -37,9 +38,11 @@ const workspace = useWorkspaceStore()
 const homeShell = useHomeShellStore()
 const { t } = useLocale()
 const { isShareRewardOpen, isShareRewardEligible, openShareReward, closeShareReward, refreshShareRewardEligibility } =
-  useShareReward()
+  useShareReward(hasHostContext() ? getHostContext().apiClient : undefined)
 const notifier = new DomNotifier()
-const { overlay: fileDragOverlay } = useFileDragOpener()
+const { overlay: fileDragOverlay } = useFileDragOpener(() =>
+  hasHostContext() ? toBookshelfPorts(getHostContext()) : undefined,
+)
 const isWorkspaceSessionOpen = computed(() => workspace.hasOpenedWorkspace)
 const isReaderLayerMounted = computed(
   () => workspace.hasOpenedWorkspace || workspace.isExitSettling,

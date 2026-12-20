@@ -11,6 +11,6 @@ export const registerHtmlTextTranslator = () => {
   registered = true
   registerTextTranslatorFactory({
     supports: (reader) => isHtmlRenderer(reader.getRenderer()),
-    create: (reader, getPrefs) => new HtmlTextTranslator(reader, getPrefs),
+    create: (reader, getPrefs, runtime) => new HtmlTextTranslator(reader, getPrefs, runtime),
   })
 }

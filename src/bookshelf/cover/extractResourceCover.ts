@@ -1,9 +1,12 @@
 import { OpenOptions, type IFileParser, type Reader } from '@foxycape/core/kernal'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import { getHostContext, hasHostContext } from '@/hostContext'
-import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
+import { registerFormatCapabilities, type RegisterFormatCapabilitiesPorts } from '@/mediaTypes/registerFormatCapabilities'
 import { createOpenOptions } from '@/reader/openSource'
-import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
+import { createHeadlessFileLoader, type HeadlessFileLoaderPorts } from '@/reader/createHeadlessFileLoader'
+import type { IFileVisitor } from '@/fileVisitor'
+import type { IOwner } from '@/identity/IOwner'
+import type { IStorage } from '@/storage/IStorage'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import {
   applyCoverExtractError,
   bibliographicFromMetadata,
@@ -24,6 +27,14 @@ export type CoverExtractResult = {
   resource: Resource
   cover?: ResourceCover
 }
+
+export type CoverExtractPorts = HeadlessFileLoaderPorts &
+  RegisterFormatCapabilitiesPorts & {
+    fileVisitor: IFileVisitor
+    storage: IStorage
+    owner: IOwner
+    globalWorker: IGlobalWorker
+  }
 
 type FileParserSession = {
   fileParser: IFileParser
@@ -57,8 +68,11 @@ const isPdfResource = (extension: string | undefined) => {
   return value === '.pdf' || value === 'pdf'
 }
 
-const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSession> => {
-  const source = await resolveBookshelfSource(resource)
+const resolveHeadlessParser = async (
+  resource: Resource,
+  host: CoverExtractPorts,
+): Promise<FileParserSession> => {
+  const source = await resolveBookshelfSource(resource, host.fileVisitor)
   if (source == null && !hasOfficialCloudFile(resource)) {
     throw new Error('Missing file handle')
   }
@@ -68,7 +82,7 @@ const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSess
       throw new Error('Unable to access the file')
     }
   }
-  const loader = await createHeadlessFileLoader()
+  const loader = await createHeadlessFileLoader(host)
   try {
     const openOptions = Object.assign(
       new OpenOptions(),
@@ -79,7 +93,7 @@ const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSess
         ...resource.simpleId ? { id: resource.simpleId } : {},
       }),
     )
-    await registerFormatCapabilities(loader, openOptions.extension, getHostContext())
+    await registerFormatCapabilities(loader, openOptions.extension, host)
     await loader.load(source, openOptions)
   } catch (error) {
     await loader.dispose()
@@ -97,8 +111,7 @@ const resolveHeadlessParser = async (resource: Resource): Promise<FileParserSess
   }
 }
 
-const toCoverDataUrl = async (blob: Blob) => {
-  const host = getHostContext()
+const toCoverDataUrl = async (blob: Blob, host: CoverExtractPorts) => {
   try {
     const resized = await host.globalWorker.resizeImage(blob, COVER_IMAGE_SIZE, COVER_IMAGE_SIZE, {
       quality: 0.9,
@@ -114,11 +127,15 @@ const toCoverDataUrl = async (blob: Blob) => {
   return blobToDataUrl(blob)
 }
 
-const persistCoverStatus = async (resource: Resource, patch: Partial<Resource>) => {
-  if (!hasHostContext() || resource.id == null) {
+const persistCoverStatus = async (
+  resource: Resource,
+  patch: Partial<Resource>,
+  host?: CoverExtractPorts,
+) => {
+  if (!host || resource.id == null) {
     return { ...resource, ...patch }
   }
-  const { storage, owner } = getHostContext()
+  const { storage, owner } = host
   const ownerId = await owner.getOwnerId()
   const current = await storage.resource.get(ownerId, resource.id)
   if (!current) {
@@ -146,6 +163,7 @@ const readBibliographicPatch = async (fileParser: IFileParser) => {
 export const extractResourceCover = async (
   resource: Resource,
   options?: { preferOpenReader?: boolean },
+  host?: CoverExtractPorts,
 ): Promise<CoverExtractResult> => {
   const simpleId = resource.simpleId?.trim()
   if (!simpleId) {
@@ -162,8 +180,11 @@ export const extractResourceCover = async (
   try {
     session = preferOpenReader ? resolveOpenParser(resource) : undefined
     if (!session) {
-      await noteMissingCoverCache(resource)
-      session = await resolveHeadlessParser(resource)
+      if (!host) {
+        return { resource }
+      }
+      await noteMissingCoverCache(resource, host.fileVisitor)
+      session = await resolveHeadlessParser(resource, host)
     }
     const sessionSimpleId = session.simpleId?.trim() || simpleId
     if (shouldExtractMetadata) {
@@ -171,11 +192,11 @@ export const extractResourceCover = async (
     }
     if (!shouldExtractCover) {
       return {
-        resource: await persistCoverStatus(resource, bibliographic),
+        resource: await persistCoverStatus(resource, bibliographic, host),
       }
     }
     const blob = await session.fileParser.getCover(COVER_IMAGE_SIZE, COVER_IMAGE_SIZE)
-    if (!hasHostContext()) {
+    if (!host) {
       return {
         resource: await persistCoverStatus(resource, {
           coverStatus: 'done',
@@ -183,7 +204,7 @@ export const extractResourceCover = async (
         }),
       }
     }
-    const { storage, owner } = getHostContext()
+    const { storage, owner } = host
     const ownerId = await owner.getOwnerId()
     if (resource.id != null && !(await storage.resource.get(ownerId, resource.id))) {
       return { resource }
@@ -191,7 +212,7 @@ export const extractResourceCover = async (
     const existing = await storage.cover.get(ownerId, sessionSimpleId)
     let cover = existing
     if (blob && blob.size > 0) {
-      const dataUrl = await toCoverDataUrl(blob)
+      const dataUrl = await toCoverDataUrl(blob, host)
       cover = {
         ownerId,
         simpleId: sessionSimpleId,
@@ -203,45 +224,48 @@ export const extractResourceCover = async (
     const next = await persistCoverStatus(resource, {
       coverStatus: 'done',
       ...bibliographic,
-    })
+    }, host)
     return { resource: next, cover }
   } catch {
     if (!shouldExtractCover) {
       return {
         resource: await persistCoverStatus(resource, {
           author: resource.author ?? '',
-        }),
+        }, host),
       }
     }
     const next = await persistCoverStatus(resource, {
       ...applyCoverExtractError(resource.coverErrorCount),
       ...bibliographic,
-    })
+    }, host)
     return { resource: next }
   } finally {
     try {
       await session?.release?.()
     } finally {
-      await finishCoverOnlyCache(resource)
+      await finishCoverOnlyCache(resource, host?.fileVisitor)
     }
   }
 }
 
-export const persistOpenedResourceCover = async (reader: Reader | null | undefined) => {
-  if (!reader || !hasHostContext()) {
+export const persistOpenedResourceCover = async (
+  reader: Reader | null | undefined,
+  host?: CoverExtractPorts,
+) => {
+  if (!reader || !host) {
     return
   }
   const simpleId = reader.context?.id?.trim()
   if (!simpleId) {
     return
   }
-  const { storage, owner } = getHostContext()
+  const { storage, owner } = host
   const ownerId = await owner.getOwnerId()
   const resource = await storage.resource.getBySimpleId(ownerId, simpleId)
   if (!resource || (!needsCoverExtract(resource) && !needsMetadataExtract(resource))) {
     return
   }
-  const result = await extractResourceCover(resource, { preferOpenReader: true })
+  const result = await extractResourceCover(resource, { preferOpenReader: true }, host)
   try {
     const { useBookshelfStore } = await import('../useBookshelfStore')
     useBookshelfStore().applyCoverExtractResult(result)

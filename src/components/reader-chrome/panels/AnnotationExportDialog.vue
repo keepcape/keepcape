@@ -6,6 +6,7 @@ import AppModal from '@/components/ui/overlay/AppModal.vue'
 import { canExportMarkdownFile } from '@/export/annotationExport'
 import { useLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores'
+import { getHostContext } from '@/hostContext'
 
 defineProps<{
   busy?: boolean
@@ -24,21 +25,21 @@ const settings = useSettingsStore()
 const includeIcon = computed({
   get: () => settings.reader.exportAnnotationIcon,
   set: (value: boolean) => {
-    void settings.patchReader({ exportAnnotationIcon: value })
+    void settings.patchReader(getHostContext().settings, { exportAnnotationIcon: value })
   },
 })
 
 const includeTime = computed({
   get: () => settings.reader.exportAnnotationTime,
   set: (value: boolean) => {
-    void settings.patchReader({ exportAnnotationTime: value })
+    void settings.patchReader(getHostContext().settings, { exportAnnotationTime: value })
   },
 })
 
 const includeLocation = computed({
   get: () => settings.reader.exportAnnotationLocation,
   set: (value: boolean) => {
-    void settings.patchReader({ exportAnnotationLocation: value })
+    void settings.patchReader(getHostContext().settings, { exportAnnotationLocation: value })
   },
 })
 </script>
@@ -71,7 +72,7 @@ const includeLocation = computed({
       />
       <div class="flex justify-end gap-2 px-3 pt-2">
         <Button
-          v-if="canExportMarkdownFile()"
+          v-if="canExportMarkdownFile({ device: getHostContext().device, appWindow: getHostContext().appWindow })"
           type="button"
           size="sm"
           variant="outline"

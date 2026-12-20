@@ -1,6 +1,9 @@
 import { EventNames } from '@foxycape/core/kernal'
 import { PdfOptions } from '@foxycape/core/mediaTypes/pdf/PdfOptions'
 import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
+import type { ISaveImage } from '@/image/ISaveImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { ChatImagePorts } from '@/ai/chat/prepareChatImages'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ISpineTextsFileStore } from '@/services/texts/ISpineTextsFileStore'
 import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
@@ -42,6 +45,9 @@ export type RegisterPdfMediaTypeOptions = {
   encodeCover?: PdfCoverEncoder
   share?: ImageViewerShare
   chrome?: ImageViewerChromeSource
+  saveImage: ISaveImage
+  collectedImage: ICollectedImage
+  chatImage?: ChatImagePorts
 }
 
 const passwordPromptBound = new WeakSet<MediaTypeHost>()
@@ -87,11 +93,11 @@ const ensurePdfCapabilities = (spineTextsFileStore?: ISpineTextsFileStore) => {
  */
 export const registerPdfMediaType = async (
   host: MediaTypeHost,
-  options: CustomPdfOptions | PdfOptions | RegisterPdfMediaTypeOptions = {},
+  options: CustomPdfOptions | PdfOptions | RegisterPdfMediaTypeOptions = {} as RegisterPdfMediaTypeOptions,
 ) => {
   const config: RegisterPdfMediaTypeOptions =
     options instanceof PdfOptions || options instanceof CustomPdfOptions
-      ? { pdfOptions: options }
+      ? ({ pdfOptions: options } as RegisterPdfMediaTypeOptions)
       : options
 
   ensurePdfCapabilities(config.spineTextsFileStore)
@@ -176,8 +182,11 @@ export const registerPdfMediaType = async (
         fileParser,
         readerContainer,
         pdfOptions,
+        config.saveImage,
+        config.collectedImage,
         config.share,
         config.chrome,
+        config.chatImage,
       )
     },
   )

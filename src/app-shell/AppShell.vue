@@ -28,7 +28,7 @@ const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
-const { isNarrowShelf, headerBlockHeight } = useShelfHeaderChrome()
+const { isNarrowShelf, headerBlockHeight } = useShelfHeaderChrome(hasHostContext() ? getHostContext().device : undefined)
 const isShelfEmpty = computed(
   () => !bookshelf.isInitialLoading && bookshelf.resources.length === 0,
 )

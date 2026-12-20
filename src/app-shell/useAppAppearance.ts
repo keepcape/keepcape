@@ -3,9 +3,8 @@ import { Monitor, Moon, Sun } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { Language } from '@foxycape/core/kernal'
 import { useLocale } from '@/i18n'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useSettingsStore } from '@/stores'
-import type { ColorScheme } from '@/settings'
+import type { ColorScheme, IAppSettings } from '@/settings'
 import {
   canUseAppCache,
   getAppCacheSnapshot,
@@ -21,7 +20,11 @@ const snapshotTotalSize = () => {
   return items.reduce((sum, item) => sum + item.size, 0)
 }
 
-export const useAppAppearance = (options?: { refreshWhen?: () => boolean }) => {
+export const useAppAppearance = (options?: {
+  refreshWhen?: () => boolean
+  locale?: { getSupportedLanguages: () => Language[] }
+  settingsHub?: IAppSettings
+}) => {
   const { t, language } = useLocale()
   const settings = useSettingsStore()
   const cacheTotalSize = ref<number | null>(snapshotTotalSize())
@@ -34,11 +37,9 @@ export const useAppAppearance = (options?: { refreshWhen?: () => boolean }) => {
   ])
 
   const languages = computed(() => {
-    if (hasHostContext()) {
-      const items = getHostContext().locale.getSupportedLanguages()
-      if (items.length > 0) {
-        return items
-      }
+    const items = options?.locale?.getSupportedLanguages() ?? []
+    if (items.length > 0) {
+      return items
     }
     return [new Language('zh-cn', '简体中文'), new Language('en-us', 'English')]
   })
@@ -91,17 +92,17 @@ export const useAppAppearance = (options?: { refreshWhen?: () => boolean }) => {
   )
 
   const onSelectScheme = async (colorScheme: string) => {
-    if (!hasHostContext()) {
+    if (!options?.settingsHub) {
       return
     }
-    await settings.setColorScheme(colorScheme as ColorScheme)
+    await settings.setColorScheme(options.settingsHub, colorScheme as ColorScheme)
   }
 
   const onSelectLanguage = async (code: string) => {
-    if (!hasHostContext()) {
+    if (!options?.settingsHub) {
       return
     }
-    await settings.setLocale(code)
+    await settings.setLocale(options.settingsHub, code)
   }
 
   const applySnapshotSize = () => {

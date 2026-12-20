@@ -1,6 +1,7 @@
-import { useBookshelfStore } from '../useBookshelfStore'
-import { materializeBaiduFile, type BaiduPickedFile } from './baidu'
+import type { BaiduPickedFile } from './baidu'
 import { BaiduAuthError, isBaiduUnauthorized } from './baiduAuth'
+import type { INetdisk } from '@/netdisk/INetdisk'
+import type { IBookshelfImport } from '../IBookshelfImport'
 
 export type BaiduImportResult = {
   savedCount: number
@@ -11,15 +12,26 @@ export type BaiduImportResult = {
 }
 
 export const importBaiduFiles = async (
+  baidu: INetdisk,
   files: BaiduPickedFile[],
-  folderId?: string,
+  folderId: string | undefined,
+  bookshelf: IBookshelfImport,
 ): Promise<BaiduImportResult> => {
-  const bookshelf = useBookshelfStore()
   let message = ''
   const result = await bookshelf.runImportBatch(
     files,
     async (file) => {
-      const materialized = await materializeBaiduFile(file)
+      const materialized = await baidu.materialize?.({
+        id: file.id,
+        name: file.name,
+        isFolder: false,
+        size: file.size,
+        modifiedAt: '',
+        fsId: file.id,
+      })
+      if (!materialized) {
+        throw new Error('Could not download from Baidu Netdisk')
+      }
       await bookshelf.saveImportedResource({
         simpleId: materialized.simpleId,
         folderId,

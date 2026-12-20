@@ -1,37 +1,27 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { applyNamed } from '@foxycape/core/kernal/i18n/applyNamed'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import { isLoggedIn } from '@/user'
 import { useNotifier } from '../../notifier/useNotifier'
-import { canCheckout } from './checkout'
+import type { ICheckout } from './ICheckout'
 import type { PlanSku } from './planTypes'
-
-const translate = (key: string, fallback: string) => {
-  if (!hasHostContext()) {
-    return applyNamed(fallback)
-  }
-  return getHostContext().locale.getText(key, fallback)
-}
 
 export const useCheckoutStore = defineStore('checkout', () => {
   const homeShell = useHomeShellStore()
   const pendingSku = ref<PlanSku | null>(null)
   const catalogSkus = ref<PlanSku[]>([])
 
-  const available = computed(() => canCheckout())
   const isOpen = computed(() => pendingSku.value != null)
 
-  const startCheckout = (sku: PlanSku, catalog?: PlanSku[]) => {
-    if (!canCheckout()) {
+  const startCheckout = (service: ICheckout, sku: PlanSku, catalog?: PlanSku[]) => {
+    if (!service.canCheckout()) {
       useNotifier().info(
-        translate('userCenter.plansPaymentUnavailable', 'Purchases are not available on this platform yet'),
+        service.getText('userCenter.plansPaymentUnavailable', 'Purchases are not available on this platform yet'),
       )
       return
     }
     if (!sku.id || !sku.goodsId) {
-      useNotifier().error(translate('userCenter.plansCheckoutFailed', 'Could not start checkout'))
+      useNotifier().error(service.getText('userCenter.plansCheckoutFailed', 'Could not start checkout'))
       return
     }
     pendingSku.value = sku
@@ -43,28 +33,23 @@ export const useCheckoutStore = defineStore('checkout', () => {
     homeShell.openUserSection('checkout')
   }
 
-  const closeCheckout = () => {
+  const closeCheckout = (service?: ICheckout) => {
     pendingSku.value = null
     catalogSkus.value = []
-    if (hasHostContext()) {
-      getHostContext().payment?.cancel?.()
-    }
+    service?.cancel()
     if (homeShell.userSection === 'checkout') {
       homeShell.openUserSection('plans')
     }
   }
 
-  const completeCheckout = () => {
+  const completeCheckout = (service?: ICheckout) => {
     pendingSku.value = null
     catalogSkus.value = []
-    if (hasHostContext()) {
-      getHostContext().payment?.cancel?.()
-    }
+    service?.cancel()
     homeShell.openUserSection('account')
   }
 
   return {
-    available,
     isOpen,
     pendingSku,
     catalogSkus,

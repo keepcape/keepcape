@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { ref } from 'vue'
 import { LoaderCircle, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -20,6 +22,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const notifier = new DomNotifier()
 const isDeleting = ref(false)
 
@@ -36,7 +39,7 @@ const onConfirmDeleteSelected = async () => {
   }
   isDeleting.value = true
   try {
-    const count = await bookshelf.deleteSelected()
+    const count = await bookshelf.deleteSelected(shelfPorts())
     emit('close')
     if (count > 0) {
       notifier.success(t('bookshelf.deletedSelected', 'Deleted {count} selected files', { count }))

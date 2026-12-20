@@ -6,8 +6,8 @@ import { setHostContext } from '@/hostContext'
 import { setCurrentUser } from '@/user'
 import type { User } from '@/user/types'
 import { useHomeShellStore } from '@/stores'
-import { checkoutSku } from '@/user-center/plans/checkout'
 import { useCheckoutStore } from '@/user-center/plans/useCheckout'
+import { attachCheckoutHost } from './checkoutTestHost'
 
 const get = vi.fn()
 const purchase = vi.fn(async () => ({ status: 'pending' }))
@@ -24,13 +24,14 @@ const loggedIn = (overrides: Partial<User> = {}): User =>
   }) as User
 
 const setPlansHost = (overrides: Record<string, unknown> = {}) => {
-  setHostContext({
+  const host = {
     apiClient: { get },
     account: { refreshUser: vi.fn() },
     device: { getOS: () => 'windows', getLanguage: () => 'en-US' },
     settings: { appearance: { language: 'en-US' } },
     ...overrides,
-  } as never)
+  }
+  attachCheckoutHost(host)
 }
 
 const mountPlans = (setup?: (pinia: ReturnType<typeof createPinia>) => void) => {
@@ -126,6 +127,7 @@ describe('PlansPage', () => {
   })
 
   it('shows an empty catalog without a host', async () => {
+    setHostContext(undefined as never)
     const { wrapper } = mountPlans()
     await flushPromises()
     expect(wrapper.find('[data-id="user-center-plans-page"]').exists()).toBe(true)
@@ -305,8 +307,8 @@ describe('checkoutSku', () => {
 
   it('calls host.payment.purchase', async () => {
     const pay = vi.fn(async () => ({ status: 'pending' }))
-    setHostContext({ payment: { purchase: pay } } as never)
-    await expect(checkoutSku('alipay', '1', '2')).resolves.toEqual({ status: 'pending' })
+    const checkout = attachCheckoutHost({ payment: { purchase: pay } })
+    await expect(checkout.checkoutSku('alipay', '1', '2')).resolves.toEqual({ status: 'pending' })
     expect(pay).toHaveBeenCalledWith('alipay', '1', '2')
   })
 })

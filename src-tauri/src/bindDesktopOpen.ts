@@ -5,6 +5,8 @@ import { getExtension } from '@foxycape/core/kernal/common/path'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { IMPORT_PANEL_SELECTOR } from '@/bookshelf/import/importDrop'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+import { getHostContext } from '@/hostContext'
 import { isDirectory } from './commands'
 import { grantBookmark } from './scopedBookmarks'
 
@@ -20,8 +22,10 @@ const hitsImportPanel = (position: { x: number; y: number }) => {
   return Boolean(node?.closest(IMPORT_PANEL_SELECTOR))
 }
 
+const shelfPorts = () => toBookshelfPorts(getHostContext())
+
 const openBook = (path: string) => {
-  void useBookshelfStore().openExternalFile(path, { offerShelf: true })
+  void useBookshelfStore().openExternalFile(shelfPorts(), path, { offerShelf: true })
 }
 
 const importDropped = async (paths: string[]) => {
@@ -38,10 +42,10 @@ const importDropped = async (paths: string[]) => {
     }
   }
   if (files.length > 0) {
-    await bookshelf.importHandles(files)
+    await bookshelf.importHandles(shelfPorts(), files)
   }
   if (directories.length > 0) {
-    await bookshelf.importDirectoryHandles(directories)
+    await bookshelf.importDirectoryHandles(shelfPorts(), directories)
   }
 }
 

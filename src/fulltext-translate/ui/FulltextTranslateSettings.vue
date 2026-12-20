@@ -14,6 +14,7 @@ import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { AiPlatformName, EdgeMTPlatformName, type TranslateQuality } from '@/services/translator/ITranslator'
 import { loadFulltextTranslateLanguages } from '../prefs'
 import { createFulltextPrefsHostDeps } from '../createFulltextPrefsHostDeps'
+import { getHostContext } from '@/hostContext'
 import type { FulltextTranslatePrefs, TranslationDisplayMode, TranslationStyleLevel } from '../types'
 import type { FulltextTranslateController } from '../FulltextTranslateController'
 
@@ -105,7 +106,7 @@ onMounted(async () => {
       ? props.controller.prefs.translationDisplayMode
       : 'internal-comparison',
   }
-  languages.value = await loadFulltextTranslateLanguages(createFulltextPrefsHostDeps())
+  languages.value = await loadFulltextTranslateLanguages(createFulltextPrefsHostDeps(getHostContext()))
 })
 
 const applyPatch = async (patch: Partial<FulltextTranslatePrefs>, retranslate = false) => {

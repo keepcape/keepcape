@@ -1,8 +1,7 @@
-import type { IDocument, NavPoint, Reader } from '@foxycape/core/kernal'
+import type { IDocument, IEventEmitter, NavPoint, Reader } from '@foxycape/core/kernal'
 import { cutString, formatText, getByteLength } from '@foxycape/core/kernal/common/text'
 import { computeUniqueId, getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { useLlmClient, useModelProvider } from '@/ai/llm'
-import { getHostContext } from '@/hostContext'
 import { isAiAccessDeniedError } from '@/ai/llm/error'
 import { getTextBuilder } from '@/services/texts'
 import {
@@ -17,6 +16,7 @@ import {
 } from '@/services/translator/ITranslator'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import { useTranslator } from '@/services/translator/useTranslator'
+import type { AiTranslatorContextDeps } from '@/services/translator/useAiTranslator'
 import { validateTranslateResult } from '@/services/translator/validator'
 import {
   buildFulltextCacheKey,
@@ -29,14 +29,19 @@ import {
   saveCachedTocPayload,
   saveCachedTranslationResult,
   saveTranslationHint,
+  type FulltextCachePorts,
 } from './cache'
 import { extractBookGlossary } from './extractBookGlossary'
-import { formatStoredReadingBackground } from './readingBackground/readingBackground'
+import {
+  formatStoredReadingBackground,
+  type ReadingOrientationPorts,
+} from './readingBackground/readingBackground'
 import {
   applyGlossaryToTextTranslateResult,
   applyLockedGlossary,
   formatGlossaryPromptBlock,
   loadBookGlossary,
+  type BookGlossaryPorts,
 } from './glossary'
 import type { FulltextTranslatePrefs } from './types'
 import {
@@ -48,13 +53,14 @@ import {
   type TextTranslateSegment,
 } from './types'
 
-const translatorFor = (type: string) => {
-  const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
-  return useTranslator(
-    { apiClient, account, aiQuota, storage, locale, events, httpClient },
-    type,
-  )
-}
+export type FulltextTranslateRuntimeDeps = Omit<AiTranslatorContextDeps, 'events'> & {
+  events: Pick<IEventEmitter, 'emit' | 'on' | 'off'>
+} & FulltextCachePorts &
+  BookGlossaryPorts &
+  ReadingOrientationPorts
+
+const translatorFor = (deps: FulltextTranslateRuntimeDeps, type: string) =>
+  useTranslator(deps, type)
 
 const TRANSLATE_CHUNK_BYTE_LIMIT = 6000
 /** Edge can handle ~50000 chars per request; use a safer 20000-char / 40000-byte cap (CJK counts as 2 bytes). */
@@ -65,8 +71,12 @@ const AI_GROUPING_BATCH_BYTE_LIMIT = 160000
 const TRANSLATE_GROUP_CONCURRENCY = 10
 const TRANSLATE_BATCH_MAX_ATTEMPTS = 4
 const TRANSLATE_BATCH_RETRY_DELAY_MS = 600
-const appendReadingBackground = async (simpleId: string, hint?: string) => {
-  const background = await formatStoredReadingBackground(simpleId)
+const appendReadingBackground = async (
+  deps: FulltextTranslateRuntimeDeps,
+  simpleId: string,
+  hint?: string,
+) => {
+  const background = await formatStoredReadingBackground(deps, simpleId)
   const combined = [hint?.trim(), background].filter(Boolean).join('\n\n')
   return combined || undefined
 }
@@ -141,6 +151,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
   constructor(
     protected readonly reader: Reader,
     protected readonly getPrefs: () => FulltextTranslatePrefs,
+    protected readonly runtime: FulltextTranslateRuntimeDeps,
   ) {}
 
   protected getSimpleId = (): string => getSimpleId(this.reader)
@@ -162,7 +173,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       return resolved
     }
     if (!resolved.platformId || !resolved.model) {
-      const { account, storage, locale, events } = getHostContext()
+      const { account, storage, locale, events } = this.runtime
       const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
       if (!resolved.platformId) {
         resolved.platformId = inuse.platformId
@@ -178,7 +189,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     simpleId: string,
     to: string,
   ): Promise<Pick<TranslateOptions, 'translationGlossary'>> => {
-    const block = formatGlossaryPromptBlock(await loadBookGlossary(simpleId, to))
+    const block = formatGlossaryPromptBlock(await loadBookGlossary(this.runtime, simpleId, to))
     return block ? { translationGlossary: block } : {}
   }
 
@@ -187,14 +198,14 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     to: string,
     result: TextTranslateResult,
   ): Promise<TextTranslateResult> =>
-    applyGlossaryToTextTranslateResult(result, await loadBookGlossary(simpleId, to))
+    applyGlossaryToTextTranslateResult(result, await loadBookGlossary(this.runtime, simpleId, to))
 
   protected withLockedGlossaryToc = async (
     simpleId: string,
     to: string,
     segments: TextTranslateSegment[],
   ): Promise<TextTranslateSegment[]> => {
-    const glossary = await loadBookGlossary(simpleId, to)
+    const glossary = await loadBookGlossary(this.runtime, simpleId, to)
     return segments.map((segment) => ({
       ...segment,
       translatedText: applyLockedGlossary(segment.translatedText, glossary),
@@ -206,9 +217,9 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     to: string,
     abortController?: AbortController,
   ): Promise<void> {
-    const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
+    const { apiClient, account, aiQuota, storage, locale, events, httpClient } = this.runtime
     await extractBookGlossary(
-      { apiClient, account, aiQuota, storage, locale, events, httpClient },
+      { apiClient, account, aiQuota, storage, locale, events, httpClient, owner: this.runtime.owner },
       this.reader,
       simpleId,
       to,
@@ -226,6 +237,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       const nav = await this.reader.getFileParser().getNav()
       const flat = this.flattenNavPoints(nav.navPoints ?? [])
       const cached = await loadCachedTocPayload(
+        this.runtime,
         buildTocCacheKey(simpleId, to, await this.resolveTranslateOptions()),
       )
       if (cached) {
@@ -311,7 +323,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     abortController?: AbortController,
   ): Promise<string> {
     throwIfTranslateAborted(abortController)
-    const cached = await loadTranslationHint(simpleId, to)
+    const cached = await loadTranslationHint(this.runtime, simpleId, to)
     if (cached) {
       return cached
     }
@@ -336,9 +348,9 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       return ''
     }
 
-    const edgeTranslator = await translatorFor(EdgeMTPlatformName)
+    const edgeTranslator = await translatorFor(this.runtime, EdgeMTPlatformName)
     const targetLang = await edgeTranslator.getLanguage(to)
-    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+    const { apiClient, account, aiQuota, storage, locale, events } = this.runtime
     const client = useLlmClient({ apiClient, account, aiQuota, kv: storage.kv, locale }, events)
     let resolvedPlatformId = platformId ?? ''
     let resolvedModel = model ?? ''
@@ -408,7 +420,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     }
     const translationHint = this.extractTranslationHintText(this.tryParseHintJson(aiResult.content))
     if (translationHint) {
-      await saveTranslationHint(simpleId, to, translationHint)
+      await saveTranslationHint(this.runtime, simpleId, to, translationHint)
     }
     return translationHint
   }
@@ -461,7 +473,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     if (fromMemory && fromMemory.segments) {
       return fromMemory
     }
-    const fromDisk = await loadCachedTranslationResult(key)
+    const fromDisk = await loadCachedTranslationResult(this.runtime, key)
     if (fromDisk) {
       this.translateCache.set(key, fromDisk)
     }
@@ -515,7 +527,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     let translationHint: string | undefined
     if (currentOptions.type?.toLowerCase() === AiPlatformName) {
       throwIfTranslateAborted(abortController)
-      const { account, storage, locale, events } = getHostContext()
+      const { account, storage, locale, events } = this.runtime
       const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
       translationHint = await this.getTranslationHint(
         simpleId,
@@ -524,7 +536,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
         currentOptions.model ?? inuse.model,
         abortController,
       )
-      translationHint = await appendReadingBackground(simpleId, translationHint)
+      translationHint = await appendReadingBackground(this.runtime, simpleId, translationHint)
     }
 
     throwIfTranslateAborted(abortController)
@@ -532,7 +544,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       currentOptions.type === EdgeMTPlatformName
         ? this.groupBlockParagraphsByCharBudget(blockParagraphs, EDGE_TRANSLATE_CHUNK_BYTE_LIMIT)
         : await this.groupBlockParagraphsByAi(blockParagraphs, currentOptions, abortController)
-    const translator = await translatorFor(
+    const translator = await translatorFor(this.runtime, 
       currentOptions.type === EdgeMTPlatformName ? EdgeMTPlatformName : AiPlatformName,
     )
     const translateOpts: TranslateOptions = {
@@ -597,7 +609,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     result.segments = segments
     throwIfTranslateAborted(abortController)
     this.translateCache.set(key, result)
-    await saveCachedTranslationResult(key, result, simpleId)
+    await saveCachedTranslationResult(this.runtime, key, result, simpleId)
     progressCallback?.(docUrl, maxPercentage)
     return await this.withLockedGlossary(simpleId, to, result)
   }
@@ -621,7 +633,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     }
 
     const key = buildTocCacheKey(simpleId, to, options)
-    const cached = await loadCachedTocPayload(key)
+    const cached = await loadCachedTocPayload(this.runtime, key)
     if (cached) {
       this.applyTocTranslationsToNavPoints(flat, await this.withLockedGlossaryToc(simpleId, to, cached))
       this.reader.events.emit(FULLTEXT_TOC_TRANSLATE_CHANGE)
@@ -631,7 +643,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     let translationHint: string | undefined
     if (options.type?.toLowerCase() === AiPlatformName) {
       throwIfTranslateAborted(abortController)
-      const { account, storage, locale, events } = getHostContext()
+      const { account, storage, locale, events } = this.runtime
       const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
       translationHint = await this.getTranslationHint(
         simpleId,
@@ -640,7 +652,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
         options.model ?? inuse.model,
         abortController,
       )
-      translationHint = await appendReadingBackground(simpleId, translationHint)
+      translationHint = await appendReadingBackground(this.runtime, simpleId, translationHint)
     }
 
     const blockParagraphs: BlockTranslateItem[] = titled.map((item) => ({
@@ -686,7 +698,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       }
     }
     throwIfTranslateAborted(abortController)
-    await saveCachedTocPayload(key, segments, simpleId, to, options)
+    await saveCachedTocPayload(this.runtime, key, segments, simpleId, to, options)
     this.applyTocTranslationsToNavPoints(flat, await this.withLockedGlossaryToc(simpleId, to, segments))
     this.reader.events.emit(FULLTEXT_TOC_TRANSLATE_CHANGE)
   }
@@ -720,7 +732,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     translateOpts: TranslateOptions,
     abortController?: AbortController,
   ): Promise<TranslateResult[]> {
-    const translator = await translatorFor(
+    const translator = await translatorFor(this.runtime, 
       translateOpts.type === EdgeMTPlatformName ? EdgeMTPlatformName : AiPlatformName,
     )
     const batchResults: TranslateResult[] = []
@@ -863,7 +875,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       inputJson,
     ].join('\n')
 
-    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
+    const { apiClient, account, aiQuota, storage, locale, events } = this.runtime
     let platformId = options?.platformId ?? ''
     let modelName = options?.model ?? ''
     if (!platformId || !modelName) {
@@ -1009,7 +1021,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     )
     const fileName = `translate-group-${key}.json`
     const groupTexts = group.map((item) => item.text)
-    const cached = await loadCachedGroupResult<TranslateResult>(fileName)
+    const cached = await loadCachedGroupResult<TranslateResult>(this.runtime, fileName)
     if (cached && validateTranslateResult(cached)) {
       return cached
     }
@@ -1037,7 +1049,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
           )
         }
         if (validateTranslateResult(translateResult)) {
-          await saveCachedGroupResult(fileName, translateResult)
+          await saveCachedGroupResult(this.runtime, fileName, translateResult)
         }
         return translateResult
       } catch (e) {

@@ -1,11 +1,16 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { Button } from '@/components/ui/button'
 import { useAppWindowControls } from '@/composables/useAppWindowControls'
 import { useWindowDrag } from '@/window/windowDrag'
 import { useLocale } from '@/i18n'
 
 const { t } = useLocale()
-const { shouldShowButtons, isMaximized, minimize, toggleMaximized, close } = useAppWindowControls()
+const { shouldShowButtons, isMaximized, minimize, toggleMaximized, close } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const { noDragAttrs } = useWindowDrag()
 </script>
 

@@ -1,5 +1,6 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IOwner } from '@/identity/IOwner'
+import type { IStorage } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
 import type { TextTranslateResult } from './types'
 
@@ -172,21 +173,31 @@ export const parseStoredGlossary = (
   }
 }
 
-export const loadBookGlossary = async (simpleId: string, to: string): Promise<BookGlossary> => {
-  if (!simpleId || !to || !hasHostContext()) {
+export type BookGlossaryPorts = {
+  storage: Pick<IStorage, 'bookGlossary'>
+  owner: IOwner
+}
+
+export const loadBookGlossary = async (
+  ports: BookGlossaryPorts | undefined,
+  simpleId: string,
+  to: string,
+): Promise<BookGlossary> => {
+  if (!simpleId || !to || !ports) {
     return createEmptyGlossary(simpleId, to)
   }
-  const { storage, owner } = getHostContext()
-  const stored = await storage.bookGlossary.get(await owner.getOwnerId(), simpleId, to)
+  const stored = await ports.storage.bookGlossary.get(await ports.owner.getOwnerId(), simpleId, to)
   return parseStoredGlossary(stored, simpleId, to)
 }
 
-export const saveBookGlossary = async (glossary: BookGlossary): Promise<void> => {
-  if (!glossary.simpleId || !glossary.to || !hasHostContext()) {
+export const saveBookGlossary = async (
+  ports: BookGlossaryPorts | undefined,
+  glossary: BookGlossary,
+): Promise<void> => {
+  if (!glossary.simpleId || !glossary.to || !ports) {
     return
   }
-  const { storage, owner } = getHostContext()
-  await storage.bookGlossary.save(await owner.getOwnerId(), glossary)
+  await ports.storage.bookGlossary.save(await ports.owner.getOwnerId(), glossary)
 }
 
 export const collectGlossarySample = (spines: Array<{ text?: string }>): string => {

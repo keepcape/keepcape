@@ -20,6 +20,11 @@ const signedIn = (overrides: Partial<User> = {}): User =>
   }) as User
 
 const host = {
+  services: {
+    googleDrive: {},
+    collectedImage: {},
+    saveImage: {},
+  },
   cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
   cloudSynchronizer: {
     state: 'idle',

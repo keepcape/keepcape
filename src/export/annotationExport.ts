@@ -1,9 +1,10 @@
-import type { Reader } from '@foxycape/core/kernal'
+import type { IDevice, Reader } from '@foxycape/core/kernal'
 import { notifyDownloadStarted, notifySavedDocument } from '@/fileVisitor'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IClipboard, IFileVisitor } from '@/fileVisitor'
 import { downloadBlob } from '@/image/dom'
-import { saveExportedImage } from '@/image/saveImage'
+import type { ISaveImage } from '@/image/ISaveImage'
 import { shareOrCopyCard } from '@/services/share/card/exportShareCard'
+import type { IAppWindow } from '@/window/IAppWindow'
 import {
   buildAnnotationFileName,
   buildAnnotationMarkdown,
@@ -15,6 +16,14 @@ import {
 } from './annotationMarkdown'
 
 const SHARE_IMAGE_NAME = 'keepcape.png'
+
+export type AnnotationExportPorts = {
+  device?: Pick<IDevice, 'getHostType' | 'getDeviceType'>
+  appWindow?: IAppWindow
+  fileVisitor?: IFileVisitor
+  clipboard?: IClipboard
+  saveImage?: ISaveImage
+}
 
 const markdownBlob = (markdown: string) =>
   new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
@@ -32,24 +41,22 @@ const savedDisplayPath = (saved: string) => {
   }
 }
 
-export const isMobileNativeHost = () => {
-  if (!hasHostContext()) {
+export const isMobileNativeHost = (ports?: AnnotationExportPorts) => {
+  if (!ports?.device) {
     return false
   }
-  const host = getHostContext()
-  return host.device.getHostType() === 'native' && !host.appWindow
+  return ports.device.getHostType() === 'native' && !ports.appWindow
 }
 
 /** File export stays on desktop and the web app. Native phone and pad hide it. */
-export const canExportMarkdownFile = () => {
-  if (!hasHostContext()) {
+export const canExportMarkdownFile = (ports?: AnnotationExportPorts) => {
+  if (!ports?.device) {
     return true
   }
-  const device = getHostContext().device
-  if (device.getHostType() === 'web') {
+  if (ports.device.getHostType() === 'web') {
     return true
   }
-  return device.getDeviceType() === 'desktop'
+  return ports.device.getDeviceType() === 'desktop'
 }
 
 const shareWasCancelled = (error: unknown) => {
@@ -79,10 +86,10 @@ export const renderAnnotationPlainText = async (input: {
   copy: AnnotationMarkdownCopy
 }) => buildAnnotationPlainText(input.items, await readNavPoints(input.reader), input.options, input.copy)
 
-export const shareAnnotationImage = async (blob: Blob) => {
-  if (hasHostContext()) {
-    const visitor = getHostContext().fileVisitor
-    if (isMobileNativeHost() || visitor.prepareShare) {
+export const shareAnnotationImage = async (ports: AnnotationExportPorts | undefined, blob: Blob) => {
+  const visitor = ports?.fileVisitor
+  if (visitor) {
+    if (isMobileNativeHost(ports) || visitor.prepareShare) {
       try {
         await visitor.prepareShare?.(blob, SHARE_IMAGE_NAME)
       } catch {
@@ -99,28 +106,36 @@ export const shareAnnotationImage = async (blob: Blob) => {
       }
     }
   }
-  return shareOrCopyCard(blob)
+  return shareOrCopyCard(ports?.clipboard, blob)
 }
 
-export const saveAnnotationImage = async (blob: Blob) => saveExportedImage(SHARE_IMAGE_NAME, blob)
+export const saveAnnotationImage = async (ports: AnnotationExportPorts | undefined, blob: Blob) => {
+  if (!ports?.saveImage) {
+    return false
+  }
+  return ports.saveImage.saveExportedImage(SHARE_IMAGE_NAME, blob)
+}
 
-export const saveAnnotationMarkdown = async (input: {
-  reader: Reader | null | undefined
-  kind: AnnotationExportKind
-  title: string
-  items: AnnotationExportItem[]
-  options: AnnotationMarkdownOptions
-  copy: AnnotationMarkdownCopy
-}) => {
+export const saveAnnotationMarkdown = async (
+  ports: AnnotationExportPorts | undefined,
+  input: {
+    reader: Reader | null | undefined
+    kind: AnnotationExportKind
+    title: string
+    items: AnnotationExportItem[]
+    options: AnnotationMarkdownOptions
+    copy: AnnotationMarkdownCopy
+  },
+) => {
   const markdown = await renderAnnotationMarkdown(input)
   const fileName = buildAnnotationFileName(input.title, input.kind)
   const blob = markdownBlob(markdown)
-  if (!hasHostContext() || getHostContext().device.getHostType() === 'web') {
+  if (!ports?.device || ports.device.getHostType() === 'web') {
     await downloadBlob(fileName, blob)
     notifyDownloadStarted()
     return
   }
-  const saved = await getHostContext().fileVisitor.saveFile(blob, fileName, {
+  const saved = await ports.fileVisitor?.saveFile(blob, fileName, {
     externalStorage: true,
     chooseLocation: true,
   })

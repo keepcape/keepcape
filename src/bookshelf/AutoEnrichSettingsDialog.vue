@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import { nextTick, ref, watch } from 'vue'
 import { X } from '@lucide/vue'
@@ -29,6 +31,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const workspace = useWorkspaceStore()
 const modelLabel = ref('')
 const replyLanguageTitle = ref('')
@@ -73,7 +76,7 @@ const close = () => {
 }
 
 const toggleAutoEnrich = () => {
-  bookshelf.setAutoEnrichBookDetails(props.summaryDeps, !bookshelf.autoEnrichBookDetails)
+  bookshelf.setAutoEnrichBookDetails(shelfPorts(), props.summaryDeps, !bookshelf.autoEnrichBookDetails)
 }
 
 const originFromEvent = (event: MouseEvent) => {

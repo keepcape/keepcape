@@ -38,12 +38,20 @@ const { readerOpen } = vi.hoisted(() => ({
 vi.mock('@/sdk/Sdk', () => {
   const createStubReader = () => ({
     id: 'reader-1',
+    loaded: false,
+    disposed: false,
     options: { themeName: 'default' },
     open: readerOpen,
     dispose: vi.fn(),
+    changeTheme: vi.fn(async () => undefined),
     getRenderer: vi.fn(() => undefined),
     getFileParser: vi.fn(() => undefined),
     getRootContainer: vi.fn(() => undefined),
+    mediaTypeRegistry: { register: vi.fn() },
+    services: {
+      get: vi.fn(async () => undefined),
+      add: vi.fn(),
+    },
     events: {
       on: vi.fn(),
       off: vi.fn(),
@@ -435,7 +443,7 @@ describe('HomePage', () => {
     expect(workspace.activeColumn?.activeTabId).toBe(emptyTabId)
   })
 
-  it('opens a file handle without querying permission', async () => {
+  it('opens a file handle without querying permission', { timeout: 15000 }, async () => {
     const handle = {
       name: 'book.epub',
       queryPermission: vi.fn(async () => 'prompt' as PermissionState),

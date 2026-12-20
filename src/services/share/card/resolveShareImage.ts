@@ -1,4 +1,4 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IFileVisitor } from '@/fileVisitor'
 
 export type ShareImageSource = {
   filePath?: string
@@ -14,23 +14,24 @@ const blobToDataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob)
   })
 
-const dataUrlFromFile = async (filePath: string) => {
-  if (!hasHostContext()) {
+const dataUrlFromFile = async (fileVisitor: IFileVisitor | undefined, filePath: string) => {
+  if (!fileVisitor) {
     return undefined
   }
-  const blob = await getHostContext().fileVisitor.readFile(filePath)
+  const blob = await fileVisitor.readFile(filePath)
   const dataUrl = await blobToDataUrl(blob)
   return dataUrl.startsWith('data:') ? dataUrl : undefined
 }
 
 /** Prefer the stored full image. A small preview or inline data URL is the fallback. */
 export const resolveShareImage = async (
+  fileVisitor: IFileVisitor | undefined,
   image?: ShareImageSource,
 ): Promise<string | undefined> => {
   const filePath = image?.filePath?.trim()
   if (filePath) {
     try {
-      const dataUrl = await dataUrlFromFile(filePath)
+      const dataUrl = await dataUrlFromFile(fileVisitor, filePath)
       if (dataUrl) {
         return dataUrl
       }

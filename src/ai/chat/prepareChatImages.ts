@@ -1,5 +1,5 @@
 import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
-import { getHostContext } from '@/hostContext'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 
 export const CHAT_IMAGE_MAX_COUNT = 6
 export const CHAT_IMAGE_MAX_EDGE = 20 * 28
@@ -9,6 +9,11 @@ export type PreparedChatImage = {
   key: string
   dataUrl: string
 }
+
+export type ChatImagePorts = Pick<
+  IGlobalWorker,
+  'getImageSize' | 'resizeImage' | 'compressImage' | 'computeFileHash'
+>
 
 const formatInputImageSize = (width: number, height: number) => ({
   width: Math.min(Math.round(width / 28) * 28 || 28, CHAT_IMAGE_MAX_EDGE),
@@ -28,17 +33,20 @@ export const isChatImageFile = (file: File) => {
 }
 
 export const prepareChatImageFromBlob = async (
+  worker: ChatImagePorts,
   blob: Blob,
   name = 'image',
 ): Promise<PreparedChatImage> => {
   const type = blob.type || 'image/png'
   const extension = type === 'image/jpeg' ? 'jpg' : type.split('/')[1] || 'png'
   const file = new File([blob], `${name}.${extension}`, { type })
-  return prepareChatImage(file)
+  return prepareChatImage(worker, file)
 }
 
-export const prepareChatImage = async (file: File): Promise<PreparedChatImage> => {
-  const worker = getHostContext().globalWorker
+export const prepareChatImage = async (
+  worker: ChatImagePorts,
+  file: File,
+): Promise<PreparedChatImage> => {
   const size = await worker.getImageSize(file)
   const target = formatInputImageSize(size.width, size.height)
   const needsResize = size.width > CHAT_IMAGE_MAX_EDGE || size.height > CHAT_IMAGE_MAX_EDGE

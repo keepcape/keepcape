@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mapTtsOffsetAcrossLayers, ttsScopeForLayer } from '@/services/tts/mapTtsLayerOffset'
+import { mapTtsOffsetAcrossLayers, ttsScopeForLayer } from '@/mediaTypes/html/fulltext/mapTtsLayerOffset'
 import { resolveTtsPlaybackState } from '@/services/tts/mediaSession'
 
 describe('mapTtsOffsetAcrossLayers', () => {

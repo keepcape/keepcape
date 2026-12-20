@@ -16,6 +16,15 @@ const mountPanel = async (os?: string) => {
       ...(os ? { getOS: () => os } : {}),
     },
     storage: { kv: { get: async () => undefined } },
+    services: {
+      netdiskCredentials: {
+        readAccessToken: async () => '',
+        remove: async () => false,
+      },
+      googleDrive: {},
+      collectedImage: {},
+      saveImage: {},
+    },
   } as never)
   const pinia = createPinia()
   setActivePinia(pinia)

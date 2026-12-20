@@ -1,23 +1,27 @@
-import { useBookshelfStore } from '../useBookshelfStore'
-import { materializeDropboxFile, type DropboxPickedFile } from './dropbox'
-import { DropboxAuthError, DropboxScopeError } from './dropboxAuth'
-
-export type DropboxImportResult = {
-  savedCount: number
-  failed: number
-  cancelled: boolean
-  failure: 'auth' | 'scope' | 'download' | ''
-}
+import type { DropboxPickedFile } from './dropbox'
+import { DropboxAuthError, DropboxScopeError, isDropboxUnauthorized } from './dropboxAuth'
+import type { INetdisk } from '@/netdisk/INetdisk'
+import type { IBookshelfImport } from '../IBookshelfImport'
 
 export const importDropboxFiles = async (
+  dropbox: INetdisk,
   files: DropboxPickedFile[],
-  folderId?: string,
-): Promise<DropboxImportResult> => {
-  const bookshelf = useBookshelfStore()
+  folderId: string | undefined,
+  bookshelf: IBookshelfImport,
+) => {
   const result = await bookshelf.runImportBatch(
     files,
     async (file) => {
-      const materialized = await materializeDropboxFile(file)
+      const materialized = await dropbox.materialize?.({
+        id: file.id,
+        name: file.name,
+        isFolder: false,
+        size: file.size,
+        modifiedAt: '',
+      })
+      if (!materialized) {
+        throw new Error('Could not download from Dropbox')
+      }
       await bookshelf.saveImportedResource({
         simpleId: materialized.simpleId,
         folderId,
@@ -34,11 +38,11 @@ export const importDropboxFiles = async (
       if (error instanceof DropboxScopeError) {
         return 'scope'
       }
-      return error instanceof DropboxAuthError ? 'auth' : 'download'
+      return error instanceof DropboxAuthError || isDropboxUnauthorized(error) ? 'auth' : 'download'
     },
   )
   const failure =
-    result.failure === 'auth' || result.failure === 'scope' || result.failure === 'download'
+    result.failure === 'auth' || result.failure === 'download' || result.failure === 'scope'
       ? result.failure
       : ''
   return {

@@ -1,2 +1,2 @@
 export { resolveUiLanguage } from './resolveUiLanguage'
-export { useLocale } from './useLocale'
+export { provideLocale, useLocale } from './useLocale'

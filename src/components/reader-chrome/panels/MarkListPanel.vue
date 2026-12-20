@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
 import type { IMarker } from '@/services/mark/IMarker'
 import { markMatchesKeyword, type Mark } from '@/services/mark/Mark'
@@ -59,6 +60,17 @@ const props = defineProps<{
 }>()
 
 const { t } = useLocale()
+const annotationPorts = () =>
+  hasHostContext()
+    ? {
+        device: getHostContext().device,
+        appWindow: getHostContext().appWindow,
+        fileVisitor: getHostContext().fileVisitor,
+        clipboard: getHostContext().clipboard,
+        saveImage: getHostContext().services.saveImage,
+        globalWorker: getHostContext().globalWorker,
+      }
+    : undefined
 const keyword = ref('')
 const marks = ref<Mark[]>([])
 const loading = ref(true)
@@ -157,6 +169,7 @@ const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
+  ports: annotationPorts(),
   kind: 'highlight',
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {
@@ -164,6 +177,7 @@ const exportActions = useAnnotationExportActions({
     const marker = getMarker()
     const chosen = marks.value.filter((item) => selected.has(item.markId))
     return Promise.all(chosen.map((item) => mapHighlightItem(
+      annotationPorts(),
       item,
       marker?.getDefaultColor(item.type, item.styleName),
     )))

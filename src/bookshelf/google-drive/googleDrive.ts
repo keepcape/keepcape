@@ -1,19 +1,37 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { openHttpByteSource } from '@foxycape/core/kernal/io/HttpByteSource'
+import type { IDevice, ILocale } from '@foxycape/core/kernal'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { computeMd5 } from '@/crypto/MD5'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
+import type { IFileVisitor } from '@/fileVisitor'
 import { provisionalRemoteMaterial } from '@/resource'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
+import type { AppConfigFile } from '@/config/appConfig'
+import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
+import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 import { nativeNetdiskOptions } from '../import/nativeNetdisk'
 import type { GoogleDriveCallbackFile } from './googleDriveCallback'
 import {
   GoogleDriveAuthError,
   googleDriveAccessToken,
   googleDriveRequestOptions,
+  isGoogleDriveShelfFile,
   isGoogleDriveUnauthorized,
+  prepareGoogleDriveDownload,
 } from './googleDriveAuth'
+import type {
+  GoogleDriveMaterial,
+  GoogleDrivePickedFile,
+  GoogleDrivePickResult,
+  IGoogleDrive,
+} from './IGoogleDrive'
+
+export type { GoogleDriveMaterial, GoogleDrivePickedFile, GoogleDrivePickResult, IGoogleDrive }
 
 const PICKER_SCRIPT = 'https://apis.google.com/js/api.js'
 
@@ -28,28 +46,6 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   '.htm': 'text/html',
   '.xhtml': 'application/xhtml+xml',
   '.xml': 'application/xml',
-}
-
-export type GoogleDrivePickedFile = {
-  id: string
-  name: string
-  size: number
-}
-
-export type GoogleDrivePickResult =
-  | { ok: true; files: GoogleDrivePickedFile[]; unsupported: number }
-  | {
-      ok: false
-      reason: 'need-login' | 'auth-failed' | 'missing-config' | 'picker-failed' | 'authorized'
-    }
-
-export type GoogleDriveMaterial = {
-  simpleId: string
-  handle: string
-  fileName: string
-  extension: string
-  size: number
-  customFileId: string
 }
 
 type PickerDoc = {
@@ -98,6 +94,20 @@ const pickerHost = () => globalThis as PickerHost
 
 let pickerLoader: Promise<PickerApi> | undefined
 
+export type GoogleDriveDeps = {
+  credentials: INetdiskCredentials
+  authorize: INetdiskAuthorize
+  httpClient: IHttpClient
+  device: IDevice
+  locale: ILocale
+  worker: Pick<IGlobalWorker, 'computeMd5'>
+  fileVisitor: Pick<IFileVisitor, 'downloadFile'>
+  appConfig: AppConfigFile
+  pickGoogleDriveFiles?: (
+    accessToken: string,
+  ) => Promise<{ id?: string; name?: string; sizeBytes?: number | string }[] | null>
+}
+
 export const googleDriveMediaUrl = (fileId: string) =>
   `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`
 
@@ -115,47 +125,6 @@ export const isSupportedGoogleDriveName = (fileName: string, extensions = format
     return false
   }
   return extensions.some((item) => item.toLowerCase() === extension)
-}
-
-const googleDriveConfig = () => {
-  const google = hasHostContext() ? getHostContext().appConfig.oauth?.google : undefined
-  return {
-    apiKey: google?.apiKey?.trim() ?? '',
-    appId: google?.appId?.trim() ?? '',
-  }
-}
-
-const authorizeGoogleDrive = async () => {
-  if (!hasHostContext()) {
-    return false
-  }
-  const { netdiskAuthorize } = getHostContext()
-  return new Promise<boolean>((resolve) => {
-    void netdiskAuthorize
-      .authorize('Google', {
-        success: async () => resolve(true),
-        failed: async () => resolve(false),
-      })
-      .catch(() => resolve(false))
-  })
-}
-
-export const ensureGoogleDriveAccessToken = async (): Promise<GoogleDrivePickResult | string> => {
-  const existing = await googleDriveAccessToken()
-  if (existing) {
-    releaseUnusedOauthPopup()
-    return existing
-  }
-  const justAuthorized = await authorizeGoogleDrive()
-  if (!justAuthorized) {
-    return { ok: false, reason: 'auth-failed' }
-  }
-  const authorizedToken = await googleDriveAccessToken()
-  if (authorizedToken) {
-    releaseUnusedOauthPopup()
-    return authorizedToken
-  }
-  return { ok: false, reason: 'auth-failed' }
 }
 
 const loadPickerApi = () => {
@@ -210,12 +179,6 @@ const readPickedDocs = (picker: PickerApi, data: PickerData) => {
   return docs
 }
 
-export const openGoogleDrivePicker = async (accessToken: string, apiKey: string, appId: string) => {
-  const picker = await loadPickerApi()
-  const docs = await openPicker(picker, accessToken, apiKey, appId)
-  return docs ?? []
-}
-
 const openPicker = async (picker: PickerApi, accessToken: string, apiKey: string, appId: string) => {
   const mimeTypes = supportedGoogleDriveMimeTypes()
   const view = new picker.DocsView(picker.ViewId.DOCS)
@@ -252,6 +215,12 @@ const openPicker = async (picker: PickerApi, accessToken: string, apiKey: string
   })
 }
 
+export const openGoogleDrivePicker = async (accessToken: string, apiKey: string, appId: string) => {
+  const picker = await loadPickerApi()
+  const docs = await openPicker(picker, accessToken, apiKey, appId)
+  return docs ?? []
+}
+
 const filesFromDocs = (docs: PickerDoc[]): GoogleDrivePickResult => {
   const extensions = formatCatalogExtensions()
   const files: GoogleDrivePickedFile[] = []
@@ -277,16 +246,37 @@ const filesFromDocs = (docs: PickerDoc[]): GoogleDrivePickResult => {
   return { ok: true, files, unsupported }
 }
 
-export const describeGoogleDriveFiles = async (ids: string[]): Promise<GoogleDriveCallbackFile[]> => {
+export const describeGoogleDriveFiles = async (
+  deps: Pick<GoogleDriveDeps, 'credentials' | 'httpClient' | 'device'>,
+  ids: string[],
+): Promise<GoogleDriveCallbackFile[]> => {
   const files: GoogleDriveCallbackFile[] = []
+  const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
+    const accessToken = await googleDriveAccessToken(deps.credentials)
+    if (!accessToken) {
+      throw new GoogleDriveAuthError()
+    }
+    try {
+      return await run(accessToken)
+    } catch (error) {
+      if (!isGoogleDriveUnauthorized(error)) {
+        throw error
+      }
+      const refreshed = await googleDriveAccessToken(deps.credentials, true)
+      if (!refreshed) {
+        throw new GoogleDriveAuthError()
+      }
+      return run(refreshed)
+    }
+  }
   for (const id of ids) {
     try {
       const info = await withAccessToken(async (accessToken) => {
         const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?fields=id,name,size`
-        return (await getHostContext().httpClient.get(url, {
+        return (await deps.httpClient.get(url, {
           responseType: 'json',
           headers: { Authorization: `Bearer ${accessToken}` },
-          ...nativeNetdiskOptions(),
+          ...nativeNetdiskOptions(deps.device),
         })) as { id?: string; name?: string; size?: string }
       })
       files.push({
@@ -303,103 +293,186 @@ export const describeGoogleDriveFiles = async (ids: string[]): Promise<GoogleDri
   return files
 }
 
-export const pickGoogleDriveBooks = async (): Promise<GoogleDrivePickResult> => {
-  const hostedPicker = hasHostContext() ? getHostContext().pickGoogleDriveFiles : undefined
-  if (hostedPicker) {
+export const createGoogleDrive = (deps: GoogleDriveDeps): IGoogleDrive => {
+  const googleDriveConfig = () => {
+    const google = deps.appConfig.oauth?.google
+    return {
+      apiKey: google?.apiKey?.trim() ?? '',
+      appId: google?.appId?.trim() ?? '',
+    }
+  }
+
+  const authorizeGoogleDrive = async () =>
+    new Promise<boolean>((resolve) => {
+      void deps.authorize
+        .authorize('Google', {
+          success: async () => resolve(true),
+          failed: async () => resolve(false),
+        })
+        .catch(() => resolve(false))
+    })
+
+  const ensureAccessToken = async (): Promise<GoogleDrivePickResult | string> => {
+    const existing = await googleDriveAccessToken(deps.credentials)
+    if (existing) {
+      releaseUnusedOauthPopup()
+      return existing
+    }
+    const justAuthorized = await authorizeGoogleDrive()
+    if (!justAuthorized) {
+      return { ok: false, reason: 'auth-failed' }
+    }
+    const authorizedToken = await googleDriveAccessToken(deps.credentials)
+    if (authorizedToken) {
+      releaseUnusedOauthPopup()
+      return authorizedToken
+    }
+    return { ok: false, reason: 'auth-failed' }
+  }
+
+  const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
+    const accessToken = await googleDriveAccessToken(deps.credentials)
+    if (!accessToken) {
+      throw new GoogleDriveAuthError()
+    }
     try {
-      const docs = await hostedPicker('')
-      if (!docs) {
-        return { ok: true, files: [], unsupported: 0 }
-      }
-      return filesFromDocs(docs)
+      return await run(accessToken)
     } catch (error) {
-      if (error instanceof GoogleDriveAuthError) {
-        return { ok: false, reason: 'auth-failed' }
+      if (!isGoogleDriveUnauthorized(error)) {
+        throw error
       }
+      const refreshed = await googleDriveAccessToken(deps.credentials, true)
+      if (!refreshed) {
+        throw new GoogleDriveAuthError()
+      }
+      return run(refreshed)
+    }
+  }
+
+  const md5OfBlob = async (blob: Blob) => {
+    const hashed = await deps.worker.computeMd5(blob)
+    return hashed || computeMd5(blob)
+  }
+
+  const pickBooks = async (): Promise<GoogleDrivePickResult> => {
+    const hostedPicker = deps.pickGoogleDriveFiles
+    if (hostedPicker) {
+      try {
+        const docs = await hostedPicker('')
+        if (!docs) {
+          return { ok: true, files: [], unsupported: 0 }
+        }
+        return filesFromDocs(docs)
+      } catch (error) {
+        if (error instanceof GoogleDriveAuthError) {
+          return { ok: false, reason: 'auth-failed' }
+        }
+        return { ok: false, reason: 'picker-failed' }
+      }
+    }
+    const access = await ensureAccessToken()
+    if (typeof access !== 'string') {
+      return access
+    }
+    const { apiKey, appId } = googleDriveConfig()
+    if (!apiKey || !appId) {
+      return { ok: false, reason: 'missing-config' }
+    }
+    try {
+      const docs = await openGoogleDrivePicker(access, apiKey, appId)
+      return filesFromDocs(docs)
+    } catch {
       return { ok: false, reason: 'picker-failed' }
     }
   }
-  const access = await ensureGoogleDriveAccessToken()
-  if (typeof access !== 'string') {
-    return access
-  }
-  const { apiKey, appId } = googleDriveConfig()
-  if (!apiKey || !appId) {
-    return { ok: false, reason: 'missing-config' }
-  }
-  try {
-    const docs = await openGoogleDrivePicker(access, apiKey, appId)
-    return filesFromDocs(docs)
-  } catch {
-    return { ok: false, reason: 'picker-failed' }
-  }
-}
 
-const md5OfBlob = async (blob: Blob) => {
-  const worker = hasHostContext() ? getHostContext().globalWorker : undefined
-  if (worker) {
-    return worker.computeMd5(blob)
-  }
-  return computeMd5(blob)
-}
-
-const withAccessToken = async <T>(run: (accessToken: string) => Promise<T>) => {
-  const accessToken = await googleDriveAccessToken()
-  if (!accessToken) {
-    throw new GoogleDriveAuthError()
-  }
-  try {
-    return await run(accessToken)
-  } catch (error) {
-    if (!isGoogleDriveUnauthorized(error)) {
-      throw error
+  const materialize = async (file: GoogleDrivePickedFile): Promise<GoogleDriveMaterial> => {
+    const extension = getExtension(file.name, true) || ''
+    const handle = googleDriveMediaUrl(file.id)
+    const provisional = provisionalRemoteMaterial('googledrive', file.id, file.size)
+    if (provisional) {
+      return {
+        simpleId: provisional.simpleId,
+        handle,
+        fileName: file.name,
+        extension,
+        size: provisional.size,
+        customFileId: provisional.customFileId,
+      }
     }
-    const refreshed = await googleDriveAccessToken(true)
-    if (!refreshed) {
-      throw new GoogleDriveAuthError()
-    }
-    return run(refreshed)
-  }
-}
-
-export const materializeGoogleDriveFile = async (
-  file: GoogleDrivePickedFile,
-): Promise<GoogleDriveMaterial> => {
-  const extension = getExtension(file.name, true) || ''
-  const handle = googleDriveMediaUrl(file.id)
-  const provisional = provisionalRemoteMaterial('googledrive', file.id, file.size)
-  if (provisional) {
+    const sampled = await withAccessToken(async (accessToken) => {
+      const source = await openHttpByteSource(
+        deps.httpClient,
+        handle,
+        googleDriveRequestOptions(file.size > 0 ? { fileSize: file.size } : undefined, accessToken, deps.device),
+      )
+      try {
+        const simpleId = await simpleIdFromByteSource(source, md5OfBlob)
+        return { simpleId, size: source.size }
+      } finally {
+        await source.close()
+      }
+    })
     return {
-      simpleId: provisional.simpleId,
+      simpleId: sampled.simpleId,
       handle,
       fileName: file.name,
       extension,
-      size: provisional.size,
-      customFileId: provisional.customFileId,
+      size: sampled.size > 0 ? sampled.size : file.size,
+      customFileId: file.id,
     }
   }
-  if (!hasHostContext()) {
-    throw new Error('Could not download from Google Drive')
-  }
-  const sampled = await withAccessToken(async (accessToken) => {
-    const source = await openHttpByteSource(
-      getHostContext().httpClient,
-      handle,
-      googleDriveRequestOptions(file.size > 0 ? { fileSize: file.size } : undefined, accessToken),
-    )
+
+  const authMessage = () =>
+    deps.locale.getText('bookshelf.importGoogleAuthFailed', 'Could not authorize Google Drive. Try again.')
+
+  const download = async (
+    downloadUrl: string,
+    cachePath: string,
+    options: FileUrlParserOptions | undefined,
+    progress: FileUrlParserOptions['fileDownloadingCallback'],
+    expectedSize: number,
+    lookup: BookshelfResourceLookup,
+  ) => {
+    const run = async (forceRefresh: boolean) => {
+      const prepared = await prepareGoogleDriveDownload(
+        deps.credentials,
+        lookup,
+        options,
+        forceRefresh,
+        deps.device,
+      )
+      return deps.fileVisitor.downloadFile(downloadUrl, cachePath, {
+        ...prepared,
+        ...(expectedSize > 0 ? { fileSize: expectedSize } : {}),
+        fileDownloadingCallback: progress,
+      })
+    }
     try {
-      const simpleId = await simpleIdFromByteSource(source, md5OfBlob)
-      return { simpleId, size: source.size }
-    } finally {
-      await source.close()
+      return await run(false)
+    } catch (error) {
+      if (error instanceof GoogleDriveAuthError) {
+        throw new Error(authMessage())
+      }
+      if (!isGoogleDriveUnauthorized(error) || !(await isGoogleDriveShelfFile(options, lookup))) {
+        throw error
+      }
+      try {
+        return await run(true)
+      } catch (retryError) {
+        if (retryError instanceof GoogleDriveAuthError) {
+          throw new Error(authMessage())
+        }
+        throw retryError
+      }
     }
-  })
+  }
+
   return {
-    simpleId: sampled.simpleId,
-    handle,
-    fileName: file.name,
-    extension,
-    size: sampled.size > 0 ? sampled.size : file.size,
-    customFileId: file.id,
+    ensureAccessToken,
+    pickBooks,
+    describeFiles: (ids) => describeGoogleDriveFiles(deps, ids),
+    materialize,
+    download,
   }
 }

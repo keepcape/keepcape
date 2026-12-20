@@ -1,30 +1,22 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IDevice } from '@foxycape/core/kernal'
 import type { CaptionSide, IAppWindow } from '@/window/IAppWindow'
 
-const resolveAppWindow = () => {
-  if (!hasHostContext()) {
-    return undefined
-  }
-  return getHostContext().appWindow
-}
-
-const isMacOsHost = () => {
-  if (!hasHostContext()) {
-    return false
-  }
-  return getHostContext().device.getOS(true) === 'macos'
+export type AppWindowControlPorts = {
+  appWindow?: IAppWindow
+  device?: Pick<IDevice, 'getOS'>
 }
 
 const hasElementFullscreen = () =>
   typeof document !== 'undefined' && document.fullscreenElement != null
 
-export const useAppWindowControls = () => {
+export const useAppWindowControls = (ports?: AppWindowControlPorts) => {
   const isMaximized = ref(false)
   const isFullscreen = ref(false)
   const captionSide = ref<CaptionSide>('left')
-  const appWindow = resolveAppWindow()
-  const hasNativeWindow = computed(() => !!resolveAppWindow())
+  const appWindow = ports?.appWindow
+  const isMacOsHost = () => ports?.device?.getOS(true) === 'macos'
+  const hasNativeWindow = computed(() => !!ports?.appWindow)
   const usesSystemCaptionButtons = computed(() => hasNativeWindow.value && isMacOsHost())
   const shouldShowButtons = computed(() => hasNativeWindow.value && !usesSystemCaptionButtons.value)
   const needsCaptionInset = computed(() => usesSystemCaptionButtons.value && !isFullscreen.value)
@@ -34,7 +26,7 @@ export const useAppWindowControls = () => {
 
   const syncWindowState = async () => {
     const elementFullscreen = hasElementFullscreen()
-    const current = resolveAppWindow()
+    const current = ports?.appWindow
     if (!current) {
       isMaximized.value = false
       isFullscreen.value = elementFullscreen
@@ -63,7 +55,7 @@ export const useAppWindowControls = () => {
       await syncWindowState()
       return
     }
-    const current = resolveAppWindow()
+    const current = ports?.appWindow
     if (current) {
       if (await current.queryFullscreen()) {
         await current.exitFullscreen()
@@ -82,7 +74,7 @@ export const useAppWindowControls = () => {
   }
 
   const run = async (action: (windowApi: IAppWindow) => Promise<void>) => {
-    const current = resolveAppWindow()
+    const current = ports?.appWindow
     if (!current) {
       return
     }

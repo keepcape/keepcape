@@ -1,8 +1,13 @@
-import { createImageCitation, createSelectionCitation, type AiDraft } from '@/ai/chat'
-import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import { createSelectionCitation, type AiDraft } from '@/ai/chat'
+import { prepareChatImageFromBlob, type ChatImagePorts } from '@/ai/chat/prepareChatImages'
+import type { IFileVisitor } from '@/fileVisitor'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
 import type { Mark } from '@/services/mark/Mark'
+
+export type MarkAskAiDraftPorts = {
+  fileVisitor?: Pick<IFileVisitor, 'readFile'>
+  globalWorker?: ChatImagePorts
+}
 
 type AskAiMark = Pick<
   Mark,
@@ -24,20 +29,23 @@ const dataUrl = (value: string | undefined) => {
   return text.startsWith('data:') ? text : undefined
 }
 
-const readCollectedBlob = async (filePath: string) => {
-  if (!hasHostContext()) {
+const readCollectedBlob = async (ports: MarkAskAiDraftPorts | undefined, filePath: string) => {
+  if (!ports?.fileVisitor) {
     return undefined
   }
   try {
-    return await getHostContext().fileVisitor.readFile(filePath)
+    return await ports.fileVisitor.readFile(filePath)
   } catch {
     return undefined
   }
 }
 
-const preparedImage = async (blob: Blob) => {
+const preparedImage = async (ports: MarkAskAiDraftPorts | undefined, blob: Blob) => {
+  if (!ports?.globalWorker) {
+    return undefined
+  }
   try {
-    return (await prepareChatImageFromBlob(blob, 'image')).dataUrl
+    return (await prepareChatImageFromBlob(ports.globalWorker, blob, 'image')).dataUrl
   } catch {
     return undefined
   }
@@ -45,6 +53,7 @@ const preparedImage = async (blob: Blob) => {
 
 /** Highlight text becomes a visible citation. A collected image becomes an attachment plus its location. Notes stay out. */
 export const createMarkAskAiDraft = async (
+  ports: MarkAskAiDraftPorts | undefined,
   mark: AskAiMark,
   resourceTitle: string,
 ): Promise<AiDraft | undefined> => {
@@ -53,9 +62,9 @@ export const createMarkAskAiDraft = async (
   const preview = dataUrl(mark.thumbnail) ?? dataUrl(mark.imageUrl)
   let image: string | undefined
   if (filePath) {
-    const blob = await readCollectedBlob(filePath)
+    const blob = await readCollectedBlob(ports, filePath)
     if (blob) {
-      image = await preparedImage(blob)
+      image = await preparedImage(ports, blob)
     }
   }
   if (!image) {
@@ -63,25 +72,9 @@ export const createMarkAskAiDraft = async (
   }
   if (image) {
     const imageContext = composeImageAskContext({ alt: text })
-    const reflowable = mark.contentRange.kind === 'reflowable' ? mark.contentRange : undefined
-    const fixedPage = mark.contentRange.kind === 'fixed'
-      ? mark.contentRange.geometries[0]?.pageNumber
-      : undefined
-    const citation = createImageCitation({
-      simpleId: mark.simpleId,
-      resourceTitle,
-      url: mark.url,
-      pageNumber: mark.pageNumber ?? fixedPage,
-      tagName: reflowable?.start.tagName,
-      tagIndex: reflowable?.start.tagIndex,
-      pdfDest: mark.pdfDest,
-      navPointTitle: mark.navTitle,
-      navUrl: mark.navUrl,
-    })
     return {
       images: [image],
       ...(imageContext ? { imageContext } : {}),
-      ...(citation ? { citation } : {}),
     }
   }
   if (!text) {

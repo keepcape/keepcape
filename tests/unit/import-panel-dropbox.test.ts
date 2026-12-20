@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import ImportPanel from '@/bookshelf/ImportPanel.vue'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { resetMobileHistoryStack } from '@/composables'
+import { setHostContext } from '@/hostContext'
 
 const setViewportWidth = (width: number) => {
   Object.defineProperty(window, 'innerWidth', {
@@ -16,7 +17,8 @@ const setViewportWidth = (width: number) => {
 const clickById = async (id: string) => {
   const node = document.querySelector(`[data-id="${id}"]`)
   expect(node).toBeTruthy()
-  ;(node as HTMLElement).click()
+  const target = node instanceof HTMLElement ? (node.querySelector('button') ?? node) : node
+  ;(target as HTMLElement).click()
   await nextTick()
 }
 
@@ -24,10 +26,27 @@ describe('import panel Dropbox on a compact screen', () => {
   beforeEach(() => {
     resetMobileHistoryStack()
     setViewportWidth(390)
+    setHostContext({
+      baseUrl: 'http://localhost/',
+      device: {
+        getHostType: () => 'web',
+        getDeviceType: () => 'desktop',
+      },
+      services: {
+        netdiskCredentials: {
+          readAccessToken: async () => '',
+          remove: async () => false,
+        },
+        googleDrive: {},
+        collectedImage: {},
+        saveImage: {},
+      },
+    } as never)
   })
 
   afterEach(() => {
     resetMobileHistoryStack()
+    setHostContext(undefined as never)
     document.body.innerHTML = ''
   })
 

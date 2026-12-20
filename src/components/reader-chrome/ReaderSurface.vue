@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import {
   EventNames,
   type NavPoint,
@@ -16,7 +17,7 @@ import { PanelResizer } from '@/components/ui/panel-resizer'
 import { useDismissOnOutside } from '@/composables/useDismissOnOutside'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
-import { getHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { setActiveMarker } from '@/image/collectedImage'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import type { ISearcher } from '@/services/search'
@@ -118,10 +119,15 @@ const emit = defineEmits<{
 }>()
 
 const { t, language } = useLocale()
-const { onCaptionDoubleClick, captionHostDir, captionSide } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir, captionSide } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const workspace = useWorkspaceStore()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const settings = useSettingsStore()
 const { fixedLeftContainer, fixedRightContainer, showBottomBar } = storeToRefs(settings)
 const hostEl = ref<HTMLElement | null>(null)
@@ -171,7 +177,7 @@ const onAddOpenedBookToShelf = () => {
   if (!tabId) {
     return
   }
-  void bookshelf.requestAddOpenedBookToShelf(tabId)
+  void bookshelf.requestAddOpenedBookToShelf(shelfPorts(), tabId)
 }
 const isReady = computed(() => props.isReady !== false)
 const supportsReadingFormat = computed(() => formatChrome.value?.supportsReadingFormat === true)
@@ -202,35 +208,46 @@ const statusBarHidden = computed(
     !isEmpty.value &&
     !chrome.showSystemStatusBar.value,
 )
-useReadingStatusBar(statusBarHidden)
+useReadingStatusBar(
+  statusBarHidden,
+  hasHostContext() ? getHostContext().setSystemStatusBarHidden : undefined,
+)
 
-const readerThemeName = ref(resolveHostReaderThemeName())
+const readerThemePorts = () =>
+  hasHostContext()
+    ? { settings: getHostContext().settings, device: getHostContext().device }
+    : undefined
+const hostReaderThemeName = () => resolveHostReaderThemeName(readerThemePorts())
+const readerThemeName = ref(hostReaderThemeName())
 let unbindReaderTheme: (() => void) | undefined
 const bindReaderTheme = (current: Reader | null) => {
   unbindReaderTheme?.()
   unbindReaderTheme = undefined
   if (!current) {
-    readerThemeName.value = resolveHostReaderThemeName()
+    readerThemeName.value = hostReaderThemeName()
     return
   }
-  readerThemeName.value = current.options?.themeName || resolveHostReaderThemeName()
+  readerThemeName.value = current.options?.themeName || hostReaderThemeName()
   const onThemeChange = (theme?: Theme) => {
-    readerThemeName.value = theme?.name || current.options?.themeName || resolveHostReaderThemeName()
+    readerThemeName.value = theme?.name || current.options?.themeName || hostReaderThemeName()
   }
   current.events.on(EventNames.ThemeChange, onThemeChange)
   unbindReaderTheme = () => current.events.off(EventNames.ThemeChange, onThemeChange)
 }
 watch(() => props.reader, (current) => bindReaderTheme(current), { immediate: true })
 onBeforeUnmount(() => unbindReaderTheme?.())
-useSystemBarsContentStyle(() => ({
-  active:
-    workspace.view === 'workspace' &&
-    isActiveSurface.value &&
-    !isEmpty.value &&
-    !!props.reader,
-  contentDark: isReaderThemeDark(readerThemeName.value),
-  appChromeCoversBars: false,
-}))
+useSystemBarsContentStyle(
+  () => ({
+    active:
+      workspace.view === 'workspace' &&
+      isActiveSurface.value &&
+      !isEmpty.value &&
+      !!props.reader,
+    contentDark: isReaderThemeDark(readerThemeName.value),
+    appChromeCoversBars: false,
+  }),
+  hasHostContext() ? getHostContext().setSystemBarsContentStyle : undefined,
+)
 
 const closeFloatMenus = () => {
   chrome.setFloatMenus(false)
@@ -423,7 +440,7 @@ const persistTtsProgress = () => {
   if (!simpleId || !url) {
     return
   }
-  void saveTtsProgress(simpleId, {
+  void saveTtsProgress(hasHostContext() ? getHostContext().storage.kv : undefined, simpleId, {
     url,
     offset: utterance?.extra?.offset ?? pendingTtsResume.value?.offset ?? 0,
     layer:
@@ -753,8 +770,17 @@ const toggleTtsBySpace = async () => {
 
 const attachSearcher = async (reader: Reader) => {
   await disposeSearcher()
+  if (!hasHostContext()) {
+    searcher.value = null
+    return
+  }
+  const { storage, globalWorker } = getHostContext()
   const { createSearcher } = await import('@/services/search/createSearcher')
-  const created = createSearcher(reader, { fulltext: getSearchFulltextCompat() })
+  const created = createSearcher(
+    reader,
+    { storage: storage.kv, globalWorker },
+    { fulltext: getSearchFulltextCompat() },
+  )
   searcher.value = created ? markRaw(created) : null
 }
 
@@ -997,8 +1023,10 @@ const createFulltextController = async (reader: Reader) => {
     import('@/fulltext-translate/FulltextTranslateController'),
     import('@/fulltext-translate/createFulltextPrefsHostDeps'),
   ])
+  const host = getHostContext()
   const controller = new FulltextTranslateController(reader, {
-    prefsDeps: createFulltextPrefsHostDeps(),
+    prefsDeps: createFulltextPrefsHostDeps(host),
+    runtime: host,
     getText: t,
     onBusyChange: (isBusy) => {
       fulltextBusy.value = isBusy
@@ -1096,13 +1124,14 @@ const attachMarker = async (reader: Reader) => {
   if (!renderer) {
     return
   }
-  const { storage, owner, globalWorker } = getHostContext()
+  const { storage, owner, globalWorker, services } = getHostContext()
   const { createMarker } = await import('@/services/mark/createMarker')
   const created = await createMarker({
     reader,
     storage: storage.mark,
     owner,
     resizeImage: globalWorker.resizeImage.bind(globalWorker),
+    collectedImage: services.collectedImage,
   })
   if (!created) {
     return
@@ -1385,15 +1414,15 @@ const closeFloatingMarks = () => {
 }
 
 const toggleLeftFixed = () => {
-  void settings.patchReader({ fixedLeftContainer: !fixedLeftContainer.value })
+  void settings.patchReader(getHostContext().settings, { fixedLeftContainer: !fixedLeftContainer.value })
 }
 
 const toggleRightFixed = () => {
-  void settings.patchReader({ fixedRightContainer: !fixedRightContainer.value })
+  void settings.patchReader(getHostContext().settings, { fixedRightContainer: !fixedRightContainer.value })
 }
 
 const onShowBottomBarChange = (value: boolean) => {
-  void settings.patchReader({ showBottomBar: value })
+  void settings.patchReader(getHostContext().settings, { showBottomBar: value })
 }
 
 const isUnfixedDesktopPanelOpen = () =>
@@ -1498,7 +1527,7 @@ const shareDraft = ref<ShareCardDraft | null>(null)
 
 const openListShare = async (request: AnnotationShareRequest) => {
   const sourceText = request.sourceText.trim()
-  const imageUrl = await resolveShareImage(request.image)
+  const imageUrl = await resolveShareImage(hasHostContext() ? getHostContext().fileVisitor : undefined, request.image)
   if (!sourceText && !imageUrl) {
     props.reader?.notifier?.info(t('reader.noTextToShare', 'There is no text to share.'))
     return

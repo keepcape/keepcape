@@ -33,7 +33,8 @@ const load = async () => {
       skus.value = []
       return
     }
-    const catalog = await searchVipPlans(getHostContext().apiClient, resolvePlanRequestLanguage())
+    const host = getHostContext()
+    const catalog = await searchVipPlans(host.apiClient, resolvePlanRequestLanguage(host.device))
     skus.value = catalog.skus
     hasLoaded.value = true
   } catch {
@@ -43,9 +44,16 @@ const load = async () => {
   }
 }
 
+const canPay = computed(() =>
+  hasHostContext() ? getHostContext().services.checkout.canCheckout() : false,
+)
+
 const onBuySku = (sku: PlanSku) => {
   emit('close')
-  checkout.startCheckout(sku, skus.value)
+  if (!hasHostContext()) {
+    return
+  }
+  checkout.startCheckout(getHostContext().services.checkout, sku, skus.value)
 }
 
 watch(
@@ -64,7 +72,7 @@ watch(
     :open="open"
     :skus="tokenSkus"
     :tier="tier"
-    :can-pay="checkout.available"
+    :can-pay="canPay"
     :is-loading="isLoading"
     @close="emit('close')"
     @buy="onBuySku"

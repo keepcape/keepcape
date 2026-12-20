@@ -21,7 +21,7 @@ import {
   type MarkType,
   type QueryMarkOptions,
 } from '@/services/mark/types'
-import { deleteCollectedImage } from '@/image/collectedImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
 import type { IDocument } from '@foxycape/core/kernal'
 import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlDocument'
@@ -85,6 +85,7 @@ export class HtmlMarker implements IMarker {
     storage: IMarkStorage,
     owner: IOwner,
     private readonly resizeImage: IImage['resizeImage'],
+    private readonly collectedImage: ICollectedImage,
   ) {
     this.renderer = renderer
     this.storage = storage
@@ -216,7 +217,7 @@ export class HtmlMarker implements IMarker {
     await this.remove([markId])
     if (mark) {
       if (isNonPaintableMarkType(mark.type) && mark.type === 'favorite') {
-        await deleteCollectedImage(mark.filePath)
+        await this.collectedImage.delete(mark.filePath)
       }
       this.emitDataChange('delete', [mark])
     }

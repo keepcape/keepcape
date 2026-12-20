@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, ref, watch } from 'vue'
 import { Sparkles, BookOpen, ChevronDown, Clock, FlagTriangleLeft, Gauge, Image, LoaderCircle, Pencil, RefreshCw, Trash2 } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
@@ -8,7 +9,7 @@ import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { Button } from '@/components/ui/button'
 import { currentUser } from '@/user'
 import { useAdaptiveChrome, useDisplayDate, useHistoryLayer } from '@/composables'
-import { joinHostAssetUrl } from '@/hostContext'
+import { getHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatLocaleDate } from '@/lib/formatDisplayDate'
 import { DomNotifier } from '@/notifier/DomNotifier'
@@ -64,6 +65,7 @@ const emit = defineEmits<{
 const { t, language } = useLocale()
 const { isCoarsePointer } = useAdaptiveChrome()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const workspace = useWorkspaceStore()
 const resumeHook = useResumeHookStore()
 const notifier = new DomNotifier()
@@ -86,7 +88,7 @@ useHistoryLayer(isEnrichMenuOpen, () => {
 
 const loadFull = async () => {
   const seq = ++loadSeq
-  const full = (await bookshelf.loadFullResource(props.resource)) ?? null
+  const full = (await bookshelf.loadFullResource(shelfPorts(), props.resource)) ?? null
   if (seq !== loadSeq) {
     return
   }
@@ -109,10 +111,10 @@ watch(
       isManualRetry.value = false
       sawRunningJob.value = false
     }
-    bookshelf.prepareCover(props.resource)
+    bookshelf.prepareCover(shelfPorts(), props.resource)
     await loadFull()
     if (identityChanged && fullResource.value) {
-      void bookshelf.maybeStartAiMetadataExtract(props.summaryDeps, fullResource.value)
+      void bookshelf.maybeStartAiMetadataExtract(shelfPorts(), props.summaryDeps, fullResource.value)
     }
   },
   { immediate: true },
@@ -240,7 +242,7 @@ const onEnrichStatusClick = () => {
   }
   if (fullResource.value) {
     isManualRetry.value = true
-    void bookshelf.retryAiMetadataExtract(props.summaryDeps, fullResource.value)
+    void bookshelf.retryAiMetadataExtract(shelfPorts(), props.summaryDeps, fullResource.value)
   }
 }
 
@@ -359,7 +361,7 @@ const onCoverFile = async (event: Event) => {
   }
   isCoverBusy.value = true
   try {
-    const ok = await bookshelf.setCustomCover(props.resource, file)
+    const ok = await bookshelf.setCustomCover(shelfPorts(), props.resource, file)
     if (!ok) {
       notifier.error(t('bookshelf.coverTypeError', 'Only jpg, png, and bmp are supported'))
     }
@@ -370,12 +372,12 @@ const onCoverFile = async (event: Event) => {
 
 const onMarkReadStatus = async (status: ManualReadStatus) => {
   isMarkOpen.value = false
-  await bookshelf.setResourceManualReadStatus(props.resource, status)
+  await bookshelf.setResourceManualReadStatus(shelfPorts(), props.resource, status)
 }
 
 const onSetAllowSync = async (allowSync: boolean) => {
   isMarkOpen.value = false
-  const result = await bookshelf.setResourceAllowSync(props.resource, allowSync)
+  const result = await bookshelf.setResourceAllowSync(shelfPorts(), props.resource, allowSync)
   if (!result.ok) {
     notifier.error(t('bookshelf.doNotSyncFailed', 'Could not remove the cloud file. Please try again.'))
     return
@@ -390,7 +392,7 @@ const onSetAllowSync = async (allowSync: boolean) => {
 }
 
 const onRequestDisableSync = async () => {
-  const full = (await bookshelf.loadFullResource(props.resource)) ?? props.resource
+  const full = (await bookshelf.loadFullResource(shelfPorts(), props.resource)) ?? props.resource
   if (hasOfficialCloudFile(full)) {
     isMarkOpen.value = false
     emit('confirmNoSync')

@@ -1,24 +1,28 @@
 import type { OpenTabInput, TabContent } from '@/tabs'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useWorkspaceStore } from '@/stores'
 import { hasRemoteOpenIdentity, openRemoteFrom } from '@/reader/openSource'
 import type { Resource } from './types'
 import { metadataFromResource } from './resourceListMeta'
-import { isLocalFilePath } from '@/fileVisitor'
+import { isLocalFilePath, type IFileVisitor } from '@/fileVisitor'
 
-const nativeSourceExists = async (handle: string) => {
-  if (!hasHostContext()) {
+export type BookshelfSourceVisitor = Pick<IFileVisitor, 'exists'>
+
+const nativeSourceExists = async (handle: string, fileVisitor?: BookshelfSourceVisitor) => {
+  if (!fileVisitor) {
     return false
   }
-  return getHostContext().fileVisitor.exists(handle)
+  return fileVisitor.exists(handle)
 }
 
-export const resolveBookshelfSource = async (resource: Resource) => {
+export const resolveBookshelfSource = async (
+  resource: Resource,
+  fileVisitor?: BookshelfSourceVisitor,
+) => {
   if (resource.handle == null) {
     return undefined
   }
   if (typeof resource.handle === 'string' && isLocalFilePath(resource.handle)) {
-    if (!(await nativeSourceExists(resource.handle))) {
+    if (!(await nativeSourceExists(resource.handle, fileVisitor))) {
       return undefined
     }
   }
@@ -115,8 +119,11 @@ export const openBookshelfResource = async (resource: Resource) => {
   return { ok: true as const }
 }
 
-export const resolveWorkspaceSource = async (source: unknown) => {
-  if (isLocalFilePath(source) && !(await nativeSourceExists(source))) {
+export const resolveWorkspaceSource = async (
+  source: unknown,
+  fileVisitor?: BookshelfSourceVisitor,
+) => {
+  if (isLocalFilePath(source) && !(await nativeSourceExists(source, fileVisitor))) {
     return undefined
   }
   return source
@@ -126,8 +133,9 @@ export const openWorkspaceSource = async (
   source: unknown,
   title?: string,
   extra?: { fileName?: string; extension?: string },
+  fileVisitor?: BookshelfSourceVisitor,
 ) => {
-  const resolved = await resolveWorkspaceSource(source)
+  const resolved = await resolveWorkspaceSource(source, fileVisitor)
   if (resolved == null) {
     return
   }

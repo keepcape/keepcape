@@ -1,5 +1,5 @@
 import type { Reader } from '@foxycape/core/kernal'
-import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
+import { lookupBookshelfResource, type BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 import type { ResourceTabPayload } from '@/tabs/types'
 
 const asId = (value: unknown): string | undefined => {
@@ -26,12 +26,15 @@ export const readerMatchesBookId = (reader: Reader | null | undefined, simpleId:
 }
 
 /** Title from the resources table only. Empty when the book has no bookshelf row. */
-export const resolveShelfBookTitle = async (id: string): Promise<string | undefined> => {
+export const resolveShelfBookTitle = async (
+  id: string,
+  lookup?: BookshelfResourceLookup,
+): Promise<string | undefined> => {
   const seed = id.trim()
   if (!seed) {
     return undefined
   }
-  const stored = await lookupBookshelfResource({ simpleId: seed })
+  const stored = await lookupBookshelfResource({ simpleId: seed }, lookup)
   const title = stored?.title?.trim() || stored?.fileName?.trim()
   return title || undefined
 }

@@ -27,6 +27,7 @@ const homeShell = useHomeShellStore()
 const workspace = useWorkspaceStore()
 const { logs, isLoading, loadLatest, loadUnread, confirmCurrentVersion, needsUnreadPopup } = useUpgradeLog(
   hasHostContext() ? getHostContext().apiClient : undefined,
+  hasHostContext() ? { translator: getHostContext() } : undefined,
 )
 const downloadHref = ref('')
 const offeredRemoteVersion = ref('')

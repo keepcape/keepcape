@@ -43,7 +43,6 @@ import { prepareAvatarImage } from './prepareAvatarImage'
 import { formatTokenAmount } from './aiUsage'
 import { isPaidPlanTier, resolveUserPlanTier } from './plans/planTypes'
 import { legalDocHrefs } from './legalDocHrefs'
-import { canRestoreApplePurchases, restoreApplePurchases } from './restorePurchases'
 
 const props = withDefaults(
   defineProps<{
@@ -62,7 +61,11 @@ const { t, language } = useLocale()
 const homeShell = useHomeShellStore()
 const checkout = useCheckoutStore()
 const { isCoarsePointer } = useAdaptiveChrome()
-const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const confirmLogout = ref(false)
@@ -181,7 +184,16 @@ const isCloudSyncEnabled = computed(
     currentUser.value?.enableCloudDataSync === true &&
     isPaidPlanTier(resolveUserPlanTier(currentUser.value)),
 )
-const { health, iconClass } = useCloudSyncHealth()
+const { health, iconClass } = useCloudSyncHealth(
+  hasHostContext()
+    ? {
+        cloudSynchronizer: getHostContext().cloudSynchronizer,
+        cloudSyncSettings: getHostContext().cloudSyncSettings,
+        settings: getHostContext().settings,
+        events: getHostContext().events,
+      }
+    : undefined,
+)
 
 const syncButtonDetail = computed(() => {
   if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
@@ -197,7 +209,9 @@ const contentClass = 'mx-auto w-full max-w-xl flex flex-col gap-1'
 const actionGroupClass = 'mt-5 gap-1 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] [&>*:first-child]:pt-4 [&>*:last-child]:pb-4 [&>*]:min-h-12'
 const dividedGroupClass = 'mt-5 flex w-full flex-col overflow-hidden rounded-xl bg-foreground/[0.02] divide-y divide-border/30 [&>*:first-child]:pt-4 [&>*:last-child]:pb-4 [&>*]:min-h-12'
 
-const canRestorePurchases = computed(() => canRestoreApplePurchases())
+const canRestorePurchases = computed(() =>
+  hasHostContext() ? getHostContext().services.restorePurchases.canRestore() : false,
+)
 const isRestoringPurchases = ref(false)
 
 const onRestorePurchases = async () => {
@@ -210,7 +224,7 @@ const onRestorePurchases = async () => {
   }
   isRestoringPurchases.value = true
   try {
-    await restoreApplePurchases(t)
+    await getHostContext().services.restorePurchases.restore(t)
   } finally {
     isRestoringPurchases.value = false
   }
@@ -254,7 +268,7 @@ useHistoryLayer(
   () => accountHistoryOn.value && isAccountChildSection(section.value),
   () => {
     if (section.value === 'checkout') {
-      checkout.closeCheckout()
+      checkout.closeCheckout(hasHostContext() ? getHostContext().services.checkout : undefined)
     }
     if (accountHistoryOn.value && isAccountChildSection(section.value)) {
       homeShell.openUserSection('account')
@@ -263,7 +277,7 @@ useHistoryLayer(
 )
 useHistoryLayer(
   () => accountHistoryOn.value && section.value === 'checkout',
-  () => checkout.closeCheckout(),
+  () => checkout.closeCheckout(hasHostContext() ? getHostContext().services.checkout : undefined),
 )
 useHistoryLayer(
   () => accountHistoryOn.value && isPromotionChildSection(section.value),
@@ -309,7 +323,7 @@ const onBuyTokens = () => {
 const onBack = () => {
   resetDialogs()
   if (section.value === 'checkout') {
-    checkout.closeCheckout()
+    checkout.closeCheckout(hasHostContext() ? getHostContext().services.checkout : undefined)
     return
   }
   if (isPromotionChildSection(section.value)) {

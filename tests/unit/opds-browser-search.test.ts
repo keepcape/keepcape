@@ -4,6 +4,9 @@ import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OpdsBrowser from '@/bookshelf/opds/OpdsBrowser.vue'
 import { resetMobileHistoryStack } from '@/composables'
+import { setHostContext } from '@/hostContext'
+import { parseOpdsFeed } from '@/bookshelf/opds/opdsFeed'
+import { opdsSearchUrl } from '@/bookshelf/opds/opdsFeed'
 
 const ROOT = 'https://catalog.example/root'
 const BOOK = 'https://catalog.example/books/1342'
@@ -15,20 +18,39 @@ const searchLink =
 
 const feeds = vi.hoisted(() => new Map<string, string>())
 
-vi.mock('@/bookshelf/opds/opds', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/bookshelf/opds/opds')>()
-  const { parseOpdsFeed: parse } = await import('@/bookshelf/opds/opdsFeed')
-  return {
-    ...actual,
-    fetchOpdsFeed: async (url: string) => {
-      const body = feeds.get(url)
-      if (!body) {
-        throw new Error(`missing feed ${url}`)
-      }
-      return parse(body, url)
+const setOpdsHost = () => {
+  setHostContext({
+    services: {
+      opds: {
+        id: 'opds',
+        list: async ({ folderId, keyword, cursor }: { folderId?: string; keyword?: string; cursor?: string }) => {
+          const url = cursor || (keyword ? opdsSearchUrl('https://catalog.example/search?q={searchTerms}', keyword) : folderId) || ''
+          const body = feeds.get(url)
+          if (!body) {
+            throw new Error(`missing feed ${url}`)
+          }
+          const page = parseOpdsFeed(body, url)
+          return {
+            entries: page.entries.map((entry) => ({
+              id: entry.isFolder ? entry.feedUrl || entry.id : entry.id,
+              name: entry.title,
+              isFolder: entry.isFolder,
+              size: 0,
+              modifiedAt: entry.issueDate,
+              author: entry.author,
+              coverUrl: entry.coverUrl,
+              downloadUrl: entry.downloadUrl,
+              extension: entry.extension,
+            })),
+            nextCursor: page.nextUrl,
+            searchTemplate: page.search?.template,
+            searchDescriptorUrl: page.search?.descriptorUrl,
+          }
+        },
+      },
     },
-  }
-})
+  } as never)
+}
 
 const feed = (inner: string) => `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
@@ -52,6 +74,7 @@ const searchForPride = async () => {
 describe('OPDS catalog search', () => {
   beforeEach(() => {
     resetMobileHistoryStack()
+    setOpdsHost()
     feeds.clear()
     feeds.set(
       ROOT,
@@ -89,6 +112,7 @@ describe('OPDS catalog search', () => {
   afterEach(() => {
     resetMobileHistoryStack()
     document.body.innerHTML = ''
+    setHostContext(undefined as never)
   })
 
   it('restores the keyword and results after opening a hit', async () => {

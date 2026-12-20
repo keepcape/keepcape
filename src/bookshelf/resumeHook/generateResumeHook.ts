@@ -8,6 +8,7 @@ import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { resolveSummaryFileParser } from '@/ai/summary/useSegmentSummaryGenerator'
 import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
 import type { IStorage } from '@/storage/IStorage'
+import type { CoverExtractPorts } from '@/bookshelf/cover/extractResourceCover'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
 import { ResumeHookCacheStore } from '@/storage/ResumeHookCacheStore'
 import { ReadingSessionStore } from '@/storage/ReadingSessionStore'
@@ -59,8 +60,12 @@ const fallbackFromSession = (session: ReadingSessionSpan, locale: ILocale): Resu
   }
 }
 
-const loadSessionRangeTexts = async (simpleId: string, session: ReadingSessionSpan) => {
-  const parserSession = await resolveSummaryFileParser(simpleId)
+const loadSessionRangeTexts = async (
+  deps: ResumeHookDeps,
+  simpleId: string,
+  session: ReadingSessionSpan,
+) => {
+  const parserSession = await resolveSummaryFileParser(deps, simpleId)
   try {
     const builder = await getTextBuilder(parserSession.fileParser, { simpleId: parserSession.simpleId })
     const rawStart = await resolveSpinePoint(builder, session.startLocation)
@@ -79,7 +84,7 @@ const loadSessionRangeTexts = async (simpleId: string, session: ReadingSessionSp
   }
 }
 
-export type ResumeHookDeps = {
+export type ResumeHookDeps = CoverExtractPorts & {
   apiClient: IApiClient
   account: IAccount
   aiQuota: IAiQuota
@@ -112,7 +117,7 @@ export const loadOrGenerateResumeHook = async (
 
   let texts: { recap: string; hookSource: string } | null = null
   try {
-    texts = await loadSessionRangeTexts(id, session)
+    texts = await loadSessionRangeTexts(deps, id, session)
   } catch {
     texts = null
   }

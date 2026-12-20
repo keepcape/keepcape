@@ -1,78 +1,50 @@
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IDevice, ILocale } from '@foxycape/core/kernal'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
 import {
   GoogleDriveAuthError,
   isGoogleDriveShelfFile,
   isGoogleDriveUnauthorized,
   prepareGoogleDriveDownload,
 } from './googleDriveAuth'
+import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 
 export { isGoogleDriveShelfFile }
 
-const googleDriveAuthMessage = () => {
-  const fallback = 'Could not authorize Google Drive. Try again.'
-  if (!hasHostContext()) {
-    return fallback
-  }
-  return getHostContext().locale.getText('bookshelf.importGoogleAuthFailed', fallback)
+export type GoogleDriveDownloadDeps = {
+  credentials: INetdiskCredentials
+  locale: Pick<ILocale, 'getText'>
+  device: IDevice
+  lookup: BookshelfResourceLookup
 }
+
+const googleDriveAuthMessage = (locale: Pick<ILocale, 'getText'>) =>
+  locale.getText('bookshelf.importGoogleAuthFailed', 'Could not authorize Google Drive. Try again.')
 
 /** Run a download with a bearer token, and refresh once when Google Drive rejects it. */
 export const withGoogleDriveAuth = async <T>(
+  deps: GoogleDriveDownloadDeps,
   options: FileUrlParserOptions | undefined,
   run: (prepared: FileUrlParserOptions | undefined) => Promise<T>,
 ) => {
   try {
-    return await run(await prepareGoogleDriveDownload(options))
+    return await run(
+      await prepareGoogleDriveDownload(deps.credentials, deps.lookup, options, false, deps.device),
+    )
   } catch (error) {
     if (error instanceof GoogleDriveAuthError) {
-      throw new Error(googleDriveAuthMessage())
+      throw new Error(googleDriveAuthMessage(deps.locale))
     }
-    if (!isGoogleDriveUnauthorized(error) || !(await isGoogleDriveShelfFile(options))) {
+    if (!isGoogleDriveUnauthorized(error) || !(await isGoogleDriveShelfFile(options, deps.lookup))) {
       throw error
     }
     try {
-      return await run(await prepareGoogleDriveDownload(options, true))
+      return await run(
+        await prepareGoogleDriveDownload(deps.credentials, deps.lookup, options, true, deps.device),
+      )
     } catch (retryError) {
       if (retryError instanceof GoogleDriveAuthError) {
-        throw new Error(googleDriveAuthMessage())
-      }
-      throw retryError
-    }
-  }
-}
-
-/** Cache a remote file. Non-Drive books pass through without an access token. */
-export const downloadGoogleDriveFile = async (
-  downloadUrl: string,
-  cachePath: string,
-  options: FileUrlParserOptions | undefined,
-  progress: FileUrlParserOptions['fileDownloadingCallback'],
-  expectedSize: number,
-) => {
-  const visitor = getHostContext().fileVisitor
-  const download = async (forceRefresh: boolean) => {
-    const prepared = await prepareGoogleDriveDownload(options, forceRefresh)
-    return visitor.downloadFile(downloadUrl, cachePath, {
-      ...prepared,
-      ...(expectedSize > 0 ? { fileSize: expectedSize } : {}),
-      fileDownloadingCallback: progress,
-    })
-  }
-  try {
-    return await download(false)
-  } catch (error) {
-    if (error instanceof GoogleDriveAuthError) {
-      throw new Error(googleDriveAuthMessage())
-    }
-    if (!isGoogleDriveUnauthorized(error) || !(await isGoogleDriveShelfFile(options))) {
-      throw error
-    }
-    try {
-      return await download(true)
-    } catch (retryError) {
-      if (retryError instanceof GoogleDriveAuthError) {
-        throw new Error(googleDriveAuthMessage())
+        throw new Error(googleDriveAuthMessage(deps.locale))
       }
       throw retryError
     }

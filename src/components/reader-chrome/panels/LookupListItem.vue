@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { placeMenuAtTriggerStart, popFromTriggerClass, useDismissOnOutside, useDisplayDate, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { cn } from '@/lib/utils'
 import { useLocale } from '@/i18n'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useWorkspaceStore } from '@/stores'
 import { restoreStoredBookContext } from '@/fulltext-translate/unstuck/collectExplainContext'
 import { buildDeeperLookupPrompt } from '@/fulltext-translate/unstuck/lookupWord'
@@ -43,6 +44,10 @@ const emit = defineEmits<{
 
 const { t, language } = useLocale()
 const workspace = useWorkspaceStore()
+const unstuckPorts = () =>
+  hasHostContext()
+    ? { storage: getHostContext().storage, owner: getHostContext().owner }
+    : undefined
 const menuOpen = ref(false)
 const confirmingDelete = ref(false)
 const deleting = ref(false)
@@ -142,7 +147,7 @@ const resolveReplyLanguage = async () => {
 
 const onDeeper = async () => {
   closeMenu()
-  const book = await restoreStoredBookContext(props.reader, props.mark)
+  const book = await restoreStoredBookContext(unstuckPorts(), props.reader, props.mark)
   const simpleId = getReaderRelatedId(props.reader) || props.mark.simpleId
   workspace.openAi({
     text: buildDeeperLookupPrompt({
@@ -171,7 +176,7 @@ const onDeleteMark = async () => {
   }
   deleting.value = true
   try {
-    await deleteLookupMark(props.mark.markId, props.reader ?? undefined)
+    await deleteLookupMark(unstuckPorts(), props.mark.markId, props.reader ?? undefined)
     closeMenu()
     emit('deleted')
   } finally {
@@ -210,7 +215,7 @@ const onDeleteRecord = async () => {
   }
   deleting.value = true
   try {
-    await deleteLookupRecord(props.mark.markId, record.id, props.reader ?? undefined)
+    await deleteLookupRecord(unstuckPorts(), props.mark.markId, record.id, props.reader ?? undefined)
     closeRecordConfirm()
     emit('deleted')
     await nextTick()

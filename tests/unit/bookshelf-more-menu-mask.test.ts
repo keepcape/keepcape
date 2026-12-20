@@ -47,9 +47,26 @@ describe('BookshelfMoreMenu mask', () => {
 
   it('still runs a menu action', async () => {
     const pinia = createPinia()
-    useBookshelfStore(pinia).resources = [
+    const bookshelf = useBookshelfStore(pinia)
+    bookshelf.resources = [
       { id: 1, simpleId: 'demo', from: 'local', fileName: 'demo.epub', title: 'Demo' },
     ]
+    await bookshelf.loadResources({
+      storage: {
+        resource: {
+          list: async () => [
+            { id: 1, simpleId: 'demo', from: 'local', fileName: 'demo.epub', title: 'Demo' },
+          ],
+        },
+        kv: {
+          get: async () => null,
+          set: async () => undefined,
+          getAll: async () => new Map(),
+        },
+      },
+      owner: { getOwnerId: async () => 'guest' },
+      events: { on: () => {}, off: () => {}, emit: () => true },
+    } as never)
     const wrapper = mount(BookshelfMoreMenu, {
       attachTo: document.body,
       props: {

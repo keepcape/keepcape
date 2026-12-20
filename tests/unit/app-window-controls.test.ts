@@ -1,9 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useAppWindowControls } from '@/composables/useAppWindowControls'
-import { setHostContext } from '@/hostContext'
-import type { IHostContext } from '@/IHostContext'
+import { useAppWindowControls, type AppWindowControlPorts } from '@/composables/useAppWindowControls'
 import type { IAppWindow } from '@/window/IAppWindow'
 import { appWindowChannels } from '@/window/appWindowChannels'
 
@@ -45,16 +43,18 @@ const createAppWindow = (): IAppWindow & {
   return api
 }
 
+let windowPorts: AppWindowControlPorts | undefined
+
 const HostProbe = defineComponent({
   setup() {
-    return useAppWindowControls()
+    return useAppWindowControls(windowPorts)
   },
   template: '<div />',
 })
 
 describe('useAppWindowControls', () => {
   beforeEach(() => {
-    setHostContext(undefined as unknown as IHostContext)
+    windowPorts = undefined
   })
 
   it('hides caption buttons when the host has no native window', () => {
@@ -66,10 +66,10 @@ describe('useAppWindowControls', () => {
 
   it('shows Windows caption buttons and toggles maximized state', async () => {
     const appWindow = createAppWindow()
-    setHostContext({
+    windowPorts = {
       appWindow,
       device: { getOS: () => 'windows' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -85,10 +85,10 @@ describe('useAppWindowControls', () => {
   it('hides the traffic-light inset while fullscreen on macOS', async () => {
     const appWindow = createAppWindow()
     appWindow.fullscreen = true
-    setHostContext({
+    windowPorts = {
       appWindow,
       device: { getOS: () => 'macos' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -116,10 +116,10 @@ describe('useAppWindowControls', () => {
       get: () => fullscreenElement,
     })
     const appWindow = createAppWindow()
-    setHostContext({
+    windowPorts = {
       appWindow,
       device: { getOS: () => 'windows' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     try {
@@ -138,10 +138,10 @@ describe('useAppWindowControls', () => {
 
   it('toggles native window fullscreen', async () => {
     const appWindow = createAppWindow()
-    setHostContext({
+    windowPorts = {
       appWindow,
       device: { getOS: () => 'windows' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -156,10 +156,10 @@ describe('useAppWindowControls', () => {
   })
 
   it('uses system traffic lights on macOS', async () => {
-    setHostContext({
+    windowPorts = {
       appWindow: createAppWindow(),
       device: { getOS: () => 'macos' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -173,10 +173,10 @@ describe('useAppWindowControls', () => {
   it('follows a right-to-left system title bar on macOS', async () => {
     const appWindow = createAppWindow()
     appWindow.captionSide = 'right'
-    setHostContext({
+    windowPorts = {
       appWindow,
       device: { getOS: () => 'macos' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     await flushPromises()
@@ -190,10 +190,10 @@ describe('useAppWindowControls', () => {
     const appWindow = createAppWindow()
     appWindow.captionSide = 'right'
     appWindow.fullscreen = true
-    setHostContext({
+    windowPorts = {
       appWindow,
       device: { getOS: () => 'macos' },
-    } as unknown as IHostContext)
+    }
 
     const wrapper = mount(HostProbe)
     await flushPromises()

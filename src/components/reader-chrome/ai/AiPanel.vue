@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
@@ -66,6 +68,7 @@ const chatService = () => useChatService(props.chatDeps)
 const { t } = useLocale()
 const workspace = useWorkspaceStore()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const { aiDraft, aiDraftRevision } = storeToRefs(workspace)
 const inputText = ref('')
 const pendingQuote = ref<DocumentCitation | undefined>()
@@ -173,7 +176,10 @@ const loadShelfTitle = (simpleId: string) => {
   if (pending) {
     return pending
   }
-  const request = resolveShelfBookTitle(id).then((title) => {
+  const request = resolveShelfBookTitle(id, {
+    storage: getHostContext().storage,
+    owner: getHostContext().owner,
+  }).then((title) => {
     const next = title ?? ''
     shelfTitleById.value = { ...shelfTitleById.value, [id]: next }
     return next
@@ -325,7 +331,9 @@ const boundSimpleId = () =>
 
 const refreshAnalysisDeclined = async () => {
   const simpleId = boundSimpleId()
-  analysisDeclined.value = simpleId ? await isLongTextAnalysisDeclined(simpleId) : false
+  analysisDeclined.value = simpleId
+    ? await isLongTextAnalysisDeclined(simpleId, props.chatDeps.storage.kv)
+    : false
 }
 
 const notifyInfo = (message: string) => {
@@ -342,7 +350,7 @@ const openAnalyzeConsent = async () => {
     return
   }
   moreOpen.value = false
-  menuCharCount.value = await longTextDeclinedCharCount(simpleId)
+  menuCharCount.value = await longTextDeclinedCharCount(simpleId, props.chatDeps.storage.kv)
   menuConsentOpen.value = true
 }
 
@@ -355,11 +363,10 @@ const runAnalyzeCurrentBook = async () => {
   const abort = new AbortController()
   analyzeAbort = abort
   try {
-    await allowLongTextAnalysis(simpleId)
-    const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = props.chatDeps
+    await allowLongTextAnalysis(simpleId, props.chatDeps.storage.kv)
     await ensureBookSegmentSummaries({
       simpleId,
-      summaryDeps: { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient },
+      summaryDeps: props.chatDeps,
       askLongTextConsent: async () => true,
       signal: abort.signal,
       onExtractProgress: (progress) => {
@@ -412,7 +419,7 @@ const openBookById = async (simpleId: string) => {
   if (activateWorkspaceTabForResource(workspace, simpleId)) {
     return true
   }
-  return bookshelf.openResource({ simpleId }, { quiet: true })
+  return bookshelf.openResource(shelfPorts(), { simpleId }, { quiet: true })
 }
 
 const waitForReader = async (simpleId: string) => {
@@ -1478,6 +1485,7 @@ onMounted(() => {
       :quote="pendingQuote"
       :seed-images="imageSeed"
       :seed-revision="imageSeedRevision"
+      :worker="chatDeps.globalWorker"
       @submit="submit"
       @stop="stop"
       @clear-quote="pendingQuote = undefined"

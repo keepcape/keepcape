@@ -1,21 +1,27 @@
+import type { IOwner } from '@/identity/IOwner'
 import type { Resource } from '@/resource'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IStorage } from '@/storage/IStorage'
 
 export type BookshelfResourceIds = {
   simpleId?: string
 }
 
+export type BookshelfResourceLookup = {
+  storage: Pick<IStorage, 'resource'>
+  owner: IOwner
+}
+
 export const lookupBookshelfResource = async (
   ids?: BookshelfResourceIds,
+  lookup?: BookshelfResourceLookup,
 ): Promise<Resource | undefined> => {
-  if (!hasHostContext()) {
+  if (!lookup) {
     return undefined
   }
   const simpleId = ids?.simpleId?.trim()
   if (!simpleId) {
     return undefined
   }
-  const { storage, owner } = getHostContext()
-  const ownerId = await owner.getOwnerId()
-  return storage.resource.getBySimpleId(ownerId, simpleId)
+  const ownerId = await lookup.owner.getOwnerId()
+  return lookup.storage.resource.getBySimpleId(ownerId, simpleId)
 }

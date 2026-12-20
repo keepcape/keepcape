@@ -157,14 +157,14 @@ describe('diffFlowFormat', () => {
       initializeCustomHtmlOptionDefaults('desktop')
     })
 
-    it('defaults to 5 and omits it from persisted flowformat', () => {
+    it('defaults to 16 and omits it from persisted flowformat', () => {
       initializeCustomHtmlOptionDefaults('mobile')
-      expect(getDefaultContentsShadowMargin()).toBe(5)
-      expect(new CustomHtmlOptions().contentsShadowMargin).toBe(5)
+      expect(getDefaultContentsShadowMargin()).toBe(16)
+      expect(new CustomHtmlOptions().contentsShadowMargin).toBe(16)
       expect(diffFlowFormat(new CustomHtmlOptions())).toEqual({})
-      expect(diffFlowFormat({ contentsShadowMargin: 5 })).toEqual({})
+      expect(diffFlowFormat({ contentsShadowMargin: 16 })).toEqual({})
       expect(diffFlowFormat({ contentsShadowMargin: 20 })).toEqual({ contentsShadowMargin: 20 })
-      expect(applyFlowFormat().htmlOptions.contentsShadowMargin).toBe(5)
+      expect(applyFlowFormat().htmlOptions.contentsShadowMargin).toBe(16)
     })
 
     it('defaults flipMode to page and omits it from persisted flowformat', () => {
@@ -199,11 +199,11 @@ describe('diffFlowFormat', () => {
 
     it('treats mobileAndroid and mobileIOS as mobile defaults', () => {
       initializeCustomHtmlOptionDefaults('mobileAndroid')
-      expect(getDefaultContentsShadowMargin()).toBe(5)
+      expect(getDefaultContentsShadowMargin()).toBe(16)
       expect(ContentCssVariables.getDefaultVariables().get(ContentCssVariables.TextLineHeight)).toBe('1.8em')
       expect(ContentCssVariables.getDefaultVariables().get(ContentCssVariables.ParagraphMarginBottom)).toBe('1em')
       initializeCustomHtmlOptionDefaults('mobileIOS')
-      expect(getDefaultContentsShadowMargin()).toBe(5)
+      expect(getDefaultContentsShadowMargin()).toBe(16)
       expect(ContentCssVariables.getDefaultVariables().get(ContentCssVariables.TextLineHeight)).toBe('1.8em')
       initializeCustomHtmlOptionDefaults('ipad')
       expect(getDefaultContentsShadowMargin()).toBe(20)

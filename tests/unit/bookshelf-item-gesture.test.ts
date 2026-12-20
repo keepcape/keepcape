@@ -8,8 +8,16 @@ import ResourceItem from '@/bookshelf/ResourceItem.vue'
 import { useResumeHookStore } from '@/bookshelf/resumeHook/useResumeHookStore'
 import type { BookshelfItem } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { setHostContext } from '@/hostContext'
 
 const summaryDeps = {} as SegmentSummaryGeneratorContextDeps
+
+const setShelfHost = () => {
+  setHostContext({
+    baseUrl: 'http://localhost/',
+    services: { googleDrive: {}, collectedImage: {}, saveImage: {} },
+  } as never)
+}
 
 const createItem = (): BookshelfItem => ({
   id: 1,
@@ -21,6 +29,7 @@ const createItem = (): BookshelfItem => ({
 })
 
 const mountItem = () => {
+  setShelfHost()
   const pinia = createPinia()
   setActivePinia(pinia)
   const bookshelf = useBookshelfStore()
@@ -49,6 +58,7 @@ const progressCell = (wrapper: VueWrapper) =>
 describe('bookshelf item gestures', () => {
   afterEach(() => {
     vi.useRealTimers()
+    setHostContext(undefined as never)
   })
 
   it('opens the book when the title, cover, or progress cell is clicked', async () => {
@@ -73,6 +83,7 @@ describe('bookshelf item gestures', () => {
   })
 
   it('opens the hook from a cover sparkle and keeps the author under the title', async () => {
+    setShelfHost()
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()
@@ -114,6 +125,7 @@ describe('bookshelf item gestures', () => {
   })
 
   it('keeps the cover clean when another book owns the hook spotlight', () => {
+    setShelfHost()
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()
@@ -140,6 +152,7 @@ describe('bookshelf item gestures', () => {
   })
 
   it('shows the list hook as an icon beside progress only for the spotlight book', async () => {
+    setShelfHost()
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()
@@ -178,6 +191,7 @@ describe('bookshelf item gestures', () => {
   })
 
   it('puts list progress to the left of the author on touch', () => {
+    setShelfHost()
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()
@@ -203,6 +217,7 @@ describe('bookshelf item gestures', () => {
   })
 
   it('keeps list progress on its own author line when the book has no author', () => {
+    setShelfHost()
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()
@@ -279,7 +294,12 @@ describe('bookshelf item gestures', () => {
 })
 
 describe('resource detail actions', () => {
+  afterEach(() => {
+    setHostContext(undefined as never)
+  })
+
   it('shows sync status, change cover, edit, and move', async () => {
+    setShelfHost()
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()

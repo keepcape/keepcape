@@ -3,8 +3,14 @@ import { getNotes } from '@/services/mark/Mark'
 import type { TranslateMark } from '@/services/translator'
 import { visibleExplainRecords, type ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
 import { visibleLookupRecords, type LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IFileVisitor } from '@/fileVisitor'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import type { AnnotationExportItem, AnnotationExportIcon } from './annotationMarkdown'
+
+export type AnnotationImagePorts = {
+  fileVisitor?: Pick<IFileVisitor, 'readFile'>
+  globalWorker?: Pick<IGlobalWorker, 'getImageSize' | 'resizeImage'>
+}
 
 const EXPORT_IMAGE_MAX_EDGE = 1280
 
@@ -40,12 +46,12 @@ export const chooseExportImage = (
   return undefined
 }
 
-const fitExportImage = async (blob: Blob) => {
-  if (!hasHostContext()) {
+const fitExportImage = async (ports: AnnotationImagePorts | undefined, blob: Blob) => {
+  if (!ports?.globalWorker) {
     return blob
   }
   try {
-    const worker = getHostContext().globalWorker
+    const worker = ports.globalWorker
     const size = await worker.getImageSize(blob)
     const longest = Math.max(size.width, size.height)
     if (!Number.isFinite(longest) || longest <= EXPORT_IMAGE_MAX_EDGE) {
@@ -64,16 +70,19 @@ const fitExportImage = async (blob: Blob) => {
   }
 }
 
-const dataUrlFromFile = async (filePath: string) => {
-  if (!hasHostContext()) {
+const dataUrlFromFile = async (ports: AnnotationImagePorts | undefined, filePath: string) => {
+  if (!ports?.fileVisitor) {
     return undefined
   }
-  const blob = await getHostContext().fileVisitor.readFile(filePath)
-  const dataUrl = await blobToDataUrl(await fitExportImage(blob))
+  const blob = await ports.fileVisitor.readFile(filePath)
+  const dataUrl = await blobToDataUrl(await fitExportImage(ports, blob))
   return dataUrl.startsWith('data:') ? dataUrl : undefined
 }
 
-const loadMarkImage = async (mark: Pick<Mark, 'filePath' | 'thumbnail' | 'imageUrl'>) => {
+const loadMarkImage = async (
+  ports: AnnotationImagePorts | undefined,
+  mark: Pick<Mark, 'filePath' | 'thumbnail' | 'imageUrl'>,
+) => {
   const choice = chooseExportImage(mark)
   if (!choice) {
     return undefined
@@ -82,7 +91,7 @@ const loadMarkImage = async (mark: Pick<Mark, 'filePath' | 'thumbnail' | 'imageU
     return choice.value
   }
   try {
-    const dataUrl = await dataUrlFromFile(choice.path)
+    const dataUrl = await dataUrlFromFile(ports, choice.path)
     if (dataUrl) {
       return dataUrl
     }
@@ -108,6 +117,7 @@ export const highlightExportIcon = (
 }
 
 export const mapHighlightItem = async (
+  ports: AnnotationImagePorts | undefined,
   mark: Mark,
   defaultColor?: string,
 ): Promise<AnnotationExportItem> => ({
@@ -120,7 +130,7 @@ export const mapHighlightItem = async (
   progress: mark.progress,
   updatedAt: mark.updatedAt,
   icon: highlightExportIcon(mark, defaultColor),
-  imageDataUrl: await loadMarkImage(mark),
+  imageDataUrl: await loadMarkImage(ports, mark),
   notes: getNotes(mark).map((note) => note.content.trim()).filter(Boolean),
 })
 

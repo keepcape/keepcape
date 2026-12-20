@@ -1,16 +1,15 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { asApiResult, type IApiClient, type SimpleDataList } from '@/api'
 import { flattenPlanSkus, ORDER_GOODS_TYPE, type PlanCatalog, type PlanGoods } from './planTypes'
 
 const CATALOG_GOODS_TYPES = [ORDER_GOODS_TYPE.vip, ORDER_GOODS_TYPE.aiTrafficPack] as const
 const PLAN_REQUEST_LANGUAGE_FALLBACK = 'en-us'
 
-export const resolvePlanRequestLanguage = () => {
-  if (!hasHostContext()) {
-    return PLAN_REQUEST_LANGUAGE_FALLBACK
-  }
-  return getHostContext().device.getLanguage()?.trim() || PLAN_REQUEST_LANGUAGE_FALLBACK
+export type PlanLanguageDevice = {
+  getLanguage: () => string
 }
+
+export const resolvePlanRequestLanguage = (device?: PlanLanguageDevice) =>
+  device?.getLanguage()?.trim() || PLAN_REQUEST_LANGUAGE_FALLBACK
 
 const mergePlanGoods = (groups: PlanGoods[][]): PlanGoods[] => {
   const byId = new Map<string, PlanGoods>()

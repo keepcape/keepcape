@@ -15,9 +15,12 @@ import { BAIDU_SEARCH_MAX_PAGES, cloudSearchCanRequest } from '../import/cloudSe
 import { formatFileIconPath } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import CloudFileSearch from '../import/CloudFileSearch.vue'
-import { connectBaidu, listBaiduDirectory, searchBaidu, type BaiduPickedFile } from './baidu'
-import { BaiduAuthError, baiduAccessToken } from './baiduAuth'
+import type { BaiduPickedFile } from './baidu'
+import { BaiduAuthError } from './baiduAuth'
+import type { NetdiskEntry, NetdiskPage } from '@/netdisk/INetdisk'
 import { importBaiduFiles } from './importBaiduFiles'
+import { bookshelfImportFrom } from '../IBookshelfImport'
+import { toBookshelfPorts } from '../IBookshelfPorts'
 import {
   BAIDU_LIST_ROOT,
   baiduCachedEntries,
@@ -47,6 +50,19 @@ const { t, language } = useLocale()
 const { pushHistoryState, historyBack } = useMobileHistoryStack()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
+
+const baiduPageFromNetdisk = (page: NetdiskPage) => ({
+  entries: page.entries.map((entry: NetdiskEntry) => ({
+    id: entry.id,
+    fsId: entry.fsId ?? '',
+    name: entry.name,
+    isFolder: entry.isFolder,
+    size: entry.size,
+    modifiedAt: entry.modifiedAt,
+    location: entry.location,
+  })),
+  nextStart: page.nextCursor != null ? Number(page.nextCursor) : undefined,
+})
 
 const path = ref<BaiduPathCrumb[]>([
   { id: BAIDU_LIST_ROOT, name: t('bookshelf.importBaiduRoot', 'Baidu Netdisk') },
@@ -174,7 +190,12 @@ const loadNextPage = async (folderId: string, serial: number) => {
   request?.abort()
   request = current
   try {
-    const page = await listBaiduDirectory(folderId, baiduNextStart(cache) ?? 0, current.signal)
+    const listed = await getHostContext().services.baidu.list({
+      folderId,
+      cursor: String(baiduNextStart(cache) ?? 0),
+      signal: current.signal,
+    })
+    const page = baiduPageFromNetdisk(listed)
     if (disposed || serial !== showSerial || currentFolderId.value !== folderId) {
       return
     }
@@ -330,7 +351,7 @@ const onAuthorize = async () => {
   })
   isConnecting.value = true
   try {
-    const result = await connectBaidu(false)
+    const result = await getHostContext().services.baidu.connect?.(false)
     if (result === 'ready') {
       folderCache.delete(currentFolderId.value)
       await showCurrentFolder()
@@ -358,7 +379,12 @@ const onImport = async () => {
     return
   }
   try {
-    const imported = await importBaiduFiles(picked, props.shelfFolderId)
+    const imported = await importBaiduFiles(
+      getHostContext().services.baidu,
+      picked,
+      props.shelfFolderId,
+      bookshelfImportFrom(bookshelf, toBookshelfPorts(getHostContext())),
+    )
     if (imported.cancelled || imported.failed === 0) {
       if (imported.failed === 0) {
         exitSelecting()
@@ -412,7 +438,12 @@ const loadSearchPage = async (trimmed: string, serial: number) => {
   searchRequest?.abort()
   searchRequest = current
   try {
-    const page = await searchBaidu(trimmed, pageNumber, current.signal)
+    const listed = await getHostContext().services.baidu.list({
+      keyword: trimmed,
+      cursor: String(pageNumber),
+      signal: current.signal,
+    })
+    const page = baiduPageFromNetdisk(listed)
     if (disposed || serial !== searchSerial || query.value.trim() !== trimmed) {
       return
     }
@@ -518,7 +549,7 @@ watch(listScroller, (element, previous) => {
 
 onMounted(async () => {
   try {
-    const token = await baiduAccessToken()
+    const token = await getHostContext().services.netdiskCredentials.readAccessToken('baidu')
     if (token) {
       await showCurrentFolder()
       return

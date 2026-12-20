@@ -1,5 +1,5 @@
 import { asApiResult } from '@/api'
-import { getHostContext } from '@/hostContext'
+import type { IApiClient } from '@/api/IApiClient'
 
 export type ShareCardImage = {
   id?: number
@@ -9,9 +9,9 @@ export type ShareCardImage = {
   height?: number
 }
 
-export const fetchShareCardImages = async () => {
+export const fetchShareCardImages = async (apiClient: IApiClient) => {
   const result = asApiResult<ShareCardImage[]>(
-    await getHostContext().apiClient.get('/reader/share/cardimages', {}, true),
+    await apiClient.get('/reader/share/cardimages', {}, true),
   )
   if (!result?.success) {
     throw new Error(result?.description || result?.message || '加载分享背景失败')

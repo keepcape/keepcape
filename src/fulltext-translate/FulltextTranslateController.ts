@@ -5,11 +5,11 @@ import { useModelProvider } from '@/ai/llm'
 import { isAiAccessDeniedError } from '@/ai/llm/error'
 import { CustomError } from '@/lib/error'
 import { DefaultOfficialPlatformId } from '@/ai/llm/model/ILlmModelProvider'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { beginAiQuotaNoticeCycle, lastRequestedLoginReason, UserEventNames } from '@/user/UserEventNames'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import { AiPlatformName, EdgeMTPlatformName, isTranslateAbortError } from '@/services/translator/ITranslator'
-import { canCreateTextTranslator, createTextTranslator } from './createTextTranslator'
+import { bindFulltextTranslateRuntime, canCreateTextTranslator, createTextTranslator } from './createTextTranslator'
+import type { FulltextTranslateRuntimeDeps } from './BaseTextTranslator'
 import {
   loadBookGlossary,
   lockGlossaryEntry,
@@ -35,6 +35,7 @@ import type {
 
 export type FulltextTranslateControllerOptions = {
   prefsDeps: FulltextTranslatePrefsDeps
+  runtime: FulltextTranslateRuntimeDeps
   getText: (key: string, fallback: string) => string
   onBusyChange?: (isBusy: boolean) => void
   onChapterProgress?: (progress: TextTranslateSegmentCounts | null) => void
@@ -62,6 +63,7 @@ export class FulltextTranslateController {
     private readonly reader: Reader,
     private readonly options: FulltextTranslateControllerOptions,
   ) {
+    bindFulltextTranslateRuntime(options.runtime)
     this.bindEvents()
     this.bindAccessResume()
   }
@@ -131,10 +133,7 @@ export class FulltextTranslateController {
   }
 
   private bindAccessResume = () => {
-    if (!hasHostContext()) {
-      return
-    }
-    const events = getHostContext().events
+    const events = this.options.runtime.events
     events.on(UserEventNames.LoginSuccessfully, this.resumeAfterSignIn)
     events.on(UserEventNames.JoinMemberSuccessfully, this.resumeAfterSignIn)
     events.on(UserEventNames.RefreshUserSuccessfully, this.resumeAfterAccessGranted)
@@ -190,10 +189,7 @@ export class FulltextTranslateController {
   }
 
   private hasAiAccess = async (): Promise<boolean> => {
-    if (!hasHostContext()) {
-      return false
-    }
-    const { account, storage, locale, events } = getHostContext()
+    const { account, storage, locale, events } = this.options.runtime
     const user = await account.getUser()
     if (!user?.accessToken) {
       return false
@@ -235,7 +231,7 @@ export class FulltextTranslateController {
     if (this.translator) {
       return this.translator
     }
-    const translator = createTextTranslator(this.reader, () => this.prefs)
+    const translator = createTextTranslator(this.reader, () => this.prefs, this.options.runtime)
     if (!translator) {
       return null
     }
@@ -650,7 +646,7 @@ export class FulltextTranslateController {
   }
 
   loadGlossary = async (): Promise<BookGlossary> =>
-    loadBookGlossary(this.getSimpleIdId(), this.prefs.targetLanguage?.trim() ?? '')
+    loadBookGlossary(this.options.runtime, this.getSimpleIdId(), this.prefs.targetLanguage?.trim() ?? '')
 
   ensureGlossaryExtracted = async (): Promise<BookGlossary> => {
     const simpleId = this.getSimpleIdId()
@@ -659,19 +655,19 @@ export class FulltextTranslateController {
     if (this.prefs.type === AiPlatformName) {
       await translator?.ensureGlossaryExtracted(simpleId, to, this.translateAbortController ?? undefined)
     }
-    return loadBookGlossary(simpleId, to)
+    return loadBookGlossary(this.options.runtime, simpleId, to)
   }
 
   lockGlossaryName = async (entryId: string): Promise<BookGlossary> => {
     const next = lockGlossaryEntry(await this.loadGlossary(), entryId)
-    await saveBookGlossary(next)
+    await saveBookGlossary(this.options.runtime, next)
     await this.translator?.applyLockedGlossaryToOpenDocuments()
     return next
   }
 
   renameGlossaryName = async (entryId: string, target: string): Promise<BookGlossary> => {
     const next = renameGlossaryEntry(await this.loadGlossary(), entryId, target)
-    await saveBookGlossary(next)
+    await saveBookGlossary(this.options.runtime, next)
     await this.translator?.applyLockedGlossaryToOpenDocuments()
     return next
   }

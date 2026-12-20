@@ -1,4 +1,4 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IKVStorage } from '@/storage/IKVStorage'
 
 export const TTS_PROGRESS_TABLE = 'tts-progress'
 
@@ -9,11 +9,14 @@ export type TtsProgressRecord = {
   updatedAt: number
 }
 
-export const loadTtsProgress = async (simpleId: string): Promise<TtsProgressRecord | null> => {
-  if (!simpleId || !hasHostContext()) {
+export const loadTtsProgress = async (
+  kv: IKVStorage | undefined,
+  simpleId: string,
+): Promise<TtsProgressRecord | null> => {
+  if (!simpleId || !kv) {
     return null
   }
-  const stored = await getHostContext().storage.kv.get<TtsProgressRecord>(TTS_PROGRESS_TABLE, simpleId)
+  const stored = await kv.get<TtsProgressRecord>(TTS_PROGRESS_TABLE, simpleId)
   if (!stored || typeof stored.url !== 'string') {
     return null
   }
@@ -26,13 +29,14 @@ export const loadTtsProgress = async (simpleId: string): Promise<TtsProgressReco
 }
 
 export const saveTtsProgress = async (
+  kv: IKVStorage | undefined,
   simpleId: string,
   record: Omit<TtsProgressRecord, 'updatedAt'>,
 ): Promise<void> => {
-  if (!simpleId || !hasHostContext()) {
+  if (!simpleId || !kv) {
     return
   }
-  await getHostContext().storage.kv.set(TTS_PROGRESS_TABLE, simpleId, {
+  await kv.set(TTS_PROGRESS_TABLE, simpleId, {
     ...record,
     updatedAt: Date.now(),
   })

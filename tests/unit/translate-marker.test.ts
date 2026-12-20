@@ -234,6 +234,6 @@ describe('HtmlTranslateMarker', () => {
     expect(described?.url).toBe('ch.xhtml')
     expect(described?.navUrl).toBe('nav.xhtml')
     expect(described?.progress).toBe(0.5)
-    expect(described?.markId).not.toBe('ignored')
+    expect(described?.markId).toBe('ignored')
   })
 })

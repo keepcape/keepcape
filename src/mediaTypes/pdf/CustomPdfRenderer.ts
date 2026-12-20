@@ -10,6 +10,9 @@ import type { PDFDocumentProxy } from '@foxycape/core/pdfjs/types/src/display/ap
 import type { MultiPDFViewer } from '@foxycape/core/mediaTypes/pdf/renderer/MultiPdfViewer'
 import { PdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/PdfRenderer'
 import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
+import type { ISaveImage } from '@/image/ISaveImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { ChatImagePorts } from '@/ai/chat/prepareChatImages'
 import { asAugmentedCanvasContext } from './canvasContextHooks'
 import { CustomPdfOptions, isPdfImagePreviewEnabled, type PdfViewPreferencePatch } from './CustomPdfOptions'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
@@ -54,8 +57,11 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
     fileParser: IFileParser,
     readerContainer: HTMLElement,
     options: CustomPdfOptions,
+    private readonly saveImage: ISaveImage,
+    private readonly collectedImage: ICollectedImage,
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
+    private readonly chatImage?: ChatImagePorts,
   ) {
     super(owner, fileParser, readerContainer, options)
     this.customOptions = options
@@ -72,8 +78,11 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
         this,
         this.customOptions,
         this.owner,
+        this.saveImage,
+        this.collectedImage,
         this.share,
         this.chrome,
+        this.chatImage,
       )
     }
   }
@@ -147,8 +156,11 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
           this,
           this.customOptions,
           this.owner,
+          this.saveImage,
+          this.collectedImage,
           this.share,
           this.chrome,
+          this.chatImage,
         )
       }
     } else {

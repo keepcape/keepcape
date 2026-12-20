@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
 import type { Mark } from '@/services/mark/Mark'
 import { ArrowUpDown, ListChecks, Search } from '@lucide/vue'
@@ -45,6 +46,17 @@ const props = defineProps<{
 }>()
 
 const { t } = useLocale()
+const annotationPorts = () =>
+  hasHostContext()
+    ? {
+        device: getHostContext().device,
+        appWindow: getHostContext().appWindow,
+        fileVisitor: getHostContext().fileVisitor,
+        clipboard: getHostContext().clipboard,
+        saveImage: getHostContext().services.saveImage,
+        globalWorker: getHostContext().globalWorker,
+      }
+    : undefined
 const keyword = ref('')
 const marks = ref<TranslateMark[]>([])
 const loading = ref(true)
@@ -97,6 +109,7 @@ const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
+  ports: annotationPorts(),
   kind: 'translate',
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {

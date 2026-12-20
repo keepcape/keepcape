@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, ref, watch } from 'vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { ChevronLeft, ChevronRight, FlagTriangleLeft, FolderInput, Info, Image, Pencil, ListChecks, Trash2 } from '@lucide/vue'
@@ -32,6 +34,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const coverInputRef = ref<HTMLInputElement | null>(null)
 const isCoverBusy = ref(false)
 const menuPanel = ref<'root' | 'mark'>('root')
@@ -89,12 +92,12 @@ const onMove = () => {
 }
 
 const onMarkReadStatus = async (status: ManualReadStatus) => {
-  await bookshelf.setResourceManualReadStatus(props.resource, status)
+  await bookshelf.setResourceManualReadStatus(shelfPorts(), props.resource, status)
   close()
 }
 
 const onSetAllowSync = async (allowSync: boolean) => {
-  const result = await bookshelf.setResourceAllowSync(props.resource, allowSync)
+  const result = await bookshelf.setResourceAllowSync(shelfPorts(), props.resource, allowSync)
   if (!result.ok) {
     notifier.error(t('bookshelf.doNotSyncFailed', 'Could not remove the cloud file. Please try again.'))
     return
@@ -122,7 +125,7 @@ const onCoverFile = async (event: Event) => {
   }
   isCoverBusy.value = true
   try {
-    const ok = await bookshelf.setCustomCover(props.resource, file)
+    const ok = await bookshelf.setCustomCover(shelfPorts(), props.resource, file)
     if (!ok) {
       notifier.error(t('bookshelf.coverTypeError', 'Only jpg, png, and bmp are supported'))
       return
@@ -134,7 +137,7 @@ const onCoverFile = async (event: Event) => {
 }
 
 const onRequestDisableSync = async () => {
-  const full = (await bookshelf.loadFullResource(props.resource)) ?? props.resource
+  const full = (await bookshelf.loadFullResource(shelfPorts(), props.resource)) ?? props.resource
   if (hasOfficialCloudFile(full)) {
     emit('confirmNoSync')
     return

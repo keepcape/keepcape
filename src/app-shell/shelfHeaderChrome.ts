@@ -1,15 +1,13 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { IDevice } from '@foxycape/core/kernal'
 import { FOLDER_TREE_BREAKPOINT } from '@/bookshelf/bookshelfLayout'
-import { getHostContext, hasHostContext } from '@/hostContext'
 
 const NATIVE_SHELF_OS = new Set(['ios', 'ipados', 'android', 'harmony', 'harmonyos'])
 
-export const isNativeShelfHost = () => {
-  if (!hasHostContext()) {
-    return false
-  }
-  const device = getHostContext().device
-  if (device.getHostType() !== 'native') {
+export type ShelfHeaderDevice = Pick<IDevice, 'getHostType' | 'getOS'>
+
+export const isNativeShelfHost = (device?: ShelfHeaderDevice) => {
+  if (!device || device.getHostType() !== 'native') {
     return false
   }
   const os = device.getOS(true)?.toLowerCase().replace(/\s/g, '') ?? ''
@@ -27,9 +25,9 @@ export const readShelfViewportWidth = () => {
 export const shelfHeaderBlockHeight = (isNativeShelf: boolean) =>
   `calc(${isNativeShelf ? '3.25rem' : '3rem'} + var(--safe-t))`
 
-export const useShelfHeaderChrome = () => {
+export const useShelfHeaderChrome = (device?: ShelfHeaderDevice) => {
   const viewportWidth = ref(readShelfViewportWidth())
-  const isNativeShelf = isNativeShelfHost()
+  const isNativeShelf = isNativeShelfHost(device)
   const isNarrowShelf = computed(
     () => viewportWidth.value > 0 && viewportWidth.value < FOLDER_TREE_BREAKPOINT,
   )

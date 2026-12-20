@@ -9,7 +9,7 @@ import type { IMarker } from '@/services/mark/IMarker'
 import type { Mark } from '@/services/mark/Mark'
 import type { MarkStyleName } from '@/services/mark/types'
 import type { IKVStorage } from '@/storage/IKVStorage'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IClipboard } from '@/fileVisitor'
 import { SpeechLocation } from '@/services/tts/TtsSettings'
 import {
   applyContainerInset,
@@ -171,6 +171,10 @@ export const useMarkToolbar = (options: {
   onOpenAi?: (draft: AiDraft) => void
   onSpeakFromHere?: (location: SpeechLocation) => void
   getTtsTextScope?: () => FulltextTextScope
+  kv?: IKVStorage
+  clipboard?: Pick<IClipboard, 'writeText'>
+  setSystemMenuDisabled?: (disabled: boolean) => Promise<void>
+  explainPorts?: import('@/fulltext-translate/unstuck/collectExplainContext').ExplainContextPorts
 }) => {
   const media = options.media ?? createMarkToolbarMedia(options.reader)
   if (!media) {
@@ -293,13 +297,7 @@ export const useMarkToolbar = (options: {
   const isStickyPanel = () =>
     state.panelMode === 'translate' || state.panelMode === 'explain' || state.panelMode === 'lookup'
 
-  const getStorage = async (): Promise<IKVStorage | undefined> => {
-    try {
-      return getHostContext().storage.kv
-    } catch {
-      return undefined
-    }
-  }
+  const getStorage = async (): Promise<IKVStorage | undefined> => options.kv
 
   const styleDefaultColor = (styleName: MarkStyleName) => {
     const fromMarker = getMarker()?.getDefaultColor('drawline', styleName)
@@ -396,10 +394,7 @@ export const useMarkToolbar = (options: {
       return
     }
     lastSystemMenuDisabled = disabled
-    if (!hasHostContext()) {
-      return
-    }
-    void getHostContext().setSystemMenuDisabled?.(disabled)
+    void options.setSystemMenuDisabled?.(disabled)
   }
 
   const injectSystemMenuStyle = (doc: Document) => {
@@ -1039,7 +1034,7 @@ export const useMarkToolbar = (options: {
       )
       return false
     }
-    const collected = await collectExplainContext({
+    const collected = await collectExplainContext(options.explainPorts, {
       reader: options.reader,
       passage: text,
       range: activeRange ?? media.getActiveRange(),
@@ -1072,7 +1067,7 @@ export const useMarkToolbar = (options: {
       )
       return false
     }
-    const collected = await collectExplainContext({
+    const collected = await collectExplainContext(options.explainPorts, {
       reader: options.reader,
       passage: text,
       range: activeRange ?? media.getActiveRange(),
@@ -1245,7 +1240,10 @@ export const useMarkToolbar = (options: {
         return
       }
       try {
-        await getHostContext().clipboard.writeText(text, media.getHostDocument() ?? document)
+        if (!options.clipboard) {
+          return
+        }
+        await options.clipboard.writeText(text, media.getHostDocument() ?? document)
       } catch {
         return
       }

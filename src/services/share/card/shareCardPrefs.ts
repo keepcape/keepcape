@@ -1,4 +1,4 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import { isShareCardTheme } from './shareCardThemes'
 import type { ShareCardPrefs, ShareFontChoice } from './types'
 
@@ -65,23 +65,23 @@ export const rememberShareFont = (
   return [...defaults, ...rest.slice(-room)]
 }
 
-export const loadShareCardPrefs = async (): Promise<ShareCardPrefs> => {
-  if (!hasHostContext()) {
+export const loadShareCardPrefs = async (kv?: IKVStorage): Promise<ShareCardPrefs> => {
+  if (!kv) {
     return defaultPrefs()
   }
   try {
-    const stored = await getHostContext().storage.kv.get<unknown>(TABLE, KEY)
+    const stored = await kv.get<unknown>(TABLE, KEY)
     return normalize(stored)
   } catch {
     return defaultPrefs()
   }
 }
 
-export const saveShareCardPrefs = async (prefs: ShareCardPrefs): Promise<void> => {
-  if (!hasHostContext()) {
+export const saveShareCardPrefs = async (kv: IKVStorage | undefined, prefs: ShareCardPrefs): Promise<void> => {
+  if (!kv) {
     return
   }
-  await getHostContext().storage.kv.set(TABLE, KEY, {
+  await kv.set(TABLE, KEY, {
     theme: prefs.theme,
     showQr: prefs.showQr,
     fontName: prefs.fontName,

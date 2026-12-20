@@ -1,7 +1,6 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { nextTick, ref } from 'vue'
 import { useLocale } from '@/i18n'
-import { getHostContext } from '@/hostContext'
 import { useNotifier } from '@/notifier/useNotifier'
 import { useSettingsStore } from '@/stores'
 import { annotationCopyPayload, copyAnnotationText } from './annotationCopy'
@@ -11,6 +10,7 @@ import {
   saveAnnotationImage,
   saveAnnotationMarkdown,
   shareAnnotationImage,
+  type AnnotationExportPorts,
 } from './annotationExport'
 import type { AnnotationExportItem, AnnotationExportKind } from './annotationMarkdown'
 
@@ -18,6 +18,7 @@ export const useAnnotationExportActions = (input: {
   reader: () => Reader | null
   kind: AnnotationExportKind
   loadItems: (ids: string[]) => Promise<AnnotationExportItem[]>
+  ports?: AnnotationExportPorts
   onDone?: () => void
 }) => {
   const { t } = useLocale()
@@ -64,7 +65,7 @@ export const useAnnotationExportActions = (input: {
       await waitForPaint()
       const blob = await capture()
       imageBusy.value = false
-      const outcome = await shareAnnotationImage(blob)
+      const outcome = await shareAnnotationImage(input.ports, blob)
       if (outcome === 'cancelled') {
         return
       }
@@ -90,7 +91,7 @@ export const useAnnotationExportActions = (input: {
       await waitForPaint()
       const blob = await capture()
       imageBusy.value = false
-      const saved = await saveAnnotationImage(blob)
+      const saved = await saveAnnotationImage(input.ports, blob)
       if (saved) {
         finish()
       }
@@ -120,7 +121,10 @@ export const useAnnotationExportActions = (input: {
         : ''
       const text = annotationCopyPayload({ mode, plain, markdown })
       const copied = await copyAnnotationText(text, async (value) => {
-        await getHostContext().clipboard.writeText(value)
+        if (!input.ports?.clipboard) {
+          return false
+        }
+        await input.ports.clipboard.writeText(value)
         return true
       })
       if (!copied) {
@@ -148,7 +152,7 @@ export const useAnnotationExportActions = (input: {
     }
     busy.value = true
     try {
-      await saveAnnotationMarkdown({
+      await saveAnnotationMarkdown(input.ports, {
         reader: input.reader(),
         kind: input.kind,
         title: titleOf(),

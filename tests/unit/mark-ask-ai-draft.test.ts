@@ -21,6 +21,7 @@ const mark = (patch: Partial<Mark>): Mark => ({
 describe('createMarkAskAiDraft', () => {
   it('sends highlight text as a citation and leaves notes out', async () => {
     const draft = await createMarkAskAiDraft(
+      undefined,
       mark({
         text: 'The passage',
         url: 'c1.xhtml',
@@ -40,6 +41,7 @@ describe('createMarkAskAiDraft', () => {
 
   it('sends a collected image preview when the mark has no text', async () => {
     const draft = await createMarkAskAiDraft(
+      undefined,
       mark({
         type: 'favorite',
         thumbnail: 'data:image/jpeg;base64,abc',
@@ -54,6 +56,7 @@ describe('createMarkAskAiDraft', () => {
 
   it('puts alt text on the image context instead of a visible citation', async () => {
     const draft = await createMarkAskAiDraft(
+      undefined,
       mark({
         type: 'favorite',
         text: 'A hill',
@@ -69,6 +72,7 @@ describe('createMarkAskAiDraft', () => {
 
   it('returns nothing when there is no text and no usable image', async () => {
     const draft = await createMarkAskAiDraft(
+      undefined,
       mark({ imageUrl: 'https://example.com/figure.jpg' }),
       'Book',
     )

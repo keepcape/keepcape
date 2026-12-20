@@ -1,6 +1,7 @@
 import { EventNames, type Reader } from '@foxycape/core/kernal'
 import type { DocumentCitation } from '@/ai/chat'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IOwner } from '@/identity/IOwner'
+import type { IStorage } from '@/storage/IStorage'
 import type { LookupMark } from './lookupMark'
 import {
   applyLookupCitation,
@@ -12,14 +13,18 @@ import {
 
 type LookupChangeAction = 'create' | 'update' | 'delete'
 
-const resolveStorage = async () => {
-  if (!hasHostContext()) {
+export type LookupStorePorts = {
+  storage: Pick<IStorage, 'lookup'>
+  owner: IOwner
+}
+
+const resolveStorage = async (ports?: LookupStorePorts) => {
+  if (!ports) {
     return undefined
   }
-  const { storage, owner } = getHostContext()
   return {
-    storage: storage.lookup,
-    ownerId: await owner.getOwnerId(),
+    storage: ports.storage.lookup,
+    ownerId: await ports.owner.getOwnerId(),
   }
 }
 
@@ -36,9 +41,10 @@ const emitLookupChange = (
 }
 
 export const findCachedLookup = async (
+  ports: LookupStorePorts | undefined,
   markId: string,
 ): Promise<string | undefined> => {
-  const host = await resolveStorage()
+  const host = await resolveStorage(ports)
   const id = markId.trim()
   if (!host || !id) {
     return undefined
@@ -47,7 +53,9 @@ export const findCachedLookup = async (
   return findLookupRecord(mark)?.lookup
 }
 
-export const upsertLookupWord = async (input: {
+export const upsertLookupWord = async (
+  ports: LookupStorePorts | undefined,
+  input: {
   markId: string
   simpleId: string
   text: string
@@ -56,7 +64,7 @@ export const upsertLookupWord = async (input: {
   chapterTitle?: string
   reader?: Reader
 }): Promise<LookupMark | undefined> => {
-  const host = await resolveStorage()
+  const host = await resolveStorage(ports)
   const markId = input.markId.trim()
   const simpleId = input.simpleId.trim()
   const lookup = input.lookup.trim()
@@ -75,8 +83,11 @@ export const upsertLookupWord = async (input: {
   return mark
 }
 
-export const listLookupMarks = async (simpleId: string): Promise<LookupMark[]> => {
-  const host = await resolveStorage()
+export const listLookupMarks = async (
+  ports: LookupStorePorts | undefined,
+  simpleId: string,
+): Promise<LookupMark[]> => {
+  const host = await resolveStorage(ports)
   const id = simpleId.trim()
   if (!host || !id) {
     return []
@@ -85,10 +96,11 @@ export const listLookupMarks = async (simpleId: string): Promise<LookupMark[]> =
 }
 
 export const deleteLookupMarks = async (
+  ports: LookupStorePorts | undefined,
   markIds: string[],
   reader?: Reader,
 ): Promise<void> => {
-  const host = await resolveStorage()
+  const host = await resolveStorage(ports)
   if (!host || markIds.length === 0) {
     return
   }
@@ -110,18 +122,20 @@ export const deleteLookupMarks = async (
 }
 
 export const deleteLookupMark = async (
+  ports: LookupStorePorts | undefined,
   markId: string,
   reader?: Reader,
 ): Promise<void> => {
-  await deleteLookupMarks([markId], reader)
+  await deleteLookupMarks(ports, [markId], reader)
 }
 
 export const deleteLookupRecord = async (
+  ports: LookupStorePorts | undefined,
   markId: string,
   recordId: string,
   reader?: Reader,
 ): Promise<void> => {
-  const host = await resolveStorage()
+  const host = await resolveStorage(ports)
   const id = markId.trim()
   if (!host || !id || !recordId) {
     return

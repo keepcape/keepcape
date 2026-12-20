@@ -1,8 +1,9 @@
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IStorage } from '@/storage/IStorage'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { Oauth, OauthPlatform } from '@/user/types'
+import type { INetdiskCredentials } from './INetdiskCredentials'
 
 const TABLE = 'netdisk-credentials'
 
@@ -63,28 +64,6 @@ export const netdiskAccessIsCurrent = (
   return Number.isFinite(expiry) && expiry - now > NETDISK_REFRESH_LEAD_MS
 }
 
-export const rememberNetdiskOauth = async (oauth: Oauth) => {
-  if (!hasHostContext()) {
-    return false
-  }
-  const platformName = platformKey(oauth.platformName)
-  const clientToken = oauth.clientToken?.trim() ?? ''
-  const accessToken = oauth.accessToken?.trim() ?? ''
-  if (!platformName || !clientToken || !accessToken) {
-    return false
-  }
-  const store = new NetdiskCredentialStore(getHostContext().storage.kv)
-  await store.save({
-    platformName,
-    clientToken,
-    accessToken,
-    accessTokenExpiry: oauth.accessTokenExpiry,
-    id: oauth.id == null ? undefined : String(oauth.id),
-    scopeType: 'netdisk',
-  })
-  return true
-}
-
 const readOauth = async (apiClient: IApiClient, payload: Record<string, string>) => {
   const result = asApiResult<Oauth>(
     await apiClient.post('/reader/passport/getoauth', { dataJson: JSON.stringify(payload) }, true),
@@ -95,73 +74,103 @@ const readOauth = async (apiClient: IApiClient, payload: Record<string, string>)
   return result.data
 }
 
-/** Access token from the device store. Expired tokens are refreshed with getoauth, not from user.oauths. */
-export const readNetdiskAccessToken = async (platformName: OauthPlatform, forceRefresh = false) => {
-  if (!hasHostContext()) {
-    return ''
-  }
-  const key = platformKey(platformName)
-  if (!key) {
-    return ''
-  }
-  const { apiClient, storage } = getHostContext()
-  const store = new NetdiskCredentialStore(storage.kv)
-  const current = await store.get(key)
-  if (!current?.clientToken) {
-    return ''
-  }
-  if (!forceRefresh && netdiskAccessIsCurrent(current)) {
-    return current.accessToken
-  }
-  const oauth = await readOauth(apiClient, {
-    clientToken: current.clientToken,
-    platformName: key,
-  })
-  if (!oauth) {
-    return ''
-  }
-  const saved = await rememberNetdiskOauth({ ...oauth, platformName: key })
-  return saved ? oauth.accessToken?.trim() ?? '' : ''
+export type NetdiskCredentialsDeps = {
+  apiClient: IApiClient
+  storage: IStorage
 }
 
+export const createNetdiskCredentials = (deps: NetdiskCredentialsDeps): INetdiskCredentials => {
+  const store = new NetdiskCredentialStore(deps.storage.kv)
+
+  const remember = async (oauth: Oauth) => {
+    const platformName = platformKey(oauth.platformName)
+    const clientToken = oauth.clientToken?.trim() ?? ''
+    const accessToken = oauth.accessToken?.trim() ?? ''
+    if (!platformName || !clientToken || !accessToken) {
+      return false
+    }
+    await store.save({
+      platformName,
+      clientToken,
+      accessToken,
+      accessTokenExpiry: oauth.accessTokenExpiry,
+      id: oauth.id == null ? undefined : String(oauth.id),
+      scopeType: 'netdisk',
+    })
+    return true
+  }
+
+  const readAccessToken = async (platformName: OauthPlatform, forceRefresh = false) => {
+    const key = platformKey(platformName)
+    if (!key) {
+      return ''
+    }
+    const current = await store.get(key)
+    if (!current?.clientToken) {
+      return ''
+    }
+    if (!forceRefresh && netdiskAccessIsCurrent(current)) {
+      return current.accessToken
+    }
+    const oauth = await readOauth(deps.apiClient, {
+      clientToken: current.clientToken,
+      platformName: key,
+    })
+    if (!oauth) {
+      return ''
+    }
+    const saved = await remember({ ...oauth, platformName: key })
+    return saved ? oauth.accessToken?.trim() ?? '' : ''
+  }
+
+  const remove = async (platformName: string) => {
+    const current = await store.get(platformName)
+    if (!current?.clientToken) {
+      return false
+    }
+    const result = asApiResult(
+      await deps.apiClient.post(
+        '/reader/passport/removeoauth',
+        {
+          dataJson: JSON.stringify({
+            clientToken: current.clientToken,
+            platformName: platformKey(platformName),
+            scopeType: 'netdisk',
+          }),
+        },
+        true,
+      ),
+    )
+    if (!result?.success) {
+      return false
+    }
+    await store.remove(platformName)
+    return true
+  }
+
+  const takeHandoff = async (customToken: string, platformName: string) => {
+    const oauth = await readOauth(deps.apiClient, {
+      customToken,
+      platformName: platformKey(platformName),
+    })
+    if (!oauth) {
+      return false
+    }
+    return remember({ ...oauth, platformName })
+  }
+
+  return { remember, readAccessToken, remove, takeHandoff }
+}
+
+/** Keep the previous helper for callers that already hold apiClient and kv. */
 export const removeNetdiskCredential = async (
   apiClient: IApiClient,
   storage: IKVStorage,
   platformName: string,
 ) => {
-  const store = new NetdiskCredentialStore(storage)
-  const current = await store.get(platformName)
-  if (!current?.clientToken) {
-    return false
-  }
-  const result = asApiResult(
-    await apiClient.post(
-      '/reader/passport/removeoauth',
-      {
-        dataJson: JSON.stringify({
-          clientToken: current.clientToken,
-          platformName: platformKey(platformName),
-          scopeType: 'netdisk',
-        }),
-      },
-      true,
-    ),
-  )
-  if (!result?.success) {
-    return false
-  }
-  await store.remove(platformName)
-  return true
-}
-
-/** Native shell polls this once after the in-app browser finishes a netdisk consent. */
-export const takeNetdiskHandoff = async (apiClient: IApiClient, customToken: string, platformName: string) => {
-  const oauth = await readOauth(apiClient, {
-    customToken,
-    platformName: platformKey(platformName),
+  const credentials = createNetdiskCredentials({
+    apiClient,
+    storage: { kv: storage } as IStorage,
   })
-  if (!oauth) {
-    return false
-  }
-  return rememberNetdiskOauth({ ...oauth, platformName })
+  return credentials.remove(platformName)
 }

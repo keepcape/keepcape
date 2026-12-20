@@ -1,5 +1,5 @@
 import { getByteLength } from '@foxycape/core/kernal/common/text'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import { patchResourceSettings, readResourceSettings } from '@/storage/resourceSettings'
 import { abortError, isSummaryAbortError, throwIfAborted } from './abort'
 import type { FileParserSession, Segment } from './types'
@@ -35,7 +35,7 @@ const rememberDeclineInMemory = (id: string, charCount: number) => {
   declinedCharCounts.set(id, charCount)
 }
 
-export const isLongTextAnalysisDeclined = async (simpleId: string) => {
+export const isLongTextAnalysisDeclined = async (simpleId: string, kv?: IKVStorage) => {
   const id = bookIdOf(simpleId)
   if (!id) {
     return false
@@ -43,10 +43,10 @@ export const isLongTextAnalysisDeclined = async (simpleId: string) => {
   if (noAskLongTextSimpleIds.has(id)) {
     return true
   }
-  if (!hasHostContext()) {
+  if (!kv) {
     return false
   }
-  const stored = await readResourceSettings(getHostContext().storage.kv, settingsIdsFor(simpleId))
+  const stored = await readResourceSettings(kv, settingsIdsFor(simpleId))
   const charCount = stored?.longTextAnalysis?.charCount
   if (typeof charCount !== 'number') {
     return false
@@ -55,33 +55,33 @@ export const isLongTextAnalysisDeclined = async (simpleId: string) => {
   return true
 }
 
-export const allowLongTextAnalysis = async (simpleId: string) => {
+export const allowLongTextAnalysis = async (simpleId: string, kv?: IKVStorage) => {
   const id = bookIdOf(simpleId)
   if (id) {
     noAskLongTextSimpleIds.delete(id)
     declinedCharCounts.delete(id)
   }
-  if (!hasHostContext()) {
+  if (!kv) {
     return
   }
   await patchResourceSettings(
-    getHostContext().storage.kv,
+    kv,
     settingsIdsFor(simpleId),
     'longTextAnalysis',
     undefined,
   )
 }
 
-export const longTextDeclinedCharCount = async (simpleId: string) => {
+export const longTextDeclinedCharCount = async (simpleId: string, kv?: IKVStorage) => {
   const id = bookIdOf(simpleId)
   const count = id ? declinedCharCounts.get(id) : undefined
   if (count != null) {
     return count
   }
-  if (!hasHostContext()) {
+  if (!kv) {
     return 0
   }
-  const stored = await readResourceSettings(getHostContext().storage.kv, settingsIdsFor(simpleId))
+  const stored = await readResourceSettings(kv, settingsIdsFor(simpleId))
   return stored?.longTextAnalysis?.charCount ?? 0
 }
 
@@ -94,16 +94,16 @@ export const takeLongTextDeclineHint = async (simpleId: string) => {
   return true
 }
 
-const rememberLongTextDecline = async (simpleId: string, charCount: number) => {
+const rememberLongTextDecline = async (simpleId: string, charCount: number, kv?: IKVStorage) => {
   const id = bookIdOf(simpleId)
   if (id) {
     rememberDeclineInMemory(id, charCount)
   }
-  if (!hasHostContext()) {
+  if (!kv) {
     return
   }
   await patchResourceSettings(
-    getHostContext().storage.kv,
+    kv,
     settingsIdsFor(simpleId),
     'longTextAnalysis',
     { charCount },
@@ -176,6 +176,7 @@ const runEnsureBookSegmentSummaries = async (
   if (!generator) {
     throw new Error('segment summary generator is required')
   }
+  const kv = options.summaryDeps?.storage.kv
   throwIfAborted(signal)
   const existing = await generator.getSegments(simpleId, segmentToleranceRatio)
   if (existing.length > 0) {
@@ -201,7 +202,7 @@ const runEnsureBookSegmentSummaries = async (
 
     const decline = async (charCount: number): Promise<EnsureBookSegmentSummariesResult> => {
       throwIfAborted(signal)
-      if (await isLongTextAnalysisDeclined(simpleId)) {
+      if (await isLongTextAnalysisDeclined(simpleId, kv)) {
         return { segments: [], didGenerate: false, declined: true }
       }
       onAwaitingLongTextConsent?.()
@@ -210,13 +211,13 @@ const runEnsureBookSegmentSummaries = async (
         signal,
       )
       if (!ok) {
-        await rememberLongTextDecline(simpleId, charCount)
+        await rememberLongTextDecline(simpleId, charCount, kv)
         return { segments: [], didGenerate: false, declined: true }
       }
       return runSummarize()
     }
 
-    if (await isLongTextAnalysisDeclined(simpleId)) {
+    if (await isLongTextAnalysisDeclined(simpleId, kv)) {
       return { segments: [], didGenerate: false, declined: true }
     }
 

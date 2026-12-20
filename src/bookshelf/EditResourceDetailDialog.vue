@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, ref, watch } from 'vue'
 import { LoaderCircle, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -18,6 +20,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const abstractValue = ref('')
 const additionalInfoValue = ref('')
 const authorInfoValue = ref('')
@@ -33,7 +36,7 @@ const loadFields = async () => {
   if (!resource || !editType) {
     return
   }
-  const full = await bookshelf.loadFullResource(resource)
+  const full = await bookshelf.loadFullResource(shelfPorts(), resource)
   const row = full ?? resource
   const ai = full?.aiMetadata
   abstractValue.value = row.abstract?.trim() || ai?.abstract?.trim() || ''
@@ -85,23 +88,23 @@ const onConfirm = async () => {
       return
     }
     if (editType === 'abstract') {
-      await bookshelf.updateResourceDetailFields(resource, {
+      await bookshelf.updateResourceDetailFields(shelfPorts(), resource, {
         abstract: abstractValue.value.trim(),
         additionalInfo: additionalInfoValue.value.trim(),
       })
     } else if (editType === 'authorInfo') {
-      await bookshelf.updateResourceDetailFields(resource, {
+      await bookshelf.updateResourceDetailFields(shelfPorts(), resource, {
         authorInfo: authorInfoValue.value.trim(),
       })
     } else if (editType === 'backgroundInfo') {
-      await bookshelf.updateResourceDetailFields(resource, {
+      await bookshelf.updateResourceDetailFields(shelfPorts(), resource, {
         backgroundInfo: backgroundInfoValue.value.trim(),
       })
     } else {
       const books = recommendedBooksValue.value.filter(
         (book) => book.title.trim() || book.author.trim() || book.introduction.trim(),
       )
-      await bookshelf.updateResourceDetailFields(resource, {
+      await bookshelf.updateResourceDetailFields(shelfPorts(), resource, {
         recommendedBooks: books,
       })
     }

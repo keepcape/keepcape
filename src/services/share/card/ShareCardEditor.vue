@@ -9,7 +9,6 @@ import { useWindowDrag } from '@/window/windowDrag'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import { createGoogleFont } from '@/services/font/googleFonts'
 import { useLocale } from '@/i18n'
-import { copyExportedImage } from '@/image/saveImage'
 import { useWorkspaceStore } from '@/stores'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { currentUser } from '@/user/userQueries'
@@ -132,7 +131,7 @@ const persist = async () => {
     return
   }
   try {
-    await saveShareCardPrefs({
+    await saveShareCardPrefs(hasHostContext() ? getHostContext().storage.kv : undefined, {
       theme: theme.value,
       showQr: showQr.value,
       fontName: selectedFont.value.name,
@@ -219,7 +218,7 @@ const refreshQr = async () => {
 }
 
 const loadFonts = async () => {
-  const stored = await loadShareCardPrefs()
+  const stored = await loadShareCardPrefs(hasHostContext() ? getHostContext().storage.kv : undefined)
   theme.value = stored.theme
   showQr.value = stored.showQr
   let fonts = stored.recentFonts
@@ -264,7 +263,7 @@ const onPreviewDismiss = () => {
 }
 
 const copyReadyCard = (blob: Blob): Promise<ShareImageOutcome> =>
-  copyExportedImage(blob).then(() => 'copied' as const)
+  getHostContext().services.saveImage.copyExportedImage(blob).then(() => 'copied' as const)
 
 const shareReadyCard = (blob: Blob): Promise<ShareImageOutcome> =>
   getHostContext()

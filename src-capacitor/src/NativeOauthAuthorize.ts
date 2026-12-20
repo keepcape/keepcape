@@ -8,7 +8,9 @@ import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { KeepcapeCapacitor } from 'keepcape-plugin'
 import type { IAccount, AuthorizeCallbacks } from '@/account'
 import { createAuthorizeRedirectUrl } from '@/account/authorizeRedirect'
-import { rememberNetdiskOauth } from '@/netdisk/netdiskCredentials'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IDevice } from '@foxycape/core/kernal'
 import type { IOauthAuthorize } from '@/account/WebOauthAuthorize'
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
@@ -50,6 +52,9 @@ export type NativeOauthAuthorizeDeps = {
   apiClient: IApiClient
   account: IAccount
   events: IEventEmitter
+  credentials: INetdiskCredentials
+  httpClient: IHttpClient
+  device: IDevice
   notifier?: INotifier
   settings: NativeOauthSettings
   registerDevice?: () => Promise<void>
@@ -230,7 +235,7 @@ export class NativeOauthAuthorize implements IOauthAuthorize {
       }),
     )
     if (result?.success && result.data) {
-      return rememberNetdiskOauth({
+      return this.deps.credentials.remember({
         ...result.data,
         platformName: result.data.platformName || 'google',
         scopeType: 'netdisk',

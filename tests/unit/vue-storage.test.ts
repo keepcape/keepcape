@@ -828,6 +828,7 @@ describe('VueMarkStorage', () => {
     const onChange = vi.fn()
     events.on(EventNames.TableDataChange, onChange)
     const storage = new VueMarkStorage(inner, kv, { events })
+    await inner.put('user-7', createMark({ markId: 'm1' }))
 
     await storage.delete('user-7', 'm1', 'local')
 

@@ -1,5 +1,13 @@
-import type { IHostContext } from '@/IHostContext'
+import type { IDevice, IFontLoader } from '@foxycape/core/kernal'
 import type { ImageSource } from '@/image/IImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { ISaveImage } from '@/image/ISaveImage'
+import type { IFileVisitor } from '@/fileVisitor'
+import type { IOwner } from '@/identity/IOwner'
+import type { IFontActivator } from '@/services/font/IFontActivator'
+import type { IStorage } from '@/storage/IStorage'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
+import type { IAppWindow } from '@/window/IAppWindow'
 import {
   formatCatalogIds,
   formatIdForExtension,
@@ -22,12 +30,34 @@ export type RegisteredFormatCapabilities = {
   contentTextColorAlpha?: number
 }
 
-const imageViewerChromeFrom = (context: IHostContext) => ({
+export type RegisterFormatCapabilitiesPorts = {
+  device: Pick<IDevice, 'getOS'>
+  appWindow?: IAppWindow
+  storage: Pick<IStorage, 'kv' | 'imageSize' | 'resource'>
+  fontLoader: IFontLoader
+  fontActivator: IFontActivator
+  globalWorker: Pick<
+    IGlobalWorker,
+    'getImageSize' | 'canvasToBlob' | 'resizeImage' | 'compressImage' | 'computeFileHash'
+  >
+  fileVisitor: IFileVisitor
+  owner: IOwner
+  baseUrl: string
+  services: {
+    saveImage: ISaveImage
+    collectedImage: ICollectedImage
+  }
+}
+
+const imageViewerChromeFrom = (context: RegisterFormatCapabilitiesPorts) => ({
   isMacOs: context.device.getOS(true) === 'macos',
   appWindow: context.appWindow,
 })
 
-const flowOptionsFrom = (context: IHostContext, options: RegisterFormatCapabilitiesOptions) => ({
+const flowOptionsFrom = (
+  context: RegisterFormatCapabilitiesPorts,
+  options: RegisterFormatCapabilitiesOptions,
+) => ({
   htmlOptions: options.htmlOptions,
   defaultContentCssVariables: options.defaultContentCssVariables,
   storage: context.storage.kv,
@@ -40,10 +70,13 @@ const flowOptionsFrom = (context: IHostContext, options: RegisterFormatCapabilit
     chrome: imageViewerChromeFrom(context),
     imageSize: context.storage.imageSize,
     getOwnerId: () => context.owner.getOwnerId(),
+    saveImage: context.services.saveImage,
+    collectedImage: context.services.collectedImage,
+    chatImage: context.globalWorker,
   },
 })
 
-const createSpineTextsFileStore = async (context: IHostContext) => {
+const createSpineTextsFileStore = async (context: RegisterFormatCapabilitiesPorts) => {
   const { SpineTextsFileStore } = await import('@/services/texts/SpineTextsFileStore')
   return new SpineTextsFileStore(context.fileVisitor, async (simpleId) => {
     const ownerId = await context.owner.getOwnerId()
@@ -52,7 +85,7 @@ const createSpineTextsFileStore = async (context: IHostContext) => {
   })
 }
 
-const registerFlowSpineTexts = async (context: IHostContext) => {
+const registerFlowSpineTexts = async (context: RegisterFormatCapabilitiesPorts) => {
   const { registerFlowTextBuilder } = await import('./html/text/registerFlowTextBuilder')
   registerFlowTextBuilder(await createSpineTextsFileStore(context))
 }
@@ -60,7 +93,7 @@ const registerFlowSpineTexts = async (context: IHostContext) => {
 const registerFlowFormat = async (
   formatId: Exclude<FormatId, 'pdf'>,
   host: MediaTypeHost,
-  context: IHostContext,
+  context: RegisterFormatCapabilitiesPorts,
   options: RegisterFormatCapabilitiesOptions,
 ) => {
   await registerFlowSpineTexts(context)
@@ -101,7 +134,7 @@ const registerFlowFormat = async (
 const registerFormatById = async (
   host: MediaTypeHost,
   formatId: FormatId,
-  context: IHostContext,
+  context: RegisterFormatCapabilitiesPorts,
   options: RegisterFormatCapabilitiesOptions,
 ): Promise<RegisteredFormatCapabilities> => {
   if (formatId === 'pdf') {
@@ -115,6 +148,9 @@ const registerFormatById = async (
       encodeCover: (source, encodeOptions) => context.globalWorker.canvasToBlob(source, encodeOptions),
       share: context.fileVisitor,
       chrome: imageViewerChromeFrom(context),
+      saveImage: context.services.saveImage,
+      collectedImage: context.services.collectedImage,
+      chatImage: context.globalWorker,
     })
     return {}
   }
@@ -125,7 +161,7 @@ const registerFormatById = async (
 
 const registerEveryFormat = async (
   host: MediaTypeHost,
-  context: IHostContext,
+  context: RegisterFormatCapabilitiesPorts,
   options: RegisterFormatCapabilitiesOptions,
 ) => {
   let contentTextColorAlpha: number | undefined
@@ -145,7 +181,7 @@ const registerEveryFormat = async (
 export const registerFormatCapabilities = async (
   host: MediaTypeHost,
   extension: string | undefined,
-  context: IHostContext,
+  context: RegisterFormatCapabilitiesPorts,
   options: RegisterFormatCapabilitiesOptions = {},
 ): Promise<RegisteredFormatCapabilities> => {
   const normalized = normalizeFormatExtension(extension)

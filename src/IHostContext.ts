@@ -22,6 +22,7 @@ import type { AppConfigFile } from './config/appConfig'
 import type { IPayment } from './payment/IPayment'
 import type { IUrlOpener } from './urlHandlers/IUrlOpener'
 import type { IFontActivator } from './services/font/IFontActivator'
+import type { IAppServices } from './IAppServices'
 
 /** Android and Harmony simplified-Chinese privacy gate. Absent on hosts that do not ask. */
 export interface IPrivacyConsentGate {
@@ -133,4 +134,6 @@ export interface IHostContext extends IHostCoreServices {
   privacyConsent?: IPrivacyConsentGate
   /** Host payment adapter (web wallets or native IAP). */
   payment?: IPayment
+  /** Assembled module interfaces. Vue and bootstrap read these; business modules receive one interface. */
+  services: IAppServices
 }

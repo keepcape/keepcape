@@ -1,30 +1,50 @@
 import { AppConstants } from '@/AppConstants'
-import { getHostContext } from '@/hostContext'
-import { FileLoader, Options } from '@foxycape/core/kernal'
+import { FileLoader, Options, type IDevice, type ILocale } from '@foxycape/core/kernal'
+import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
+import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
+import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import type { IApiClient } from '@/api/IApiClient'
+import type { IOwner } from '@/identity/IOwner'
+import type { IStorage } from '@/storage/IStorage'
 import { FilePackageProvider } from './FilePackageProvider'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
 
-export const createHeadlessFileLoader = async (): Promise<FileLoader> => {
-  const host = getHostContext()
+export type HeadlessFileLoaderPorts = {
+  baseUrl: string
+  preventCacheHash: string
+  device: IDevice
+  locale: ILocale
+  httpClient: IHttpClient
+  internalUrlBuilder: IInternalUrlBuilder
+  crypto: ICrypto
+  fileUrlParser: IFileUrlParser
+  apiClient: IApiClient
+  storage: IStorage
+  owner: IOwner
+}
+
+export const createHeadlessFileLoader = async (ports: HeadlessFileLoaderPorts): Promise<FileLoader> => {
   const options = new Options()
   if (!options.baseUrl) {
-    options.baseUrl = host.baseUrl
+    options.baseUrl = ports.baseUrl
   }
   if (!options.preventCacheHash) {
-    options.preventCacheHash = host.preventCacheHash
+    options.preventCacheHash = ports.preventCacheHash
   }
   if (!options.version) {
     options.version = AppConstants.version
   }
   const loader = new FileLoader(options, {
-    device: host.device,
-    locale: host.locale,
-    httpClient: host.httpClient,
-    internalUrlBuilder: host.internalUrlBuilder,
-    crypto: host.crypto,
-    fileUrlParser: host.fileUrlParser,
+    device: ports.device,
+    locale: ports.locale,
+    httpClient: ports.httpClient,
+    internalUrlBuilder: ports.internalUrlBuilder,
+    crypto: ports.crypto,
+    fileUrlParser: ports.fileUrlParser,
     fileUrlProvider: createRemoteFileUrlProvider(
-      new FilePackageProvider({ apiClient: host.apiClient }),
+      new FilePackageProvider({ apiClient: ports.apiClient }),
+      { storage: ports.storage, owner: ports.owner },
     ),
   })
   return loader

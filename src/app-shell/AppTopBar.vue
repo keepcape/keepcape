@@ -37,7 +37,7 @@ const isShelfEmpty = computed(
 const isNarrowShell = computed(
   () => props.shellWidth > 0 && props.shellWidth < IMPORT_LABEL_MIN_WIDTH,
 )
-const { isNarrowShelf: isNarrowViewport, isNativeShelf: isNativeShelfOs } = useShelfHeaderChrome()
+const { isNarrowShelf: isNarrowViewport, isNativeShelf: isNativeShelfOs } = useShelfHeaderChrome(hasHostContext() ? getHostContext().device : undefined)
 const showSearch = computed(
   () => showShelfTools.value && !bookshelf.isEditing && !bookshelf.isMobileFolderBrowse,
 )
@@ -58,7 +58,11 @@ const searchPlaceholder = computed(() =>
 )
 const hasKeyword = computed(() => bookshelf.keyword.trim() !== '')
 const matchedCount = computed(() => bookshelf.filteredResources.length)
-const { onCaptionDoubleClick, isFullscreen, toggleFullscreen, captionHostDir } = useAppWindowControls()
+const { onCaptionDoubleClick, isFullscreen, toggleFullscreen, captionHostDir } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const uiDir = useUiTextDirection()
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 // Phones, tablets, and native shells are already edge-to-edge. Only a desktop can toggle fullscreen.

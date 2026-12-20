@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { useLocale } from '@/i18n'
 import { getHostContext, hasHostContext } from '@/hostContext'
 import {
@@ -62,11 +63,17 @@ const emit = defineEmits<{
   opened: [payload: { source: unknown; title: string; cover?: TabCover }]
 }>()
 
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const { t } = useLocale()
 const paneEl = ref<HTMLElement | null>(null)
 const viewport = ref<{ hostEl: HTMLElement | null } | null>(null)
 const reader = shallowRef<Reader | null>(null)
-const readerThemeName = ref(resolveHostReaderThemeName())
+const readerThemePorts = () =>
+  hasHostContext()
+    ? { settings: getHostContext().settings, device: getHostContext().device }
+    : undefined
+const hostReaderThemeName = () => resolveHostReaderThemeName(readerThemePorts())
+const readerThemeName = ref(hostReaderThemeName())
 const isOpening = ref(false)
 const errorMessage = ref('')
 const openedLabel = ref('')
@@ -97,12 +104,12 @@ const bindReaderTheme = (current: Reader | null) => {
   unbindTheme?.()
   unbindTheme = undefined
   if (!current) {
-    readerThemeName.value = resolveHostReaderThemeName()
+    readerThemeName.value = hostReaderThemeName()
     return
   }
-  readerThemeName.value = current.options?.themeName || resolveHostReaderThemeName()
+  readerThemeName.value = current.options?.themeName || hostReaderThemeName()
   const onThemeChange = (theme: Theme) => {
-    readerThemeName.value = theme?.name || current.options?.themeName || resolveHostReaderThemeName()
+    readerThemeName.value = theme?.name || current.options?.themeName || hostReaderThemeName()
   }
   current.events.on(EventNames.ThemeChange, onThemeChange)
   unbindTheme = () => current.events.off(EventNames.ThemeChange, onThemeChange)
@@ -149,7 +156,7 @@ watch(
   ] as const,
   () => {
     if (!reader.value) {
-      readerThemeName.value = resolveHostReaderThemeName()
+      readerThemeName.value = hostReaderThemeName()
     }
   },
 )
@@ -217,6 +224,7 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
         reader.value,
         openOptions.extension,
         context.storage.kv,
+        { settings: context.settings, device: context.device },
       )
     }
     if (generation !== openGeneration) {
@@ -230,7 +238,7 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
     const openedReader = reader.value
     const tabId = props.tab?.id
     if (openedReader && isProvisionalSimpleId(openedReader.context?.id)) {
-      void useBookshelfStore().settleOpenedProvisional(openedReader, tabId).then(() => {
+      void useBookshelfStore().settleOpenedProvisional(shelfPorts(), openedReader, tabId).then(() => {
         if (generation !== openGeneration) {
           return
         }
@@ -238,15 +246,15 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
         if (!settled || isProvisionalSimpleId(settled)) {
           return
         }
-        void ensureReadingBackground(settled)
+        void ensureReadingBackground(settled, getHostContext())
       })
     } else {
       const openedId = openedReader?.context?.id?.trim() ?? ''
       if (openedId) {
-        void ensureReadingBackground(openedId)
+        void ensureReadingBackground(openedId, getHostContext())
       }
     }
-    readerThemeName.value = reader.value?.options.themeName || resolveHostReaderThemeName()
+    readerThemeName.value = reader.value?.options.themeName || hostReaderThemeName()
     openedLabel.value = resolveOpenedTabTitle({
       metadataTitle: reader.value?.context?.metadata?.title,
       tabTitle: props.tab?.title,
@@ -310,7 +318,11 @@ const ensureReader = async () => {
     if (props.autoCreate) {
       const created = await client.createReader()
       if (hasHostContext()) {
-        await applyStoredReaderTheme(created, '', getHostContext().storage.kv)
+        const context = getHostContext()
+        await applyStoredReaderTheme(created, '', context.storage.kv, {
+          settings: context.settings,
+          device: context.device,
+        })
       }
       reader.value = created
       emit('ready', created)

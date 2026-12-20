@@ -6,6 +6,7 @@ import ImportPanel from '@/bookshelf/ImportPanel.vue'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { resetMobileHistoryStack } from '@/composables'
+import { setHostContext } from '@/hostContext'
 
 const setViewportWidth = (width: number) => {
   Object.defineProperty(window, 'innerWidth', {
@@ -35,10 +36,27 @@ describe('import panel URL form', () => {
   beforeEach(() => {
     resetMobileHistoryStack()
     setViewportWidth(390)
+    setHostContext({
+      baseUrl: 'http://localhost/',
+      device: {
+        getHostType: () => 'web',
+        getDeviceType: () => 'desktop',
+      },
+      services: {
+        netdiskCredentials: {
+          readAccessToken: async () => '',
+          remove: async () => false,
+        },
+        googleDrive: {},
+        collectedImage: {},
+        saveImage: {},
+      },
+    } as never)
   })
 
   afterEach(() => {
     resetMobileHistoryStack()
+    setHostContext(undefined as never)
     document.body.innerHTML = ''
   })
 

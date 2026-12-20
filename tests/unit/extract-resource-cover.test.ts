@@ -11,6 +11,10 @@ const putCover = vi.fn(async () => undefined)
 const getCoverRow = vi.fn(async () => undefined)
 const loaderContext = { id: 'sha-1' }
 
+vi.mock('@/mediaTypes/registerFormatCapabilities', () => ({
+  registerFormatCapabilities: async () => undefined,
+}))
+
 vi.mock('@/reader/createHeadlessFileLoader', () => ({
   createHeadlessFileLoader: async () => ({
     load: (...args: unknown[]) => {
@@ -46,7 +50,7 @@ describe('extractResourceCover', () => {
 
   const installHost = (resource: Resource = createResource()) => {
     storedResource = resource
-    setHostContext({
+    const host = {
       account: { getOwnerId: async () => 'user-a' },
       owner: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -62,11 +66,17 @@ describe('extractResourceCover', () => {
       globalWorker: {
         resizeImage: async (blob: Blob) => blob,
       },
-    } as never)
+      fileVisitor: {
+        exists: async () => true,
+        readFile: vi.fn(),
+      },
+    }
+    setHostContext(host as never)
+    return host as never
   }
 
   it('passes an OPFS path to the file url parser', async () => {
-    setHostContext({
+    const host = {
       account: { getOwnerId: async () => 'user-a' },
       owner: { getOwnerId: async () => 'user-a' },
       storage: {
@@ -83,11 +93,12 @@ describe('extractResourceCover', () => {
         exists: async () => true,
         readFile: vi.fn(),
       },
-    } as never)
+    }
+    setHostContext(host as never)
     getCover.mockResolvedValue(null)
     getMetadata.mockResolvedValue({ title: 'Book' })
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
-    await extractResourceCover({ ...createResource(), opfs: true })
+    await extractResourceCover({ ...createResource(), opfs: true }, undefined, host as never)
     expect(load).toHaveBeenCalledWith(
       'cache/book.epub',
       expect.objectContaining({
@@ -98,11 +109,11 @@ describe('extractResourceCover', () => {
   })
 
   it('marks done when getCover returns no image', async () => {
-    installHost()
+    const host = installHost()
     getCover.mockResolvedValue(null)
     getMetadata.mockResolvedValue({ title: 'Book', author: ['Jane'] })
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
-    const result = await extractResourceCover(createResource())
+    const result = await extractResourceCover(createResource(), undefined, host)
     expect(load).toHaveBeenCalledWith(
       'cache/book.epub',
       expect.objectContaining({
@@ -132,9 +143,9 @@ describe('extractResourceCover', () => {
       resourceId: 'sha-db',
       coverStatus: 'done' as const,
     }
-    installHost(resource)
+    const host = installHost(resource)
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
-    const result = await extractResourceCover(resource)
+    const result = await extractResourceCover(resource, undefined, host)
     expect(load).toHaveBeenCalledWith(
       'cache/book.epub',
       expect.objectContaining({
@@ -152,11 +163,11 @@ describe('extractResourceCover', () => {
   })
 
   it('does not persist simpleId as cover resourceId', async () => {
-    installHost()
+    const host = installHost()
     getCover.mockResolvedValue(new Blob(['cover'], { type: 'image/jpeg' }))
     getMetadata.mockResolvedValue({ title: 'Book' })
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
-    const result = await extractResourceCover(createResource())
+    const result = await extractResourceCover(createResource(), undefined, host)
     expect(load).toHaveBeenCalledWith(
       'cache/book.epub',
       expect.objectContaining({
@@ -185,9 +196,9 @@ describe('extractResourceCover', () => {
       fileName: 'book.PDF',
       extension: '.PDF',
     }
-    installHost(resource)
+    const host = installHost(resource)
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
-    await extractResourceCover(resource)
+    await extractResourceCover(resource, undefined, host)
     const options = load.mock.calls.at(-1)?.[1] as { preferRemoteRange?: boolean }
     expect(options.preferRemoteRange).not.toBe(true)
   })
@@ -196,9 +207,9 @@ describe('extractResourceCover', () => {
     getCover.mockRejectedValue(new Error('parse failed'))
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
     let resource = createResource()
-    installHost(resource)
+    const host = installHost(resource)
     for (let index = 0; index < 3; index += 1) {
-      resource = (await extractResourceCover(resource)).resource
+      resource = (await extractResourceCover(resource, undefined, host)).resource
     }
     expect(resource.coverErrorCount).toBe(3)
     expect(resource.coverStatus).toBe('failed')

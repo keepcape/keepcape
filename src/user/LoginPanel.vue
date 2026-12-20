@@ -6,7 +6,6 @@ import { getHostContext, hasHostContext } from '@/hostContext'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import EmailLoginPanel from './EmailLoginPanel.vue'
-import { canRestoreApplePurchases, restoreApplePurchases } from '@/user-center/restorePurchases'
 import { useLogin, type OauthLoginPlatform } from './useLogin'
 
 type LoginView = 'oauth' | 'email'
@@ -81,7 +80,7 @@ const onRestorePurchases = async () => {
   }
   isRestoringPurchases.value = true
   try {
-    await restoreApplePurchases(t)
+    await getHostContext().services.restorePurchases.restore(t)
   } finally {
     isRestoringPurchases.value = false
   }
@@ -91,7 +90,7 @@ onMounted(async () => {
   if (!hasHostContext()) {
     return
   }
-  canRestorePurchases.value = canRestoreApplePurchases()
+  canRestorePurchases.value = getHostContext().services.restorePurchases.canRestore()
   isWXAppInstalled.value = await getHostContext().isWXAppInstalled()
 })
 </script>

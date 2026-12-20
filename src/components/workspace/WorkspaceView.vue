@@ -25,11 +25,7 @@ const AI_PANEL_WIDTH_KEY = migratePrefKey(
   'keepcape.workspace.aiPanelWidth',
 )
 
-const chatDeps = computed((): ChatServiceContextDeps => {
-  const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient, owner } =
-    getHostContext()
-  return { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient, owner }
-})
+const chatDeps = computed((): ChatServiceContextDeps => getHostContext())
 
 const readAiWidth = () => {
   try {

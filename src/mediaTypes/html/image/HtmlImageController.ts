@@ -24,10 +24,8 @@ import {
   type ImageViewerShare,
 } from '@/image/viewer'
 import { IMAGE_ICONS } from '@/image/imageIcons'
-import {
-  isImageCollected,
-  toggleCollectedImage,
-} from '@/image/collectedImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { ISaveImage } from '@/image/ISaveImage'
 import { useMobileHistoryStack } from '@/composables'
 import { asReaderThemeProvider } from '@/theme/ReaderThemeProvider'
 import { parseCssColorAlpha } from '@/theme/content-text-color'
@@ -40,11 +38,10 @@ import {
   type ImageLensToolbar,
 } from '@/image/toolbar'
 import { createDiv, setCssStyles } from '@/image/dom'
-import { copyExportedImage, saveExportedImage } from '@/image/saveImage'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
 import { requestAskAiAboutImage } from '@/image/askAi/askAiImage'
 import { createImageCitation } from '@/ai/chat'
-import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
+import { prepareChatImageFromBlob, type ChatImagePorts } from '@/ai/chat/prepareChatImages'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import { clipNearbyText } from '@/fulltext-translate/unstuck/explainPassage'
 import lensCss from '@/image/toolbar/lens.css?raw'
@@ -99,8 +96,11 @@ export class HtmlImageController implements IDisposable {
     private readonly renderer: IHtmlRenderer,
     private readonly options: CustomHtmlOptions,
     private readonly probeImageSize: ProbeImageSize,
+    private readonly saveImage: ISaveImage,
+    private readonly collectedImage: ICollectedImage,
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
+    private readonly chatImage?: ChatImagePorts,
   ) {
     this.surface = this.renderer.getRendererContainer()
     if (getComputedStyle(this.surface).position === 'static') {
@@ -656,7 +656,7 @@ export class HtmlImageController implements IDisposable {
     toolbar: ImageLensToolbar,
     descriptor: ImageDescriptor,
   ) => {
-    toolbar.applyCollectState(await isImageCollected(descriptor.imageUrl, descriptor.docUrl))
+    toolbar.applyCollectState(await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl))
   }
 
   private resolveImageLookupRoot = async (doc: IDocument | undefined, includeVirtual: boolean) => {
@@ -760,7 +760,10 @@ export class HtmlImageController implements IDisposable {
     button.disabled = true
     try {
       const blob = await this.resolveImageBlob(descriptor)
-      const prepared = await prepareChatImageFromBlob(blob, 'image')
+      if (!this.chatImage) {
+        return
+      }
+      const prepared = await prepareChatImageFromBlob(this.chatImage, blob, 'image')
       let imageContext = ''
       try {
         const resolved = element ?? (await this.resolveImageElement(descriptor, true))
@@ -825,7 +828,7 @@ export class HtmlImageController implements IDisposable {
           preferIndexedAnchors: true,
           ignoreMtDescendants: true,
         }) ?? undefined
-      const result = await toggleCollectedImage({
+      const result = await this.collectedImage.toggle({
         imageUrl: descriptor.imageUrl,
         docUrl: descriptor.docUrl,
         blob,
@@ -900,9 +903,9 @@ export class HtmlImageController implements IDisposable {
         const response = await fetch(src)
         const blob = await response.blob()
         const fileName = descriptor.imageUrl.split('/').pop() || 'image'
-        await saveExportedImage(fileName, blob)
+        await this.saveImage.saveExportedImage(fileName, blob)
       } else {
-        await copyExportedImage(src)
+        await this.saveImage.copyExportedImage(src)
         this.reader.notifier.success(this.reader.locale.getText('html_image_copied', 'Image copied'))
       }
       if (src.startsWith('blob:') && src !== descriptor.accessibleImageUrl && !checkIsBlobUrl(descriptor.imageUrl)) {
@@ -935,7 +938,7 @@ export class HtmlImageController implements IDisposable {
     this.collectedViewerIds.clear()
     await Promise.all(
       descriptors.map(async (descriptor) => {
-        if (await isImageCollected(descriptor.imageUrl, descriptor.docUrl)) {
+        if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
           this.collectedViewerIds.add(descriptor.id)
         }
       }),
@@ -1099,7 +1102,7 @@ export class HtmlImageController implements IDisposable {
           error: locale.getText('html_image_error', 'Image action failed: {message}'),
           saveFailed: locale.getText('reader.fileSaveFailed', 'Could not save.'),
         },
-        downloadFile: saveExportedImage,
+        downloadFile: this.saveImage.saveExportedImage,
         notifier: this.reader.notifier,
         prepare: (item) => this.prepareViewerItem(item),
         onLocate: (item, index) => this.locateDescriptor(item, index),
@@ -1148,7 +1151,7 @@ export class HtmlImageController implements IDisposable {
                 return
               }
               await this.collectDescriptor(doc, descriptor)
-              if (await isImageCollected(descriptor.imageUrl, descriptor.docUrl)) {
+              if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
                 this.collectedViewerIds.add(descriptor.id)
               } else {
                 this.collectedViewerIds.delete(descriptor.id)
@@ -1170,6 +1173,7 @@ export class HtmlImageController implements IDisposable {
           }
         },
       },
+      this.saveImage,
       {
         fullscreen: true,
         isPlaceholderSrc: isHtmlPlaceholderImageUrl,

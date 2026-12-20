@@ -1,6 +1,6 @@
-import { useBookshelfStore } from '../useBookshelfStore'
 import { GoogleDriveAuthError } from './googleDriveAuth'
-import { materializeGoogleDriveFile, type GoogleDrivePickedFile } from './googleDrive'
+import type { GoogleDrivePickedFile, IGoogleDrive } from './IGoogleDrive'
+import type { IBookshelfImport } from '../IBookshelfImport'
 
 export type GoogleDriveImportResult = {
   savedCount: number
@@ -10,14 +10,15 @@ export type GoogleDriveImportResult = {
 }
 
 export const importGoogleDriveFiles = async (
+  googleDrive: IGoogleDrive,
   files: GoogleDrivePickedFile[],
-  folderId?: string,
+  folderId: string | undefined,
+  bookshelf: IBookshelfImport,
 ): Promise<GoogleDriveImportResult> => {
-  const bookshelf = useBookshelfStore()
   const result = await bookshelf.runImportBatch(
     files,
     async (file) => {
-      const materialized = await materializeGoogleDriveFile(file)
+      const materialized = await googleDrive.materialize(file)
       await bookshelf.saveImportedResource({
         simpleId: materialized.simpleId,
         folderId,

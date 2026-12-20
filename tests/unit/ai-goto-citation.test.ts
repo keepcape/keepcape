@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { activateWorkspaceTabForResource, buildHtmlCitationLocation, buildPdfCitationLocation } from '@/ai/chat/gotoCitation'
+import { activateWorkspaceTabForResource } from '@/ai/chat/gotoCitation'
+import { buildHtmlCitationLocation } from '@/mediaTypes/html/citation/registerHtmlCitation'
+import { buildPdfCitationLocation } from '@/mediaTypes/pdf/citation/registerPdfCitation'
 import { findCollapsedSnippet, remapOffsetsToLiveText } from '@/mediaTypes/html/search/htmlSearchRange'
 import { useWorkspaceStore } from '@/stores'
 

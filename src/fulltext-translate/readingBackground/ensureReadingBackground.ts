@@ -1,6 +1,10 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { useLlmClient, useModelProvider } from '@/ai/llm'
-import { resolveSummaryFileParser, useSegmentSummaryGenerator } from '@/ai/summary/useSegmentSummaryGenerator'
+import {
+  resolveSummaryFileParser,
+  useSegmentSummaryGenerator,
+  type SegmentSummaryGeneratorContextDeps,
+} from '@/ai/summary/useSegmentSummaryGenerator'
 import {
   buildAiMetadataDocumentSection,
   flattenNavOutlineTitles,
@@ -8,7 +12,11 @@ import {
 import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
 import { isProvisionalSimpleId } from '@/resource'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IAccount, IAiQuota } from '@/account'
+import type { IApiClient } from '@/api/IApiClient'
+import type { IOwner } from '@/identity/IOwner'
+import type { IStorage } from '@/storage/IStorage'
+import type { IEventEmitter, ILocale } from '@foxycape/core/kernal'
 import {
   READING_BACKGROUND_MAX_ERRORS,
   hasReadingMetadata,
@@ -18,6 +26,18 @@ import {
 } from './readingBackground'
 import { ensureReadingBackground as enqueueReadingBackground, setReadingBackgroundRunner } from './flight'
 
+export type ReadingBackgroundHost = SegmentSummaryGeneratorContextDeps & {
+  storage: IStorage
+  owner: IOwner
+  account: IAccount
+  locale: ILocale
+  events: IEventEmitter
+  apiClient: IApiClient
+  aiQuota: IAiQuota
+}
+
+let boundHost: ReadingBackgroundHost | undefined
+
 const isEnrichingBook = (simpleId: string) => {
   const job = useBookshelfStore().aiMetadataJob
   if (!job || job.key !== simpleId) {
@@ -26,9 +46,9 @@ const isEnrichingBook = (simpleId: string) => {
   return job.phase === 'reading' || job.phase === 'enriching' || job.phase === 'saving'
 }
 
-const readNavTitles = async (simpleId: string) => {
+const readNavTitles = async (host: ReadingBackgroundHost, simpleId: string) => {
   try {
-    const session = await resolveSummaryFileParser(simpleId)
+    const session = await resolveSummaryFileParser(host, simpleId)
     try {
       const nav = await session.fileParser.getNav()
       return flattenNavOutlineTitles(nav?.navPoints ?? [])
@@ -40,18 +60,8 @@ const readNavTitles = async (simpleId: string) => {
   }
 }
 
-const readBookSample = async (simpleId: string) => {
-  const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = getHostContext()
-  const generator = await useSegmentSummaryGenerator({
-    apiClient,
-    account,
-    aiQuota,
-    storage,
-    crypto,
-    events,
-    locale,
-    httpClient,
-  })
+const readBookSample = async (host: ReadingBackgroundHost, simpleId: string) => {
+  const generator = await useSegmentSummaryGenerator(host)
   const segments = await generator.getSegments(simpleId, 0.2)
   const summaries = segments.map((segment) => segment.summary?.trim() ?? '').filter(Boolean)
   if (summaries.length > 0) {
@@ -62,7 +72,7 @@ const readBookSample = async (simpleId: string) => {
       tocTitles: segments.map((segment) => segment.title?.trim() ?? '').filter(Boolean),
     })
   }
-  const tocTitles = await readNavTitles(simpleId)
+  const tocTitles = await readNavTitles(host, simpleId)
   const fulltext = await generator.getSpineFulltext(simpleId)
   if (!hasReadingSampleContent(fulltext, tocTitles)) {
     return ''
@@ -87,15 +97,11 @@ Do not reveal later plot outcomes. Do not invent a publisher, score, or related 
 Return JSON only. No markdown fences.
 {"synopsis":"...","background":"..."}`
 
-const recordFailure = async (simpleId: string) => {
-  if (!hasHostContext()) {
-    return
-  }
-  const { storage, owner } = getHostContext()
-  const ownerId = await owner.getOwnerId()
-  const current = await storage.readingBackground.get(ownerId, simpleId)
+const recordFailure = async (host: ReadingBackgroundHost, simpleId: string) => {
+  const ownerId = await host.owner.getOwnerId()
+  const current = await host.storage.readingBackground.get(ownerId, simpleId)
   const errorCount = (current?.errorCount ?? 0) + 1
-  await storage.readingBackground.save(ownerId, {
+  await host.storage.readingBackground.save(ownerId, {
     simpleId,
     synopsis: current?.synopsis?.trim() ?? '',
     background: current?.background?.trim() ?? '',
@@ -105,29 +111,29 @@ const recordFailure = async (simpleId: string) => {
 }
 
 const runReadingBackground = async (simpleId: string) => {
-  if (!simpleId || isProvisionalSimpleId(simpleId) || !hasHostContext()) {
+  const host = boundHost
+  if (!simpleId || isProvisionalSimpleId(simpleId) || !host) {
     return
   }
   if (isEnrichingBook(simpleId)) {
     return
   }
-  const { storage, owner, account, locale, events } = getHostContext()
-  const ownerId = await owner.getOwnerId()
-  const resource = await storage.resource.getBySimpleId(ownerId, simpleId)
+  const ownerId = await host.owner.getOwnerId()
+  const resource = await host.storage.resource.getBySimpleId(ownerId, simpleId)
   if (!resource) {
     return
   }
   if (hasReadingMetadata(resource)) {
     return
   }
-  const stored = await storage.readingBackground.get(ownerId, simpleId)
+  const stored = await host.storage.readingBackground.get(ownerId, simpleId)
   if (hasUsableReadingBackground(stored)) {
     return
   }
   if ((stored?.errorCount ?? 0) >= READING_BACKGROUND_MAX_ERRORS) {
     return
   }
-  if (!(await hasUsableAiModel({ kv: storage.kv, account, locale }, events))) {
+  if (!(await hasUsableAiModel({ kv: host.storage.kv, account: host.account, locale: host.locale }, host.events))) {
     return
   }
   if (isEnrichingBook(simpleId)) {
@@ -135,7 +141,7 @@ const runReadingBackground = async (simpleId: string) => {
   }
   let sample = ''
   try {
-    sample = (await readBookSample(simpleId)).trim()
+    sample = (await readBookSample(host, simpleId)).trim()
   } catch {
     return
   }
@@ -146,12 +152,14 @@ const runReadingBackground = async (simpleId: string) => {
     return
   }
   try {
-    const { apiClient, account, aiQuota, storage, locale, events } = getHostContext()
-    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const modelProvider = useModelProvider(
+      { kv: host.storage.kv, account: host.account, locale: host.locale },
+      host.events,
+    )
     const model = await modelProvider.getInuseModel()
     const response = await useLlmClient(
-      { apiClient, account, aiQuota, kv: storage.kv, locale },
-      events,
+      { apiClient: host.apiClient, account: host.account, aiQuota: host.aiQuota, kv: host.storage.kv, locale: host.locale },
+      host.events,
     ).complete({
       taskId: getRandomId(true),
       platformId: model.platformId,
@@ -173,10 +181,10 @@ const runReadingBackground = async (simpleId: string) => {
     })
     const parsed = response.success ? parseReadingBackgroundJson(response.content ?? '') : null
     if (!parsed) {
-      await recordFailure(simpleId)
+      await recordFailure(host, simpleId)
       return
     }
-    await storage.readingBackground.save(ownerId, {
+    await host.storage.readingBackground.save(ownerId, {
       simpleId,
       synopsis: parsed.synopsis,
       background: parsed.background,
@@ -184,16 +192,17 @@ const runReadingBackground = async (simpleId: string) => {
       updatedAt: Date.now(),
     })
   } catch {
-    await recordFailure(simpleId)
+    await recordFailure(host, simpleId)
   }
 }
 
 setReadingBackgroundRunner(runReadingBackground)
 
-export const ensureReadingBackground = (simpleId: string) => {
+export const ensureReadingBackground = (simpleId: string, host: ReadingBackgroundHost) => {
   const id = simpleId.trim()
   if (!id || isProvisionalSimpleId(id)) {
     return Promise.resolve()
   }
+  boundHost = host
   return enqueueReadingBackground(id)
 }

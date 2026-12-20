@@ -2,7 +2,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookshelfItem, Resource } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import { setHostContext } from '@/hostContext'
+import { getHostContext, setHostContext } from '@/hostContext'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+
+const shelfPorts = () => getHostContext() as unknown as IBookshelfPorts
 
 const memoryLocalStorage = () => {
   const store = new Map<string, string>()
@@ -64,12 +67,24 @@ describe('setResourceAllowSync', () => {
         },
       },
       objectBackend: { kind: 'official', revokeContent },
+      cloudSynchronizer: {
+        revokeOfficialFiles: async (resources: readonly { remoteResourceId?: string }[]) => {
+          const ids = [...new Set(resources.map((item) => item.remoteResourceId?.trim()).filter(Boolean))]
+          if (ids.length === 0) {
+            return
+          }
+          const result = await revokeContent(ids.join(','))
+          if (!result.success) {
+            throw new Error(result.description || 'Failed to remove the cloud file')
+          }
+        },
+      },
       fileVisitor: { readFile: async () => new Blob() },
     } as never)
     const bookshelf = useBookshelfStore()
     bookshelf.resources = [{ ...uploaded } as BookshelfItem]
 
-    const result = await bookshelf.setResourceAllowSync(uploaded, false)
+    const result = await bookshelf.setResourceAllowSync(shelfPorts(), uploaded, false)
 
     expect(result).toEqual({ ok: true, freedBytes: 250 })
     expect(revokeContent).toHaveBeenCalledWith('oss-9')
@@ -108,12 +123,15 @@ describe('setResourceAllowSync', () => {
         },
       },
       objectBackend: { kind: 'official' },
+      cloudSynchronizer: {
+        revokeOfficialFiles: async () => undefined,
+      },
       fileVisitor: { readFile: async () => new Blob() },
     } as never)
     bookshelf = useBookshelfStore()
     bookshelf.resources = [{ ...local, allowSync: false } as BookshelfItem]
 
-    await bookshelf.setResourceAllowSync(bookshelf.resources[0], true)
+    await bookshelf.setResourceAllowSync(shelfPorts(), bookshelf.resources[0], true)
 
     expect(bookshelf.resources[0]?.allowSync).toBe(true)
     expect(bookshelf.resources[0]?.remoteResourceId).toBe('oss-new')
@@ -139,12 +157,17 @@ describe('setResourceAllowSync', () => {
         kind: 'official',
         revokeContent: async () => ({ success: false, description: 'busy' }),
       },
+      cloudSynchronizer: {
+        revokeOfficialFiles: async () => {
+          throw new Error('busy')
+        },
+      },
       fileVisitor: { readFile: async () => new Blob() },
     } as never)
     const bookshelf = useBookshelfStore()
     bookshelf.resources = [{ ...uploaded } as BookshelfItem]
 
-    const result = await bookshelf.setResourceAllowSync(uploaded, false)
+    const result = await bookshelf.setResourceAllowSync(shelfPorts(), uploaded, false)
 
     expect(result).toEqual({ ok: false, freedBytes: 0 })
     expect(update).not.toHaveBeenCalled()
@@ -183,6 +206,18 @@ describe('setResourceAllowSync', () => {
         },
       },
       objectBackend: { kind: 'official', revokeContent },
+      cloudSynchronizer: {
+        revokeOfficialFiles: async (resources: readonly { remoteResourceId?: string }[]) => {
+          const ids = [...new Set(resources.map((item) => item.remoteResourceId?.trim()).filter(Boolean))]
+          if (ids.length === 0) {
+            return
+          }
+          const result = await revokeContent(ids.join(','))
+          if (!result.success) {
+            throw new Error(result.description || 'Failed to remove the cloud file')
+          }
+        },
+      },
       fileVisitor: { readFile: async () => new Blob() },
     } as never)
     const bookshelf = useBookshelfStore()
@@ -190,7 +225,7 @@ describe('setResourceAllowSync', () => {
     bookshelf.selectedIds = ['book-7', 'book-8']
     bookshelf.isEditing = true
 
-    const result = await bookshelf.markSelectedAllowSync(false)
+    const result = await bookshelf.markSelectedAllowSync(shelfPorts(), false)
 
     expect(result).toEqual({ count: 2, freedBytes: 350, failed: 0 })
     expect(bookshelf.isEditing).toBe(false)

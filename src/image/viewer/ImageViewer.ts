@@ -3,7 +3,7 @@ import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { getFileName } from '@foxycape/core/kernal/common/path'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { compareTagName } from '@foxycape/core/kernal/html/finder'
-import { copyImageBlob } from '@/image/saveImage'
+import type { ISaveImage } from '@/image/ISaveImage'
 import { encodeViewerImage } from '@/image/exportImageBlob'
 import { useWindowDrag } from '@/window/windowDrag'
 import { existsElement, injectCssContent, removeElement } from '@foxycape/core/kernal/html/injector'
@@ -94,6 +94,7 @@ export class ImageViewer {
   constructor(
     rootElement: HTMLElement | null,
     private readonly callbacks: ImageViewerCallbacks,
+    private readonly saveImage: ISaveImage,
     private readonly viewerOptions: ImageViewerOptions = {},
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
@@ -992,7 +993,7 @@ export class ImageViewer {
     try {
       const rotationDegree = this.getSlideRotationDegree(pswp)
       const blobObject = await this.exportItemBlob(item, rotationDegree)
-      await copyImageBlob(blobObject.data)
+      await this.saveImage.copyImageBlob(blobObject.data)
       this.callbacks.notifier?.success(this.callbacks.texts.copied)
       this.callbacks.onCopySuccess?.()
     } catch {

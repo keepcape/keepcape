@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setHostContext } from '@/hostContext'
+import { attachCheckoutHost } from './checkoutTestHost'
 import PlanSkuCard from '@/user-center/plans/PlanSkuCard.vue'
 import type { PlanSku } from '@/user-center/plans/planTypes'
 import { estimateTokenQuota, formatQuotaCount } from '@/user-center/plans/tokenQuotaEstimate'
@@ -99,11 +100,11 @@ describe('PlanSkuCard', () => {
   })
 
   it('hides the database price and disables buying until the store price loads', () => {
-    setHostContext({
+    attachCheckoutHost({
       payment: { isNative: true },
-      device: { getOS: () => 'ios', getLanguage: () => 'en-US' },
+      device: { getOS: () => 'ios', getLanguage: () => 'en-US', getHostType: () => 'native' },
       settings: { appearance: { language: 'en-US' } },
-    } as never)
+    })
     const wrapper = mount(PlanSkuCard, {
       attachTo: document.body,
       props: {

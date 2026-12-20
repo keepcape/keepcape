@@ -1,10 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
 import ResourceItem from '@/bookshelf/ResourceItem.vue'
 import type { BookshelfItem } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { setHostContext } from '@/hostContext'
 
 const summaryDeps = {} as SegmentSummaryGeneratorContextDeps
 const COVER = 'data:image/jpeg;base64,abc'
@@ -18,6 +19,10 @@ const createItem = (): BookshelfItem => ({
 })
 
 const mountItem = (coverSrc = COVER) => {
+  setHostContext({
+    baseUrl: 'http://localhost/',
+    services: { googleDrive: {}, collectedImage: {}, saveImage: {} },
+  } as never)
   const pinia = createPinia()
   setActivePinia(pinia)
   const bookshelf = useBookshelfStore()
@@ -30,6 +35,10 @@ const mountItem = (coverSrc = COVER) => {
 }
 
 describe('bookshelf cover drag', () => {
+  afterEach(() => {
+    setHostContext(undefined as never)
+  })
+
   it('disables native dragging on the cover image', () => {
     const wrapper = mountItem()
     const img = wrapper.get('img')

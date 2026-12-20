@@ -12,6 +12,7 @@ import { useUpgradeLog } from './useUpgradeLog'
 const { t } = useLocale()
 const { logs, isLoading, hasError, isEmpty, loadLatest } = useUpgradeLog(
   hasHostContext() ? getHostContext().apiClient : undefined,
+  hasHostContext() ? { translator: getHostContext() } : undefined,
 )
 const currentVersion = AppConstants.version
 const downloadHref = ref('')

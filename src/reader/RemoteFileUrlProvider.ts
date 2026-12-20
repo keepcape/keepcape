@@ -2,7 +2,7 @@ import type { OpenOptions } from '@foxycape/core/kernal'
 import type { IFileUrlProvider } from '@foxycape/core/kernal/services/file/IFileUrlProvider'
 import type { Resource } from '@/resource'
 import type { IFilePackageProvider } from './IFilePackageProvider'
-import { lookupBookshelfResource } from './lookupBookshelfResource'
+import { lookupBookshelfResource, type BookshelfResourceLookup } from './lookupBookshelfResource'
 
 export type RemoteFileUrlProviderDeps = {
   getResource: (ids: { simpleId?: string }) => Promise<Resource | undefined>
@@ -31,8 +31,11 @@ export class RemoteFileUrlProvider implements IFileUrlProvider {
   }
 }
 
-export const createRemoteFileUrlProvider = (filePackages: IFilePackageProvider) =>
+export const createRemoteFileUrlProvider = (
+  filePackages: IFilePackageProvider,
+  lookup?: BookshelfResourceLookup,
+) =>
   new RemoteFileUrlProvider({
-    getResource: lookupBookshelfResource,
+    getResource: (ids) => lookupBookshelfResource(ids, lookup),
     filePackages,
   })

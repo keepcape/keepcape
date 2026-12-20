@@ -1,7 +1,19 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { DARK_THEME_NAME, DEFAULT_THEME_NAME, sanitizeThemeName } from './theme-catalog'
+
+export type ReaderThemePorts = {
+  settings: {
+    appearance: {
+      followSystemReaderTheme: boolean
+      readerThemeName: string
+    }
+    getResolvedColorScheme: (osThemeName: string) => 'light' | 'dark'
+  }
+  device: {
+    getOSThemeName: () => string
+  }
+}
 
 export const resolveReaderThemeName = (
   followSystem: boolean,
@@ -14,16 +26,15 @@ export const resolveReaderThemeName = (
   return sanitizeThemeName(storedName)
 }
 
-export const resolveHostReaderThemeName = () => {
-  if (!hasHostContext()) {
+export const resolveHostReaderThemeName = (ports?: ReaderThemePorts) => {
+  if (!ports) {
     return DEFAULT_THEME_NAME
   }
-  const context = getHostContext()
-  const { followSystemReaderTheme, readerThemeName } = context.settings.appearance
+  const { followSystemReaderTheme, readerThemeName } = ports.settings.appearance
   return resolveReaderThemeName(
     followSystemReaderTheme,
     readerThemeName,
-    context.settings.getResolvedColorScheme(context.device.getOSThemeName()),
+    ports.settings.getResolvedColorScheme(ports.device.getOSThemeName()),
   )
 }
 

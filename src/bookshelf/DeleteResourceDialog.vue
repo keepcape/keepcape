@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { ref } from 'vue'
 import { LoaderCircle, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -17,6 +19,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const isDeleting = ref(false)
 
 const close = () => {
@@ -33,7 +36,7 @@ const onConfirmDelete = async () => {
   }
   isDeleting.value = true
   try {
-    await bookshelf.deleteResource(resource)
+    await bookshelf.deleteResource(shelfPorts(), resource)
     emit('close')
   } finally {
     isDeleting.value = false

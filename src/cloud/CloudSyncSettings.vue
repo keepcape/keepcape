@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Cloud } from '@lucide/vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
@@ -24,12 +25,22 @@ import { useCloudSyncHealth } from './useCloudSyncHealth'
 const { t, language } = useLocale()
 const homeShell = useHomeShellStore()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 
 const enabled = ref(false)
 const scope = ref<BookSyncScope>('all')
 const storageBackend = ref<StorageBackendId>('official')
 const isUpdating = ref(false)
-const { lastSyncAt, health, iconClass, surfaceClass, refresh } = useCloudSyncHealth()
+const { lastSyncAt, health, iconClass, surfaceClass, refresh } = useCloudSyncHealth(
+  hasHostContext()
+    ? {
+        cloudSynchronizer: getHostContext().cloudSynchronizer,
+        cloudSyncSettings: getHostContext().cloudSyncSettings,
+        settings: getHostContext().settings,
+        events: getHostContext().events,
+      }
+    : undefined,
+)
 
 const usedBytes = computed(() => currentUser.value?.currentFileLength ?? 0)
 const maxBytes = computed(() => currentUser.value?.maxFileLength ?? 0)
@@ -198,7 +209,7 @@ const onScopeChange = async (value: string) => {
     }
     await cloudSyncSettings.setBookSyncScope(next)
     if (next === 'selected') {
-      await bookshelf.revokeBooksOutsideSelectedScope()
+      await bookshelf.revokeBooksOutsideSelectedScope(shelfPorts())
     }
   } finally {
     isUpdating.value = false

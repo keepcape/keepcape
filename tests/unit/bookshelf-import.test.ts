@@ -7,6 +7,9 @@ import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import type { BookshelfFolder, Resource } from '@/bookshelf/types'
 import { upsertResourceInList } from '@/bookshelf/upsertResourceInList'
 import { getHostContext, setHostContext } from '@/hostContext'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+
+const shelfPorts = () => getHostContext() as unknown as IBookshelfPorts
 
 const chooseBookFiles = vi.fn()
 const chooseBookDirectories = vi.fn()
@@ -187,6 +190,7 @@ describe('bookshelf import', () => {
           }
         },
       },
+      collectedImage: { delete: async () => undefined },
     } as never)
     getBookFileName.mockImplementation(async (handle: string) => handle)
     importFile.mockImplementation(async (handle: string, options?: { fileName?: string }) => ({
@@ -207,7 +211,7 @@ describe('bookshelf import', () => {
     const stop = bookshelf.$subscribe(() => {
       seen.push(bookshelf.resources.length)
     })
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     stop()
     expect(bookshelf.resources.map((item) => item.simpleId)).toEqual([
       'simple-two.epub',
@@ -230,7 +234,7 @@ describe('bookshelf import', () => {
   it('keeps an existing resourceId when a later import does not return one', async () => {
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['one.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     importFile.mockImplementationOnce(async (handle: string, options?: { fileName?: string }) => ({
       simpleId: `simple-${handle}`,
       size: handle.length,
@@ -238,7 +242,7 @@ describe('bookshelf import', () => {
       opfs: false,
       fileName: options?.fileName || (await getBookFileName(handle)),
     }))
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     const stored = await getHostContext().storage.resource.getBySimpleId('user-a', 'simple-one.epub')
     expect(stored?.resourceId).toBe('sha-one.epub')
   })
@@ -248,7 +252,7 @@ describe('bookshelf import', () => {
     const path = '/Users/me/Books/a.epub'
     chooseBookFiles.mockResolvedValue([path])
     getBookFileName.mockResolvedValue('a.epub')
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     const stored = await getHostContext().storage.resource.getBySimpleId('user-a', `simple-${path}`)
     expect(stored?.opfs).toBe(false)
     expect(stored?.handle).toBe(path)
@@ -268,7 +272,7 @@ describe('bookshelf import', () => {
     }))
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['same.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
 
     importFile.mockImplementation(async (_handle: string, options?: { fileName?: string }) => ({
       simpleId: 'simple-same',
@@ -277,7 +281,7 @@ describe('bookshelf import', () => {
       opfs: true,
       fileName: options?.fileName || 'same.epub',
     }))
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
 
     expect(deleteFile).toHaveBeenCalledWith('opfs/old.epub')
     const stored = await getHostContext().storage.resource.getBySimpleId('user-a', 'simple-same')
@@ -296,7 +300,7 @@ describe('bookshelf import', () => {
     }))
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['picked.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     const stored = await getHostContext().storage.resource.getBySimpleId('user-a', 'simple-picked.epub')
     expect(stored?.opfs).toBe(true)
     expect(stored?.handle).toBe('opfs/picked.epub')
@@ -304,7 +308,7 @@ describe('bookshelf import', () => {
 
   it('creates nested folders from a directory tree and assigns folder ids', async () => {
     const bookshelf = useBookshelfStore()
-    await bookshelf.importFolders()
+    await bookshelf.importFolders(shelfPorts())
     const books = bookshelf.folders.find((folder) => folder.name === 'Books')
     const sciFi = bookshelf.folders.find((folder) => folder.name === 'SciFi')
     expect(books?.parentId).toBeNull()
@@ -319,8 +323,8 @@ describe('bookshelf import', () => {
 
   it('nests the imported tree under the given parent folder', async () => {
     const bookshelf = useBookshelfStore()
-    const parent = await bookshelf.createFolder('文学')
-    await bookshelf.importFolders(parent?.id)
+    const parent = await bookshelf.createFolder(shelfPorts(), '文学')
+    await bookshelf.importFolders(shelfPorts(), parent?.id)
     const books = bookshelf.folders.find((folder) => folder.name === 'Books')
     expect(books?.parentId).toBe(parent?.id)
   })
@@ -328,17 +332,17 @@ describe('bookshelf import', () => {
   it('keeps an empty folder visible while viewing recent imports', async () => {
     const bookshelf = useBookshelfStore()
     bookshelf.setShelfFilter('recent')
-    const created = await bookshelf.createFolder('新文件夹')
+    const created = await bookshelf.createFolder(shelfPorts(), '新文件夹')
     expect(bookshelf.folderTree.some((node) => node.id === created?.id)).toBe(true)
   })
 
   it('moves an existing book into the newly created folder', async () => {
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['Books/a.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     const existing = bookshelf.resources.find((item) => item.simpleId === 'simple-Books/a.epub')
     expect(existing?.folderId).toBeUndefined()
-    await bookshelf.importFolders()
+    await bookshelf.importFolders(shelfPorts())
     const books = bookshelf.folders.find((folder) => folder.name === 'Books')
     const moved = bookshelf.resources.find((item) => item.simpleId === 'simple-Books/a.epub')
     expect(moved?.folderId).toBe(books?.id)
@@ -349,7 +353,7 @@ describe('bookshelf import', () => {
     const uri = 'content://com.android.providers.downloads.documents/document/msf:12'
     chooseBookFiles.mockResolvedValue([uri])
     getBookFileName.mockResolvedValue('demo.epub')
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     const stored = await getHostContext().storage.resource.getBySimpleId('user-a', `simple-${uri}`)
     expect(stored?.opfs).toBe(false)
     expect(stored?.handle).toBe(uri)
@@ -364,7 +368,7 @@ describe('bookshelf import', () => {
     })
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['broken.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.errorMessage).toBe('Unsupported hash data type')
     expect(bookshelf.resources).toHaveLength(0)
   })
@@ -377,7 +381,7 @@ describe('bookshelf import', () => {
       }
       return handle
     })
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.resources.map((item) => item.simpleId)).toEqual(['simple-one.epub'])
     expect(bookshelf.isImporting).toBe(false)
     expect(bookshelf.importProgress).toBeNull()
@@ -394,13 +398,13 @@ describe('bookshelf import', () => {
     }))
     const bookshelf = useBookshelfStore()
     chooseBookFiles.mockResolvedValue(['picked.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(cacheBytesChanged).toHaveBeenCalledTimes(1)
 
     getHostContext().fileVisitor.getCacheDirectory = async () => 'cache/'
     const saved = bookshelf.resources.find((item) => item.simpleId === 'simple-picked.epub')
     expect(saved?.id).toBeTypeOf('number')
-    await bookshelf.deleteResource(saved!)
+    await bookshelf.deleteResource(shelfPorts(), saved!)
     expect(cacheBytesChanged).toHaveBeenCalledTimes(2)
   })
 
@@ -430,54 +434,54 @@ describe('bookshelf import', () => {
       },
     } as never)
     const bookshelf = useBookshelfStore()
-    await bookshelf.loadResources()
-    await bookshelf.deleteResource(saved)
+    await bookshelf.loadResources(shelfPorts())
+    await bookshelf.deleteResource(shelfPorts(), saved)
     expect(deleted).toContain('cache/books/simple-1.epub')
   })
 
   it('keeps the all filter when the first import fills an empty shelf', async () => {
     const bookshelf = useBookshelfStore()
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.resources.length).toBeGreaterThan(0)
     expect(bookshelf.shelfFilter).toBe('all')
   })
 
   it('switches to recent when importing onto a shelf that already has books', async () => {
     const bookshelf = useBookshelfStore()
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     bookshelf.setShelfFilter('reading')
     chooseBookFiles.mockResolvedValue(['three.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.shelfFilter).toBe('recent')
   })
 
   it('keeps a filter the user picks while an import is running', async () => {
     const bookshelf = useBookshelfStore()
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     getBookFileName.mockImplementation(async (handle: string) => {
       if (handle === 'two.epub') {
         bookshelf.setShelfFilter('reading')
       }
       return handle
     })
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.shelfFilter).toBe('reading')
   })
 
   it('switches to recent again on the next import after the user changed the filter', async () => {
     const bookshelf = useBookshelfStore()
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     getBookFileName.mockImplementation(async (handle: string) => {
       if (handle === 'two.epub') {
         bookshelf.setShelfFilter('reading')
       }
       return handle
     })
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.shelfFilter).toBe('reading')
     getBookFileName.mockImplementation(async (handle: string) => handle)
     chooseBookFiles.mockResolvedValue(['three.epub'])
-    await bookshelf.importFiles()
+    await bookshelf.importFiles(shelfPorts())
     expect(bookshelf.shelfFilter).toBe('recent')
   })
 })

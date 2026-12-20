@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import type { Reader } from '@foxycape/core/kernal'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronsUpDown, LoaderCircle, Pause, RefreshCw, Settings, Share2, Volume2 } from '@lucide/vue'
@@ -83,6 +84,11 @@ let appliedModelKey = ''
 let appliedLanguageCode = ''
 let inputsReady = false
 let removeInuseModelListener: (() => void) | undefined
+
+const lookupStorePorts = () =>
+  hasHostContext()
+    ? { storage: props.translatorDeps.storage, owner: getHostContext().owner }
+    : undefined
 
 const bookContext = (): LookupWordBookContext => ({
   bookTitle: props.bookTitle,
@@ -217,7 +223,7 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
   const simpleId = props.simpleId?.trim() ?? ''
   const markId = props.markId?.trim() ?? ''
   if (markId && !options?.bypassCache) {
-    const cached = await findCachedLookup(markId)
+    const cached = await findCachedLookup(lookupStorePorts(), markId)
     if (seq !== requestSeq || abort.signal.aborted) {
       return
     }
@@ -255,7 +261,7 @@ const runLookup = async (options?: { bypassCache?: boolean }) => {
       errorMessage.value = ''
     }
     if (result && simpleId && markId) {
-      await upsertLookupWord({
+      await upsertLookupWord(lookupStorePorts(), {
         markId,
         simpleId,
         text: props.sourceText,
@@ -365,7 +371,7 @@ const refreshSpeakVoice = async () => {
   const seq = ++speakVoiceSeq
   const simpleId = props.simpleId
   const [stored, current] = await Promise.all([
-    loadLookupSpeakVoice(simpleId),
+    loadLookupSpeakVoice(props.translatorDeps.storage.kv, simpleId),
     (async (): Promise<{ voices: TtsVoice[]; voice?: LookupVoice }> => {
       try {
         const { getTts } = await import('@/services/tts/createTts')
@@ -442,7 +448,7 @@ const onPickSpeakVoice = async (voice: TtsVoice) => {
   if (speakPhase.value !== 'idle') {
     stopSpeak()
   }
-  await saveLookupSpeakVoice(props.simpleId, next)
+  await saveLookupSpeakVoice(props.translatorDeps.storage.kv, props.simpleId, next)
   void requestLayout()
 }
 

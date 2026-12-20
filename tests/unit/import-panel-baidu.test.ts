@@ -43,6 +43,15 @@ describe('import panel Baidu Netdisk on a compact screen', () => {
         getDeviceType: () => 'desktop',
       },
       storage: { kv: { get: async () => undefined } },
+      services: {
+        netdiskCredentials: {
+          readAccessToken: async () => '',
+          remove: async () => false,
+        },
+        googleDrive: {},
+        collectedImage: {},
+        saveImage: {},
+      },
     } as never)
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -62,7 +71,7 @@ describe('import panel Baidu Netdisk on a compact screen', () => {
     const note = document.querySelector('[data-id="bookshelf-import-platform-note"]')
     expect(note?.textContent).toContain('Supported on mobile and desktop only')
     const row = document.querySelector('[data-id="bookshelf-import-entry-baidu"]')
-    expect(row?.className).toContain('opacity-50')
+    expect(row?.className).toContain('opacity-80')
     await clickById('bookshelf-import-entry-baidu')
     await flushPromises()
     expect(document.querySelector('.keepcape-notice')?.textContent).toContain(
@@ -77,6 +86,22 @@ describe('import panel Baidu Netdisk on a compact screen', () => {
   })
 
   it('stays on the Baidu Netdisk browser after choosing Baidu Netdisk', async () => {
+    setHostContext({
+      baseUrl: 'http://localhost/',
+      device: {
+        getHostType: () => 'native',
+        getDeviceType: () => 'desktop',
+      },
+      services: {
+        netdiskCredentials: {
+          readAccessToken: async () => '',
+          remove: async () => false,
+        },
+        googleDrive: {},
+        collectedImage: {},
+        saveImage: {},
+      },
+    } as never)
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()

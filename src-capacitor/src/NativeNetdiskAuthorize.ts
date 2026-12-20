@@ -7,7 +7,7 @@ import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
 import { asApiResult } from '@/api'
 import type { IApiClient } from '@/api/IApiClient'
 import type { INotifier } from '@foxycape/core/kernal'
-import { rememberNetdiskOauth, takeNetdiskHandoff } from '@/netdisk/netdiskCredentials'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
 import { createAuthorizeRedirectUrl } from '@/netdisk/authorizeRedirect'
 import type { INetdiskAuthorize, NetdiskAuthorizeCallbacks } from '@/netdisk/INetdiskAuthorize'
 import type { Oauth } from '@/user/types'
@@ -41,9 +41,9 @@ const isNativeGoogleUnavailable = (error: unknown) => {
 
 export type NativeNetdiskAuthorizeDeps = {
   apiClient: IApiClient
+  credentials: INetdiskCredentials
   notifier?: INotifier
   settings: NativeOauthSettings
-  registerDevice?: () => Promise<void>
 }
 
 type GoogleDriveNativeResult = 'authorized' | 'cancelled' | 'unavailable' | 'failed'
@@ -116,7 +116,6 @@ export class NativeNetdiskAuthorize implements INetdiskAuthorize {
     callbacks?: NetdiskAuthorizeCallbacks,
     notifyOnFailure = true,
   ) => {
-    await this.deps.registerDevice?.()
     const result = asApiResult<Oauth>(
       await this.deps.apiClient.post('/reader/passport/authorize', {
         dataJson: JSON.stringify({
@@ -130,7 +129,7 @@ export class NativeNetdiskAuthorize implements INetdiskAuthorize {
     )
     if (result?.success && result.data) {
       const oauth = result.data
-      const saved = await rememberNetdiskOauth({
+      const saved = await this.deps.credentials.remember({
         ...oauth,
         platformName: oauth.platformName || platform,
         scopeType: 'netdisk',
@@ -215,7 +214,7 @@ export class NativeNetdiskAuthorize implements INetdiskAuthorize {
       await this.resetBrowser()
       return
     }
-    const saved = await takeNetdiskHandoff(this.deps.apiClient, this.customToken!, this.oauthName ?? '')
+    const saved = await this.deps.credentials.takeHandoff(this.customToken!, this.oauthName ?? '')
     if (saved) {
       this.customToken = undefined
       await this.pendingCallbacks?.success?.()

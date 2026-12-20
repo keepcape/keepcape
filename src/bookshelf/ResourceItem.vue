@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, Feather, LoaderCircle, MoreHorizontal } from '@lucide/vue'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { asBookSyncScope } from '@/cloud/bookSyncScope'
 import { Button } from '@/components/ui/button'
 import { currentUser } from '@/user'
-import { joinHostAssetUrl } from '@/hostContext'
+import { getHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatLocaleDate } from '@/lib/formatDisplayDate'
 import { formatCatalogCover } from '@/mediaTypes/formatCatalog'
@@ -54,6 +55,7 @@ const emit = defineEmits<{
 
 const { t, language } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const resumeHook = useResumeHookStore()
 
 const isListMode = computed(() => props.mode === 'list')
@@ -125,7 +127,7 @@ const defaultCoverSrc = computed(() => {
 watch(
   resourceIdentity,
   () => {
-    bookshelf.prepareCover(props.resource)
+    bookshelf.prepareCover(shelfPorts(), props.resource)
     if (deriveReadStatus(props.resource) === 'reading') {
       void resumeHook.ensure(props.summaryDeps, props.resource.simpleId)
     }

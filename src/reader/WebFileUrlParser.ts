@@ -12,7 +12,7 @@ import { isLocalFilePath, type IFileVisitor } from '@/fileVisitor'
 import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { CacheEventNames } from '@/cache'
 import type { IFilePackageProvider } from './IFilePackageProvider'
-import { lookupBookshelfResource } from './lookupBookshelfResource'
+import { lookupBookshelfResource, type BookshelfResourceLookup } from './lookupBookshelfResource'
 import { composeRemoteCachePath } from './remoteCachePath'
 import { joinRemoteDownload } from './remoteDownloadSession'
 import type { RemoteDownloadResolver, RemoteFetchTarget } from './RemoteDownloadResolver'
@@ -34,8 +34,13 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     private readonly filePackages?: IFilePackageProvider,
     protected readonly fileVisitor?: IFileVisitor,
     private readonly events?: Pick<IEventEmitter, 'emit'>,
+    private readonly bookshelfLookup?: BookshelfResourceLookup,
   ) {
     super(httpClient, internalUrlBuilder, locale)
+  }
+
+  private lookupShelfResource(simpleId?: string) {
+    return lookupBookshelfResource({ simpleId }, this.bookshelfLookup)
   }
 
   /**
@@ -151,7 +156,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (options?.requireCORSProxy || !options?.id) {
       return options
     }
-    const resource = await lookupBookshelfResource({ simpleId: options.id })
+    const resource = await this.lookupShelfResource(options.id)
     if (resource?.from !== 'opds') {
       return options
     }
@@ -168,7 +173,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     if (!options?.id) {
       return false
     }
-    const resource = await lookupBookshelfResource({ simpleId: options.id })
+    const resource = await this.lookupShelfResource(options.id)
     return Boolean(resource)
   }
 
@@ -244,7 +249,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     options?: FileUrlParserOptions,
     failedUrl?: string,
   ): Promise<ArrayBuffer | undefined> {
-    const resource = await lookupBookshelfResource({ simpleId: options?.id })
+    const resource = await this.lookupShelfResource(options?.id)
     const remoteId = resource?.remoteResourceId?.trim()
     if (!remoteId || !this.filePackages) {
       return undefined
@@ -355,7 +360,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
   /** Stored bookshelf size, then a caller-supplied length. Zero means the download should probe. */
   private async expectedRemoteSize(options?: FileUrlParserOptions) {
     if (options?.id) {
-      const resource = await lookupBookshelfResource({ simpleId: options.id })
+      const resource = await this.lookupShelfResource(options.id)
       const stored = positiveByteSize(resource?.size)
       if (stored > 0) {
         return stored

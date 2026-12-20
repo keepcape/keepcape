@@ -17,7 +17,7 @@ import {
   IMPORTED_FONTS_TABLE,
 } from '@/services/font/fontStorage'
 import { SPINE_TEXTS_DIR } from '@/services/texts/ISpineTextsFileStore'
-import { setHostContext } from '@/hostContext'
+import { bindAppCache, resetAppCache } from '@/app-shell/appCache'
 import * as remoteDownloadSession from '@/reader/remoteDownloadSession'
 import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
 import { FONT_PREVIEW_DIR } from '@/services/font/FontPreview'
@@ -114,11 +114,11 @@ const createHost = (overrides?: {
 describe('appCache', () => {
   afterEach(() => {
     invalidateAppCacheItems()
-    setHostContext(undefined as never)
+    resetAppCache()
   })
 
   it('hides empty items and defaults only safe entries to selected', async () => {
-    setHostContext(
+    bindAppCache(
       createHost({
         sizes: {
           [FULLTEXT_TRANSLATE_DIR]: 12,
@@ -155,7 +155,7 @@ describe('appCache', () => {
       sizeCalls += 1
       return getDirectorySize(path)
     }
-    setHostContext(host as never)
+    bindAppCache(host as never)
 
     const first = await listAppCacheItems(true)
     const second = await listAppCacheItems()
@@ -176,7 +176,7 @@ describe('appCache', () => {
       books: [{ handle: 'novel.epub', size: 16 }, { handle: { name: 'picker.epub' } }],
       currentFont: { name: 'imported:a', family: 'A', title: 'A', source: 'imported' },
     })
-    setHostContext(host as never)
+    bindAppCache(host as never)
 
     expect(canUseAppCache()).toBe(true)
     await clearAppCacheItems(['fulltext', 'fonts'])
@@ -188,7 +188,7 @@ describe('appCache', () => {
   })
 
   it('adds preview images to the font cache size', async () => {
-    setHostContext(
+    bindAppCache(
       createHost({
         sizes: {
           [IMPORTED_FONT_DIR]: 8,
@@ -203,7 +203,7 @@ describe('appCache', () => {
   })
 
   it('measures each feature directory under the cache root', async () => {
-    setHostContext(
+    bindAppCache(
       createHost({
         sizes: {
           [`cache/${FULLTEXT_TRANSLATE_DIR}`]: 12,
@@ -225,7 +225,7 @@ describe('appCache', () => {
       books: [{ handle: 'D:/books/local.epub', size: 9 }],
       cacheFolder: 'cache/',
     })
-    setHostContext(host as never)
+    bindAppCache(host as never)
 
     await clearAppCacheItems(['books'])
     expect(abort).toHaveBeenCalledTimes(1)
@@ -237,7 +237,7 @@ describe('appCache', () => {
   it('does not abort downloads when another directory is cleared', async () => {
     const abort = vi.spyOn(remoteDownloadSession, 'abortRemoteDownloads').mockImplementation(() => undefined)
     const host = createHost({ cacheFolder: '' })
-    setHostContext(host as never)
+    bindAppCache(host as never)
 
     await clearAppCacheItems(['fulltext'])
     expect(abort).not.toHaveBeenCalled()
@@ -254,7 +254,7 @@ describe('appCache', () => {
         [COLLECTED_IMAGES_DIR]: 12,
       },
     })
-    setHostContext(host as never)
+    bindAppCache(host as never)
 
     await clearAppCacheItems(['fulltext'])
     expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR])
@@ -264,7 +264,7 @@ describe('appCache', () => {
   })
 
   it('keeps remaining items in the snapshot and notifies listeners after a clear', async () => {
-    setHostContext(
+    bindAppCache(
       createHost({
         sizes: {
           [FULLTEXT_TRANSLATE_DIR]: 12,
@@ -295,7 +295,7 @@ describe('appCache', () => {
         [BOOKS_CACHE_DIR]: 40,
       },
     })
-    setHostContext(host as never)
+    bindAppCache(host as never)
     await listAppCacheItems(true)
 
     let releaseScan: (() => void) | undefined
@@ -347,7 +347,7 @@ describe('appCache', () => {
         [FULLTEXT_TRANSLATE_DIR]: 12,
       },
     })
-    setHostContext({ ...host, events } as never)
+    bindAppCache({ ...host, events } as never)
 
     await listAppCacheItems(true)
     expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fulltext'])

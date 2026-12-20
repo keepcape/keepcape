@@ -19,14 +19,37 @@ vi.mock('@/i18n', () => ({
   }),
 }))
 
+const appWindowControlsMock = () => ({
+  needsCaptionInset: ref(true),
+  captionSide,
+  captionHostDir: computed(() => (captionSide.value === 'right' ? 'rtl' : 'ltr')),
+  onCaptionDoubleClick: () => undefined,
+})
+
 vi.mock('@/composables/useAppWindowControls', () => ({
-  useAppWindowControls: () => ({
-    needsCaptionInset: ref(true),
-    captionSide,
-    captionHostDir: computed(() => (captionSide.value === 'right' ? 'rtl' : 'ltr')),
-    onCaptionDoubleClick: () => undefined,
-  }),
+  useAppWindowControls: () => appWindowControlsMock(),
 }))
+
+vi.mock('@/composables', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/composables')>()
+  return {
+    ...actual,
+    useAppWindowControls: () => appWindowControlsMock(),
+  }
+})
+
+const translatorDeps = {
+  httpClient: {},
+  storage: { kv: {} },
+  apiClient: {},
+  account: {},
+  aiQuota: {},
+  locale: {
+    getText: (_key: string, fallback: string) => fallback,
+    getCurrentLanguage: () => 'en-US',
+  },
+  events: { emit: () => true },
+}
 
 const mountTopBar = (toolsDir: 'ltr' | 'rtl') =>
   mount(CompactTopBar, {
@@ -120,6 +143,7 @@ describe('compact chrome follows book direction', () => {
     try {
       const wrapper = mount(AdaptiveReaderMenu, {
         props: {
+          translatorDeps,
           isCompact: true,
           visible: true,
           isReady: true,
@@ -161,6 +185,7 @@ describe('compact chrome follows book direction', () => {
 
       const withTools = mount(AdaptiveReaderMenu, {
         props: {
+          translatorDeps,
           isCompact: true,
           visible: true,
           isReady: true,
@@ -221,6 +246,7 @@ describe('compact chrome follows book direction', () => {
     document.documentElement.setAttribute('dir', 'ltr')
     const wrapper = mount(AdaptiveReaderMenu, {
       props: {
+        translatorDeps,
         isCompact: false,
         visible: true,
         isReady: true,

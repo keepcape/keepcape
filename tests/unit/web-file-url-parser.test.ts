@@ -7,7 +7,11 @@ import { googleDriveMediaUrl } from '@/bookshelf/google-drive/googleDrive'
 import { oneDriveContentUrl } from '@/bookshelf/onedrive/oneDrive'
 import { CacheEventNames } from '@/cache'
 import type { IFileVisitor } from '@/fileVisitor'
-import { setHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext, setHostContext } from '@/hostContext'
+import { createBaiduNetdisk } from '@/bookshelf/baidu/baidu'
+import { createDropboxNetdisk } from '@/bookshelf/dropbox/dropbox'
+import { createNetdiskCredentials } from '@/netdisk/netdiskCredentials'
+import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 import { setCurrentUser, type User } from '@/user'
 
 const cacheBytesChanged = vi.hoisted(() => vi.fn())
@@ -27,6 +31,38 @@ const createLocale = (): ILocale => ({
   dispose: async () => undefined,
 })
 
+const parserLookup = (): BookshelfResourceLookup | undefined => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  const host = getHostContext()
+  if (!host.storage || !host.owner) {
+    return undefined
+  }
+  return { storage: host.storage, owner: host.owner }
+}
+
+const parserNetdiskDeps = () => {
+  const host = hasHostContext() ? getHostContext() : undefined
+  const credentials = createNetdiskCredentials({
+    apiClient: host?.apiClient ?? ({ post: async () => ({ success: false }) } as never),
+    storage: host?.storage ?? ({ kv: { get: async () => undefined, set: async () => undefined } } as never),
+  })
+  const device = host?.device ?? ({ getHostType: () => 'web' } as never)
+  const locale = host?.locale ?? createLocale()
+  const httpClient = { get: async () => undefined, post: async () => undefined } as never
+  const worker = { computeMd5: async () => '' }
+  const authorize = { authorize: async () => undefined } as never
+  return {
+    lookup: parserLookup(),
+    device,
+    locale,
+    credentials,
+    baidu: createBaiduNetdisk({ credentials, authorize, httpClient, device, locale, worker }),
+    dropbox: createDropboxNetdisk({ credentials, authorize, httpClient, device, worker }),
+  }
+}
+
 const createParser = (
   httpGet: IHttpClient['get'],
   resolveUrl?: (url: string) => Promise<string>,
@@ -38,14 +74,16 @@ const createParser = (
   const internalUrlBuilder = {
     getAbsoluteUrl: async (url: string) => (resolveUrl ? resolveUrl(url) : url),
   } as IInternalUrlBuilder
+  const lookup = parserLookup()
   return new WebFileUrlParser(
     httpClient,
     internalUrlBuilder,
     createLocale(),
-    createRemoteDownloadResolvers(),
+    createRemoteDownloadResolvers(parserNetdiskDeps()),
     filePackages,
     fileVisitor,
     { emit: cacheBytesChanged },
+    lookup,
   )
 }
 

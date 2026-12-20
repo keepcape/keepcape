@@ -4,7 +4,7 @@ import { EventNames, type Reader } from '@foxycape/core/kernal'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { asBookSyncScope, isBookInSyncSet } from '@/cloud'
 import { UserEventNames, currentUser } from '@/user'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IBookshelfPorts } from './IBookshelfPorts'
 import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
 import type { TableDataChangeAction, TableDataChangePayload } from '@/stores/vue/vueStorageShared'
@@ -28,7 +28,6 @@ import {
 } from '@/resource'
 import { blobToDataUrl } from './cover/blobToDataUrl'
 import type { CoverExtractResult } from './cover/extractResourceCover'
-import { deleteCollectedImage } from '@/image/collectedImage'
 import {
   indexAllowSync,
   lookupAllowSync,
@@ -252,75 +251,63 @@ const writePrefs = (prefs: BookshelfPrefs) => {
   }
 }
 
-const getOwnerId = async () => {
-  if (!hasHostContext()) {
-    return ''
-  }
-  return await getHostContext().owner.getOwnerId()
-}
+const getOwnerId = async (ports: IBookshelfPorts) => ports.owner.getOwnerId()
 
-const getResourceStore = () => {
-  if (!hasHostContext()) {
-    return undefined
-  }
-  return getHostContext().storage.resource
-}
+const chooseBookPorts = (ports: IBookshelfPorts) => ({
+  fileVisitor: ports.fileVisitor,
+  supportChooseDirectories: ports.supportChooseDirectories,
+})
 
-const getCoverStore = () => {
-  if (!hasHostContext()) {
-    return undefined
-  }
-  return getHostContext().storage.cover
-}
+const urlBookPorts = (ports: IBookshelfPorts) => ({
+  device: ports.device,
+  fileVisitor: ports.fileVisitor,
+  httpClient: ports.httpClient,
+  fileImporter: ports.fileImporter,
+})
 
-const getFolderStore = () => {
-  if (!hasHostContext()) {
-    return undefined
-  }
-  return getHostContext().storage.folder
-}
+const getResourceStore = (ports: IBookshelfPorts) => ports.storage.resource
 
-const getKv = () => {
-  if (!hasHostContext()) {
-    return undefined
-  }
-  return getHostContext().storage?.kv
-}
+const getCoverStore = (ports: IBookshelfPorts) => ports.storage.cover
+
+const getFolderStore = (ports: IBookshelfPorts) => ports.storage.folder
+
+const getKv = (ports: IBookshelfPorts) => ports.storage?.kv
 
 const rememberReading = async (
+  ports: IBookshelfPorts,
   resource: Pick<BookshelfItem, 'simpleId' | 'progress' | 'lastReadDate' | 'manualReadStatus'>,
 ) => {
-  const kv = getKv()
+  const kv = getKv(ports)
   if (!kv) {
     return
   }
   try {
-    await new ColdStartReadingStore(kv).apply(await getOwnerId(), resource)
+    await new ColdStartReadingStore(kv).apply(await getOwnerId(ports), resource)
   } catch {
     // The next full shelf load rewrites the index.
   }
 }
 
-const forgetReading = async (simpleId?: string) => {
+const forgetReading = async (ports: IBookshelfPorts, simpleId?: string) => {
   const id = simpleId?.trim()
-  const kv = getKv()
+  const kv = getKv(ports)
   if (!kv || !id) {
     return
   }
   try {
-    await new ColdStartReadingStore(kv).remove(await getOwnerId(), id)
+    await new ColdStartReadingStore(kv).remove(await getOwnerId(ports), id)
   } catch {
     // The next full shelf load rewrites the index.
   }
 }
 
-const rewriteReading = async (items: readonly BookshelfItem[]) => {
-  const kv = getKv()
+const rewriteReading = async (ports: IBookshelfPorts, items: readonly BookshelfItem[]) => {
+  const kv = getKv(ports)
   if (!kv) {
     return
   }
   try {
-    await new ColdStartReadingStore(kv).rewrite(await getOwnerId(), items)
+    await new ColdStartReadingStore(kv).rewrite(await getOwnerId(ports), items)
   } catch {
     // Shelf contents are already in memory; the index retries on the next load.
   }
@@ -375,11 +362,8 @@ const compareResources = (
   return compareByField(a, b, 'importDate', direction)
 }
 
-const notifyCacheBytesChanged = () => {
-  if (!hasHostContext()) {
-    return
-  }
-  getHostContext().events?.emit(CacheEventNames.BytesChanged)
+const notifyCacheBytesChanged = (ports: IBookshelfPorts) => {
+  ports.events?.emit(CacheEventNames.BytesChanged)
 }
 
 export const useBookshelfStore = defineStore('bookshelf', () => {
@@ -391,7 +375,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   const keyword = ref('')
   const isShelfSearchOpen = ref(false)
   const isLoading = ref(false)
-  const hasLoaded = ref(!getResourceStore())
+  const hasLoaded = ref(false)
   const isImporting = ref(false)
   const isImportCancelled = ref(false)
   const importProgress = ref<ImportProgress | null>(null)
@@ -582,13 +566,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     resources.value = upsertResourceInList(resources.value, markRaw(next))
   }
 
-  const loadFullResource = async (item: Pick<BookshelfItem, 'simpleId'>) => {
-    const store = getResourceStore()
+  const loadFullResource = async (ports: IBookshelfPorts, item: Pick<BookshelfItem, 'simpleId'>) => {
+    const store = getResourceStore(ports)
     const simpleId = item.simpleId
     if (!store || !simpleId) {
       return undefined
     }
-    return store.getBySimpleId(await getOwnerId(), simpleId)
+    return store.getBySimpleId(await getOwnerId(ports), simpleId)
   }
 
   const applyCoverExtractResult = (result: CoverExtractResult) => {
@@ -607,20 +591,25 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
+  let coverExtractPorts: IBookshelfPorts | undefined
   const coverQueue = new CoverExtractQueue<BookshelfItem>(
     (item) => item.simpleId ?? '',
     needsResourceExtract,
     async (item) => {
+      const ports = coverExtractPorts
+      if (!ports) {
+        return
+      }
       const latest = resources.value.find((resource) => resource.simpleId === item.simpleId)
       if (!latest || !needsResourceExtract(latest)) {
         return
       }
-      const full = await loadFullResource(latest)
+      const full = await loadFullResource(ports, latest)
       if (!full || coverQueue.isCancelled(latest.simpleId ?? '') || !hasResource(latest)) {
         return
       }
       const { extractResourceCover } = await import('./cover/extractResourceCover')
-      const result = await extractResourceCover(full)
+      const result = await extractResourceCover(full, undefined, ports)
       const simpleId = latest.simpleId ?? ''
       if (!simpleId || coverQueue.isCancelled(simpleId) || !hasResource(latest)) {
         return
@@ -632,7 +621,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     },
   )
 
-  const enqueueCoverExtract = (items: readonly BookshelfItem[]) => {
+  const enqueueCoverExtract = (ports: IBookshelfPorts, items: readonly BookshelfItem[]) => {
+    coverExtractPorts = ports
     coverQueue.enqueue(items.filter(needsResourceExtract))
   }
 
@@ -642,9 +632,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
 
   let resourcesLoad: Promise<void> | undefined
 
-  const loadResourcesNow = async () => {
-    bindShelfEvents()
-    const store = getResourceStore()
+  const loadResourcesNow = async (ports: IBookshelfPorts) => {
+    bindShelfEvents(ports)
+    const store = getResourceStore(ports)
     if (!store) {
       resources.value = []
       markLoaded()
@@ -652,35 +642,35 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     isLoading.value = true
     try {
-      const listed = (await store.list(await getOwnerId())).map((item) => toBookshelfItem(item))
-      resources.value = (await withAllowSync(listed)).map((item) => markRaw(item))
-      enqueueCoverExtract(resources.value)
-      await loadFolders()
-      await rewriteReading(resources.value)
+      const listed = (await store.list(await getOwnerId(ports))).map((item) => toBookshelfItem(item))
+      resources.value = (await withAllowSync(ports, listed)).map((item) => markRaw(item))
+      enqueueCoverExtract(ports, resources.value)
+      await loadFolders(ports)
+      await rewriteReading(ports, resources.value)
     } finally {
       isLoading.value = false
       markLoaded()
     }
   }
 
-  const loadResources = () => {
+  const loadResources = (ports: IBookshelfPorts) => {
     if (resourcesLoad) {
       return resourcesLoad
     }
-    const run = loadResourcesNow()
+    const run = loadResourcesNow(ports)
     resourcesLoad = run.finally(() => {
       resourcesLoad = undefined
     })
     return resourcesLoad
   }
 
-  const readColdStartResume = async () => {
-    const kv = getKv()
+  const readColdStartResume = async (ports: IBookshelfPorts) => {
+    const kv = getKv(ports)
     if (!kv) {
       return null
     }
     try {
-      const entries = await new ColdStartReadingStore(kv).read(await getOwnerId())
+      const entries = await new ColdStartReadingStore(kv).read(await getOwnerId(ports))
       return pickStoredColdStart(entries, Date.now())
     } catch {
       return null
@@ -695,13 +685,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     didInitExpand.value = true
   }
 
-  const loadFolders = async () => {
-    const store = getFolderStore()
+  const loadFolders = async (ports: IBookshelfPorts) => {
+    const store = getFolderStore(ports)
     if (!store) {
       folders.value = []
       return
     }
-    const items = await store.list(await getOwnerId())
+    const items = await store.list(await getOwnerId(ports))
     folders.value = items
     applyDefaultExpand(items)
   }
@@ -716,25 +706,23 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       : undefined
   }
 
-  const importOne = async (
-    handle: FileHandle,
+  const importOne = async (ports: IBookshelfPorts, handle: FileHandle,
     folderId?: string,
-    options?: { fileName?: string; copyIntoApp?: boolean; opfs?: boolean; sourceUrl?: string },
-  ): Promise<Resource | undefined> => {
-    const store = getResourceStore()
-    if (!store || !hasHostContext()) {
+    options?: { fileName?: string; copyIntoApp?: boolean; opfs?: boolean; sourceUrl?: string },): Promise<Resource | undefined> => {
+    const store = getResourceStore(ports)
+    if (!store || !ports) {
       return undefined
     }
-    const imported = await getHostContext().fileImporter.importFile(handle, {
+    const imported = await ports.fileImporter.importFile(handle, {
       fileName: options?.fileName,
       copyIntoApp: options?.copyIntoApp,
     })
-    const fileName = imported.fileName || options?.fileName || (await getBookFileName(handle))
+    const fileName = imported.fileName || options?.fileName || (await getBookFileName(handle, chooseBookPorts(ports)))
     const { simpleId, size } = imported
     const opfs = options?.opfs === true || imported.opfs
     const resourceId = imported.resourceId?.trim()
     const persistedHandle = imported.handle
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     const now = Date.now()
     const existing = await store.getBySimpleId(ownerId, simpleId)
     const extension = getExtension(fileName, true) || ''
@@ -763,13 +751,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       )
       if (removedPreviousPrivateCopy) {
         try {
-          await getHostContext().fileVisitor.deleteFile(previousPrivatePath)
+          await ports.fileVisitor.deleteFile(previousPrivatePath)
         } catch {
           // Replacing the private copy must not fail the import.
         }
       }
       if (opfs || removedPreviousPrivateCopy) {
-        notifyCacheBytesChanged()
+        notifyCacheBytesChanged(ports)
       }
       return updated
     }
@@ -791,7 +779,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       folderId: nextFolderId,
     })
     if (opfs) {
-      notifyCacheBytesChanged()
+      notifyCacheBytesChanged(ports)
     }
     return added
   }
@@ -817,11 +805,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     importPanelFolderId.value = null
   }
 
-  const importHandles = async (
-    handles: FileHandle[],
+  const importHandles = async (ports: IBookshelfPorts, handles: FileHandle[],
     folderId?: string,
-    displayName?: string | readonly (string | { fileName: string; opfs?: boolean; sourceUrl?: string })[],
-  ) => {
+    displayName?: string | readonly (string | { fileName: string; opfs?: boolean; sourceUrl?: string })[],) => {
     if (handles.length === 0) {
       return { savedCount: 0, cancelled: false }
     }
@@ -842,9 +828,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
         const handle = handles[index]
         const named = Array.isArray(displayName) ? displayName[index] : displayName
         const givenName = typeof named === 'string' ? named : named?.fileName
-        const fileName = givenName?.trim() || (await getBookFileName(handle))
+        const fileName = givenName?.trim() || (await getBookFileName(handle, chooseBookPorts(ports)))
         importProgress.value = { current: index, total: handles.length, fileName }
-        const saved = await importOne(handle, folderId, {
+        const saved = await importOne(ports, handle, folderId, {
           fileName,
           ...(typeof named === 'object' && named?.opfs ? { opfs: true } : {}),
           ...(typeof named === 'object' && named?.sourceUrl ? { sourceUrl: named.sourceUrl } : {}),
@@ -853,7 +839,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
           savedCount += 1
           const item = markRaw(toBookshelfItem(saved))
           resources.value = upsertResourceInList(resources.value, item)
-          enqueueCoverExtract([item])
+          enqueueCoverExtract(ports, [item])
         }
         importProgress.value = {
           current: index + 1,
@@ -872,7 +858,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return { savedCount, cancelled }
   }
 
-  const saveImportedResource = async (input: {
+  const saveImportedResource = async (ports: IBookshelfPorts, input: {
     simpleId: string
     folderId?: string
     from: ResourceSource
@@ -882,11 +868,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     extension: string
     size: number
   }) => {
-    const store = getResourceStore()
-    if (!store || !hasHostContext()) {
+    const store = getResourceStore(ports)
+    if (!store || !ports) {
       throw new Error('Could not save the book')
     }
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     const now = Date.now()
     const remoteId = input.customFileId.trim()
     const byRemote = remoteId
@@ -931,7 +917,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     const item = markRaw(toBookshelfItem(saved))
     resources.value = upsertResourceInList(resources.value, item)
-    enqueueCoverExtract([item])
+    enqueueCoverExtract(ports, [item])
   }
 
   const replaceShelfSimpleId = (fromId: string, toId: string) => {
@@ -986,24 +972,24 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     })
   }
 
-  const settleOpenedProvisional = async (reader: Reader, tabId?: string) => {
+  const settleOpenedProvisional = async (ports: IBookshelfPorts, reader: Reader, tabId?: string) => {
     const provisionalId = reader.context?.id?.trim() ?? ''
-    if (!isProvisionalSimpleId(provisionalId) || !hasHostContext()) {
+    if (!isProvisionalSimpleId(provisionalId) || !ports) {
       return
     }
-    const store = getResourceStore()
+    const store = getResourceStore(ports)
     if (!store) {
       return
     }
     coverQueue.cancel([provisionalId])
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     const current = await store.getBySimpleId(ownerId, provisionalId)
     if (current?.id == null || reader.context?.id !== provisionalId) {
       return
     }
     let sampled: { simpleId: string; size: number }
     try {
-      sampled = await sampleShelfSimpleId(current)
+      sampled = await sampleShelfSimpleId(current, { fileUrlParser: ports.fileUrlParser, globalWorker: ports.globalWorker })
     } catch {
       return
     }
@@ -1011,7 +997,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (!realId || !isProvisionalSimpleId(reader.context?.id) || reader.context.id !== provisionalId) {
       return
     }
-    const host = getHostContext()
+    const host = ports
     const size = sampled.size > 0 ? sampled.size : current.size
     const existing = await store.getBySimpleId(ownerId, realId)
     if (existing?.id != null && existing.id !== current.id) {
@@ -1052,7 +1038,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       rememberCover(realId, cover)
       coverCache.delete(provisionalId)
       stampTabIdentity(tabId, { id: updated.id, simpleId: realId })
-      enqueueCoverExtract([toBookshelfItem(updated)])
+      enqueueCoverExtract(ports, [toBookshelfItem(updated)])
       return
     }
     replaceShelfSimpleId(provisionalId, realId)
@@ -1073,17 +1059,15 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     resources.value = resources.value.map((item) =>
       item.id === promoted.id ? markRaw(toBookshelfItem(promoted)) : item,
     )
-    enqueueCoverExtract([toBookshelfItem(promoted)])
+    enqueueCoverExtract(ports, [toBookshelfItem(promoted)])
   }
 
-  const runImportBatch = async <T>(
-    items: readonly T[],
+  const runImportBatch = async <T>(ports: IBookshelfPorts, items: readonly T[],
     step: (item: T) => Promise<void>,
     fileName: (item: T) => string,
-    failureOf: (error: unknown) => string,
-  ) => {
-    const store = getResourceStore()
-    if (!store || !hasHostContext() || isImporting.value || items.length === 0) {
+    failureOf: (error: unknown) => string,) => {
+    const store = getResourceStore(ports)
+    if (!store || !ports || isImporting.value || items.length === 0) {
       return { savedCount: 0, failed: 0, cancelled: false, failure: '' }
     }
     beginImportShelfFilter()
@@ -1131,38 +1115,36 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return { savedCount, failed, cancelled, failure }
   }
 
-  const importFiles = async (parentFolderId?: string) => {
-    if (!hasHostContext() || isImporting.value) {
+  const importFiles = async (ports: IBookshelfPorts, parentFolderId?: string) => {
+    if (!ports || isImporting.value) {
       return
     }
     errorMessage.value = ''
     isImportCancelled.value = false
-    const handles = await chooseBookFiles(true)
+    const handles = await chooseBookFiles(true, undefined, chooseBookPorts(ports))
     if (handles.length === 0 || isImportCancelled.value) {
       return
     }
-    await importHandles(handles, parentFolderId)
+    await importHandles(ports, handles, parentFolderId)
   }
 
-  const ensureImportedFolder = async (name: string, parentId: string | null) => {
+  const ensureImportedFolder = async (ports: IBookshelfPorts, name: string, parentId: string | null) => {
     const existing = folders.value.find(
       (folder) => folder.name === name && (folder.parentId ?? null) === parentId,
     )
     if (existing) {
       return existing
     }
-    return createFolder(name, parentId)
+    return createFolder(ports, name, parentId)
   }
 
-  const importDirectoryHandles = async (
-    directories: DirectoryHandle[],
-    parentFolderId?: string | null,
-  ) => {
-    if (!hasHostContext() || isImporting.value || directories.length === 0) {
+  const importDirectoryHandles = async (ports: IBookshelfPorts, directories: DirectoryHandle[],
+    parentFolderId?: string | null,) => {
+    if (!ports || isImporting.value || directories.length === 0) {
       return { savedCount: 0, cancelled: false }
     }
     closeImportPanel()
-    const host = getHostContext()
+    const host = ports
     errorMessage.value = ''
     isImportCancelled.value = false
     let cancelled = false
@@ -1195,19 +1177,19 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
             getFiles: (dir, exts) => visitor.getFiles(dir, exts),
             getDirectories: (dir) => visitor.getDirectories(dir),
             ensureFolder: async (name, parentId) => {
-              const folder = await ensureImportedFolder(name, parentId)
+              const folder = await ensureImportedFolder(ports, name, parentId)
               return folder?.id
             },
             importFile: async (handle, folderId) => {
-              const fileName = await getBookFileName(handle)
+              const fileName = await getBookFileName(handle, chooseBookPorts(ports))
               const current = importProgress.value?.current ?? 0
               importProgress.value = { current, total, fileName }
-              const saved = await importOne(handle, folderId)
+              const saved = await importOne(ports, handle, folderId)
               if (saved) {
                 savedCount += 1
                 const item = markRaw(toBookshelfItem(saved))
                 resources.value = upsertResourceInList(resources.value, item)
-                enqueueCoverExtract([item])
+                enqueueCoverExtract(ports, [item])
               }
               importProgress.value = { current: current + 1, total, fileName }
             },
@@ -1226,21 +1208,21 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return { savedCount, cancelled }
   }
 
-  const importFolders = async (parentFolderId?: string | null) => {
-    if (!hasHostContext() || isImporting.value) {
+  const importFolders = async (ports: IBookshelfPorts, parentFolderId?: string | null) => {
+    if (!ports || isImporting.value) {
       return
     }
-    const host = getHostContext()
+    const host = ports
     if (host.supportChooseDirectories?.() !== true) {
       return
     }
     errorMessage.value = ''
     isImportCancelled.value = false
-    const directories = await chooseBookDirectories()
+    const directories = await chooseBookDirectories(chooseBookPorts(ports))
     if (directories.length === 0 || isImportCancelled.value) {
       return
     }
-    await importDirectoryHandles(directories, parentFolderId)
+    await importDirectoryHandles(ports, directories, parentFolderId)
   }
 
   const openImportPanel = (folderId?: string) => {
@@ -1248,7 +1230,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isImportPanelOpen.value = true
   }
 
-  const openHandleAsTab = async (handle: FileHandle, fileName?: string) => {
+  const openHandleAsTab = async (ports: IBookshelfPorts, handle: FileHandle, fileName?: string) => {
     if (typeof File !== 'undefined' && handle instanceof File) {
       if (!handle.size) {
         errorMessage.value = 'Unable to access the file'
@@ -1257,40 +1239,38 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       await openWorkspaceSource(handle, handle.name, {
         fileName: handle.name,
         extension: getExtension(handle.name, true) || '',
-      })
+      }, ports.fileVisitor)
       return
     }
-    const name = fileName || (await getBookFileName(handle))
+    const name = fileName || (await getBookFileName(handle, chooseBookPorts(ports)))
     await openWorkspaceSource(handle, name, {
       fileName: name,
       extension: getExtension(name, true) || '',
-    })
+    }, ports.fileVisitor)
   }
 
-  const openFile = async () => {
+  const openFile = async (ports: IBookshelfPorts) => {
     errorMessage.value = ''
-    const handles = await chooseBookFiles(false)
+    const handles = await chooseBookFiles(false, undefined, chooseBookPorts(ports))
     const handle = handles[0]
     if (!handle) {
       return
     }
     try {
-      await openHandleAsTab(handle)
+      await openHandleAsTab(ports, handle)
     } catch (error) {
       errorMessage.value = toErrorMessage(error)
     }
   }
 
-  const openExternalFile = async (
-    handle: FileHandle,
-    options?: { fileName?: string; offerShelf?: boolean },
-  ) => {
-    if (!hasHostContext() || !handle) {
+  const openExternalFile = async (ports: IBookshelfPorts, handle: FileHandle,
+    options?: { fileName?: string; offerShelf?: boolean },) => {
+    if (!ports || !handle) {
       return
     }
     errorMessage.value = ''
     try {
-      await openHandleAsTab(handle, options?.fileName)
+      await openHandleAsTab(ports, handle, options?.fileName)
       if (options?.offerShelf) {
         pendingExternalOpen = { handle, fileName: options.fileName }
       }
@@ -1320,26 +1300,26 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     })
   }
 
-  const consumeExternalOpenOffer = async () => {
+  const consumeExternalOpenOffer = async (ports: IBookshelfPorts) => {
     const pending = pendingExternalOpen
     pendingExternalOpen = null
-    if (!pending || !hasHostContext() || externalShelfOffer.value || isAddingExternalToShelf.value) {
+    if (!pending || !ports || externalShelfOffer.value || isAddingExternalToShelf.value) {
       return
     }
     try {
-      const identified = await getHostContext().fileImporter.identifyFile(pending.handle, {
+      const identified = await ports.fileImporter.identifyFile(pending.handle, {
         fileName: pending.fileName,
       })
       const simpleId = identified.simpleId.trim()
       if (!simpleId) {
         return
       }
-      const ownerId = await getOwnerId()
-      const recorded = await getHostContext().storage.externalOpenOffer.get(ownerId, simpleId)
+      const ownerId = await getOwnerId(ports)
+      const recorded = await ports.storage.externalOpenOffer.get(ownerId, simpleId)
       if (recorded) {
         return
       }
-      const onShelf = await getResourceStore()?.getBySimpleId(ownerId, simpleId)
+      const onShelf = await getResourceStore(ports)?.getBySimpleId(ownerId, simpleId)
       if (onShelf) {
         return
       }
@@ -1353,8 +1333,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const requestAddOpenedBookToShelf = async (tabId: string) => {
-    if (!tabId || !hasHostContext() || externalShelfOffer.value || isAddingExternalToShelf.value) {
+  const requestAddOpenedBookToShelf = async (ports: IBookshelfPorts, tabId: string) => {
+    if (!tabId || !ports || externalShelfOffer.value || isAddingExternalToShelf.value) {
       return
     }
     const tab = useWorkspaceStore().tabs[tabId]
@@ -1364,15 +1344,15 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     errorMessage.value = ''
     try {
-      const identified = await getHostContext().fileImporter.identifyFile(source, {
+      const identified = await ports.fileImporter.identifyFile(source, {
         fileName: tab.payload?.fileName || tab.title,
       })
       const simpleId = identified.simpleId.trim()
       if (!simpleId) {
         return
       }
-      const ownerId = await getOwnerId()
-      const onShelf = await getResourceStore()?.getBySimpleId(ownerId, simpleId)
+      const ownerId = await getOwnerId(ports)
+      const onShelf = await getResourceStore(ports)?.getBySimpleId(ownerId, simpleId)
       if (onShelf) {
         if (typeof onShelf.id === 'number') {
           stampOpenedBookTab(tabId, { id: onShelf.id, simpleId: onShelf.simpleId })
@@ -1390,14 +1370,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const declineExternalShelfOffer = async () => {
+  const declineExternalShelfOffer = async (ports: IBookshelfPorts) => {
     const offer = externalShelfOffer.value
-    if (!offer || isAddingExternalToShelf.value || !hasHostContext()) {
+    if (!offer || isAddingExternalToShelf.value || !ports) {
       return
     }
     try {
-      await getHostContext().storage.externalOpenOffer.save({
-        ownerId: await getOwnerId(),
+      await ports.storage.externalOpenOffer.save({
+        ownerId: await getOwnerId(ports),
         simpleId: offer.simpleId,
         addedToShelf: false,
         updatedAt: Date.now(),
@@ -1408,7 +1388,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const acceptExternalShelfOffer = async () => {
+  const acceptExternalShelfOffer = async (ports: IBookshelfPorts) => {
     const offer = externalShelfOffer.value
     if (!offer || isAddingExternalToShelf.value) {
       return
@@ -1416,7 +1396,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isAddingExternalToShelf.value = true
     errorMessage.value = ''
     try {
-      const saved = await importOne(offer.handle, undefined, {
+      const saved = await importOne(ports, offer.handle, undefined, {
         fileName: offer.fileName,
         copyIntoApp: true,
       })
@@ -1425,14 +1405,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       }
       const item = markRaw(toBookshelfItem(saved))
       resources.value = upsertResourceInList(resources.value, item)
-      enqueueCoverExtract([item])
+      enqueueCoverExtract(ports, [item])
       if (typeof saved.id === 'number') {
         stampOpenedBookTab(offer.tabId, { id: saved.id, simpleId: saved.simpleId })
       }
       externalShelfOffer.value = null
-      await getHostContext()
+      await ports
         .storage.externalOpenOffer.save({
-          ownerId: await getOwnerId(),
+          ownerId: await getOwnerId(ports),
           simpleId: saved.simpleId,
           addedToShelf: true,
           updatedAt: Date.now(),
@@ -1445,31 +1425,31 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const persistResource = async (next: BookshelfItem | Resource, from?: StorageOrigin) => {
-    const store = getResourceStore()
+  const persistResource = async (ports: IBookshelfPorts, next: BookshelfItem | Resource, from?: StorageOrigin) => {
+    const store = getResourceStore(ports)
     if (!store || next.id == null) {
       return
     }
-    await store.update(await getOwnerId(), next as Resource, from)
+    await store.update(await getOwnerId(ports), next as Resource, from)
     commitListItem(next)
   }
 
-  const revokeOfficialCloudFiles = async (resources: readonly { remoteResourceId?: string }[]) => {
-    if (!hasHostContext()) {
+  const revokeOfficialCloudFiles = async (ports: IBookshelfPorts, resources: readonly { remoteResourceId?: string }[]) => {
+    if (!ports) {
       return false
     }
-    await getHostContext().cloudSynchronizer.revokeOfficialFiles(resources)
+    await ports.cloudSynchronizer.revokeOfficialFiles(resources)
     return true
   }
 
-  const touchLastReadDate = async (resource: BookshelfItem) => {
+  const touchLastReadDate = async (ports: IBookshelfPorts, resource: BookshelfItem) => {
     const next: BookshelfItem = { ...resource, lastReadDate: Date.now() }
     if (next.manualReadStatus === 'unread') {
       next.manualReadStatus = undefined
     }
-    await persistResource(next)
+    await persistResource(ports, next)
     if (next.id != null) {
-      await rememberReading(next)
+      await rememberReading(ports, next)
     }
   }
 
@@ -1478,7 +1458,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
    * quiet only skips the shelf error UI: it does not clear errorMessage, and a missing entry does not set it to 'record'.
    * Download, open, and last-read still run. Callers that already report failure (cold start, AI citation) pass quiet.
    */
-  const openResource = async (resource: BookshelfItem, options?: { quiet?: boolean }) => {
+  const openResource = async (ports: IBookshelfPorts, resource: BookshelfItem, options?: { quiet?: boolean }) => {
     const quiet = options?.quiet === true
     if (!quiet) {
       errorMessage.value = ''
@@ -1487,7 +1467,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (workspace.hasOpenedWorkspace) {
       workspace.showWorkspace()
     }
-    const full = await loadFullResource(resource)
+    const full = await loadFullResource(ports, resource)
     if (!full) {
       if (!quiet) {
         errorMessage.value = 'record'
@@ -1495,23 +1475,21 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return false
     }
     closeResourceDetail()
-    const restored = await restoreDownloadedUrlBook(full)
+    const restored = await restoreDownloadedUrlBook(full, urlBookPorts(ports))
     if (restored.handle !== full.handle && restored.id != null) {
-      await persistResource(restored)
+      await persistResource(ports, restored)
     }
     const result = await openBookshelfResource(restored)
     if (result.ok) {
-      await touchLastReadDate(toBookshelfItem(restored))
+      await touchLastReadDate(ports, toBookshelfItem(restored))
       return true
     }
     return false
   }
 
-  const updateResourceFields = async (
-    resource: BookshelfItem,
-    fields: { title?: string; author?: string },
-  ) => {
-    await persistResource({
+  const updateResourceFields = async (ports: IBookshelfPorts, resource: BookshelfItem,
+    fields: { title?: string; author?: string },) => {
+    await persistResource(ports, {
       ...resource,
       title: fields.title ?? resource.title,
       author: fields.author ?? resource.author,
@@ -1519,21 +1497,19 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     })
   }
 
-  const updateResourceDetailFields = async (
-    resource: BookshelfItem,
+  const updateResourceDetailFields = async (ports: IBookshelfPorts, resource: BookshelfItem,
     fields: {
       abstract?: string
       additionalInfo?: string
       authorInfo?: string
       backgroundInfo?: string
       recommendedBooks?: RecommendedBook[]
-    },
-  ) => {
-    const store = getResourceStore()
+    },) => {
+    const store = getResourceStore(ports)
     if (!store || resource.id == null) {
       return
     }
-    await store.update(await getOwnerId(), {
+    await store.update(await getOwnerId(ports), {
       ...resource,
       ...fields,
       updateDate: Date.now(),
@@ -1545,26 +1521,24 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     })
   }
 
-  const setResourceManualReadStatus = async (
-    resource: BookshelfItem,
-    status: ManualReadStatus,
-  ) => {
+  const setResourceManualReadStatus = async (ports: IBookshelfPorts, resource: BookshelfItem,
+    status: ManualReadStatus,) => {
     const next: BookshelfItem = {
       ...resource,
       manualReadStatus: status,
       updateDate: Date.now(),
     }
-    await persistResource(next)
+    await persistResource(ports, next)
     if (next.id != null) {
-      await rememberReading(next)
+      await rememberReading(ports, next)
     }
   }
 
-  const withAllowSync = async (items: BookshelfItem[]) => {
-    if (!hasHostContext() || items.length === 0) {
+  const withAllowSync = async (ports: IBookshelfPorts, items: BookshelfItem[]) => {
+    if (!ports || items.length === 0) {
       return items
     }
-    const kv = getHostContext().storage?.kv
+    const kv = ports.storage?.kv
     if (!kv) {
       return items
     }
@@ -1589,11 +1563,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return rest
   }
 
-  const saveAllowSync = async (resource: BookshelfItem | Resource, allowSync: boolean) => {
-    if (!hasHostContext()) {
+  const saveAllowSync = async (ports: IBookshelfPorts, resource: BookshelfItem | Resource, allowSync: boolean) => {
+    if (!ports) {
       return
     }
-    const kv = getHostContext().storage?.kv
+    const kv = ports.storage?.kv
     if (!kv) {
       return
     }
@@ -1605,14 +1579,12 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     )
   }
 
-  const setResourceAllowSync = async (
-    resource: BookshelfItem,
-    allowSync: boolean,
-  ): Promise<SetAllowSyncResult> => {
-    const full = (await loadFullResource(resource)) ?? resource
+  const setResourceAllowSync = async (ports: IBookshelfPorts, resource: BookshelfItem,
+    allowSync: boolean,): Promise<SetAllowSyncResult> => {
+    const full = (await loadFullResource(ports, resource)) ?? resource
     if (allowSync) {
-      await saveAllowSync(full, true)
-      await persistResource({
+      await saveAllowSync(ports, full, true)
+      await persistResource(ports, {
         ...withoutAllowSync(full),
         revokedRemoteResourceId: undefined,
         updateDate: Date.now(),
@@ -1624,25 +1596,23 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     let cloudRevoked = false
     if (remoteResourceId) {
       try {
-        const revoked = await revokeOfficialCloudFiles([full])
+        const revoked = await revokeOfficialCloudFiles(ports, [full])
         cloudRevoked = revoked
       } catch {
         return { ok: false, freedBytes: 0 }
       }
     }
-    await persistOptOut(full, remoteResourceId, cloudRevoked)
+    await persistOptOut(ports, full, remoteResourceId, cloudRevoked)
     return {
       ok: true,
       freedBytes: officialCloudFileSize(full),
     }
   }
 
-  const persistOptOut = async (
-    full: BookshelfItem | Resource,
+  const persistOptOut = async (ports: IBookshelfPorts, full: BookshelfItem | Resource,
     remoteResourceId?: string,
-    cloudRevoked = false,
-  ) => {
-    await saveAllowSync(full, false)
+    cloudRevoked = false,) => {
+    await saveAllowSync(ports, full, false)
     const cleared = {
       ...withoutAllowSync(full),
       remoteResourceId: undefined as string | undefined,
@@ -1650,12 +1620,12 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       updateDate: Date.now(),
     }
     if (cloudRevoked) {
-      await persistResource(
+      await persistResource(ports, 
         { ...cleared, revokedRemoteResourceId: undefined },
         'server',
       )
     } else {
-      await persistResource({
+      await persistResource(ports, {
         ...cleared,
         revokedRemoteResourceId: remoteResourceId || (full as Resource).revokedRemoteResourceId,
       })
@@ -1663,14 +1633,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     stampAllowSync(full, false)
   }
 
-  const revokeBooksOutsideSelectedScope = async () => {
-    const store = getResourceStore()
-    if (!store || !hasHostContext()) {
+  const revokeBooksOutsideSelectedScope = async (ports: IBookshelfPorts) => {
+    const store = getResourceStore(ports)
+    if (!store || !ports) {
       return
     }
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     const rows = await store.list(ownerId)
-    const kv = getHostContext().storage?.kv
+    const kv = ports.storage?.kv
     const flags = kv ? await indexAllowSync(kv) : new Map<string, boolean>()
     const leaving = rows.filter((item) => {
       if (!item.remoteResourceId?.trim()) {
@@ -1682,12 +1652,12 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (leaving.length === 0) {
       return
     }
-    const revoked = await revokeOfficialCloudFiles(leaving)
+    const revoked = await revokeOfficialCloudFiles(ports, leaving)
     if (!revoked) {
       return
     }
     for (const full of leaving) {
-      await persistResource(
+      await persistResource(ports, 
         {
           ...withoutAllowSync(full),
           remoteResourceId: undefined,
@@ -1706,21 +1676,21 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     )
   }
 
-  const markSelectedReadStatus = async (status: ManualReadStatus) => {
+  const markSelectedReadStatus = async (ports: IBookshelfPorts, status: ManualReadStatus) => {
     const targets = selectedTargets()
     for (const resource of targets) {
-      await setResourceManualReadStatus(resource, status)
+      await setResourceManualReadStatus(ports, resource, status)
     }
     setEditing(false)
     return targets.length
   }
 
-  const markSelectedAllowSync = async (allowSync: boolean): Promise<MarkAllowSyncResult> => {
+  const markSelectedAllowSync = async (ports: IBookshelfPorts, allowSync: boolean): Promise<MarkAllowSyncResult> => {
     const targets = selectedTargets()
     if (allowSync) {
       let count = 0
       for (const resource of targets) {
-        const result = await setResourceAllowSync(resource, true)
+        const result = await setResourceAllowSync(ports, resource, true)
         if (result.ok) {
           count += 1
         }
@@ -1732,13 +1702,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     const fulls: Array<BookshelfItem | Resource> = []
     for (const resource of targets) {
-      fulls.push((await loadFullResource(resource)) ?? resource)
+      fulls.push((await loadFullResource(ports, resource)) ?? resource)
     }
     const uploaded = fulls.filter((item) => item.remoteResourceId?.trim())
     let cloudRevoked = false
     if (uploaded.length > 0) {
       try {
-        cloudRevoked = await revokeOfficialCloudFiles(uploaded)
+        cloudRevoked = await revokeOfficialCloudFiles(ports, uploaded)
       } catch {
         return { count: 0, freedBytes: 0, failed: targets.length }
       }
@@ -1747,7 +1717,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     for (const full of fulls) {
       const remoteResourceId = full.remoteResourceId?.trim()
       freedBytes += officialCloudFileSize(full)
-      await persistOptOut(full, remoteResourceId, cloudRevoked && !!remoteResourceId)
+      await persistOptOut(ports, full, remoteResourceId, cloudRevoked && !!remoteResourceId)
     }
     if (fulls.length > 0) {
       setEditing(false)
@@ -1755,17 +1725,17 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return { count: fulls.length, freedBytes, failed: 0 }
   }
 
-  const setCustomCover = async (resource: BookshelfItem, file: File) => {
-    const store = getCoverStore()
+  const setCustomCover = async (ports: IBookshelfPorts, resource: BookshelfItem, file: File) => {
+    const store = getCoverStore(ports)
     const simpleId = resource.simpleId
-    if (!store || !simpleId || !hasHostContext()) {
+    if (!store || !simpleId || !ports) {
       return false
     }
     const extension = (getExtension(file.name, true) || '').toLowerCase()
     if (!ALLOWED_COVER_EXTENSIONS.has(extension)) {
       return false
     }
-    const host = getHostContext()
+    const host = ports
     let dataUrl = ''
     try {
       const resized = await host.globalWorker.resizeImage(file, COVER_IMAGE_SIZE, COVER_IMAGE_SIZE, {
@@ -1780,7 +1750,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (!dataUrl) {
       return false
     }
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     const existing = await store.get(ownerId, simpleId)
     const next: ResourceCover = {
       simpleId,
@@ -1793,14 +1763,12 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return true
   }
 
-  const removeLocalOnlyBookData = async (
-    resource: Pick<Resource, 'simpleId' | 'extension' | 'handle' | 'opfs'>,
-  ) => {
-    if (!hasHostContext()) {
+  const removeLocalOnlyBookData = async (ports: IBookshelfPorts, resource: Pick<Resource, 'simpleId' | 'extension' | 'handle' | 'opfs'>,) => {
+    if (!ports) {
       return
     }
-    const { fileVisitor, storage } = getHostContext()
-    const ownerId = await getOwnerId()
+    const { fileVisitor, storage } = ports
+    const ownerId = await getOwnerId(ports)
     const removed = new Set<string>()
     const deleteLocalFile = async (path?: string) => {
       if (!path || path.startsWith('content://') || removed.has(path)) {
@@ -1844,16 +1812,16 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     await spineTextsFileStore.delete(resource.simpleId)
   }
 
-  const purgeRelatedBookData = async (resource: { simpleId?: string }) => {
-    if (!hasHostContext()) {
+  const purgeRelatedBookData = async (ports: IBookshelfPorts, resource: { simpleId?: string }) => {
+    if (!ports) {
       return
     }
-    const { storage, fileVisitor } = getHostContext()
+    const { storage, fileVisitor } = ports
     try {
       await purgeBookData(resource, {
-        ownerId: await getOwnerId(),
+        ownerId: await getOwnerId(ports),
         storage,
-        deleteCollectedImage,
+        deleteCollectedImage: (filePath) => ports.collectedImage.delete(filePath),
         deleteFile: (path) => fileVisitor.deleteFile(path),
       })
     } catch {
@@ -1879,19 +1847,17 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const applyResourceTableChange = async (
-    action: TableDataChangeAction,
-    payload: TableDataChangePayload,
-  ) => {
+  const applyResourceTableChange = async (ports: IBookshelfPorts, action: TableDataChangeAction,
+    payload: TableDataChangePayload,) => {
     if (action === 'delete') {
       const resource = asChangedResource(payload.resource)
       if (!resource) {
         return
       }
-      await removeLocalOnlyBookData(resource)
-      await purgeRelatedBookData(resource)
+      await removeLocalOnlyBookData(ports, resource)
+      await purgeRelatedBookData(ports, resource)
       dropShelfResource(resource)
-      notifyCacheBytesChanged()
+      notifyCacheBytesChanged(ports)
       return
     }
     const resource = asChangedResource(payload.content)
@@ -1903,7 +1869,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return
     }
     commitListItem(resource)
-    enqueueCoverExtract([toBookshelfItem(resource)])
+    enqueueCoverExtract(ports, [toBookshelfItem(resource)])
   }
 
   const patchShelfSyncFields = (incoming: Resource) => {
@@ -1947,6 +1913,10 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     action: TableDataChangeAction,
     payload: TableDataChangePayload,
   ) => {
+    const ports = shelfEventPorts
+    if (!ports) {
+      return
+    }
     const name = tableName.toLowerCase()
     if (name === TableNames.ResourceSettingsTableName) {
       applySettingsAllowSync(payload)
@@ -1955,7 +1925,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (name !== TableNames.ResourceTableName) {
       return
     }
-    void applyResourceTableChange(action, payload)
+    void applyResourceTableChange(ports, action, payload)
   }
 
   const applySettingsAllowSync = (payload: TableDataChangePayload) => {
@@ -1982,26 +1952,30 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     closeResourceDetail()
   }
 
-  const startCloudSync = async () => {
-    if (!hasHostContext()) {
+  const startCloudSync = async (ports: IBookshelfPorts) => {
+    if (!ports) {
       return
     }
-    await getHostContext().cloudSynchronizer?.startIfEnabled()
+    await ports.cloudSynchronizer?.startIfEnabled()
   }
 
   let loginReload: Promise<void> | undefined
 
-  const reloadAfterLogin = async () => {
+  const reloadAfterLogin = async (ports: IBookshelfPorts) => {
     if (resourcesLoad) {
       await resourcesLoad
     }
     clearShelfForReload()
-    await loadResources()
-    await startCloudSync()
+    await loadResources(ports)
+    await startCloudSync(ports)
   }
 
   const onLoginSuccessfully = () => {
-    const run = reloadAfterLogin().finally(() => {
+    const ports = shelfEventPorts
+    if (!ports) {
+      return
+    }
+    const run = reloadAfterLogin(ports).finally(() => {
       if (loginReload === run) {
         loginReload = undefined
       }
@@ -2009,20 +1983,22 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     loginReload = run
   }
 
-  const finishInitialShelf = async () => {
+  const finishInitialShelf = async (ports: IBookshelfPorts) => {
     if (loginReload) {
       await loginReload
       return
     }
-    await startCloudSync()
+    await startCloudSync(ports)
   }
 
+  let shelfEventPorts: IBookshelfPorts | undefined
   let didBindShelfEvents = false
-  const bindShelfEvents = () => {
-    if (didBindShelfEvents || !hasHostContext()) {
+  const bindShelfEvents = (ports: IBookshelfPorts) => {
+    shelfEventPorts = ports
+    if (didBindShelfEvents || !ports) {
       return
     }
-    const events = getHostContext().events
+    const events = ports.events
     if (!events?.on) {
       return
     }
@@ -2031,29 +2007,29 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     didBindShelfEvents = true
   }
 
-  const deleteResource = async (resource: BookshelfItem) => {
-    const store = getResourceStore()
+  const deleteResource = async (ports: IBookshelfPorts, resource: BookshelfItem) => {
+    const store = getResourceStore(ports)
     if (!store || resource.id == null) {
       return
     }
-    const ownerId = await getOwnerId()
-    const full = await loadFullResource(resource)
-    await removeLocalOnlyBookData({
+    const ownerId = await getOwnerId(ports)
+    const full = await loadFullResource(ports, resource)
+    await removeLocalOnlyBookData(ports, {
       simpleId: full?.simpleId || resource.simpleId,
       extension: full?.extension || resource.extension,
       handle: full?.handle,
       opfs: full?.opfs,
     })
     await store.delete(ownerId, resource.id)
-    await purgeRelatedBookData({
+    await purgeRelatedBookData(ports, {
       simpleId: full?.simpleId || resource.simpleId,
     })
-    await forgetReading(full?.simpleId || resource.simpleId)
+    await forgetReading(ports, full?.simpleId || resource.simpleId)
     dropShelfResource(resource)
-    notifyCacheBytesChanged()
+    notifyCacheBytesChanged(ports)
   }
 
-  const ensureCoverLoaded = async (simpleId: string) => {
+  const ensureCoverLoaded = async (ports: IBookshelfPorts, simpleId: string) => {
     if (!simpleId) {
       return
     }
@@ -2061,11 +2037,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       coverCache.touch(simpleId)
       return
     }
-    const store = getCoverStore()
+    const store = getCoverStore(ports)
     if (!store) {
       return
     }
-    const row = await store.get(await getOwnerId(), simpleId)
+    const row = await store.get(await getOwnerId(ports), simpleId)
     const src = displayCoverSrc(row)
     if (!src) {
       return
@@ -2074,10 +2050,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     bumpCoverEpoch()
   }
 
-  const prepareCover = (resource: BookshelfItem) => {
+  const prepareCover = (ports: IBookshelfPorts, resource: BookshelfItem) => {
+    coverExtractPorts = ports
     if (resource.simpleId) {
       coverCache.reserve(resource.simpleId)
-      void ensureCoverLoaded(resource.simpleId)
+      void ensureCoverLoaded(ports, resource.simpleId)
     }
     if (needsResourceExtract(resource)) {
       coverQueue.prioritize(resource)
@@ -2088,14 +2065,14 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     () => resources.value.find((item) => resourceKey(item) === detailKey.value) ?? null,
   )
 
-  const pinDetailCover = (resource: BookshelfItem | null) => {
+  const pinDetailCover = (ports: IBookshelfPorts, resource: BookshelfItem | null) => {
     coverCache.unpin()
     const simpleId = resource?.simpleId
     if (!simpleId) {
       return
     }
     coverCache.pin(simpleId)
-    prepareCover(resource)
+    prepareCover(ports, resource)
   }
 
   const stoppedAiMetadataKeys = new Set<string>()
@@ -2121,21 +2098,19 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const persistAiMetadata = async (resource: Resource, patch: Partial<Resource>) => {
-    const store = getResourceStore()
+  const persistAiMetadata = async (ports: IBookshelfPorts, resource: Resource, patch: Partial<Resource>) => {
+    const store = getResourceStore(ports)
     if (!store || resource.id == null) {
       return
     }
     const next = { ...resource, ...patch, updateDate: Date.now() }
-    await store.update(await getOwnerId(), next)
+    await store.update(await getOwnerId(ports), next)
     commitListItem(next)
   }
 
-  const maybeStartAiMetadataExtract = async (
-    deps: ExtractAiMetadataDeps,
+  const maybeStartAiMetadataExtract = async (ports: IBookshelfPorts, deps: ExtractAiMetadataDeps,
     resource: Resource,
-    options?: { ignoreErrorLimit?: boolean; force?: boolean },
-  ) => {
+    options?: { ignoreErrorLimit?: boolean; force?: boolean },) => {
     const key = resourceKey(resource)
     const force = options?.force === true
     const ignoreErrorLimit = force || options?.ignoreErrorLimit === true
@@ -2237,7 +2212,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       }
       return
     }
-    const latest = await loadFullResource(resource)
+    const latest = await loadFullResource(ports, resource)
     if (!ownsAiMetadataAbort(abort) || abort.signal.aborted) {
       if (ownsAiMetadataAbort(abort) && aiMetadataJob.value?.key === key) {
         aiMetadataJob.value = null
@@ -2251,13 +2226,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return
     }
     if (result.ok && result.metadata) {
-      await persistAiMetadata(latest, { aiMetadata: result.metadata, aiExtractErrorCount: 0 })
+      await persistAiMetadata(ports, latest, { aiMetadata: result.metadata, aiExtractErrorCount: 0 })
       if (ownsAiMetadataAbort(abort) && aiMetadataJob.value?.key === key) {
         aiMetadataJob.value = null
       }
       return
     }
-    await persistAiMetadata(latest, { aiExtractErrorCount: (latest.aiExtractErrorCount ?? 0) + 1 })
+    await persistAiMetadata(ports, latest, { aiExtractErrorCount: (latest.aiExtractErrorCount ?? 0) + 1 })
     if (!ownsAiMetadataAbort(abort) || aiMetadataJob.value?.key !== key) {
       return
     }
@@ -2276,8 +2251,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     void cancelAiMetadataExtract(true)
   }
 
-  const retryAiMetadataExtract = async (deps: ExtractAiMetadataDeps, resource: Resource) => {
-    await maybeStartAiMetadataExtract(deps, resource, { force: true })
+  const retryAiMetadataExtract = async (ports: IBookshelfPorts, deps: ExtractAiMetadataDeps, resource: Resource) => {
+    await maybeStartAiMetadataExtract(ports, deps, resource, { force: true })
   }
 
   const openAutoEnrichSettings = () => {
@@ -2288,7 +2263,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     isAutoEnrichSettingsOpen.value = false
   }
 
-  const setAutoEnrichBookDetails = (deps: ExtractAiMetadataDeps, value: boolean) => {
+  const setAutoEnrichBookDetails = (ports: IBookshelfPorts, deps: ExtractAiMetadataDeps, value: boolean) => {
     autoEnrichBookDetails.value = value
     persistPrefs()
     if (!value) {
@@ -2303,19 +2278,19 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       return
     }
     stoppedAiMetadataKeys.delete(resourceKey(current))
-    void loadFullResource(current).then((full) => {
+    void loadFullResource(ports, current).then((full) => {
       if (full && resourceKey(full) === detailKey.value) {
-        void maybeStartAiMetadataExtract(deps, full)
+        void maybeStartAiMetadataExtract(ports, deps, full)
       }
     })
   }
 
-  const openResourceDetail = (deps: ExtractAiMetadataDeps, resource: BookshelfItem) => {
+  const openResourceDetail = (ports: IBookshelfPorts, deps: ExtractAiMetadataDeps, resource: BookshelfItem) => {
     detailKey.value = resourceKey(resource)
-    pinDetailCover(resource)
-    void loadFullResource(resource).then((full) => {
+    pinDetailCover(ports, resource)
+    void loadFullResource(ports, resource).then((full) => {
       if (full && resourceKey(full) === detailKey.value) {
-        void maybeStartAiMetadataExtract(deps, full)
+        void maybeStartAiMetadataExtract(ports, deps, full)
       }
     })
   }
@@ -2507,13 +2482,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     expandedFolderIds.value = [...expandedFolderIds.value, id]
   }
 
-  const createFolder = async (name: string, parentId: string | null = null) => {
-    const store = getFolderStore()
+  const createFolder = async (ports: IBookshelfPorts, name: string, parentId: string | null = null) => {
+    const store = getFolderStore(ports)
     const trimmed = name.trim()
     if (!store || !trimmed) {
       return undefined
     }
-    const saved = await store.add(await getOwnerId(), {
+    const saved = await store.add(await getOwnerId(ports), {
       parentId,
       name: trimmed,
       sortOrder: nextFolderSortOrder(folders.value, parentId),
@@ -2527,27 +2502,27 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     return saved
   }
 
-  const renameFolder = async (id: string, name: string) => {
-    const store = getFolderStore()
+  const renameFolder = async (ports: IBookshelfPorts, id: string, name: string) => {
+    const store = getFolderStore(ports)
     const trimmed = name.trim()
     const current = folders.value.find((folder) => folder.id === id)
     if (!store || !trimmed || !current) {
       return
     }
     const next = { ...current, name: trimmed, updateDate: Date.now() }
-    await store.update(await getOwnerId(), next)
+    await store.update(await getOwnerId(ports), next)
     folders.value = folders.value.map((folder) => (folder.id === id ? next : folder))
   }
 
-  const deleteFolder = async (id: string) => {
-    const store = getFolderStore()
-    const resourceStore = getResourceStore()
+  const deleteFolder = async (ports: IBookshelfPorts, id: string) => {
+    const store = getFolderStore(ports)
+    const resourceStore = getResourceStore(ports)
     if (!store) {
       return
     }
     const removedIds = [id, ...collectDescendantIds(folders.value, id)]
     const removed = new Set(removedIds)
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     if (resourceStore) {
       for (const resource of resources.value) {
         if (!resource.folderId || !removed.has(resource.folderId) || resource.id == null) {
@@ -2569,8 +2544,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const moveFolder = async (sourceId: string, targetId: string, position: FolderDropPosition) => {
-    const store = getFolderStore()
+  const moveFolder = async (ports: IBookshelfPorts, sourceId: string, targetId: string, position: FolderDropPosition) => {
+    const store = getFolderStore(ports)
     if (!store) {
       return
     }
@@ -2578,7 +2553,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (updates.length === 0) {
       return
     }
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     for (const folder of updates) {
       await store.update(ownerId, folder)
     }
@@ -2594,11 +2569,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const moveResourcesToFolder = async (
-    folderId: string | null,
-    targets?: readonly BookshelfItem[],
-  ) => {
-    const store = getResourceStore()
+  const moveResourcesToFolder = async (ports: IBookshelfPorts, folderId: string | null,
+    targets?: readonly BookshelfItem[],) => {
+    const store = getResourceStore(ports)
     if (!store) {
       return 0
     }
@@ -2608,7 +2581,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
         ? targets.map((resource) => resourceKey(resource))
         : selectedIds.value,
     )
-    const ownerId = await getOwnerId()
+    const ownerId = await getOwnerId(ports)
     let count = 0
     for (const resource of resources.value) {
       if (!selected.has(resourceKey(resource)) || resource.id == null) {
@@ -2685,17 +2658,17 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     selectedIds.value = filteredResources.value.map((item) => resourceKey(item))
   }
 
-  const deleteSelected = async () => {
+  const deleteSelected = async (ports: IBookshelfPorts) => {
     const selected = new Set(selectedIds.value)
     const targets = resources.value.filter((item) => selected.has(resourceKey(item)))
     coverQueue.cancel(
       targets.flatMap((resource) => resource.simpleId ? [resource.simpleId] : []),
     )
-    const synchronizer = hasHostContext() ? getHostContext().cloudSynchronizer : undefined
+    const synchronizer = ports ? ports.cloudSynchronizer : undefined
     synchronizer?.holdSync()
     try {
       for (const resource of targets) {
-        await deleteResource(resource)
+        await deleteResource(ports, resource)
       }
       setEditing(false)
       return targets.length
@@ -2755,8 +2728,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     selectedCount,
     isSelectAll,
     filteredResources,
-    canChooseDirectories: () =>
-      hasHostContext() && getHostContext().supportChooseDirectories?.() === true,
+    canChooseDirectories: (ports: IBookshelfPorts) =>
+      ports.supportChooseDirectories?.() === true,
     loadResources,
     bindShelfEvents,
     finishInitialShelf,

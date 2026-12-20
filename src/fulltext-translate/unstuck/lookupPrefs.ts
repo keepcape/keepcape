@@ -1,4 +1,3 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { LookupWordDetail } from './lookupWord'
 
@@ -21,21 +20,19 @@ const asPrefs = (value: unknown): LookupWordPrefs => {
 }
 
 export const loadLookupWordPrefs = async (kv?: IKVStorage): Promise<LookupWordPrefs> => {
-  const store = kv ?? (hasHostContext() ? getHostContext().storage.kv : undefined)
-  if (!store) {
+  if (!kv) {
     return { detail: 'brief' }
   }
-  return asPrefs(await store.get<LookupWordPrefs>(LOOKUP_WORD_PREFS_TABLE, LOOKUP_WORD_PREFS_KEY))
+  return asPrefs(await kv.get<LookupWordPrefs>(LOOKUP_WORD_PREFS_TABLE, LOOKUP_WORD_PREFS_KEY))
 }
 
 export const saveLookupWordPrefs = async (
+  kv: IKVStorage | undefined,
   prefs: LookupWordPrefs,
-  kv?: IKVStorage,
 ): Promise<LookupWordPrefs> => {
   const next = asPrefs(prefs)
-  const store = kv ?? (hasHostContext() ? getHostContext().storage.kv : undefined)
-  if (store) {
-    await store.set(LOOKUP_WORD_PREFS_TABLE, LOOKUP_WORD_PREFS_KEY, next)
+  if (kv) {
+    await kv.set(LOOKUP_WORD_PREFS_TABLE, LOOKUP_WORD_PREFS_KEY, next)
   }
   return next
 }

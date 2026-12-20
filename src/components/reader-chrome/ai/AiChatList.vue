@@ -188,7 +188,10 @@ const rememberShelfTitles = async (chats: LlmChat[]) => {
       if (Object.prototype.hasOwnProperty.call(next, simpleId)) {
         return
       }
-      next[simpleId] = (await resolveShelfBookTitle(simpleId)) ?? ''
+      next[simpleId] = (await resolveShelfBookTitle(simpleId, {
+        storage: props.chatDeps.storage,
+        owner: props.chatDeps.owner,
+      })) ?? ''
     }),
   )
   shelfTitles.value = { ...shelfTitles.value, ...next }

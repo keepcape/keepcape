@@ -1,13 +1,14 @@
 import { combineUrlSegments } from '@foxycape/core/kernal/common/url'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IApiClient } from '@/api/IApiClient'
-import { takeNetdiskHandoff } from '@/netdisk/netdiskCredentials'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
 import { createAuthorizeRedirectUrl } from '@/netdisk/authorizeRedirect'
 import type { INetdiskAuthorize, NetdiskAuthorizeCallbacks } from '@/netdisk/INetdiskAuthorize'
 import { callHarmony, onHarmonyEvent } from './HarmonyBridge'
 
 export type HarmonyNetdiskAuthorizeDeps = {
   apiClient: IApiClient
+  credentials: INetdiskCredentials
 }
 
 const readUrl = (payload: unknown) => {
@@ -104,7 +105,7 @@ export class HarmonyNetdiskAuthorize implements INetdiskAuthorize {
       return
     }
     try {
-      const saved = await takeNetdiskHandoff(this.deps.apiClient, this.customToken, this.oauthName ?? '')
+      const saved = await this.deps.credentials.takeHandoff(this.customToken, this.oauthName ?? '')
       if (saved) {
         this.customToken = undefined
         await this.pendingCallbacks?.success?.()

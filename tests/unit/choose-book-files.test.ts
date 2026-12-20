@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setHostContext } from '@/hostContext'
 import { chooseBookFiles, getBookFileName, readBookFile } from '@/bookshelf/chooseBookFiles'
 
 const pickFile = () => {
@@ -13,18 +12,16 @@ const pickFile = () => {
 
 describe('chooseBookFiles', () => {
   afterEach(() => {
-    setHostContext(undefined as never)
     vi.restoreAllMocks()
   })
 
   it('uses the host file visitor when a host is available', async () => {
     const chooseFiles = vi.fn(async () => ['native.epub'])
     const saveFile = vi.fn()
-    setHostContext({
-      fileVisitor: { chooseFiles, saveFile },
-    } as never)
 
-    await expect(chooseBookFiles(true, { opfs: true })).resolves.toEqual(['native.epub'])
+    await expect(chooseBookFiles(true, { opfs: true }, {
+      fileVisitor: { chooseFiles, saveFile },
+    } as never)).resolves.toEqual(['native.epub'])
     expect(chooseFiles).toHaveBeenCalled()
     expect(saveFile).not.toHaveBeenCalled()
   })
@@ -42,10 +39,9 @@ describe('chooseBookFiles', () => {
     const chooseFiles = vi.fn(async () => {
       throw new Error('dialog cancelled')
     })
-    setHostContext({
-      fileVisitor: { chooseFiles },
-    } as never)
 
-    await expect(chooseBookFiles(true)).resolves.toEqual([])
+    await expect(chooseBookFiles(true, undefined, {
+      fileVisitor: { chooseFiles },
+    } as never)).resolves.toEqual([])
   })
 })

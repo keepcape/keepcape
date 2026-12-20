@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, ref, watch } from 'vue'
 import { useUserRailSwipe } from '@/app-shell/useUserRailSwipe'
 import { ArrowLeft, FolderInput, Link, Plus, X } from '@lucide/vue'
@@ -6,7 +7,6 @@ import { AppOverlay } from '@/components/ui/overlay'
 import { Button } from '@/components/ui/button'
 import { useAdaptiveChrome, useHistoryLayer } from '@/composables'
 import { isExternalFileDrag } from '@/drag-opener/useFileDragOpener'
-import { NetdiskCredentialStore, removeNetdiskCredential } from '@/netdisk/netdiskCredentials'
 import { getHostContext, hasHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
@@ -24,6 +24,7 @@ import {
 import { readDroppedBooks } from './import/importDrop'
 import { googleDriveIconPath, googleDriveImportId } from './google-drive/catalog'
 import { pickGoogleDriveIntoShelf } from './google-drive/pickGoogleDrive'
+import { bookshelfImportFrom } from './IBookshelfImport'
 import { dropboxIconPath, dropboxImportId } from './dropbox/catalog'
 import DropboxBrowser from './dropbox/DropboxBrowser.vue'
 import { oneDriveIconPath, oneDrivePersonalImportId } from './onedrive/catalog'
@@ -34,6 +35,7 @@ import UrlImportForm from './import/UrlImportForm.vue'
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const notifier = new DomNotifier()
 const { layoutSize, width } = useAdaptiveChrome()
 const isCompact = computed(() => layoutSize.value === 'compact')
@@ -177,7 +179,7 @@ const importFormatHint = computed(() => {
   return formats
 })
 
-const canChooseDirectories = computed(() => bookshelf.canChooseDirectories())
+const canChooseDirectories = computed(() => bookshelf.canChooseDirectories(shelfPorts()))
 
 const isCloudBrowserLayerOpen = computed(() => isPanelOpen.value && cloudBrowserId.value != null)
 const isUrlFormLayerOpen = computed(() => isPanelOpen.value && isUrlFormOpen.value)
@@ -199,15 +201,15 @@ const refreshCloudAuthorization = async () => {
     authorizedCloudIds.value = []
     return
   }
-  const store = new NetdiskCredentialStore(getHostContext().storage.kv)
+  const credentials = getHostContext().services.netdiskCredentials
   const ids = await Promise.all(
     cloudImportEntries.map(async (entry) => {
       const platform = cloudImportPlatform(entry.id)
       if (!platform) {
         return ''
       }
-      const credential = await store.get(platform)
-      return credential?.clientToken ? entry.id : ''
+      const token = await credentials.readAccessToken(platform)
+      return token ? entry.id : ''
     }),
   )
   authorizedCloudIds.value = ids.filter((id) => id !== '')
@@ -262,11 +264,24 @@ const onCloudEntry = (entry: ImportCatalogEntry) => {
     return
   }
   if (entry.id === googleDriveImportId) {
+    const host = getHostContext()
     void pickGoogleDriveIntoShelf({
+      googleDrive: host.services.googleDrive,
+      usesEmbeddedOauth: host.usesEmbeddedOauth,
       folderId: importFolderId(),
       translate: t,
       notifyError: (message, options) => notifier.error(message, options),
       notifyInfo: (message, options) => notifier.info(message, options),
+      bookshelf: {
+        ...bookshelfImportFrom(bookshelf, shelfPorts()),
+        isImporting: bookshelf.isImporting,
+        get errorMessage() {
+          return bookshelf.errorMessage
+        },
+        set errorMessage(value: string) {
+          bookshelf.errorMessage = value
+        },
+      },
     }).finally(() => {
       void refreshCloudAuthorization()
     })
@@ -289,7 +304,7 @@ const onRevokeCloud = async (entry: ImportCatalogEntry) => {
   revokingCloudId.value = entry.id
   try {
     const host = getHostContext()
-    const removed = await removeNetdiskCredential(host.apiClient, host.storage.kv, platform)
+    const removed = await host.services.netdiskCredentials.remove(platform)
     if (!removed) {
       notifier.error(
         t('bookshelf.importCloudRevokeFailed', 'Could not remove authorization. Try again.'),
@@ -307,11 +322,11 @@ const onRevokeCloud = async (entry: ImportCatalogEntry) => {
 }
 
 const onPickFiles = () => {
-  void bookshelf.importFiles(importFolderId())
+  void bookshelf.importFiles(shelfPorts(), importFolderId())
 }
 
 const onPickFolder = () => {
-  void bookshelf.importFolders(importFolderId())
+  void bookshelf.importFolders(shelfPorts(), importFolderId())
 }
 
 const containsDropTarget = (event: DragEvent) => {
@@ -358,13 +373,13 @@ const onDrop = async (event: DragEvent) => {
     }
     const folderId = importFolderId()
     if (dropped.files.length > 0) {
-      const result = await bookshelf.importHandles(dropped.files, folderId)
+      const result = await bookshelf.importHandles(shelfPorts(), dropped.files, folderId)
       if (result.cancelled) {
         return
       }
     }
     if (dropped.directories.length > 0) {
-      await bookshelf.importDirectoryHandles(dropped.directories, folderId)
+      await bookshelf.importDirectoryHandles(shelfPorts(), dropped.directories, folderId)
     }
   } catch (error) {
     notifier.error(toErrorMessage(error))

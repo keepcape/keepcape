@@ -1,19 +1,19 @@
 import { onBeforeUnmount, watch, type WatchSource } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
 
 const wantsHidden = new Map<string, true>()
 let nextId = 0
 let scheduled = false
 let applied = false
+let setSystemStatusBarHidden: ((hidden: boolean) => Promise<void>) | undefined
 
 const flush = () => {
   scheduled = false
   const hidden = wantsHidden.size > 0
-  if (hidden === applied || !hasHostContext()) {
+  if (hidden === applied || !setSystemStatusBarHidden) {
     return
   }
   applied = hidden
-  void getHostContext().setSystemStatusBarHidden?.(hidden)
+  void setSystemStatusBarHidden(hidden)
 }
 
 const schedule = () => {
@@ -34,7 +34,11 @@ const report = (id: string, hidden: boolean) => {
 }
 
 /** Hide the OS status bar while this surface is the visible reading view. Reports in the same turn are merged. */
-export const useReadingStatusBar = (hidden: WatchSource<boolean>) => {
+export const useReadingStatusBar = (
+  hidden: WatchSource<boolean>,
+  hideStatusBar?: (hidden: boolean) => Promise<void>,
+) => {
+  setSystemStatusBarHidden = hideStatusBar
   const id = `reading-status-bar-${++nextId}`
   watch(
     hidden,

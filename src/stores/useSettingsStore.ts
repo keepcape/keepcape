@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IDevice } from '@foxycape/core/kernal'
+import type { IAppSettings } from '@/settings'
 import {
   APPEARANCE_DEFAULTS,
   READER_DEFAULTS,
@@ -18,70 +19,44 @@ export const useSettingsStore = defineStore('settings', () => {
   const appearance = ref<AppearanceSettings>({ ...APPEARANCE_DEFAULTS })
   const tabs = ref<TabsSettings>({ ...TABS_DEFAULTS })
   const reader = ref<ReaderChromeSettings>({ ...READER_DEFAULTS })
-  let unsubscribe: (() => void) | undefined
+  const resolvedColorScheme = ref<'dark' | 'light'>('light')
 
-  const bindHub = () => {
-    if (!hasHostContext()) {
-      return false
-    }
-    const hub = getHostContext().settings
-    appearance.value = { ...hub.appearance }
-    tabs.value = { ...hub.tabs }
-    reader.value = { ...hub.reader }
-    if (!unsubscribe) {
-      unsubscribe = hub.subscribe((change) => {
-        if (change.namespace === 'appearance') {
-          appearance.value = { ...hub.appearance }
-        }
-        if (change.namespace === 'tabs') {
-          tabs.value = { ...hub.tabs }
-        }
-        if (change.namespace === 'reader') {
-          reader.value = { ...hub.reader }
-        }
-      })
-    }
-    return true
+  const applySnapshot = (
+    settings: IAppSettings,
+    device?: Pick<IDevice, 'getOSThemeName'>,
+  ) => {
+    appearance.value = { ...settings.appearance }
+    tabs.value = { ...settings.tabs }
+    reader.value = { ...settings.reader }
+    resolvedColorScheme.value = device
+      ? settings.getResolvedColorScheme(device.getOSThemeName())
+      : appearance.value.colorScheme === 'dark'
+        ? 'dark'
+        : 'light'
   }
 
-  bindHub()
-
-  const patchAppearance = async (patch: AppearancePatch) => {
-    if (!bindHub()) {
-      throw new Error('AppHost has not been started. Call start() first.')
-    }
-    await getHostContext().settings.patchAppearance(patch)
+  const patchAppearance = async (settings: IAppSettings, patch: AppearancePatch) => {
+    await settings.patchAppearance(patch)
+    appearance.value = { ...settings.appearance }
   }
 
-  const setLocale = async (next: string) => {
-    await patchAppearance({ language: next })
+  const setLocale = async (settings: IAppSettings, next: string) => {
+    await patchAppearance(settings, { language: next })
   }
 
-  const setColorScheme = async (colorScheme: ColorScheme) => {
-    await patchAppearance({ colorScheme })
+  const setColorScheme = async (settings: IAppSettings, colorScheme: ColorScheme) => {
+    await patchAppearance(settings, { colorScheme })
   }
 
-  const patchTabs = async (patch: TabsPatch) => {
-    if (!bindHub()) {
-      throw new Error('AppHost has not been started. Call start() first.')
-    }
-    await getHostContext().settings.patchTabs(patch)
+  const patchTabs = async (settings: IAppSettings, patch: TabsPatch) => {
+    await settings.patchTabs(patch)
+    tabs.value = { ...settings.tabs }
   }
 
-  const patchReader = async (patch: ReaderChromePatch) => {
-    if (!bindHub()) {
-      throw new Error('AppHost has not been started. Call start() first.')
-    }
-    await getHostContext().settings.patchReader(patch)
+  const patchReader = async (settings: IAppSettings, patch: ReaderChromePatch) => {
+    await settings.patchReader(patch)
+    reader.value = { ...settings.reader }
   }
-
-  const resolvedColorScheme = computed(() => {
-    if (!hasHostContext()) {
-      return appearance.value.colorScheme === 'dark' ? 'dark' : 'light'
-    }
-    const context = getHostContext()
-    return context.settings.getResolvedColorScheme(context.device.getOSThemeName())
-  })
 
   return {
     appearance,
@@ -94,6 +69,7 @@ export const useSettingsStore = defineStore('settings', () => {
     fixedLeftContainer: computed(() => reader.value.fixedLeftContainer),
     fixedRightContainer: computed(() => reader.value.fixedRightContainer),
     showBottomBar: computed(() => reader.value.showBottomBar),
+    applySnapshot,
     patchAppearance,
     patchTabs,
     patchReader,

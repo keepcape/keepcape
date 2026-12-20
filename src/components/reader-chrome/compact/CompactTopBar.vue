@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { computed, ref } from 'vue'
 import { MoreHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -31,7 +32,11 @@ const moreTriggerEl = ref<HTMLElement | null>(null)
 defineExpose({ moreTriggerEl })
 
 const { t } = useLocale()
-const { captionSide } = useAppWindowControls()
+const { captionSide } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const { isCoarsePointer, layoutSize } = useAdaptiveChrome()
 const { noDragAttrs } = useWindowDrag()
 const showSidebarToggle = computed(() => layoutSize.value !== 'compact' || !isCoarsePointer.value)

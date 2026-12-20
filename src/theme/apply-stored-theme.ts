@@ -1,6 +1,6 @@
 import type { Reader } from '@foxycape/core/kernal'
 import type { IKVStorage } from '@/storage/IKVStorage'
-import { applyReaderTheme, resolveHostReaderThemeName } from './apply-reader-theme'
+import { applyReaderTheme, resolveHostReaderThemeName, type ReaderThemePorts } from './apply-reader-theme'
 import { asReaderThemeProvider } from './ReaderThemeProvider'
 
 export type StoredThemeAlphaSource = {
@@ -20,10 +20,11 @@ export const applyStoredReaderTheme = async (
   reader: Reader,
   extension: string,
   storage: IKVStorage,
+  themePorts?: ReaderThemePorts,
 ) => {
   const source = [...themeAlphaSources].reverse().find((item) => item.supports(extension))
   const contentTextColorAlpha = source ? await source.readAlpha(storage) : undefined
-  const themeName = resolveHostReaderThemeName()
+  const themeName = resolveHostReaderThemeName(themePorts)
   const provider = asReaderThemeProvider(await reader.services.get('themeProvider'))
   const previousAlpha = provider?.getContentTextColorAlpha()
   provider?.setContentTextColorAlpha(contentTextColorAlpha)

@@ -1,7 +1,6 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { readNetdiskAccessToken } from '@/netdisk/netdiskCredentials'
-import { hasHostContext } from '@/hostContext'
-import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
+import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
+import { lookupBookshelfResource, type BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 
 export class DropboxAuthError extends Error {
   constructor() {
@@ -50,28 +49,30 @@ export const isDropboxInsufficientScope = (body: unknown) => {
 }
 
 /** Access token stored on this device. The refresh token stays on the server. */
-export const dropboxAccessToken = async (forceRefresh = false) => {
-  if (!hasHostContext()) {
-    return ''
-  }
-  return readNetdiskAccessToken('dropbox', forceRefresh)
-}
+export const dropboxAccessToken = async (credentials: INetdiskCredentials, forceRefresh = false) =>
+  credentials.readAccessToken('dropbox', forceRefresh)
 
-export const isDropboxShelfFile = async (options?: FileUrlParserOptions) => {
+export const isDropboxShelfFile = async (
+  options: FileUrlParserOptions | undefined,
+  lookup: BookshelfResourceLookup,
+) => {
   const simpleId = options?.id?.trim()
   if (!simpleId) {
     return false
   }
-  const resource = await lookupBookshelfResource({ simpleId })
+  const resource = await lookupBookshelfResource({ simpleId }, lookup)
   return resource?.from === 'dropbox'
 }
 
-export const dropboxShelfFileId = async (options?: FileUrlParserOptions) => {
+export const dropboxShelfFileId = async (
+  options: FileUrlParserOptions | undefined,
+  lookup: BookshelfResourceLookup,
+) => {
   const simpleId = options?.id?.trim()
   if (!simpleId) {
     return ''
   }
-  const resource = await lookupBookshelfResource({ simpleId })
+  const resource = await lookupBookshelfResource({ simpleId }, lookup)
   if (resource?.from !== 'dropbox') {
     return ''
   }

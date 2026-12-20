@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, ref, watch } from 'vue'
 import { LoaderCircle, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -17,6 +19,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const titleValue = ref('')
 const authorValue = ref('')
 const isSaving = ref(false)
@@ -51,7 +54,7 @@ const onConfirm = async () => {
     if (!resource) {
       return
     }
-    await bookshelf.updateResourceFields(resource, {
+    await bookshelf.updateResourceFields(shelfPorts(), resource, {
       title: titleValue.value.trim(),
       author: authorValue.value.trim(),
     })

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageExitHoldMs } from '@/motion/pageTransition'
 import { bindTabReader } from '@/reader/tabReader'
 import { useWorkspaceStore } from '@/stores'
+import { setCurrentUser, type User } from '@/user'
 
 const useExitTimers = () => {
   vi.useFakeTimers()
@@ -482,6 +483,12 @@ describe('useWorkspaceStore', () => {
   })
 
   it('opens AI access choice in quota mode', () => {
+    setCurrentUser({
+      accessToken: 'token',
+      refreshToken: 'refresh',
+      accessTokenExpirationTime: new Date(Date.now() + 60_000),
+      refreshTokenExpirationTime: new Date(Date.now() + 60_000),
+    } as User)
     const workspace = useWorkspaceStore()
     workspace.openAiAccessChoice({ mode: 'quota' })
     expect(workspace.showAiAccessChoice).toBe(true)

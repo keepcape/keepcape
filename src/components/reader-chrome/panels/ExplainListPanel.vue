@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { EventNames, Theme, type Reader } from '@foxycape/core/kernal'
 import { ArrowUpDown, ListChecks, Search } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -45,6 +46,20 @@ const props = defineProps<{
 }>()
 
 const { t } = useLocale()
+const annotationPorts = () =>
+  hasHostContext()
+    ? {
+        device: getHostContext().device,
+        appWindow: getHostContext().appWindow,
+        fileVisitor: getHostContext().fileVisitor,
+        clipboard: getHostContext().clipboard,
+        saveImage: getHostContext().services.saveImage,
+      }
+    : undefined
+const unstuckPorts = () =>
+  hasHostContext()
+    ? { storage: getHostContext().storage, owner: getHostContext().owner }
+    : undefined
 const keyword = ref('')
 const marks = ref<ExplainMark[]>([])
 const loading = ref(true)
@@ -100,6 +115,7 @@ const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
+  ports: annotationPorts(),
   kind: 'explain',
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {
@@ -170,7 +186,7 @@ const confirmDelete = async () => {
   }
   deleteBusy.value = true
   try {
-    await deleteExplainMarks(ids, props.reader ?? undefined)
+    await deleteExplainMarks(unstuckPorts(), ids, props.reader ?? undefined)
     deleteOpen.value = false
     selection.cancel()
     await loadMarks()
@@ -321,7 +337,7 @@ const loadMarks = async () => {
   if (marks.value.length === 0) {
     loading.value = true
   }
-  const nextMarks = await listExplainMarks(id)
+  const nextMarks = await listExplainMarks(unstuckPorts(), id)
   if (seq !== loadSeq) {
     return
   }

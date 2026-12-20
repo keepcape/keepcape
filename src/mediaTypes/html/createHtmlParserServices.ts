@@ -16,6 +16,9 @@ import type { CustomHtmlOptions } from './CustomHtmlOptions'
 import { HtmlFontProvider } from './font/HtmlFontProvider'
 import type { ProbeImageSize } from './image/collectHtmlImages'
 import type { HtmlImageSizeOwnerIdSource } from './image/StoredHtmlImageLoader'
+import type { ISaveImage } from '@/image/ISaveImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { ChatImagePorts } from '@/ai/chat/prepareChatImages'
 import { HtmlMediaLoader } from './renderer/HtmlMediaLoader'
 import { HtmlVideoFullscreenHistory } from './renderer/HtmlVideoFullscreenHistory'
 
@@ -35,6 +38,9 @@ export type FlowRendererServices = {
   chrome?: ImageViewerChromeSource
   imageSize?: IImageSizeStorage
   getOwnerId?: HtmlImageSizeOwnerIdSource
+  saveImage: ISaveImage
+  collectedImage: ICollectedImage
+  chatImage?: ChatImagePorts
 }
 
 export type CreateHtmlRendererOptions = {
@@ -106,8 +112,11 @@ export const createHtmlRenderer = async (
         this,
         htmlOptions,
         services.probeImageSize,
+        services.saveImage,
+        services.collectedImage,
         services.share,
         services.chrome,
+        services.chatImage,
       )
       this.fontProvider = new HtmlFontProvider(
         this,

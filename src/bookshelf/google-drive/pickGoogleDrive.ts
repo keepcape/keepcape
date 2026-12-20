@@ -1,9 +1,8 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import { beginNetdiskOauth, releaseUnusedOauthPopup } from '@/netdisk/oauthPopup'
-import { useBookshelfStore } from '../useBookshelfStore'
 import { importGoogleDriveFiles } from './importGoogleDriveFiles'
-import { pickGoogleDriveBooks, type GoogleDrivePickResult } from './googleDrive'
+import type { GoogleDrivePickResult, IGoogleDrive } from './IGoogleDrive'
+import type { IBookshelfImport } from '../IBookshelfImport'
 
 type Translate = (key: string, fallback: string) => string
 
@@ -29,21 +28,24 @@ const googleDriveFailureMessage = (
 }
 
 export const pickGoogleDriveIntoShelf = async (input: {
+  googleDrive: IGoogleDrive
+  usesEmbeddedOauth?: boolean
   folderId?: string
   translate: Translate
   notifyError: (message: string, options?: { duration?: number }) => void
   notifyInfo: (message: string, options?: { duration?: number }) => void
+  bookshelf: IBookshelfImport & { isImporting: boolean; errorMessage: string }
 }) => {
-  const bookshelf = useBookshelfStore()
+  const bookshelf = input.bookshelf
   if (bookshelf.isImporting || isPickingGoogle) {
     return
   }
   beginNetdiskOauth({
-    usesEmbeddedOauth: hasHostContext() && !!getHostContext().usesEmbeddedOauth,
+    usesEmbeddedOauth: !!input.usesEmbeddedOauth,
   })
   isPickingGoogle = true
   try {
-    const picked = await pickGoogleDriveBooks()
+    const picked = await input.googleDrive.pickBooks()
     if (picked.ok === false) {
       const message = googleDriveFailureMessage(input.translate, picked.reason)
       if (message) {
@@ -62,7 +64,12 @@ export const pickGoogleDriveIntoShelf = async (input: {
     if (picked.files.length === 0) {
       return
     }
-    const imported = await importGoogleDriveFiles(picked.files, input.folderId)
+    const imported = await importGoogleDriveFiles(
+      input.googleDrive,
+      picked.files,
+      input.folderId,
+      bookshelf,
+    )
     if (imported.failed === 0) {
       return
     }

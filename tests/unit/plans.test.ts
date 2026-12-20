@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { User } from '@/user/types'
 import { applyNamed } from '@foxycape/core/kernal/i18n/applyNamed'
 import {
@@ -31,9 +31,9 @@ import {
   type PlanSku,
 } from '@/user-center/plans/planTypes'
 import { resolvePlanRequestLanguage, searchVipPlans } from '@/user-center/plans/fetchPlans'
-import { canCheckout, isCheckoutFailed, listCheckoutPlatforms } from '@/user-center/plans/checkout'
+import { isCheckoutFailed } from '@/user-center/plans/checkout'
+import { checkoutFrom } from './checkoutTestHost'
 import { readPlanStatus } from '@/user-center/plans/planStatus'
-import { setHostContext } from '@/hostContext'
 
 const sku = (overrides: Partial<PlanSku> = {}): PlanSku => ({
   id: 'sku-1',
@@ -306,25 +306,13 @@ describe('sku grouping and actions', () => {
 })
 
 describe('plan request language', () => {
-  afterEach(() => {
-    setHostContext(undefined as never)
-  })
-
   it('uses the device language and ignores the selected UI language', () => {
-    setHostContext({
-      device: { getLanguage: () => 'zh-cn' },
-      settings: { appearance: { language: 'en-us' } },
-    } as never)
-    expect(resolvePlanRequestLanguage()).toBe('zh-cn')
+    expect(resolvePlanRequestLanguage({ getLanguage: () => 'zh-cn' })).toBe('zh-cn')
   })
 
   it('falls back to en-us when the host or device language is missing', () => {
-    setHostContext(undefined as never)
     expect(resolvePlanRequestLanguage()).toBe('en-us')
-    setHostContext({
-      device: { getLanguage: () => '   ' },
-    } as never)
-    expect(resolvePlanRequestLanguage()).toBe('en-us')
+    expect(resolvePlanRequestLanguage({ getLanguage: () => '   ' })).toBe('en-us')
   })
 })
 
@@ -360,74 +348,82 @@ describe('plan catalog and checkout helpers', () => {
   })
 
   it('lists checkout platforms and reports host payment availability', () => {
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['alipay', 'paypal'])
-    expect(listCheckoutPlatforms('en-US')).toEqual(['alipay', 'paypal'])
-    setHostContext({} as never)
-    expect(canCheckout()).toBe(false)
-    setHostContext({ payment: { purchase: vi.fn() } } as never)
-    expect(canCheckout()).toBe(true)
+    expect(checkoutFrom().listCheckoutPlatforms('zh-CN')).toEqual(['alipay', 'paypal'])
+    expect(checkoutFrom().listCheckoutPlatforms('en-US')).toEqual(['alipay', 'paypal'])
+    expect(checkoutFrom({}).canCheckout()).toBe(false)
+    expect(checkoutFrom({ payment: { purchase: vi.fn() } }).canCheckout()).toBe(true)
     expect(isCheckoutFailed({ status: 'failed' })).toBe(true)
     expect(isCheckoutFailed({ status: 'pending' })).toBe(false)
-    setHostContext({
-      appConfig: { payment: { platforms: ['alipay', 'wechatpay', 'paypal'] } },
-    } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['alipay', 'wechatpay', 'paypal'])
-    expect(listCheckoutPlatforms('en-US')).toEqual(['alipay', 'wechatpay', 'paypal'])
-    setHostContext({
-      appConfig: { payment: { platforms: ['paypal'] } },
-    } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['paypal'])
-    setHostContext({
-      payment: { purchase: vi.fn(), isNative: true },
-      device: { getOS: () => 'ios', getHostType: () => 'native' },
-      appConfig: { payment: { platforms: ['alipay', 'wechatpay'] } },
-    } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['applepay'])
-    setHostContext({
-      payment: { purchase: vi.fn() },
-      appWindow: {},
-      device: { getOS: () => 'macos', getHostType: () => 'native' },
-      appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
-    } as never)
-    expect(listCheckoutPlatforms('en-US')).toEqual(['alipay', 'paypal'])
-    setHostContext({
-      payment: { purchase: vi.fn(), isNative: true },
-      appWindow: {},
-      device: { getOS: () => 'macos', getHostType: () => 'native' },
-      appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
-    } as never)
-    expect(listCheckoutPlatforms('en-US')).toEqual(['applepay'])
-    setHostContext({
-      payment: { purchase: vi.fn(), isNative: true },
-      device: { getOS: () => 'android' },
-      appConfig: {
-        apiSettings: { appId: 15 },
-        payment: { platforms: ['alipay', 'wechatpay'] },
-      },
-    } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['googlepay'])
-    setHostContext({
-      payment: { purchase: vi.fn(), isNative: true },
-      device: { getOS: () => 'harmonyos', getHostType: () => 'native' },
-      appConfig: { payment: { platforms: ['alipay', 'wechatpay'] } },
-    } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['huaweipay'])
-    setHostContext({
-      payment: { purchase: vi.fn(), isNative: true },
-      device: { getOS: () => 'android' },
-      appConfig: {
-        apiSettings: { appId: 2 },
-        payment: { platforms: ['alipay', 'wechatpay'] },
-      },
-    } as never)
-    expect(listCheckoutPlatforms('zh-CN')).toEqual(['alipay', 'wechatpay'])
-    setHostContext({
-      payment: { purchase: vi.fn() },
-      device: { getOS: () => 'macos' },
-      appConfig: { payment: { platforms: ['paypal'] } },
-    } as never)
-    expect(listCheckoutPlatforms('en-US')).toEqual(['paypal'])
-    setHostContext(undefined as never)
+    expect(
+      checkoutFrom({
+        appConfig: { payment: { platforms: ['alipay', 'wechatpay', 'paypal'] } },
+      }).listCheckoutPlatforms('zh-CN'),
+    ).toEqual(['alipay', 'wechatpay', 'paypal'])
+    expect(
+      checkoutFrom({
+        appConfig: { payment: { platforms: ['alipay', 'wechatpay', 'paypal'] } },
+      }).listCheckoutPlatforms('en-US'),
+    ).toEqual(['alipay', 'wechatpay', 'paypal'])
+    expect(
+      checkoutFrom({
+        appConfig: { payment: { platforms: ['paypal'] } },
+      }).listCheckoutPlatforms('zh-CN'),
+    ).toEqual(['paypal'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn(), isNative: true },
+        device: { getOS: () => 'ios', getHostType: () => 'native' },
+        appConfig: { payment: { platforms: ['alipay', 'wechatpay'] } },
+      }).listCheckoutPlatforms('zh-CN'),
+    ).toEqual(['applepay'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn() },
+        device: { getOS: () => 'macos', getHostType: () => 'native' },
+        appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
+      }).listCheckoutPlatforms('en-US'),
+    ).toEqual(['alipay', 'paypal'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn(), isNative: true },
+        device: { getOS: () => 'macos', getHostType: () => 'native' },
+        appConfig: { payment: { platforms: ['alipay', 'paypal'] } },
+      }).listCheckoutPlatforms('en-US'),
+    ).toEqual(['applepay'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn(), isNative: true },
+        device: { getOS: () => 'android' },
+        appConfig: {
+          apiSettings: { appId: 15 },
+          payment: { platforms: ['alipay', 'wechatpay'] },
+        },
+      }).listCheckoutPlatforms('zh-CN'),
+    ).toEqual(['googlepay'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn(), isNative: true },
+        device: { getOS: () => 'harmonyos', getHostType: () => 'native' },
+        appConfig: { payment: { platforms: ['alipay', 'wechatpay'] } },
+      }).listCheckoutPlatforms('zh-CN'),
+    ).toEqual(['huaweipay'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn(), isNative: true },
+        device: { getOS: () => 'android' },
+        appConfig: {
+          apiSettings: { appId: 2 },
+          payment: { platforms: ['alipay', 'wechatpay'] },
+        },
+      }).listCheckoutPlatforms('zh-CN'),
+    ).toEqual(['alipay', 'wechatpay'])
+    expect(
+      checkoutFrom({
+        payment: { purchase: vi.fn() },
+        device: { getOS: () => 'macos' },
+        appConfig: { payment: { platforms: ['paypal'] } },
+      }).listCheckoutPlatforms('en-US'),
+    ).toEqual(['paypal'])
   })
 
   it('reads storage and token labels for the status card', () => {

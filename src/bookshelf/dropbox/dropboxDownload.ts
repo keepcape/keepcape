@@ -1,7 +1,8 @@
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { ILocale } from '@foxycape/core/kernal'
+import type { INetdisk } from '@/netdisk/INetdisk'
 import { isNativeHost } from '../import/nativeNetdisk'
-import { dropboxTemporaryLink } from './dropbox'
+import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 import {
   DropboxAuthError,
   dropboxShelfFileId,
@@ -11,46 +12,58 @@ import {
 
 export { isDropboxShelfFile }
 
-const dropboxAuthMessage = () => {
-  const fallback = 'Could not authorize Dropbox. Try again.'
-  if (!hasHostContext()) {
-    return fallback
-  }
-  return getHostContext().locale.getText('bookshelf.importDropboxAuthFailed', fallback)
+export type DropboxDownloadDeps = {
+  dropbox: INetdisk
+  locale: Pick<ILocale, 'getText'>
+  lookup: BookshelfResourceLookup
 }
 
-const dropboxDownloadMessage = () => {
-  const fallback = 'Could not download from Dropbox.'
-  if (!hasHostContext()) {
-    return fallback
-  }
-  return getHostContext().locale.getText('bookshelf.importDropboxDownloadFailed', fallback)
-}
+const dropboxAuthMessage = (locale: Pick<ILocale, 'getText'>) =>
+  locale.getText('bookshelf.importDropboxAuthFailed', 'Could not authorize Dropbox. Try again.')
+
+const dropboxDownloadMessage = (locale: Pick<ILocale, 'getText'>) =>
+  locale.getText('bookshelf.importDropboxDownloadFailed', 'Could not download from Dropbox.')
 
 /** A fresh Dropbox link for this shelf file. The Chooser link is not stored. */
-export const resolveDropboxDownloadUrl = async (options?: FileUrlParserOptions) => {
-  const fileId = await dropboxShelfFileId(options)
+export const resolveDropboxDownloadUrl = async (
+  deps: DropboxDownloadDeps,
+  options?: FileUrlParserOptions,
+) => {
+  const fileId = await dropboxShelfFileId(options, deps.lookup)
   if (!fileId) {
-    throw new Error(dropboxAuthMessage())
+    throw new Error(dropboxAuthMessage(deps.locale))
   }
   try {
-    return await dropboxTemporaryLink(fileId)
+    const resolved = await deps.dropbox.resolveDownload?.({
+      id: fileId,
+      name: '',
+      isFolder: false,
+      size: 0,
+      modifiedAt: '',
+    })
+    if (!resolved?.url) {
+      throw new Error(dropboxDownloadMessage(deps.locale))
+    }
+    return resolved.url
   } catch (error) {
     if (error instanceof DropboxAuthError || isDropboxUnauthorized(error)) {
-      throw new Error(dropboxAuthMessage())
+      throw new Error(dropboxAuthMessage(deps.locale))
     }
-    throw new Error(dropboxDownloadMessage())
+    throw new Error(dropboxDownloadMessage(deps.locale))
   }
 }
 
 /** Drop the shelf id so a resolved link is fetched as a normal URL. */
-export const dropboxResolvedOptions = (options?: FileUrlParserOptions) => {
+export const dropboxResolvedOptions = (
+  options?: FileUrlParserOptions,
+  device?: Parameters<typeof isNativeHost>[0],
+) => {
   if (!options) {
     return options
   }
   const next = Object.assign(new FileUrlParserOptions(), options)
   next.id = ''
-  if (isNativeHost()) {
+  if (isNativeHost(device)) {
     next.requireCORSProxy = true
   }
   return next

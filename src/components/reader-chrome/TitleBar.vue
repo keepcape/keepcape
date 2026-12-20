@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { computed } from 'vue'
 import { Languages } from '@lucide/vue'
 import { useLocale } from '@/i18n'
@@ -19,7 +20,11 @@ const props = defineProps<{
 
 const { t } = useLocale()
 const uiDir = useUiTextDirection()
-const { needsCaptionInset, captionSide } = useAppWindowControls()
+const { needsCaptionInset, captionSide } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const reserveOnLeft = computed(
   () => props.reserveCaption === true && needsCaptionInset.value && captionSide.value !== 'right',
 )

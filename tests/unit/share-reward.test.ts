@@ -32,7 +32,7 @@ describe('share reward', () => {
 
   it('falls back to a preset sentence that already names Keepcape', () => {
     expect(presetShareText('zh-cn')).toContain('Keepcape')
-    expect(presetShareText('zh-TW')).toContain('選起來')
+    expect(presetShareText('zh-TW')).toContain('選中這一段')
     expect(presetShareText('en-US')).toContain('Keepcape')
   })
 })

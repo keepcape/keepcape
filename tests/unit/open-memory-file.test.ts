@@ -1,7 +1,10 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import { setHostContext } from '@/hostContext'
+import { getHostContext, setHostContext } from '@/hostContext'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+
+const shelfPorts = () => getHostContext() as unknown as IBookshelfPorts
 
 const openWorkspaceSource = vi.fn()
 const chooseBookFiles = vi.fn()
@@ -65,7 +68,7 @@ describe('open file keeps URI', () => {
   it('opens a content URI as a string and does not import or read the body', async () => {
     const uri = 'content://com.android.fileexplorer/book.epub'
     const bookshelf = useBookshelfStore()
-    await bookshelf.openExternalFile(uri, {
+    await bookshelf.openExternalFile(shelfPorts(), uri, {
       fileName: '冲突.epub',
     })
     expect(importFile).not.toHaveBeenCalled()
@@ -83,7 +86,7 @@ describe('open file keeps URI', () => {
     const uri = 'content://media/external/file/12'
     chooseBookFiles.mockResolvedValue([uri])
     const bookshelf = useBookshelfStore()
-    await bookshelf.openFile()
+    await bookshelf.openFile(shelfPorts())
     expect(importFile).not.toHaveBeenCalled()
     expect(saveFile).not.toHaveBeenCalled()
     expect(readFile).not.toHaveBeenCalled()
@@ -94,7 +97,7 @@ describe('open file keeps URI', () => {
   it('opens an iOS tmp path as a string without reading the body', async () => {
     const path = 'file:///var/mobile/Containers/Data/Application/tmp/Inbox/book.epub'
     const bookshelf = useBookshelfStore()
-    await bookshelf.openExternalFile(path, { fileName: 'book.epub' })
+    await bookshelf.openExternalFile(shelfPorts(), path, { fileName: 'book.epub' })
     expect(readFile).not.toHaveBeenCalled()
     expect(saveFile).not.toHaveBeenCalled()
     expect(importFile).not.toHaveBeenCalled()
@@ -105,7 +108,7 @@ describe('open file keeps URI', () => {
     const file = new File(['epub-bytes'], 'web.epub')
     chooseBookFiles.mockResolvedValue([file])
     const bookshelf = useBookshelfStore()
-    await bookshelf.openFile()
+    await bookshelf.openFile(shelfPorts())
     expect(openWorkspaceSource).toHaveBeenCalledTimes(1)
     expect(openWorkspaceSource.mock.calls[0][0]).toBe(file)
     expect(openWorkspaceSource.mock.calls[0][1]).toBe('web.epub')
@@ -115,7 +118,7 @@ describe('open file keeps URI', () => {
     const file = new File([], 'empty.epub')
     chooseBookFiles.mockResolvedValue([file])
     const bookshelf = useBookshelfStore()
-    await bookshelf.openFile()
+    await bookshelf.openFile(shelfPorts())
     expect(bookshelf.errorMessage).toBe('Unable to access the file')
     expect(openWorkspaceSource).not.toHaveBeenCalled()
   })

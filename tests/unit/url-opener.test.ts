@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiBridgeKeys } from '../../src-electron/src/ApiBridgeKeys'
-import { CustomUrlOpener } from '../../src-electron/src/CustomUrlOpener'
 import { DefaultUrlOpener } from '@/urlHandlers/DefaultUrlOpener'
 
 describe('DefaultUrlOpener', () => {
@@ -20,22 +18,5 @@ describe('DefaultUrlOpener', () => {
       '_blank',
       'noopener,noreferrer',
     )
-  })
-})
-
-describe('CustomUrlOpener', () => {
-  afterEach(() => {
-    delete (window as { localApi?: unknown }).localApi
-  })
-
-  it('opens a url through the desktop bridge', async () => {
-    const invoke = vi.fn(async () => undefined)
-    window.localApi = { invoke } as never
-    const opener = new CustomUrlOpener()
-
-    expect(opener.isBrowser).toBe(false)
-    await opener.openUrl('https://example.com/help')
-
-    expect(invoke).toHaveBeenCalledWith(ApiBridgeKeys.OpenExternalKey, 'https://example.com/help')
   })
 })

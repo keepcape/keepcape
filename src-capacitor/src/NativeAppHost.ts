@@ -236,6 +236,9 @@ export class NativeAppHost extends AppHost {
         apiClient: deps.apiClient,
         account: deps.account,
         events: deps.events,
+        credentials: await this.getNetdiskCredentials(),
+        httpClient: await this.getHttpClient(),
+        device: await this.getDevice(),
         notifier: deps.notifier,
         settings: this.oauthSettings,
         registerDevice: deps.registerDevice,
@@ -249,6 +252,7 @@ export class NativeAppHost extends AppHost {
       const deps = await this.getAuthorizeDeps()
       this.nativeNetdisk = new NativeNetdiskAuthorize({
         apiClient: deps.apiClient,
+        credentials: await this.getNetdiskCredentials(),
         notifier: deps.notifier,
         settings: {
           weiXinAppId: deps.fileConfig.oauth?.weixin?.appId,
@@ -259,7 +263,6 @@ export class NativeAppHost extends AppHost {
           appleClientId: deps.fileConfig.oauth?.apple?.clientId,
           appleRedirectUrl: deps.fileConfig.oauth?.apple?.redirectUrl,
         },
-        registerDevice: deps.registerDevice,
       })
     }
     return this.nativeNetdisk
@@ -451,7 +454,12 @@ export class NativeAppHost extends AppHost {
 
   private openNativeFile = async (uri: string, fileName?: string) => {
     const { useBookshelfStore } = await import('@/bookshelf/useBookshelfStore')
+    const { toBookshelfPorts } = await import('@/bookshelf/IBookshelfPorts')
+    const { getHostContext } = await import('@/hostContext')
     const resolvedName = fileName && fileName !== 'unknown' ? fileName : undefined
-    await useBookshelfStore().openExternalFile(uri, { fileName: resolvedName, offerShelf: true })
+    await useBookshelfStore().openExternalFile(toBookshelfPorts(getHostContext()), uri, {
+      fileName: resolvedName,
+      offerShelf: true,
+    })
   }
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import type { Reader } from '@foxycape/core/kernal'
 import type { IMarker } from '@/services/mark/IMarker'
 import type { MarkStyleName } from '@/services/mark/types'
@@ -157,6 +158,12 @@ const {
   onOpenAi: (draft) => emit('openAi', draft),
   onSpeakFromHere: (location) => emit('speakFromHere', location),
   getTtsTextScope: props.getTtsTextScope,
+  kv: hasHostContext() ? getHostContext().storage.kv : undefined,
+  clipboard: hasHostContext() ? getHostContext().clipboard : undefined,
+  setSystemMenuDisabled: hasHostContext() ? getHostContext().setSystemMenuDisabled : undefined,
+  explainPorts: hasHostContext()
+    ? { storage: getHostContext().storage, owner: getHostContext().owner }
+    : undefined,
 })
 
 const {

@@ -1,4 +1,3 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ExplainPassageDetail } from './explainPassage'
 
@@ -21,21 +20,19 @@ const asPrefs = (value: unknown): ExplainPassagePrefs => {
 }
 
 export const loadExplainPassagePrefs = async (kv?: IKVStorage): Promise<ExplainPassagePrefs> => {
-  const store = kv ?? (hasHostContext() ? getHostContext().storage.kv : undefined)
-  if (!store) {
+  if (!kv) {
     return { detail: 'brief' }
   }
-  return asPrefs(await store.get<ExplainPassagePrefs>(EXPLAIN_PASSAGE_PREFS_TABLE, EXPLAIN_PASSAGE_PREFS_KEY))
+  return asPrefs(await kv.get<ExplainPassagePrefs>(EXPLAIN_PASSAGE_PREFS_TABLE, EXPLAIN_PASSAGE_PREFS_KEY))
 }
 
 export const saveExplainPassagePrefs = async (
+  kv: IKVStorage | undefined,
   prefs: ExplainPassagePrefs,
-  kv?: IKVStorage,
 ): Promise<ExplainPassagePrefs> => {
   const next = asPrefs(prefs)
-  const store = kv ?? (hasHostContext() ? getHostContext().storage.kv : undefined)
-  if (store) {
-    await store.set(EXPLAIN_PASSAGE_PREFS_TABLE, EXPLAIN_PASSAGE_PREFS_KEY, next)
+  if (kv) {
+    await kv.set(EXPLAIN_PASSAGE_PREFS_TABLE, EXPLAIN_PASSAGE_PREFS_KEY, next)
   }
   return next
 }

@@ -1,6 +1,11 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { composeRemoteCachePath } from '@/reader/remoteCachePath'
+import type { IFileVisitor } from '@/fileVisitor'
 import type { Resource } from '../types'
+
+export type CoverCacheVisitor = Pick<
+  IFileVisitor,
+  'supportFileSystem' | 'exists' | 'getFileLength' | 'deleteFile' | 'getCacheDirectory'
+>
 
 /** simpleIds whose cache was created for a cover and has not been opened. */
 const coverOnlyCaches = new Set<string>()
@@ -24,12 +29,9 @@ export const keepCoverCache = (simpleId: string | undefined) => {
 
 const hasUsableRemoteCache = async (
   resource: Pick<Resource, 'simpleId' | 'extension' | 'size'>,
+  visitor?: CoverCacheVisitor,
 ) => {
-  if (!hasHostContext()) {
-    return false
-  }
-  const visitor = getHostContext().fileVisitor
-  if (!visitor.supportFileSystem?.()) {
+  if (!visitor?.supportFileSystem?.()) {
     return false
   }
   const cachePath = await composeRemoteCachePath(visitor, {
@@ -55,13 +57,14 @@ const hasUsableRemoteCache = async (
 /** Remember a cover download when the reading cache is not already usable. */
 export const noteMissingCoverCache = async (
   resource: Pick<Resource, 'simpleId' | 'extension' | 'size'>,
+  visitor?: CoverCacheVisitor,
 ) => {
   const id = cacheId(resource.simpleId)
   if (!id || openedCaches.has(id)) {
     return
   }
   try {
-    if (await hasUsableRemoteCache(resource)) {
+    if (await hasUsableRemoteCache(resource, visitor)) {
       return
     }
   } catch {
@@ -76,6 +79,7 @@ export const noteMissingCoverCache = async (
 /** After the cover parser is closed, drop a cache the reader never claimed. */
 export const finishCoverOnlyCache = async (
   resource: Pick<Resource, 'simpleId' | 'extension'>,
+  visitor?: CoverCacheVisitor,
 ) => {
   const id = cacheId(resource.simpleId)
   if (!id) {
@@ -83,22 +87,19 @@ export const finishCoverOnlyCache = async (
   }
   let cachePath = ''
   try {
-    cachePath = await composeRemoteCachePath(
-      hasHostContext() ? getHostContext().fileVisitor : undefined,
-      {
-        simpleId: id,
-        extension: resource.extension,
-      },
-    )
+    cachePath = await composeRemoteCachePath(visitor, {
+      simpleId: id,
+      extension: resource.extension,
+    })
   } catch {
     cachePath = ''
   }
   const disposable = coverOnlyCaches.delete(id)
-  if (!disposable || openedCaches.has(id) || !cachePath || !hasHostContext()) {
+  if (!disposable || openedCaches.has(id) || !cachePath || !visitor) {
     return
   }
   try {
-    await getHostContext().fileVisitor.deleteFile(cachePath)
+    await visitor.deleteFile(cachePath)
   } catch {
     // The cover download may not have stored a file.
   }

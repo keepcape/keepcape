@@ -1,14 +1,15 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+export type UiLanguagePorts = {
+  locale?: { getCurrentLanguage: () => string }
+  device?: { getLanguage: () => string }
+}
 
-export const resolveUiLanguage = () => {
-  if (!hasHostContext()) {
+export const resolveUiLanguage = (ports?: UiLanguagePorts) => {
+  if (!ports) {
     return 'en-US'
   }
-  const { settings, locale, device } = getHostContext()
   return (
-    settings.appearance.language.trim() ||
-    locale.getCurrentLanguage() ||
-    device.getLanguage() ||
+    ports.locale?.getCurrentLanguage() ||
+    ports.device?.getLanguage() ||
     'en-US'
   )
 }

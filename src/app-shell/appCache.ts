@@ -1,5 +1,4 @@
 import type { IFileVisitor } from '@/fileVisitor'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { createAppCache, type IAppCache } from '@/cache'
 import type { AppCacheItem, CacheFeatureId } from '@/cache'
 import { registerAppCacheFeatures } from './registerCacheFeatures'
@@ -15,6 +14,12 @@ export type AppCachePorts = {
 let installed: IAppCache | undefined
 let boundVisitor: IFileVisitor | undefined
 
+export const resetAppCache = () => {
+  installed?.dispose()
+  installed = undefined
+  boundVisitor = undefined
+}
+
 export const bindAppCache = (ports: AppCachePorts) => {
   if (installed && boundVisitor === ports.fileVisitor) {
     return installed
@@ -27,19 +32,9 @@ export const bindAppCache = (ports: AppCachePorts) => {
   return cache
 }
 
-const ensureAppCache = () => {
-  if (!hasHostContext()) {
-    return undefined
-  }
-  const host = getHostContext()
-  return bindAppCache({
-    fileVisitor: host.fileVisitor,
-    storage: host.storage,
-    events: host.events,
-  })
-}
+const ensureAppCache = () => installed
 
-export const canUseAppCache = () => hasHostContext() && getHostContext().fileVisitor.supportFileSystem()
+export const canUseAppCache = () => Boolean(boundVisitor?.supportFileSystem())
 
 export const getAppCacheSnapshot = () => installed?.getSnapshot() ?? null
 

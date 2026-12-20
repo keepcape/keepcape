@@ -7,7 +7,9 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      '**/dist/**',
       'node_modules/**',
+      '**/node_modules/**',
       'vendor/**',
       'coverage/**',
       'public/pdfjs/**',
@@ -17,6 +19,15 @@ export default tseslint.config(
       'src-electron/node_modules/**',
       'src-electron/.vite/**',
       'src-electron/out/**',
+      'src-capacitor/node_modules/**',
+      'src-capacitor/android/**',
+      'src-capacitor/ios/**',
+      'src-tauri/node_modules/**',
+      'src-tauri/target/**',
+      'src-tauri/dist/**',
+      'src-harmony/node_modules/**',
+      'src-harmony/harmony/**',
+      'src-harmony/out/**',
     ],
   },
   js.configs.recommended,
@@ -41,6 +52,34 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: [
+      'src/hostContext.ts',
+      'src/AppHost.ts',
+      'src/sdk/Sdk.ts',
+      'src/sdk/index.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@/hostContext',
+              message: 'Business modules must receive host capabilities as interfaces or ports.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/hostContext', '**/hostContext.ts'],
+              message: 'Business modules must receive host capabilities as interfaces or ports.',
+            },
+          ],
+        },
       ],
     },
   },

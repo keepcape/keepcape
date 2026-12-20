@@ -16,7 +16,6 @@ import { loadStoreDisplayPrices, storeDisplayPrices } from './storeDisplayPrices
 import PlanSkuCard from './PlanSkuCard.vue'
 import { useCheckout } from './useCheckout'
 import { legalDocHrefs } from '../legalDocHrefs'
-import { canRestoreApplePurchases, restoreApplePurchases } from '../restorePurchases'
 import {
   groupMembershipSkusByPeriod,
   groupPlanSkus,
@@ -51,6 +50,9 @@ const onOpenLegalDoc = (href: string) => {
 }
 const homeShell = useHomeShellStore()
 const checkout = useCheckout()
+const canPay = computed(() =>
+  hasHostContext() ? getHostContext().services.checkout.canCheckout() : false,
+)
 type PlansCatalogTab = 'membership' | 'tokens'
 
 const skus = ref<PlanSku[]>([])
@@ -62,7 +64,9 @@ const catalogTab = ref<PlansCatalogTab>('membership')
 const swiperInstance = ref<SwiperInstance | null>(null)
 const selectedPeriod = ref<PlanBillingPeriod | null>(null)
 let programmaticSlides = 0
-const canRestorePurchases = computed(() => canRestoreApplePurchases())
+const canRestorePurchases = computed(() =>
+  hasHostContext() ? getHostContext().services.restorePurchases.canRestore() : false,
+)
 const catalogIndex = (tab: PlansCatalogTab) => (tab === 'tokens' ? 1 : 0)
 const initialCatalogSlide = computed(() => catalogIndex(catalogTab.value))
 
@@ -152,9 +156,10 @@ const load = async () => {
       skus.value = []
       return
     }
-    const catalog = await searchVipPlans(getHostContext().apiClient, resolvePlanRequestLanguage())
+    const host = getHostContext()
+    const catalog = await searchVipPlans(host.apiClient, resolvePlanRequestLanguage(host.device))
     skus.value = catalog.skus
-    await loadStoreDisplayPrices(catalog.skus)
+    await loadStoreDisplayPrices(host.services.checkout, catalog.skus)
   } catch {
     hasError.value = true
     skus.value = []
@@ -164,7 +169,10 @@ const load = async () => {
 }
 
 const onBuySku = (sku: PlanSku) => {
-  checkout.startCheckout(sku, skus.value)
+  if (!hasHostContext()) {
+    return
+  }
+  checkout.startCheckout(getHostContext().services.checkout, sku, skus.value)
 }
 
 const onRestorePurchases = async () => {
@@ -173,7 +181,7 @@ const onRestorePurchases = async () => {
   }
   isRestoringPurchases.value = true
   try {
-    await restoreApplePurchases(t)
+    await getHostContext().services.restorePurchases.restore(t)
   } finally {
     isRestoringPurchases.value = false
   }
@@ -323,7 +331,7 @@ onMounted(async () => {
                       :sku="sku"
                       :kind="resolveServiceKind(sku)"
                       :tier="tier"
-                      :can-pay="checkout.available"
+                      :can-pay="canPay"
                       :store-price="storePriceFor(sku.planId)"
                       :recommended="resolveServiceKind(sku) === 'pro'"
                       @buy="onBuySku"
@@ -412,7 +420,7 @@ onMounted(async () => {
                     :sku="sku"
                     kind="token"
                     :tier="tier"
-                    :can-pay="checkout.available"
+                    :can-pay="canPay"
                     :store-price="storePriceFor(sku.planId)"
                     @buy="onBuySku"
                   />

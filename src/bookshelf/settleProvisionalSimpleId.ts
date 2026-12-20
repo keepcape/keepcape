@@ -1,8 +1,8 @@
 import { MemoryByteSource } from '@foxycape/core/kernal/io/MemoryByteSource'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { IByteSource } from '@foxycape/core/kernal/io/IByteSource'
+import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import { simpleIdFromByteSource } from '@/fileVisitor/simpleIdSample'
-import { getHostContext } from '@/hostContext'
 import { computeMd5 } from '@/crypto/MD5'
 import { displayCoverSrc } from '@/resource'
 import {
@@ -11,25 +11,32 @@ import {
   readResourceSettings,
 } from '@/storage/resourceSettings'
 import type { IStorage } from '@/storage/IStorage'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import type { Resource, ResourceCover } from './types'
 
-const md5OfBlob = async (blob: Blob) => {
-  const worker = getHostContext().globalWorker
+export type SampleShelfSimpleIdPorts = {
+  fileUrlParser: IFileUrlParser
+  globalWorker?: Pick<IGlobalWorker, 'computeMd5'>
+}
+
+const md5OfBlob = async (blob: Blob, worker?: Pick<IGlobalWorker, 'computeMd5'>) => {
   if (worker) {
     return worker.computeMd5(blob)
   }
   return computeMd5(blob)
 }
 
-const openShelfByteSource = async (resource: Resource): Promise<IByteSource> => {
-  const host = getHostContext()
+const openShelfByteSource = async (
+  resource: Resource,
+  fileUrlParser: IFileUrlParser,
+): Promise<IByteSource> => {
   const options = Object.assign(new FileUrlParserOptions(), {
     id: resource.simpleId,
     extension: resource.extension,
     fileName: resource.fileName,
     ...(typeof resource.size === 'number' && resource.size > 0 ? { fileSize: resource.size } : {}),
   })
-  const parsed = await host.fileUrlParser.parse(resource.handle, options)
+  const parsed = await fileUrlParser.parse(resource.handle, options)
   if (parsed.byteSource) {
     return parsed.byteSource
   }
@@ -40,10 +47,10 @@ const openShelfByteSource = async (resource: Resource): Promise<IByteSource> => 
 }
 
 /** Sample the open book's bytes. The caller closes nothing; this source is independent of the reader. */
-export const sampleShelfSimpleId = async (resource: Resource) => {
-  const source = await openShelfByteSource(resource)
+export const sampleShelfSimpleId = async (resource: Resource, ports: SampleShelfSimpleIdPorts) => {
+  const source = await openShelfByteSource(resource, ports.fileUrlParser)
   try {
-    const simpleId = await simpleIdFromByteSource(source, md5OfBlob)
+    const simpleId = await simpleIdFromByteSource(source, (blob) => md5OfBlob(blob, ports.globalWorker))
     return { simpleId, size: source.size }
   } finally {
     await source.close()

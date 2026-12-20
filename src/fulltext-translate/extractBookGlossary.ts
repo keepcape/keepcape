@@ -13,18 +13,19 @@ import {
   parseExtractedGlossaryEntries,
   saveBookGlossary,
   type BookGlossary,
+  type BookGlossaryPorts,
 } from './glossary'
 
 const extractInflight = new Map<string, Promise<BookGlossary>>()
 
 export const extractBookGlossary = async (
-  deps: AiTranslatorContextDeps,
+  deps: AiTranslatorContextDeps & BookGlossaryPorts,
   reader: Reader,
   simpleId: string,
   to: string,
   abortController?: AbortController,
 ): Promise<BookGlossary> => {
-  const existing = await loadBookGlossary(simpleId, to)
+  const existing = await loadBookGlossary(deps, simpleId, to)
   if (!simpleId || !to || existing.extracted) {
     return existing
   }
@@ -41,13 +42,13 @@ export const extractBookGlossary = async (
 }
 
 const runExtract = async (
-  deps: AiTranslatorContextDeps,
+  deps: AiTranslatorContextDeps & BookGlossaryPorts,
   reader: Reader,
   simpleId: string,
   to: string,
   abortController?: AbortController,
 ): Promise<BookGlossary> => {
-  const current = await loadBookGlossary(simpleId, to)
+  const current = await loadBookGlossary(deps, simpleId, to)
   if (current.extracted) {
     return current
   }
@@ -59,7 +60,7 @@ const runExtract = async (
   const sample = collectGlossarySample(spines)
   if (!sample.trim()) {
     const empty = { ...current, extracted: true, revision: current.revision + 1 }
-    await saveBookGlossary(empty)
+    await saveBookGlossary(deps, empty)
     return empty
   }
   const edgeTranslator = await useTranslator(deps, EdgeMTPlatformName)
@@ -103,6 +104,6 @@ const runExtract = async (
   })
   const extracted = parseExtractedGlossaryEntries(aiResult?.success ? aiResult.content : '')
   const next = mergeExtractedEntries(current, extracted)
-  await saveBookGlossary(next)
+  await saveBookGlossary(deps, next)
   return next
 }

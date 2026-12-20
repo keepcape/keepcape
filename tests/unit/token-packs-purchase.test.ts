@@ -6,6 +6,7 @@ import { setHostContext } from '@/hostContext'
 import { setCurrentUser } from '@/user'
 import { useHomeShellStore } from '@/stores'
 import { useCheckoutStore } from '@/user-center/plans/useCheckout'
+import { attachCheckoutHost } from './checkoutTestHost'
 
 const get = vi.fn()
 
@@ -59,12 +60,12 @@ describe('TokenPacksPurchase', () => {
         ],
       },
     })
-    setHostContext({
+    attachCheckoutHost({
       apiClient: { get },
       account: { refreshUser: vi.fn() },
       device: { getLanguage: () => 'en-US' },
       settings: { appearance: { language: 'en-US' } },
-    } as never)
+    })
     mountPurchase(true)
     await flushPromises()
     expect(findOverlay('user-center-plans-tokens')).toBeTruthy()
@@ -95,13 +96,13 @@ describe('TokenPacksPurchase', () => {
         ],
       },
     })
-    setHostContext({
+    attachCheckoutHost({
       apiClient: { get },
       payment: { purchase: vi.fn() },
       account: { refreshUser: vi.fn() },
       device: { getLanguage: () => 'en-US' },
       settings: { appearance: { language: 'en-US' } },
-    } as never)
+    })
     setCurrentUser({
       accessToken: 'tok',
       accessTokenExpirationTime: new Date(Date.now() + 60_000),

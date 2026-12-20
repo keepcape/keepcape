@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { computed, nextTick, ref, watch } from 'vue'
 import { Baseline, Bookmark, Eraser, Heart, Highlighter, MoreHorizontal, Pencil, Share2, Sparkles, SpellCheck2, SquarePen } from '@lucide/vue'
 import type { AiDraft } from '@/ai/chat'
@@ -163,6 +164,9 @@ const askAi = async () => {
   closeMenu()
   await nextTick()
   const draft = await createMarkAskAiDraft(
+    hasHostContext()
+      ? { fileVisitor: getHostContext().fileVisitor, globalWorker: getHostContext().globalWorker }
+      : undefined,
     props.mark,
     props.reader?.context?.getTitle?.()?.trim() || '',
   )

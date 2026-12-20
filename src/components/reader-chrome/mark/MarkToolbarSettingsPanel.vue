@@ -17,6 +17,7 @@ import SettingGroup from '@/app-shell/SettingGroup.vue'
 import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
 import { useLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores'
+import { getHostContext } from '@/hostContext'
 import type { ReaderChromeField } from '@/settings'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import type { MarkToolbarActionLabels } from './types'
@@ -50,7 +51,7 @@ const createVisibilityModel = (field: VisibilityField) =>
   computed({
     get: () => visibility.value[field],
     set: (value: boolean) => {
-      void settings.patchReader({ [field]: value })
+      void settings.patchReader(getHostContext().settings, { [field]: value })
     },
   })
 

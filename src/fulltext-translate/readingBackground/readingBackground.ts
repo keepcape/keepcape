@@ -1,5 +1,6 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IOwner } from '@/identity/IOwner'
 import type { Resource } from '@/resource'
+import type { IStorage } from '@/storage/IStorage'
 import type { ReadingBackground } from '@/storage/IReadingBackgroundStorage'
 
 export const READING_BACKGROUND_MAX_ERRORS = 3
@@ -78,14 +79,22 @@ export const formatReadingBackgroundBlock = (input: { abstract?: string; backgro
   return lines.join('\n')
 }
 
-export const loadReadingOrientation = async (simpleId?: string) => {
+export type ReadingOrientationPorts = {
+  storage: Pick<IStorage, 'resource' | 'readingBackground'>
+  owner: IOwner
+}
+
+export const loadReadingOrientation = async (
+  ports: ReadingOrientationPorts | undefined,
+  simpleId?: string,
+) => {
   const id = simpleId?.trim() ?? ''
   const empty = { abstract: '', backgroundInfo: '' }
-  if (!id || !hasHostContext()) {
+  if (!id || !ports) {
     return empty
   }
   try {
-    const { storage, owner } = getHostContext()
+    const { storage, owner } = ports
     const ownerId = await owner.getOwnerId()
     const resource = await storage.resource.getBySimpleId(ownerId, id)
     if (hasReadingMetadata(resource)) {
@@ -104,5 +113,7 @@ export const loadReadingOrientation = async (simpleId?: string) => {
   }
 }
 
-export const formatStoredReadingBackground = async (simpleId?: string) =>
-  formatReadingBackgroundBlock(await loadReadingOrientation(simpleId))
+export const formatStoredReadingBackground = async (
+  ports: ReadingOrientationPorts | undefined,
+  simpleId?: string,
+) => formatReadingBackgroundBlock(await loadReadingOrientation(ports, simpleId))

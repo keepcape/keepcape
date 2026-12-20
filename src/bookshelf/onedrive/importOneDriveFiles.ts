@@ -1,7 +1,8 @@
-import { useBookshelfStore } from '../useBookshelfStore'
 import { oneDriveAccount, type OneDriveAccountKind } from './catalog'
-import { materializeOneDriveFile, type OneDrivePickedFile } from './oneDrive'
+import type { OneDrivePickedFile } from './oneDrive'
 import { OneDriveAuthError } from './oneDriveAuth'
+import type { INetdisk } from '@/netdisk/INetdisk'
+import type { IBookshelfImport } from '../IBookshelfImport'
 
 export type OneDriveImportResult = {
   savedCount: number
@@ -18,19 +19,29 @@ const emptyImport = (): OneDriveImportResult => ({
 })
 
 export const importOneDriveFiles = async (
+  oneDrive: INetdisk,
   kind: OneDriveAccountKind,
   files: OneDrivePickedFile[],
-  folderId?: string,
+  folderId: string | undefined,
+  bookshelf: IBookshelfImport,
 ): Promise<OneDriveImportResult> => {
   const account = oneDriveAccount(kind)
   if (!account.supported) {
     return emptyImport()
   }
-  const bookshelf = useBookshelfStore()
   const result = await bookshelf.runImportBatch(
     files,
     async (file) => {
-      const materialized = await materializeOneDriveFile(kind, file)
+      const materialized = await oneDrive.materialize?.({
+        id: file.id,
+        name: file.name,
+        isFolder: false,
+        size: file.size,
+        modifiedAt: '',
+      })
+      if (!materialized) {
+        throw new Error('Could not download from OneDrive')
+      }
       await bookshelf.saveImportedResource({
         simpleId: materialized.simpleId,
         folderId,

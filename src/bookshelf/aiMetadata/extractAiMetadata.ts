@@ -110,9 +110,9 @@ const classifyCaughtError = (error: unknown): ExtractAiMetadataResult => {
   }
 }
 
-const readNavOutline = async (simpleId: string) => {
+const readNavOutline = async (deps: ExtractAiMetadataDeps, simpleId: string) => {
   try {
-    const session = await resolveSummaryFileParser(simpleId)
+    const session = await resolveSummaryFileParser(deps, simpleId)
     try {
       const nav = await session.fileParser.getNav()
       return flattenNavOutlineTitles(nav?.navPoints ?? [])
@@ -144,7 +144,7 @@ const readBookText = async (
       tocTitles: segments.map((segment) => segment.title?.trim() ?? '').filter(Boolean),
     }
   }
-  const tocTitles = await readNavOutline(simpleId)
+  const tocTitles = await readNavOutline(deps, simpleId)
   throwIfAborted(signal)
   const fulltext = await generator.getSpineFulltext(simpleId, (event) => {
     throwIfAborted(signal)

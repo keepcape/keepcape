@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import type { Reader } from '@foxycape/core/kernal'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, LoaderCircle, RefreshCw, Settings, Share2 } from '@lucide/vue'
@@ -61,6 +62,11 @@ let appliedModelKey = ''
 let appliedLanguageCode = ''
 let inputsReady = false
 let removeInuseModelListener: (() => void) | undefined
+
+const explainStorePorts = () =>
+  hasHostContext()
+    ? { storage: props.translatorDeps.storage, owner: getHostContext().owner }
+    : undefined
 
 const bookContext = (): ExplainPassageBookContext => ({
   bookTitle: props.bookTitle,
@@ -176,7 +182,7 @@ const runExplain = async (options?: { bypassCache?: boolean }) => {
   const simpleId = props.simpleId?.trim() ?? ''
   const markId = props.markId?.trim() ?? ''
   if (markId && !options?.bypassCache) {
-    const cached = await findCachedExplanation(markId)
+    const cached = await findCachedExplanation(explainStorePorts(), markId)
     if (seq !== requestSeq || abort.signal.aborted) {
       return
     }
@@ -214,7 +220,7 @@ const runExplain = async (options?: { bypassCache?: boolean }) => {
       errorMessage.value = ''
     }
     if (result && simpleId && markId) {
-      await upsertExplainPassage({
+      await upsertExplainPassage(explainStorePorts(), {
         markId,
         simpleId,
         text: props.sourceText,

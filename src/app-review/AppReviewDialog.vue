@@ -46,7 +46,7 @@ const refreshState = () => {
 
 const canAttempt = () =>
   hasHostContext() &&
-  canRequestAppReview() &&
+  canRequestAppReview(getHostContext()) &&
   shouldAutoPrompt({
     state: readAppReviewState(),
     firstUsedAt: getHostContext().settings.firstUsedAt,
@@ -87,7 +87,7 @@ const close = () => {
 const onGoReview = async () => {
   reviewState.value = markClickedGoReview()
   close()
-  await requestAppReview()
+  await requestAppReview(getHostContext())
 }
 
 const onAlreadyReviewed = () => {

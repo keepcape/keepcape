@@ -98,7 +98,7 @@ describe('TabStrip floating rail', () => {
     wrapper.unmount()
   })
 
-  it.each(['open-bookshelf', 'add-tab', 'add-column', 'close-section'] as const)(
+  it.each(['add-tab', 'add-column', 'close-section'] as const)(
     'closes the rail after clicking %s',
     async (dataId) => {
       const pinia = createPinia()

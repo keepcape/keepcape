@@ -287,6 +287,7 @@ export class HarmonyAppHost extends AppHost {
       const deps = await this.getAuthorizeDeps()
       this.harmonyNetdisk = new HarmonyNetdiskAuthorize({
         apiClient: deps.apiClient,
+        credentials: await this.getNetdiskCredentials(),
       })
     }
     return this.harmonyNetdisk
@@ -385,7 +386,9 @@ export class HarmonyAppHost extends AppHost {
     this.incomingFileOpens.set(uri, now)
     const name = typeof record?.name === 'string' ? record.name.trim() : ''
     const { useBookshelfStore } = await import('@/bookshelf/useBookshelfStore')
-    await useBookshelfStore().openExternalFile(uri, {
+    const { toBookshelfPorts } = await import('@/bookshelf/IBookshelfPorts')
+    const { getHostContext } = await import('@/hostContext')
+    await useBookshelfStore().openExternalFile(toBookshelfPorts(getHostContext()), uri, {
       fileName: name && name !== 'unknown' ? name : undefined,
       offerShelf: true,
     })

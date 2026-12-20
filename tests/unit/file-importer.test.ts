@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FileImporter, WebFileImporter } from '@/resource'
 import { NativeFileImporter } from '../../src-capacitor/src/NativeFileImporter'
-import { ElectronFileImporter } from '../../src-electron/src/ElectronFileImporter'
 import type { IFileVisitor } from '@/fileVisitor'
+import * as browserSupport from '@/fileVisitor/browserSupport'
 
 const { iosRuntime } = vi.hoisted(() => ({
   iosRuntime: { platform: 'web' },
@@ -23,13 +23,8 @@ const createSimpleIdProvider = () => ({
   getSimpleId,
 })
 
-const supportFilePicker = vi.fn(() => true)
-const supportOPFS = vi.fn(() => true)
-
-vi.mock('@/fileVisitor/browserSupport', () => ({
-  supportFilePicker: () => supportFilePicker(),
-  supportOPFS: () => supportOPFS(),
-}))
+const supportFilePicker = vi.spyOn(browserSupport, 'supportFilePicker').mockReturnValue(true)
+const supportOPFS = vi.spyOn(browserSupport, 'supportOPFS').mockReturnValue(true)
 
 const createVisitor = (overrides?: Partial<IFileVisitor>) =>
   ({
@@ -307,32 +302,5 @@ describe('NativeFileImporter', () => {
     expect(deleteFile).not.toHaveBeenCalled()
     expect(String(result.handle)).toContain('/keepcape/books/')
     expect(result.opfs).toBe(true)
-  })
-})
-
-describe('ElectronFileImporter', () => {
-  it('keeps the original path until the user asks for a private copy', async () => {
-    const saveFile = vi.fn()
-    const importer = new ElectronFileImporter(createVisitor({ saveFile }), createSimpleIdProvider())
-    const result = await importer.importFile('/Users/me/a.epub')
-    expect(saveFile).not.toHaveBeenCalled()
-    expect(result.handle).toBe('/Users/me/a.epub')
-    expect(result.opfs).toBe(false)
-  })
-
-  it('copies into the app cache when asked', async () => {
-    const saveFile = vi.fn(async () => '/Users/me/Library/Application Support/keepcape/cache/resource/uuid.epub')
-    const importer = new ElectronFileImporter(createVisitor({ saveFile }), createSimpleIdProvider())
-    const result = await importer.importFile('/Users/me/a.epub', {
-      copyIntoApp: true,
-      fileName: 'a.epub',
-    })
-    expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), expect.stringMatching(/^[0-9a-f-]+\.epub$/i), {
-      opfs: true,
-      root: 'library',
-    })
-    expect(result.opfs).toBe(true)
-    expect(result.handle).toContain('uuid.epub')
-    expect(result.fileName).toBe('a.epub')
   })
 })

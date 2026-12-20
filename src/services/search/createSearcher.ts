@@ -1,13 +1,17 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { markRaw } from 'vue'
 import type { FulltextCompatContext } from '@/fulltext-translate/compat/types'
-import { getHostContext } from '@/hostContext'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import type { ISearcher } from './ISearcher'
 
 export type CreateSearcherOptions = {
   fulltext?: FulltextCompatContext
+}
+
+export type SearcherPorts = {
+  storage: IKVStorage
+  globalWorker: IGlobalWorker
 }
 
 export type SearcherFactoryContext = {
@@ -29,13 +33,13 @@ export const registerSearcherFactory = (factory: SearcherFactory): void => {
 
 export const createSearcher = (
   reader: Reader,
+  ports: SearcherPorts,
   options?: CreateSearcherOptions,
 ): ISearcher | null => {
-  const { storage, globalWorker } = getHostContext()
   const context: SearcherFactoryContext = {
     reader,
-    storage: storage.kv,
-    globalWorker,
+    storage: ports.storage,
+    globalWorker: ports.globalWorker,
     options,
   }
   for (const factory of factories) {

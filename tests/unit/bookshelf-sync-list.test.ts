@@ -6,9 +6,12 @@ import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegment
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import type { Resource } from '@/bookshelf/types'
 import { getHostContext, setHostContext } from '@/hostContext'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { TableNames } from '@/stores/TableNames'
 import { RESOURCE_SETTINGS_TABLE } from '@/storage/resourceSettings'
 import { toSpineTextsFilePath } from '@/services/texts/SpineTextsFileStore'
+
+const shelfPorts = () => getHostContext() as unknown as IBookshelfPorts
 
 const summaryDeps = {} as SegmentSummaryGeneratorContextDeps
 
@@ -102,6 +105,7 @@ describe('bookshelf sync list', () => {
           deletedFiles.push(path)
         },
       },
+      collectedImage: { delete: async () => undefined },
     } as never)
   })
 
@@ -125,7 +129,7 @@ describe('bookshelf sync list', () => {
   it('inserts a synced book that is not already on the shelf', async () => {
     const existing = await seedBook()
     const bookshelf = useBookshelfStore()
-    await bookshelf.loadResources()
+    await bookshelf.loadResources(shelfPorts())
     expect(bookshelf.resources).toHaveLength(1)
 
     events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
@@ -150,7 +154,7 @@ describe('bookshelf sync list', () => {
   it('ignores a set for a book already on the shelf', async () => {
     const existing = await seedBook({ title: 'Local' })
     const bookshelf = useBookshelfStore()
-    await bookshelf.loadResources()
+    await bookshelf.loadResources(shelfPorts())
 
     events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
       key: 'sha-1',
@@ -169,7 +173,7 @@ describe('bookshelf sync list', () => {
   it('patches sync ids onto a book already on the shelf', async () => {
     const existing = await seedBook({ title: 'Local' })
     const bookshelf = useBookshelfStore()
-    await bookshelf.loadResources()
+    await bookshelf.loadResources(shelfPorts())
 
     events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
       key: 'sha-1',
@@ -203,7 +207,7 @@ describe('bookshelf sync list', () => {
   it('keeps the sync badge when a later set omits the cloud ids', async () => {
     const existing = await seedBook({ title: 'Local' })
     const bookshelf = useBookshelfStore()
-    await bookshelf.loadResources()
+    await bookshelf.loadResources(shelfPorts())
 
     events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
       key: 'sha-1',
@@ -233,8 +237,8 @@ describe('bookshelf sync list', () => {
       handle: 'opfs/book.epub',
     })
     const bookshelf = useBookshelfStore()
-    await bookshelf.loadResources()
-    bookshelf.openResourceDetail(summaryDeps, existing)
+    await bookshelf.loadResources(shelfPorts())
+    bookshelf.openResourceDetail(shelfPorts(), summaryDeps, existing)
     bookshelf.toggleSelected(existing)
     await Promise.resolve()
 
@@ -299,7 +303,7 @@ describe('bookshelf sync list', () => {
       },
     } as never)
     const bookshelf = useBookshelfStore()
-    const opening = bookshelf.loadResources().then(() => bookshelf.finishInitialShelf())
+    const opening = bookshelf.loadResources(shelfPorts()).then(() => bookshelf.finishInitialShelf(shelfPorts()))
     await vi.waitFor(() => {
       expect(listStarted).toBe(true)
     })
@@ -356,10 +360,10 @@ describe('bookshelf sync list', () => {
     } as never)
 
     const bookshelf = useBookshelfStore()
-    bookshelf.openResourceDetail(summaryDeps, { simpleId: 'guest-book', fileName: 'guest.epub' })
+    bookshelf.openResourceDetail(shelfPorts(), summaryDeps, { simpleId: 'guest-book', fileName: 'guest.epub' })
     bookshelf.toggleEditing()
     bookshelf.toggleSelected({ simpleId: 'guest-book', fileName: 'guest.epub' })
-    await bookshelf.loadResources()
+    await bookshelf.loadResources(shelfPorts())
     expect(bookshelf.resources.map((item) => item.simpleId)).toEqual(['guest-book'])
     expect(startIfEnabled).not.toHaveBeenCalled()
 
@@ -397,7 +401,7 @@ describe('bookshelf sync list', () => {
       },
     } as never)
     const bookshelf = useBookshelfStore()
-    await bookshelf.finishInitialShelf()
+    await bookshelf.finishInitialShelf(shelfPorts())
     expect(startIfEnabled).toHaveBeenCalledTimes(1)
   })
 })

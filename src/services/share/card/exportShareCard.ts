@@ -1,6 +1,6 @@
 import { domToBlob } from 'modern-screenshot'
 import { canShareImageFile } from '@/fileVisitor/shareImageBlob'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IClipboard } from '@/fileVisitor'
 
 export type ShareImageOutcome = 'shared' | 'copied' | 'downloaded' | 'cancelled'
 
@@ -23,11 +23,11 @@ export const captureShareCard = async (node: HTMLElement, scale = 1): Promise<Bl
   })
 }
 
-const copyImageBlob = async (blob: Blob) => {
-  if (!hasHostContext()) {
+const copyImageBlob = async (clipboard: IClipboard | undefined, blob: Blob) => {
+  if (!clipboard) {
     return false
   }
-  await getHostContext().clipboard.writeImage(blob)
+  await clipboard.writeImage(blob)
   return true
 }
 
@@ -41,11 +41,12 @@ const downloadImageBlob = (blob: Blob, doc: Document) => {
 }
 
 export const copyShareCard = async (
+  clipboard: IClipboard | undefined,
   blob: Blob,
   doc: Document = document,
 ): Promise<Extract<ShareImageOutcome, 'copied' | 'downloaded'>> => {
   try {
-    if (await copyImageBlob(blob)) {
+    if (await copyImageBlob(clipboard, blob)) {
       return 'copied'
     }
   } catch {
@@ -56,6 +57,7 @@ export const copyShareCard = async (
 }
 
 export const shareOrCopyCard = async (
+  clipboard: IClipboard | undefined,
   blob: Blob,
   nav: ShareNavigator = navigator,
   doc: Document = document,
@@ -72,7 +74,7 @@ export const shareOrCopyCard = async (
     }
   }
   try {
-    if (await copyImageBlob(blob)) {
+    if (await copyImageBlob(clipboard, blob)) {
       return 'copied'
     }
   } catch {

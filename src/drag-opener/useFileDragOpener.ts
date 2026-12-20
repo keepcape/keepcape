@@ -6,6 +6,7 @@ import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 
 export type FileDragOverlay = {
   top: number
@@ -55,7 +56,7 @@ const overlayFrom = (zone: HTMLElement): FileDragOverlay => {
   }
 }
 
-export const useFileDragOpener = () => {
+export const useFileDragOpener = (ports: () => IBookshelfPorts | undefined) => {
   const overlay = ref<FileDragOverlay | null>(null)
   const workspace = useWorkspaceStore()
   const bookshelf = useBookshelfStore()
@@ -170,7 +171,11 @@ export const useFileDragOpener = () => {
     if (columnId) {
       workspace.setActiveColumn(columnId)
     }
-    void bookshelf.openExternalFile(file, { offerShelf: true })
+    const shelfPorts = ports()
+    if (!shelfPorts) {
+      return
+    }
+    void bookshelf.openExternalFile(shelfPorts, file, { offerShelf: true })
   }
 
   const onDragEnd = () => {

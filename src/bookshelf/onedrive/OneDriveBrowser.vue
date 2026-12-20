@@ -15,9 +15,12 @@ import { cloudSearchCanRequest, ONEDRIVE_SEARCH_MAX_PAGES } from '../import/clou
 import { formatFileIconPath } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import CloudFileSearch from '../import/CloudFileSearch.vue'
-import { connectOneDrive, listOneDriveDirectory, searchOneDrive, type OneDrivePickedFile } from './oneDrive'
-import { OneDriveAuthError, oneDriveAccessToken } from './oneDriveAuth'
+import type { OneDrivePickedFile } from './oneDrive'
+import { OneDriveAuthError } from './oneDriveAuth'
+import type { NetdiskPage } from '@/netdisk/INetdisk'
 import { importOneDriveFiles } from './importOneDriveFiles'
+import { bookshelfImportFrom } from '../IBookshelfImport'
+import { toBookshelfPorts } from '../IBookshelfPorts'
 import {
   collapseOneDriveCrumbs,
   oneDriveCachedEntries,
@@ -46,6 +49,18 @@ const { t, language } = useLocale()
 const { pushHistoryState, historyBack } = useMobileHistoryStack()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
+
+const oneDrivePageFromNetdisk = (page: NetdiskPage) => ({
+  entries: page.entries.map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    isFolder: entry.isFolder,
+    size: entry.size,
+    modifiedAt: entry.modifiedAt,
+    location: entry.location,
+  })),
+  nextLink: page.nextCursor,
+})
 
 const path = ref<OneDrivePathCrumb[]>([
   { id: '', name: t('bookshelf.importOneDriveRoot', 'OneDrive') },
@@ -183,7 +198,13 @@ const loadNextPage = async (folderId: string, serial: number) => {
   request?.abort()
   request = current
   try {
-    const page = await listOneDriveDirectory('personal', url, current.signal)
+    const page = oneDrivePageFromNetdisk(
+      await getHostContext().services.oneDrive.list({
+        folderId,
+        cursor: cache?.pages.length ? url : undefined,
+        signal: current.signal,
+      }),
+    )
     if (disposed || serial !== showSerial || currentFolderId.value !== folderId) {
       return
     }
@@ -339,7 +360,7 @@ const onAuthorize = async () => {
   })
   isConnecting.value = true
   try {
-    const result = await connectOneDrive('personal')
+    const result = await getHostContext().services.oneDrive.connect?.()
     if (result === 'ready') {
       await showCurrentFolder()
       return
@@ -370,7 +391,13 @@ const onImport = async () => {
     return
   }
   try {
-    const imported = await importOneDriveFiles('personal', picked, props.shelfFolderId)
+    const imported = await importOneDriveFiles(
+      getHostContext().services.oneDrive,
+      'personal',
+      picked,
+      props.shelfFolderId,
+      bookshelfImportFrom(bookshelf, toBookshelfPorts(getHostContext())),
+    )
     if (imported.cancelled || imported.failed === 0) {
       if (imported.failed === 0) {
         exitSelecting()
@@ -424,7 +451,13 @@ const loadSearchPage = async (trimmed: string, serial: number) => {
   let followEmpty = false
   let failed = false
   try {
-    const page = await searchOneDrive('personal', trimmed, nextLink, current.signal)
+    const page = oneDrivePageFromNetdisk(
+      await getHostContext().services.oneDrive.list({
+        keyword: trimmed,
+        cursor: nextLink,
+        signal: current.signal,
+      }),
+    )
     if (disposed || serial !== searchSerial || query.value.trim() !== trimmed) {
       return
     }
@@ -536,7 +569,7 @@ watch(listScroller, (element, previous) => {
 
 onMounted(async () => {
   try {
-    const token = await oneDriveAccessToken('personal')
+    const token = await getHostContext().services.netdiskCredentials.readAccessToken('microsoft')
     if (token) {
       await showCurrentFolder()
       return

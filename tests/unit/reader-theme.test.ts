@@ -107,7 +107,16 @@ describe('applyStoredReaderTheme', () => {
       services: { get: async () => undefined },
     }
 
-    await applyStoredReaderTheme(reader as never, 'epub', storage)
+    await applyStoredReaderTheme(reader as never, 'epub', storage, {
+      settings: {
+        appearance: {
+          followSystemReaderTheme: false,
+          readerThemeName: 'blue',
+        },
+        getResolvedColorScheme: () => 'dark',
+      },
+      device: { getOSThemeName: () => 'dark' },
+    })
     expect(reader.options.themeName).toBe('blue')
   })
 
@@ -131,7 +140,16 @@ describe('applyStoredReaderTheme', () => {
       services: { get: async () => undefined },
     }
 
-    await applyStoredReaderTheme(reader as never, 'epub', storage)
+    await applyStoredReaderTheme(reader as never, 'epub', storage, {
+      settings: {
+        appearance: {
+          followSystemReaderTheme: true,
+          readerThemeName: 'blue',
+        },
+        getResolvedColorScheme: () => 'dark',
+      },
+      device: { getOSThemeName: () => 'light' },
+    })
     expect(reader.options.themeName).toBe(DARK_THEME_NAME)
   })
 
@@ -155,7 +173,16 @@ describe('applyStoredReaderTheme', () => {
       services: { get: async () => undefined },
     }
 
-    await applyStoredReaderTheme(reader as never, 'epub', storage)
+    await applyStoredReaderTheme(reader as never, 'epub', storage, {
+      settings: {
+        appearance: {
+          followSystemReaderTheme: true,
+          readerThemeName: 'blue',
+        },
+        getResolvedColorScheme: () => 'light',
+      },
+      device: { getOSThemeName: () => 'dark' },
+    })
     expect(reader.options.themeName).toBe(DEFAULT_THEME_NAME)
   })
 })

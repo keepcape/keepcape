@@ -14,7 +14,7 @@ import { contentPartsToChatParams } from '@/ai/llm/contentPartsToChatParams'
 import { detectModelCapability } from '@/ai/llm/ILlmClient'
 import { isBlockedFinishReason } from '@/ai/llm/contentFilter'
 import { CustomError } from '@/lib/error'
-import { beginAiQuotaNoticeCycle, consumePendingAiQuotaNotice, consumePendingLoginRequest } from '@/user'
+import { beginAiQuotaNoticeCycle, consumePendingAiQuotaNotice, consumePendingLoginRequest, setCurrentUser } from '@/user'
 import type { LlmDeps } from '@/ai/llm/types'
 
 const { createMock } = vi.hoisted(() => ({
@@ -268,9 +268,21 @@ describe('isBlockedFinishReason', () => {
   })
 })
 
+const signedInUser = (): User =>
+  ({
+    accessToken: 'token',
+    refreshToken: 'refresh',
+    accessTokenExpirationTime: new Date(Date.now() + 60_000),
+    refreshTokenExpirationTime: new Date(Date.now() + 60_000),
+  }) as User
+
 describe('LlmClient.complete', () => {
   beforeEach(() => {
     createMock.mockReset()
+    beginAiQuotaNoticeCycle()
+    consumePendingLoginRequest()
+    consumePendingAiQuotaNotice()
+    setCurrentUser(undefined)
   })
 
   it('concatenates streamed content', async () => {
@@ -979,6 +991,7 @@ describe('LlmClient.complete', () => {
   it('notifies quota when official AI returns 420', async () => {
     beginAiQuotaNoticeCycle()
     consumePendingAiQuotaNotice()
+    setCurrentUser(signedInUser())
     const deps = createDeps()
     createMock.mockRejectedValue({
       message: JSON.stringify({ code: 420, data: 420, description: 'AI tokens have been used up' }),
@@ -999,6 +1012,7 @@ describe('LlmClient.complete', () => {
   it('notifies quota when SSE lhx_custom_error embeds code 420', async () => {
     beginAiQuotaNoticeCycle()
     consumePendingAiQuotaNotice()
+    setCurrentUser(signedInUser())
     const payload = JSON.stringify({
       success: false,
       code: 420,
@@ -1035,6 +1049,7 @@ describe('LlmClient.complete', () => {
   it('notifies quota when a non-stream lhx_custom_error only has message.content', async () => {
     beginAiQuotaNoticeCycle()
     consumePendingAiQuotaNotice()
+    setCurrentUser(signedInUser())
     const payload = JSON.stringify({
       success: false,
       code: 420,
@@ -1115,6 +1130,7 @@ describe('LlmModelProvider', () => {
   it('notifies quota when official tokens are exhausted and no custom model exists', async () => {
     beginAiQuotaNoticeCycle()
     consumePendingAiQuotaNotice()
+    setCurrentUser(signedInUser())
     const deps = createDeps()
     deps.account.getUser = async () => ({ availableAITokenCount: 0, accessToken: 'access-token' }) as User
     const { modelProvider } = await createLlm(deps, events)

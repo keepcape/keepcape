@@ -27,10 +27,8 @@ import {
   type ImageViewerShare,
 } from '@/image/viewer'
 import { IMAGE_ICONS } from '@/image/imageIcons'
-import {
-  isImageCollected,
-  toggleCollectedImage,
-} from '@/image/collectedImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { ISaveImage } from '@/image/ISaveImage'
 import { useMobileHistoryStack } from '@/composables'
 import {
   createImageLensToolbar,
@@ -41,11 +39,10 @@ import {
   type ImageLensToolbar,
 } from '@/image/toolbar'
 import { createEl, setCssStyles } from '@/image/dom'
-import { copyExportedImage, saveExportedImage } from '@/image/saveImage'
 import { collectNearbyPdfText, mapPdfTextItem } from '@/image/askAi/imageAskContext'
 import { requestAskAiAboutImage } from '@/image/askAi/askAiImage'
 import { createImageCitation } from '@/ai/chat'
-import { prepareChatImageFromBlob } from '@/ai/chat/prepareChatImages'
+import { prepareChatImageFromBlob, type ChatImagePorts } from '@/ai/chat/prepareChatImages'
 import { getSimpleId } from '@/mediaTypes/relatedId'
 import { getFlipOnlyMatrix } from '@/image/matrix'
 import lensCss from '@/image/toolbar/lens.css?raw'
@@ -120,8 +117,11 @@ export class PdfInternalImageController implements IDisposable {
     private readonly renderer: CustomPdfRenderer,
     private readonly options: CustomPdfOptions,
     private readonly reader: Reader,
+    private readonly saveImage: ISaveImage,
+    private readonly collectedImage: ICollectedImage,
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
+    private readonly chatImage?: ChatImagePorts,
   ) {
     this.extractor = new PdfImageExtractor({
       get numberOfPages() {
@@ -667,7 +667,7 @@ export class PdfInternalImageController implements IDisposable {
     toolbar: ImageLensToolbar,
     descriptor: ImageDescriptor,
   ) => {
-    toolbar.applyCollectState(await isImageCollected(descriptor.imageUrl, descriptor.docUrl))
+    toolbar.applyCollectState(await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl))
   }
 
   private createPageRange = (doc: IPdfDocument) => {
@@ -760,7 +760,10 @@ export class PdfInternalImageController implements IDisposable {
     button.disabled = true
     try {
       const blobObject = await this.resolveCollectBlob(doc, descriptor)
-      const prepared = await prepareChatImageFromBlob(blobObject.data, 'image')
+      if (!this.chatImage) {
+        return
+      }
+      const prepared = await prepareChatImageFromBlob(this.chatImage, blobObject.data, 'image')
       let imageContext = ''
       try {
         imageContext = await this.collectPdfImageContext(doc, descriptor)
@@ -826,7 +829,7 @@ export class PdfInternalImageController implements IDisposable {
     try {
       descriptor.docUrl = String(doc.pageNumber)
       const blobObject = await this.resolveCollectBlob(doc, descriptor)
-      const result = await toggleCollectedImage({
+      const result = await this.collectedImage.toggle({
         imageUrl: descriptor.imageUrl,
         docUrl: descriptor.docUrl,
         blob: blobObject.data,
@@ -885,9 +888,9 @@ export class PdfInternalImageController implements IDisposable {
       if (action === 'download') {
         const blobObject = await getBlob(image, matrix)
         const fileName = getFileName(descriptor.imageUrl + blobObject.extension)
-        await saveExportedImage(fileName, blobObject.data)
+        await this.saveImage.saveExportedImage(fileName, blobObject.data)
       } else {
-        await copyExportedImage(image, matrix)
+        await this.saveImage.copyExportedImage(image, matrix)
         this.reader.notifier.success(this.reader.locale.getText('pdf_image_copied', 'Image copied'))
       }
     } catch {
@@ -917,7 +920,7 @@ export class PdfInternalImageController implements IDisposable {
     this.collectedViewerIds.clear()
     await Promise.all(
       descriptors.map(async (descriptor) => {
-        if (await isImageCollected(descriptor.imageUrl, descriptor.docUrl)) {
+        if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
           this.collectedViewerIds.add(descriptor.id)
         }
       }),
@@ -1055,7 +1058,7 @@ export class PdfInternalImageController implements IDisposable {
           error: locale.getText('pdf_image_error', 'Image action failed: {message}'),
           saveFailed: locale.getText('reader.fileSaveFailed', 'Could not save.'),
         },
-        downloadFile: saveExportedImage,
+        downloadFile: this.saveImage.saveExportedImage,
         notifier: this.reader.notifier,
         prepare: async (item) => {
           try {
@@ -1128,7 +1131,7 @@ export class PdfInternalImageController implements IDisposable {
                 return
               }
               await this.collectDescriptor(doc, descriptor)
-              if (await isImageCollected(descriptor.imageUrl, descriptor.docUrl)) {
+              if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
                 this.collectedViewerIds.add(descriptor.id)
               } else {
                 this.collectedViewerIds.delete(descriptor.id)
@@ -1157,6 +1160,7 @@ export class PdfInternalImageController implements IDisposable {
           }
         },
       },
+      this.saveImage,
       {
         fullscreen: true,
         zIndex: 10000,

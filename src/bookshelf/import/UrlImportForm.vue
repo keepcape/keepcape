@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { ArrowLeft, Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import { toErrorMessage } from '@/lib/toErrorMessage'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import type { FileHandle } from '@/fileVisitor'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import {
@@ -17,6 +19,19 @@ import {
   supportedUrlExtension,
   urlBookNeedsExtension,
 } from './importBookFromUrl'
+
+const urlBookPorts = () => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  const host = getHostContext()
+  return {
+    device: host.device,
+    fileVisitor: host.fileVisitor,
+    httpClient: host.httpClient,
+    fileImporter: host.fileImporter,
+  }
+}
 
 type SavedUrlBook = {
   key: string
@@ -47,6 +62,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const notifier = new DomNotifier()
 const extensions = computed(() => formatCatalogExtensions())
 let nextRowId = 1
@@ -92,7 +108,7 @@ const dropStaleDownload = async (row: UrlImportRow) => {
     return
   }
   row.saved = undefined
-  await discardDownloadedUrlBook(saved.cachePath)
+  await discardDownloadedUrlBook(saved.cachePath, urlBookPorts())
 }
 
 const discardPending = () => {
@@ -101,7 +117,7 @@ const discardPending = () => {
     row.saved = undefined
   }
   for (const path of paths) {
-    void discardDownloadedUrlBook(path)
+    void discardDownloadedUrlBook(path, urlBookPorts())
   }
 }
 
@@ -138,7 +154,7 @@ const removeRow = (row: UrlImportRow) => {
     return
   }
   if (row.saved?.cachePath) {
-    void discardDownloadedUrlBook(row.saved.cachePath)
+    void discardDownloadedUrlBook(row.saved.cachePath, urlBookPorts())
   }
   rows.value = rows.value.filter((item) => item.id !== row.id)
 }
@@ -175,7 +191,7 @@ const onSubmit = async () => {
       }
       await dropStaleDownload(row)
       activeRowId.value = row.id
-      const downloaded = await downloadUrlBook(url, extension, abortController)
+      const downloaded = await downloadUrlBook(url, extension, abortController, urlBookPorts())
       activeRowId.value = 0
       if (leftForm) {
         return
@@ -224,7 +240,7 @@ const onSubmit = async () => {
   for (const row of rows.value) {
     row.saved = undefined
   }
-  await bookshelf.importHandles(handles, props.folderId, names)
+  await bookshelf.importHandles(shelfPorts(), handles, props.folderId, names)
 }
 </script>
 

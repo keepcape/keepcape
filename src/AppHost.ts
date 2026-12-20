@@ -38,6 +38,11 @@ import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsy
 import type { IUrlOpener } from "./urlHandlers/IUrlOpener";
 import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
 import { bindAppCache } from "./app-shell/appCache";
+import { bindTtsPorts } from "./services/tts/createTts";
+import { createAppServices, createNetdiskCredentialsFromHost } from "./createAppServices";
+import type { INetdiskCredentials } from "./netdisk/INetdiskCredentials";
+import type { IAppServices } from "./IAppServices";
+import type { IGoogleDrive } from "./bookshelf/google-drive/IGoogleDrive";
 
 export type { IHostContext } from "./IHostContext";
 
@@ -86,6 +91,9 @@ export abstract class AppHost {
     private urlOpener?: IUrlOpener;
     private oauthAuthorize?: IOauthAuthorize;
     private netdiskAuthorize?: INetdiskAuthorize;
+    private netdiskCredentials?: INetdiskCredentials;
+    private appServices?: IAppServices;
+    private googleDrive?: IGoogleDrive;
     private payment?: IHostContext["payment"];
 
     protected async getHttpClient() {
@@ -251,11 +259,22 @@ export abstract class AppHost {
         return this.oauthAuthorize;
     }
 
+    protected async getNetdiskCredentials(): Promise<INetdiskCredentials> {
+        if (!this.netdiskCredentials) {
+            this.netdiskCredentials = createNetdiskCredentialsFromHost({
+                apiClient: await this.getApiClient(),
+                storage: await this.getStorage(),
+            });
+        }
+        return this.netdiskCredentials;
+    }
+
     protected async getNetdiskAuthorize(): Promise<INetdiskAuthorize> {
         if (!this.netdiskAuthorize) {
             const deps = await this.getAuthorizeDeps();
             this.netdiskAuthorize = new WebNetdiskAuthorize({
                 apiClient: deps.apiClient,
+                credentials: await this.getNetdiskCredentials(),
                 openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
             });
         }
@@ -322,14 +341,31 @@ export abstract class AppHost {
             const { FilePackageProvider } = await import("./reader/FilePackageProvider");
             const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
             const httpClient = await this.getHttpClient();
+            const device = await this.getDevice();
+            const storage = await this.getStorage();
+            const owner = await this.getAccount();
+            const lookup = { storage, owner };
+            const locale = await this.getLocale(device, httpClient);
+            const services = this.appServices;
+            if (!services) {
+                throw new Error("App services are not assembled");
+            }
             this.fileUrlParser = new WebFileUrlParser(
                 httpClient,
                 await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
-                await this.getLocale(await this.getDevice(), httpClient),
-                createRemoteDownloadResolvers(),
+                locale,
+                createRemoteDownloadResolvers({
+                    lookup,
+                    device,
+                    locale,
+                    credentials: services.netdiskCredentials,
+                    baidu: services.baidu,
+                    dropbox: services.dropbox,
+                }),
                 new FilePackageProvider({ apiClient: await this.getApiClient() }),
                 await this.getFileVisitor(),
                 await this.getEvents(),
+                lookup,
             );
         }
         return this.fileUrlParser;
@@ -504,6 +540,10 @@ export abstract class AppHost {
         return undefined;
     }
 
+    protected async googleDriveAccess() {
+        return this.googleDrive?.ensureAccessToken();
+    }
+
     protected createGoogleDrivePicker(): IHostContext["pickGoogleDriveFiles"] {
         return undefined;
     }
@@ -632,9 +672,6 @@ export abstract class AppHost {
             storage: services.storage,
             events: services.events,
         });
-        const fileUrlParser = await this.getFileUrlParser();
-        const simpleIdProvider = await this.getSimpleIdProvider();
-        const fileImporter = await this.getFileImporter();
         const fontActivator = await this.getFontActivator();
         const fontLoader = await this.getFontLoader();
         await fontLoader.initialize();
@@ -675,8 +712,8 @@ export abstract class AppHost {
             settings,
             globalWorker,
             fileVisitor,
-            fileImporter,
-            fileUrlParser,
+            fileImporter: undefined as unknown as IHostContext["fileImporter"],
+            fileUrlParser: undefined as unknown as IHostContext["fileUrlParser"],
             oss,
             objectBackend,
             cloudSyncSettings,
@@ -698,19 +735,7 @@ export abstract class AppHost {
                     ),
                 extract: (options) =>
                     import("./bookshelf/aiMetadata/extractAiMetadata").then(({ extractAiMetadata }) =>
-                        extractAiMetadata(
-                            {
-                                apiClient: context.apiClient,
-                                account: context.account,
-                                aiQuota: context.aiQuota,
-                                storage: context.storage,
-                                crypto: context.crypto,
-                                events: context.events,
-                                locale: context.locale,
-                                httpClient: context.httpClient,
-                            },
-                            options,
-                        ),
+                        extractAiMetadata(context, options),
                     ),
             },
             supportChooseDirectories: () => this.supportChooseDirectories(),
@@ -732,10 +757,40 @@ export abstract class AppHost {
             },
             urlOpener: this.getUrlOpener(),
             resolveAppPackageHref: () => this.resolveAppPackageHref(),
+            services: undefined as unknown as IAppServices,
         };
+        context.services = createAppServices({
+            device: context.device,
+            locale: context.locale,
+            payment: context.payment,
+            appConfig: context.appConfig,
+            apiClient: context.apiClient,
+            account: context.account,
+            storage: context.storage,
+            httpClient: context.httpClient,
+            netdiskAuthorize: context.netdiskAuthorize,
+            globalWorker: context.globalWorker,
+            fileVisitor: context.fileVisitor,
+            clipboard: context.clipboard,
+            pickGoogleDriveFiles: context.pickGoogleDriveFiles,
+            netdiskCredentials: await this.getNetdiskCredentials(),
+        });
+        this.appServices = context.services;
+        this.googleDrive = context.services.googleDrive;
+        this.netdiskCredentials = context.services.netdiskCredentials;
+        context.fileUrlParser = await this.getFileUrlParser();
+        context.fileImporter = await this.getFileImporter();
         await this.applyAppearance(context);
         settings.subscribe((change) => {
             void this.applyAppearance(context, change);
+        });
+        bindTtsPorts({
+            createTts: context.createTts,
+            storage: context.storage,
+            apiClient: context.apiClient,
+            device: context.device,
+            events: context.events,
+            locale: context.locale,
         });
         bindUserSession(services.events);
         if (this.shouldDeferPrivacyStartup()) {

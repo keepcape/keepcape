@@ -10,7 +10,11 @@ import { DomNotifier } from '@/notifier/DomNotifier'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useBookshelfStore } from '../useBookshelfStore'
 import { importOpdsBooks } from './importOpdsFiles'
-import { fetchOpdsFeed, fetchOpdsSearchTemplate, type OpdsPickedBook } from './opds'
+import { bookshelfImportFrom } from '../IBookshelfImport'
+import { toBookshelfPorts } from '../IBookshelfPorts'
+import type { OpdsPickedBook } from './opds'
+import type { NetdiskEntry, NetdiskPage } from '@/netdisk/INetdisk'
+import { getHostContext } from '@/hostContext'
 import {
   collapseOpdsCrumbs,
   opdsCachedEntries,
@@ -20,6 +24,7 @@ import {
   storeOpdsFolderPage,
   type OpdsCrumb,
   type OpdsEntry,
+  type OpdsFeedPage,
   type OpdsFeedSearch,
   type OpdsFolderCache,
 } from './opdsFeed'
@@ -44,6 +49,26 @@ const { t, language } = useLocale()
 const { pushHistoryState, historyBack } = useMobileHistoryStack()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
+
+const opdsPageFromNetdisk = (page: NetdiskPage): OpdsFeedPage => ({
+  entries: page.entries.map((entry: NetdiskEntry) => ({
+    id: entry.id,
+    title: entry.name,
+    author: entry.author ?? '',
+    summary: '',
+    publisher: '',
+    issueDate: entry.modifiedAt,
+    coverUrl: entry.coverUrl ?? '',
+    isFolder: entry.isFolder,
+    feedUrl: entry.isFolder ? entry.id : undefined,
+    downloadUrl: entry.downloadUrl,
+    extension: entry.extension,
+  })),
+  nextUrl: page.nextCursor,
+  search: page.searchTemplate || page.searchDescriptorUrl
+    ? { template: page.searchTemplate, descriptorUrl: page.searchDescriptorUrl }
+    : undefined,
+})
 
 const path = ref<OpdsPathCrumb[]>([{ id: props.catalogUrl, name: props.catalogTitle }])
 const folderCache = new Map<string, OpdsFolderCache>()
@@ -209,7 +234,13 @@ const loadNextPage = async (feedUrl: string, serial: number) => {
   request?.abort()
   request = current
   try {
-    const page = await fetchOpdsFeed(url, props.accept, current.signal)
+    const page = opdsPageFromNetdisk(
+      await getHostContext().services.opds.list({
+        folderId: feedUrl,
+        cursor: cache?.pages.length ? url : undefined,
+        signal: current.signal,
+      }),
+    )
     if (disposed || serial !== showSerial || listFeedUrl.value !== feedUrl) {
       return
     }
@@ -319,7 +350,7 @@ const syncSearchTemplate = async (feedUrl: string, search: OpdsFeedSearch | unde
   const current = new AbortController()
   searchRequest = current
   try {
-    const template = await fetchOpdsSearchTemplate(search.descriptorUrl, current.signal)
+    const template = search.template ?? ''
     if (disposed || serial !== showSerial || listFeedUrl.value !== feedUrl) {
       return
     }
@@ -487,7 +518,12 @@ const onImport = async () => {
     return
   }
   try {
-    const imported = await importOpdsBooks(picked, props.shelfFolderId)
+    const imported = await importOpdsBooks(
+      getHostContext().services.opds,
+      picked,
+      props.shelfFolderId,
+      bookshelfImportFrom(bookshelf, toBookshelfPorts(getHostContext())),
+    )
     if (imported.cancelled || imported.failed === 0) {
       if (imported.failed === 0) {
         exitSelecting()

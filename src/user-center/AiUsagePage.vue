@@ -22,7 +22,7 @@ import { resolveUserPlanTier } from './plans/planTypes'
 const { t, language } = useLocale()
 const workspace = useWorkspaceStore()
 const homeShell = useHomeShellStore()
-const { isShareRewardEligible, openShareReward, refreshShareRewardEligibility } = useShareReward()
+const { isShareRewardEligible, openShareReward, refreshShareRewardEligibility } = useShareReward(hasHostContext() ? getHostContext().apiClient : undefined)
 const days = ref<DailyUsage[]>([])
 const isLoading = ref(true)
 const hasError = ref(false)

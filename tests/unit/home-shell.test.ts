@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { loadSampleEpubFile } from '@/reader/openSource'
 import ResourceActionSheet from '@/bookshelf/ResourceActionSheet.vue'
@@ -55,12 +55,20 @@ vi.mock('@/ai/llm', () => ({
 vi.mock('@/sdk/Sdk', () => {
   const createStubReader = () => ({
     id: 'reader-1',
+    loaded: false,
+    disposed: false,
     options: { themeName: 'default' },
     open: vi.fn(),
     dispose: vi.fn(),
+    changeTheme: vi.fn(async () => undefined),
     getRenderer: vi.fn(() => undefined),
     getFileParser: vi.fn(() => undefined),
     getRootContainer: vi.fn(() => undefined),
+    mediaTypeRegistry: { register: vi.fn() },
+    services: {
+      get: vi.fn(async () => undefined),
+      add: vi.fn(),
+    },
     events: {
       on: vi.fn(),
       off: vi.fn(),
@@ -102,7 +110,17 @@ const mountHome = () => {
 
 let mountedHome: { unmount: () => void } | undefined
 
-const seedShelfBook = () => {
+const markShelfLoaded = async (bookshelf: ReturnType<typeof useBookshelfStore>) => {
+  const seeded = [...bookshelf.resources]
+  await bookshelf.loadResources({
+    storage: {},
+    owner: { getOwnerId: async () => 'guest' },
+    events: { on: () => {}, off: () => {}, emit: () => true },
+  } as never)
+  bookshelf.resources = seeded
+}
+
+const seedShelfBook = async () => {
   const bookshelf = useBookshelfStore()
   bookshelf.resources = [
     {
@@ -113,6 +131,7 @@ const seedShelfBook = () => {
       title: 'Demo',
     },
   ]
+  await markShelfLoaded(bookshelf)
 }
 
 const openUserRail = async (wrapper: {
@@ -132,7 +151,11 @@ const openUserRail = async (wrapper: {
 }
 
 const shellHost = (deviceType = 'desktop', os = 'windows') => ({
-  apiClient: {},
+  baseUrl: 'http://localhost/',
+  apiClient: {
+    get: async () => ({ success: true, data: [] }),
+    post: async () => ({ success: true, data: [] }),
+  },
   account: {},
   aiQuota: {},
   storage: { kv: {} },
@@ -142,8 +165,9 @@ const shellHost = (deviceType = 'desktop', os = 'windows') => ({
   cloudSynchronizer: {
     state: 'idle',
     allowsSyncPlan: () => false,
+    startIfEnabled: async () => undefined,
   },
-  cloudSyncSettings: {},
+  cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
   events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
   settings: {
     appearance: { ...APPEARANCE_DEFAULTS, language: 'en-US' },
@@ -151,9 +175,11 @@ const shellHost = (deviceType = 'desktop', os = 'windows') => ({
     reader: { ...READER_DEFAULTS },
     firstUsedAt: undefined,
     subscribe: () => () => {},
+    getResolvedColorScheme: () => 'light',
     patchAppearance: vi.fn(async () => undefined),
     patchTabs: vi.fn(async () => undefined),
     patchReader: vi.fn(async () => undefined),
+    getResolvedColorScheme: () => 'light',
   },
   locale: {
     onLanguageChange: () => () => {},
@@ -165,11 +191,39 @@ const shellHost = (deviceType = 'desktop', os = 'windows') => ({
     getHostType: () => 'web',
     getDeviceType: () => deviceType,
     getOS: () => os,
+    getOSThemeName: () => 'light',
     getLanguage: () => 'en-US',
+  },
+  services: {
+    googleDrive: {},
+    collectedImage: {},
+    saveImage: {},
+    baidu: {},
+    dropbox: {},
+    oneDrive: {},
+    opds: {},
+    checkout: {
+      canCheckout: () => false,
+      listCheckoutPlatforms: () => [],
+      isNativePay: () => false,
+      cancel: () => undefined,
+    },
+    restorePurchases: {
+      canRestore: () => false,
+      restore: async () => undefined,
+    },
+    netdiskCredentials: {
+      readAccessToken: async () => '',
+      remove: async () => false,
+    },
   },
 })
 
 describe('HomePage shell', () => {
+  beforeEach(() => {
+    setHostContext(shellHost() as unknown as IHostContext)
+  })
+
   afterEach(() => {
     try {
       mountedHome?.unmount()
@@ -264,7 +318,7 @@ describe('HomePage shell', () => {
     })
     await flushPromises()
     await nextTick()
-    seedShelfBook()
+    await seedShelfBook()
     await nextTick()
     await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
     const moreMenu = document.querySelector('[data-id="bookshelf-more-menu"]')
@@ -320,7 +374,7 @@ describe('HomePage shell', () => {
     })
     await flushPromises()
     await nextTick()
-    seedShelfBook()
+    await seedShelfBook()
     await nextTick()
     await wrapper.get('[data-id="bookshelf-more"]').trigger('click')
     expect(openMoreMenu()).toBeTruthy()
@@ -673,7 +727,7 @@ describe('HomePage shell', () => {
     })
     await nextTick()
     await settleAsyncViews()
-    expect(wrapper.get('[data-id="user-center-sync"]').text()).toContain('Official storage')
+    expect(wrapper.get('[data-id="user-center-sync"]').text()).toContain('10 Bytes / 100 Bytes')
     expect(wrapper.find('[data-id="user-center-sync-detail"]').exists()).toBe(true)
     setCurrentUser({
       ...signedIn,
@@ -956,6 +1010,7 @@ describe('HomePage shell', () => {
       { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
       { id: 2, simpleId: 'beta', from: 'local', fileName: 'beta.epub', title: 'Beta' },
     ]
+    await markShelfLoaded(bookshelf)
     const wrapper = mount(AppTopBar, {
       props: { shellWidth: 400 },
       global: { plugins: [pinia] },
@@ -990,6 +1045,7 @@ describe('HomePage shell', () => {
     bookshelf.resources = [
       { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
     ]
+    await markShelfLoaded(bookshelf)
     const wrapper = mount(AppTopBar, {
       props: { shellWidth: 0 },
       attachTo: document.body,
@@ -1030,6 +1086,7 @@ describe('HomePage shell', () => {
     bookshelf.resources = [
       { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
     ]
+    await markShelfLoaded(bookshelf)
     const wrapper = mount(AppTopBar, {
       props: { shellWidth: 900 },
       attachTo: document.body,
@@ -1062,6 +1119,7 @@ describe('HomePage shell', () => {
       bookshelf.resources = [
         { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
       ]
+      await markShelfLoaded(bookshelf)
       const wrapper = mount(AppTopBar, {
         props: { shellWidth: 900 },
         global: { plugins: [pinia] },
@@ -1071,7 +1129,7 @@ describe('HomePage shell', () => {
       expect(wrapper.find('[data-id="toggle-user-rail"]').exists()).toBe(true)
       wrapper.unmount()
     } finally {
-      setHostContext(undefined as unknown as IHostContext)
+      setHostContext(shellHost() as unknown as IHostContext)
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
     }
   })
@@ -1086,6 +1144,7 @@ describe('HomePage shell', () => {
       bookshelf.resources = [
         { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
       ]
+      await markShelfLoaded(bookshelf)
       const wrapper = mount(AppTopBar, {
         props: { shellWidth: 900 },
         global: { plugins: [pinia] },
@@ -1094,7 +1153,7 @@ describe('HomePage shell', () => {
       expect(wrapper.find('[data-id="app-fullscreen"]').exists()).toBe(true)
       wrapper.unmount()
     } finally {
-      setHostContext(undefined as unknown as IHostContext)
+      setHostContext(shellHost() as unknown as IHostContext)
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: previousWidth })
     }
   })
@@ -1105,6 +1164,7 @@ describe('HomePage shell', () => {
     bookshelf.resources = [
       { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
     ]
+    await markShelfLoaded(bookshelf)
     const wrapper = mount(AppTopBar, {
       props: { shellWidth: 900 },
       global: { plugins: [pinia] },
@@ -1126,6 +1186,7 @@ describe('HomePage shell', () => {
       { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
       { id: 2, simpleId: 'beta', from: 'local', fileName: 'beta.epub', title: 'Beta' },
     ]
+    await markShelfLoaded(bookshelf)
     const wrapper = mount(AppTopBar, {
       props: { shellWidth: 900 },
       global: { plugins: [pinia] },
@@ -1150,12 +1211,13 @@ describe('HomePage shell', () => {
     wrapper.unmount()
   })
 
-  it('centers the multi-select bar, filling narrow screens and capping wide screens', () => {
+  it('centers the multi-select bar, filling narrow screens and capping wide screens', async () => {
     const pinia = createPinia()
     const bookshelf = useBookshelfStore(pinia)
     bookshelf.resources = [
       { id: 1, simpleId: 'alpha', from: 'local', fileName: 'alpha.epub', title: 'Alpha' },
     ]
+    await markShelfLoaded(bookshelf)
     bookshelf.setEditing(true)
     const narrow = mount(AppTopBar, {
       props: { shellWidth: 400 },

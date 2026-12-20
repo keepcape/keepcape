@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { currentUser } from '@/user'
 import { CloudSyncEvents } from './CloudSyncEvents'
 import {
@@ -11,11 +11,21 @@ import {
 
 const TICK_MS = 30_000
 
+export type CloudSyncHealthPorts = {
+  cloudSynchronizer?: {
+    state: string
+    allowsSyncPlan: (user: unknown) => boolean
+  }
+  cloudSyncSettings?: { lastCloudSynchronizationDate?: Date | string | number }
+  settings?: { firstUsedAt?: number }
+  events?: Pick<IEventEmitter, 'on' | 'off'>
+}
+
 /**
  * Live health for the account sync icon and the sync settings header.
  * In-flight sync is ignored so the icon and copy do not flicker every poll.
  */
-export const useCloudSyncHealth = () => {
+export const useCloudSyncHealth = (ports?: CloudSyncHealthPorts) => {
   const now = ref(Date.now())
   const hasError = ref(false)
   const lastSyncAt = ref<Date | string | number | undefined>()
@@ -25,19 +35,17 @@ export const useCloudSyncHealth = () => {
   const enabled = computed(
     () =>
       currentUser.value?.enableCloudDataSync === true &&
-      hasHostContext() &&
-      getHostContext().cloudSynchronizer.allowsSyncPlan(currentUser.value),
+      ports?.cloudSynchronizer?.allowsSyncPlan(currentUser.value) === true,
   )
 
   const refresh = () => {
     now.value = Date.now()
-    if (!hasHostContext()) {
+    if (!ports?.cloudSynchronizer || !ports.cloudSyncSettings || !ports.settings) {
       return
     }
-    const { cloudSynchronizer, cloudSyncSettings, settings } = getHostContext()
-    hasError.value = cloudSynchronizer.state === 'exception'
-    lastSyncAt.value = cloudSyncSettings.lastCloudSynchronizationDate
-    firstUsedAt.value = settings.firstUsedAt
+    hasError.value = ports.cloudSynchronizer.state === 'exception'
+    lastSyncAt.value = ports.cloudSyncSettings.lastCloudSynchronizationDate
+    firstUsedAt.value = ports.settings.firstUsedAt
   }
 
   const health = computed((): CloudSyncHealth =>
@@ -72,11 +80,7 @@ export const useCloudSyncHealth = () => {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onDocumentVisibilityChange)
     }
-    if (!hasHostContext()) {
-      return
-    }
-    const { events } = getHostContext()
-    events.on(CloudSyncEvents.FinishCloudDataSynchronize, onFinish)
+    ports?.events?.on(CloudSyncEvents.FinishCloudDataSynchronize, onFinish)
   })
 
   onBeforeUnmount(() => {
@@ -86,11 +90,7 @@ export const useCloudSyncHealth = () => {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onDocumentVisibilityChange)
     }
-    if (!hasHostContext()) {
-      return
-    }
-    const { events } = getHostContext()
-    events.off(CloudSyncEvents.FinishCloudDataSynchronize, onFinish)
+    ports?.events?.off(CloudSyncEvents.FinishCloudDataSynchronize, onFinish)
   })
 
   return {

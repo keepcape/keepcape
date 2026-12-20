@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import {
   ArrowLeft,
   Bookmark,
@@ -100,7 +101,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
-const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls()
+const { onCaptionDoubleClick, captionHostDir } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const chromeTextDir = computed(() => props.textDirection ?? 'ltr')
 const supportsTouch = isTouchUi()

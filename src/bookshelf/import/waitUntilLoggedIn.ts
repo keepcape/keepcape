@@ -1,16 +1,16 @@
 import { watch } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IEventEmitter } from '@foxycape/core/kernal'
 import { useHomeShellStore } from '@/stores'
 import { UserEventNames } from '@/user'
 import { isLoggedIn } from '@/user/userQueries'
 import { useBookshelfStore } from '../useBookshelfStore'
 
 /** Wait for an app login. The import sheet covers the login layer, so close it first. */
-export const waitUntilLoggedIn = async () => {
+export const waitUntilLoggedIn = async (events?: IEventEmitter) => {
   if (isLoggedIn()) {
     return true
   }
-  if (!hasHostContext()) {
+  if (!events) {
     return false
   }
   const bookshelf = useBookshelfStore()
@@ -18,7 +18,6 @@ export const waitUntilLoggedIn = async () => {
     bookshelf.closeImportPanel()
   }
   const home = useHomeShellStore()
-  const events = getHostContext().events
   return new Promise<boolean>((resolve) => {
     let settled = false
     const finish = (value: boolean) => {

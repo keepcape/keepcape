@@ -4,12 +4,15 @@ import { defineComponent } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import { useFileDragOpener } from '@/drag-opener/useFileDragOpener'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 
+const dragPorts = {} as IBookshelfPorts
+
 const Harness = defineComponent({
   setup() {
-    const { overlay } = useFileDragOpener()
+    const { overlay } = useFileDragOpener(() => dragPorts)
     return { overlay }
   },
   template: '<div v-if="overlay" data-id="file-drag-overlay" />',
@@ -97,9 +100,9 @@ describe('file drag opener', () => {
 
     expect(workspace.activeColumnId).toBe(columnId)
     expect(openExternalFile).toHaveBeenCalledTimes(1)
-    expect(openExternalFile.mock.calls[0]?.[0]).toBeInstanceOf(File)
-    expect((openExternalFile.mock.calls[0]?.[0] as File).name).toBe('story.epub')
-    expect(openExternalFile.mock.calls[0]?.[1]).toEqual({ offerShelf: true })
+    expect(openExternalFile.mock.calls[0]?.[1]).toBeInstanceOf(File)
+    expect((openExternalFile.mock.calls[0]?.[1] as File).name).toBe('story.epub')
+    expect(openExternalFile.mock.calls[0]?.[2]).toEqual({ offerShelf: true })
     expect(wrapper.find('[data-id="file-drag-overlay"]').exists()).toBe(false)
     wrapper.unmount()
   })

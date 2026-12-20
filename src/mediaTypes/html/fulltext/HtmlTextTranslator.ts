@@ -23,7 +23,7 @@ import {
   throwIfTranslateAborted,
   type TranslateOptions,
 } from '@/services/translator/ITranslator'
-import { BaseTextTranslator } from '@/fulltext-translate/BaseTextTranslator'
+import { BaseTextTranslator, type FulltextTranslateRuntimeDeps } from '@/fulltext-translate/BaseTextTranslator'
 import { applyGlossaryToDomTree, loadBookGlossary } from '@/fulltext-translate/glossary'
 import {
   compareTranslateDocPriority,
@@ -94,8 +94,12 @@ export class HtmlTextTranslator extends BaseTextTranslator {
   private disposed = false
   private removePreprocess: (() => void) | undefined
 
-  constructor(reader: Reader, getPrefs: () => FulltextTranslatePrefs) {
-    super(reader, getPrefs)
+  constructor(
+    reader: Reader,
+    getPrefs: () => FulltextTranslatePrefs,
+    runtime: FulltextTranslateRuntimeDeps,
+  ) {
+    super(reader, getPrefs, runtime)
   }
 
   private createTranslateAbortError = (): Error => {
@@ -221,7 +225,7 @@ export class HtmlTextTranslator extends BaseTextTranslator {
   }
 
   override async applyLockedGlossaryToOpenDocuments(): Promise<void> {
-    const glossary = await loadBookGlossary(this.getSimpleId(), this.getPrefs().targetLanguage?.trim() ?? '')
+    const glossary = await loadBookGlossary(this.runtime, this.getSimpleId(), this.getPrefs().targetLanguage?.trim() ?? '')
     const renderer = this.getHtmlRenderer()
     const docs = renderer?.getLoadedDocuments() ?? []
     for (const doc of docs) {

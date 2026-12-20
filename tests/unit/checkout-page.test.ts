@@ -6,6 +6,7 @@ import { setHostContext } from '@/hostContext'
 import { resetStoreDisplayPrices } from '@/user-center/plans/storeDisplayPrices'
 import { useHomeShellStore } from '@/stores'
 import { useCheckoutStore } from '@/user-center/plans/useCheckout'
+import { attachCheckoutHost } from './checkoutTestHost'
 import type { PlanSku } from '@/user-center/plans/planTypes'
 
 vi.mock('qrcode', () => ({
@@ -15,6 +16,10 @@ vi.mock('qrcode', () => ({
 }))
 
 const purchase = vi.fn(async () => ({ status: 'pending', from: 'web', type: 'sdk' }))
+
+const setCheckoutHost = (host: Record<string, unknown>) => {
+  attachCheckoutHost(host)
+}
 
 const sku: PlanSku = {
   id: 'pro-month',
@@ -58,7 +63,7 @@ describe('CheckoutPage', () => {
   })
 
   it('waits for confirm before starting PayPal and then hides loading', async () => {
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       settings: { appearance: { language: 'en-US' } },
@@ -71,7 +76,7 @@ describe('CheckoutPage', () => {
     await wrapper.get('[data-id="user-center-checkout-paypal"]').trigger('click')
     await flushPromises()
     expect(purchase).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
     await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
     await flushPromises()
     expect(purchase).toHaveBeenCalledWith(
@@ -88,7 +93,7 @@ describe('CheckoutPage', () => {
   })
 
   it('returns to platform selection from the PayPal page', async () => {
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, cancel: vi.fn() },
       account: { refreshUser: vi.fn() },
       settings: { appearance: { language: 'en-US' } },
@@ -99,14 +104,14 @@ describe('CheckoutPage', () => {
     await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-id="user-center-checkout-back"]').trigger('click')
-    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
     expect(wrapper.get('[data-id="user-center-checkout-methods"]').exists()).toBe(true)
   })
 
   it('opens an Alipay window when confirming checkout', async () => {
     const payWindow = { location: { href: '' }, close: vi.fn() }
     vi.stubGlobal('open', vi.fn(() => payWindow))
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['alipay'] } },
@@ -115,7 +120,7 @@ describe('CheckoutPage', () => {
     const { wrapper } = mountCheckout()
     await flushPromises()
     await wrapper.get('[data-id="user-center-checkout-alipay"]').trigger('click')
-    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
     await wrapper.get('[data-id="user-center-checkout-confirm"]').trigger('click')
     await flushPromises()
     expect(window.open).toHaveBeenCalled()
@@ -125,7 +130,7 @@ describe('CheckoutPage', () => {
       'pro-month',
       expect.objectContaining({ payWindow }),
     )
-    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
     vi.unstubAllGlobals()
   })
 
@@ -133,7 +138,7 @@ describe('CheckoutPage', () => {
     const open = vi.fn()
     vi.stubGlobal('open', open)
     purchase.mockResolvedValue({ status: 'pending', from: 'native' })
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, isNative: true },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['alipay'] } },
@@ -165,7 +170,7 @@ describe('CheckoutPage', () => {
     )
     expect(checkout.pendingSku?.id).toBe('pro-month')
     expect(wrapper.get('[data-id="user-center-checkout-waiting"]').exists()).toBe(true)
-    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').exists()).toBe(false)
+    expect(wrapper.find('[data-id="user-center-checkout-pay-view"]').isVisible()).toBe(false)
     vi.unstubAllGlobals()
   })
 
@@ -178,7 +183,7 @@ describe('CheckoutPage', () => {
       productId: 'keepcape.pro.month',
       formattedPrice: '$1.00',
     }))
-    setHostContext({
+    setCheckoutHost({
       payment: {
         purchase,
         isNative: true,
@@ -224,7 +229,7 @@ describe('CheckoutPage', () => {
       amount: 7.99,
       currencyCode: 'USD',
     }))
-    setHostContext({
+    setCheckoutHost({
       payment: {
         purchase,
         isNative: true,
@@ -257,7 +262,7 @@ describe('CheckoutPage', () => {
     expect(wrapper.text()).not.toContain('¥14.40')
     wrapper.unmount()
 
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       apiClient: { post },
       account: { refreshUser: vi.fn() },
@@ -276,7 +281,7 @@ describe('CheckoutPage', () => {
   })
 
   it('does not show the database price or start Apple checkout before the store price loads', async () => {
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, isNative: true, listStorePrices: async () => [] },
       device: { getOS: () => 'ios' },
       account: { refreshUser: vi.fn() },
@@ -298,7 +303,7 @@ describe('CheckoutPage', () => {
       data: { buyerDiscountRate: 0.2, payAmount: 14.4, originalAmount: 18 },
     }))
     const quoteStoreOfferPrice = vi.fn(async () => null)
-    setHostContext({
+    setCheckoutHost({
       payment: {
         purchase,
         isNative: true,
@@ -341,7 +346,7 @@ describe('CheckoutPage', () => {
   })
 
   it('hides Apple Pay branding and labels the button as subscribe or buy', async () => {
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, isNative: true },
       device: { getOS: () => 'ios' },
       account: { refreshUser: vi.fn() },
@@ -363,7 +368,7 @@ describe('CheckoutPage', () => {
     const payWindow = { location: { href: '' }, close: vi.fn() }
     vi.stubGlobal('open', vi.fn(() => payWindow))
     purchase.mockRejectedValueOnce(new Error('Failed to prepare order'))
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['alipay'] } },
@@ -385,7 +390,7 @@ describe('CheckoutPage', () => {
       await options?.onError?.({ message: 'Card declined' })
       return { status: 'pending', from: 'web', type: 'sdk' }
     })
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       settings: { appearance: { language: 'en-US' } },
@@ -403,7 +408,7 @@ describe('CheckoutPage', () => {
     const payWindow = { location: { href: '' }, close: vi.fn() }
     vi.stubGlobal('open', vi.fn(() => payWindow))
     purchase.mockResolvedValueOnce({ status: 'failed', description: 'Order expired' })
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['alipay'] } },
@@ -425,7 +430,7 @@ describe('CheckoutPage', () => {
 
   it('shows the popup-blocked reason on the payment method list', async () => {
     vi.stubGlobal('open', vi.fn(() => null))
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['alipay'] } },
@@ -448,7 +453,7 @@ describe('CheckoutPage', () => {
     vi.stubGlobal('open', open)
     const canNative = vi.fn(async () => true)
     purchase.mockResolvedValue({ status: 'pending', from: 'native', orderId: '16' })
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, canNative, embedAlipayPage: true },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['alipay', 'wechatpay', 'paypal'] } },
@@ -466,7 +471,7 @@ describe('CheckoutPage', () => {
   })
 
   it('hides the referral code when the host does not support it', async () => {
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       supportsPromotionCode: () => false,
       account: { refreshUser: vi.fn() },
@@ -479,7 +484,7 @@ describe('CheckoutPage', () => {
   })
 
   it('hides the referral code when checking out a token pack', async () => {
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase },
       account: { refreshUser: vi.fn() },
       settings: { appearance: { language: 'en-US' } },
@@ -508,7 +513,7 @@ describe('CheckoutPage', () => {
       type: 'qrcode',
       qrcodeUrl: 'weixin://pay/example',
     })
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, canNative },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['wechatpay'] } },
@@ -526,7 +531,7 @@ describe('CheckoutPage', () => {
   it('keeps installed WeChat on the waiting state instead of the QR page', async () => {
     const canNative = vi.fn(async () => true)
     purchase.mockResolvedValue({ status: 'pending', from: 'native', orderId: '91' })
-    setHostContext({
+    setCheckoutHost({
       payment: { purchase, canNative },
       account: { refreshUser: vi.fn() },
       appConfig: { payment: { platforms: ['wechatpay'] } },

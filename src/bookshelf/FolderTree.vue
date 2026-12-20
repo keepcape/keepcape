@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, X } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
@@ -99,6 +101,7 @@ const emit = defineEmits<{
 const { t } = useLocale()
 const uiDir = useUiTextDirection()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const { layoutSize } = useAdaptiveChrome()
 const isNarrowFolderForm = computed(() => layoutSize.value === 'compact')
 const rootRef = ref<HTMLElement | null>(null)
@@ -396,10 +399,10 @@ const submitFolderForm = async () => {
   let createdId = ''
   let folderCountBefore = -1
   if (form.mode === 'rename' && form.folderId) {
-    await bookshelf.renameFolder(form.folderId, name)
+    await bookshelf.renameFolder(shelfPorts(), form.folderId, name)
   } else {
     folderCountBefore = bookshelf.folders.length
-    const saved = await bookshelf.createFolder(name, form.parentId)
+    const saved = await bookshelf.createFolder(shelfPorts(), name, form.parentId)
     createdId = saved?.id ?? ''
   }
   folderForm.value = null
@@ -850,7 +853,7 @@ const commitFolderDrag = () => {
   if (!hint) {
     return
   }
-  void bookshelf.moveFolder(sourceId, hint.targetId, hint.position)
+  void bookshelf.moveFolder(shelfPorts(), sourceId, hint.targetId, hint.position)
 }
 
 const onFolderPointerMove = (event: PointerEvent) => {

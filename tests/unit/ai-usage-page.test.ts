@@ -57,6 +57,7 @@ describe('AiUsagePage', () => {
   })
 
   it('shows remaining quota and an empty trend without a host', async () => {
+    setHostContext(undefined as never)
     setCurrentUser(loggedIn({ availableAITokenCount: 12800 }))
     const { wrapper, pinia } = mountUsage()
     await flushPromises()

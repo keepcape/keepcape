@@ -1,21 +1,25 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { useNotifier } from '@/notifier/useNotifier'
 
-const hostText = (key: string, fallback: string) =>
-  hasHostContext() ? getHostContext().locale.getText(key, fallback) : fallback
+export type FileSaveNoticePorts = {
+  locale?: { getText: (key: string, fallback: string) => string }
+  showFile?: (url: string) => Promise<void>
+}
+
+const hostText = (ports: FileSaveNoticePorts | undefined, key: string, fallback: string) =>
+  ports?.locale?.getText(key, fallback) ?? fallback
 
 /** One line: the image was saved, or it was not. */
-export const notifyImageSaved = (saved: boolean) => {
+export const notifyImageSaved = (saved: boolean, ports?: FileSaveNoticePorts) => {
   if (saved) {
-    useNotifier().success(hostText('reader.fileSaved', 'Saved.'))
+    useNotifier().success(hostText(ports, 'reader.fileSaved', 'Saved.'))
     return
   }
-  useNotifier().error(hostText('reader.fileSaveFailed', 'Could not save.'))
+  useNotifier().error(hostText(ports, 'reader.fileSaveFailed', 'Could not save.'))
 }
 
 /** One line when the browser starts a download and no path is available. */
-export const notifyDownloadStarted = () => {
-  useNotifier().success(hostText('reader.fileDownloadStarted', 'Download started.'))
+export const notifyDownloadStarted = (ports?: FileSaveNoticePorts) => {
+  useNotifier().success(hostText(ports, 'reader.fileDownloadStarted', 'Download started.'))
 }
 
 export type SavedDocumentNotice = {
@@ -24,14 +28,19 @@ export type SavedDocumentNotice = {
 }
 
 /** Saved path, and a View button unless `notice.view` is false. */
-export const notifySavedDocument = (openUrl: string, displayPath = openUrl, notice?: SavedDocumentNotice) => {
+export const notifySavedDocument = (
+  openUrl: string,
+  displayPath = openUrl,
+  notice?: SavedDocumentNotice,
+  ports?: FileSaveNoticePorts,
+) => {
   if (!openUrl) {
     return
   }
-  const showFile = hasHostContext() ? getHostContext().fileVisitor.showFile : undefined
+  const showFile = ports?.showFile
   const includeView = notice?.view !== false
   if (!showFile && includeView) {
-    notifyDownloadStarted()
+    notifyDownloadStarted(ports)
     return
   }
   const saved = {
@@ -40,16 +49,16 @@ export const notifySavedDocument = (openUrl: string, displayPath = openUrl, noti
     duration: 8000,
   }
   if (!includeView || !showFile) {
-    useNotifier().success(hostText('reader.fileSaved', 'Saved.'), saved)
+    useNotifier().success(hostText(ports, 'reader.fileSaved', 'Saved.'), saved)
     return
   }
-  useNotifier().success(hostText('reader.fileSaved', 'Saved.'), {
+  useNotifier().success(hostText(ports, 'reader.fileSaved', 'Saved.'), {
     ...saved,
     action: {
-      label: hostText('reader.annotationExportView', 'View'),
+      label: hostText(ports, 'reader.annotationExportView', 'View'),
       onClick: () => {
         void showFile(openUrl).catch(() => {
-          useNotifier().error(hostText('reader.fileOpenFailed', 'Could not open the file.'))
+          useNotifier().error(hostText(ports, 'reader.fileOpenFailed', 'Could not open the file.'))
         })
       },
     },

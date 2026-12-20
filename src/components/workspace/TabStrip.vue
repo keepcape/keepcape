@@ -7,7 +7,7 @@ import { AppModal } from '@/components/ui/overlay'
 import { useUiTextDirection } from '@/components/reader-chrome/textDirection'
 import { useAdaptiveChrome, useAppWindowControls, useHistoryLayer } from '@/composables'
 import { formatCatalogTabIcon } from '@/mediaTypes/formatCatalog'
-import { joinHostAssetUrl } from '@/hostContext'
+import { getHostContext, hasHostContext, joinHostAssetUrl } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useWorkspaceStore } from '@/stores'
 import type { TabContent, WorkspaceColumn } from '@/tabs'
@@ -28,7 +28,11 @@ const props = defineProps<{
 
 const { t } = useLocale()
 const { isCoarsePointer } = useAdaptiveChrome()
-const { needsCaptionInset, captionSide } = useAppWindowControls()
+const { needsCaptionInset, captionSide } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const uiDir = useUiTextDirection()
 const workspace = useWorkspaceStore()
 const showCloseTip = ref(false)

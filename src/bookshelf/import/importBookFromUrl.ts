@@ -1,11 +1,20 @@
 import { getExtension, getFileName, getFileNameWithoutExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
+import type { IDevice } from '@foxycape/core/kernal'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { BOOKS_CACHE_DIR } from '@/reader/booksCache'
-import type { FileHandle } from '@/fileVisitor'
+import type { FileHandle, IFileVisitor } from '@/fileVisitor'
+import type { IFileImporter } from '@/resource'
 import type { Resource } from '../types'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { nativeNetdiskOptions } from './nativeNetdisk'
+
+export type UrlBookPorts = {
+  device: Pick<IDevice, 'getHostType'>
+  fileVisitor: Pick<IFileVisitor, 'downloadFile' | 'deleteFile' | 'exists'>
+  httpClient: Pick<IHttpClient, 'get'>
+  fileImporter?: Pick<IFileImporter, 'importFile'>
+}
 
 export type DownloadedUrlBook = {
   handle: FileHandle
@@ -90,6 +99,7 @@ export const downloadUrlBook = async (
   rawUrl: string,
   extension: string,
   abortController?: AbortController,
+  ports?: UrlBookPorts,
 ): Promise<DownloadUrlBookResult> => {
   const url = parseBookUrl(rawUrl)
   const suffix = normalizeExtension(extension)
@@ -99,26 +109,25 @@ export const downloadUrlBook = async (
   if (abortController?.signal.aborted) {
     return { ok: false, reason: 'aborted' }
   }
-  if (!hasHostContext()) {
+  if (!ports) {
     return { ok: false, reason: 'unavailable' }
   }
   const fileName = bookFileName(url, suffix)
-  const host = getHostContext()
   const target = `${BOOKS_CACHE_DIR}/${getUuid(true)}${suffix}`
-  const options = Object.assign(new FileUrlParserOptions(), nativeNetdiskOptions(), {
+  const options = Object.assign(new FileUrlParserOptions(), nativeNetdiskOptions(ports.device), {
     ...(abortController ? { abortController } : {}),
   })
   try {
-    const saved = await host.fileVisitor.downloadFile(url, target, options)
+    const saved = await ports.fileVisitor.downloadFile(url, target, options)
     if (abortController?.signal.aborted) {
       if (saved.filePath && saved.filePath !== url) {
-        await host.fileVisitor.deleteFile(saved.filePath).catch(() => undefined)
+        await ports.fileVisitor.deleteFile(saved.filePath).catch(() => undefined)
       }
       return { ok: false, reason: 'aborted' }
     }
     if (!saved.filePath || saved.filePath === url) {
       const data = asBlob(
-        await host.httpClient.get(url, {
+        await ports.httpClient.get(url, {
           responseType: 'blob',
           timeout: 600000,
           requireCORSProxy: options.requireCORSProxy,
@@ -136,8 +145,8 @@ export const downloadUrlBook = async (
     return { ok: true, handle: saved.filePath, fileName, cachePath: saved.filePath }
   } catch (error) {
     if (isAbortError(error) || abortController?.signal.aborted) {
-      await host.fileVisitor.deleteFile(target).catch(() => undefined)
-      await host.fileVisitor.deleteFile(`${target}.part`).catch(() => undefined)
+      await ports.fileVisitor.deleteFile(target).catch(() => undefined)
+      await ports.fileVisitor.deleteFile(`${target}.part`).catch(() => undefined)
       return { ok: false, reason: 'aborted' }
     }
     return { ok: false, reason: 'download' }
@@ -145,29 +154,38 @@ export const downloadUrlBook = async (
 }
 
 /** Download the original link again when its cached file is gone. */
-export const restoreDownloadedUrlBook = async (resource: Resource) => {
+export const restoreDownloadedUrlBook = async (resource: Resource, ports?: UrlBookPorts) => {
   const sourceUrl = resource.sourceUrl?.trim()
-  if (!sourceUrl || typeof resource.handle !== 'string' || !hasHostContext()) {
+  if (!sourceUrl || typeof resource.handle !== 'string' || !ports) {
     return resource
   }
-  const visitor = getHostContext().fileVisitor
+  const visitor = ports.fileVisitor
   if (await visitor.exists(resource.handle).catch(() => false)) {
     return resource
   }
   const extension = resource.extension || getExtension(resource.fileName || sourceUrl, true)
-  const downloaded = await downloadUrlBook(sourceUrl, extension)
-  if (!downloaded.ok || !downloaded.cachePath) {
+  const downloaded = await downloadUrlBook(sourceUrl, extension, undefined, ports)
+  if (!downloaded.ok) {
     return resource
   }
-  return { ...resource, handle: downloaded.cachePath, opfs: true }
+  if (!ports.fileImporter) {
+    return resource
+  }
+  const imported = await ports.fileImporter.importFile(downloaded.handle, {
+    fileName: resource.fileName || downloaded.fileName,
+  })
+  if (downloaded.cachePath) {
+    await visitor.deleteFile(downloaded.cachePath).catch(() => undefined)
+  }
+  return { ...resource, handle: imported.handle, simpleId: imported.simpleId, size: imported.size, opfs: true }
 }
 
-export const discardDownloadedUrlBook = async (cachePath: string) => {
-  if (!cachePath || !hasHostContext()) {
+export const discardDownloadedUrlBook = async (cachePath: string, ports?: UrlBookPorts) => {
+  if (!cachePath || !ports) {
     return
   }
   try {
-    await getHostContext().fileVisitor.deleteFile(cachePath)
+    await ports.fileVisitor.deleteFile(cachePath)
   } catch {
     // Leaving the form must not surface a delete failure.
   }

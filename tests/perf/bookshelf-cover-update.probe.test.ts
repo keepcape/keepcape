@@ -14,6 +14,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import ResourceItem from '@/bookshelf/ResourceItem.vue'
 import type { Resource } from '@/resource'
 import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { setHostContext } from '@/hostContext'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+
+const shelfPorts = () =>
+  ({
+    owner: { getOwnerId: async () => 'probe' },
+    storage: { cover: { get: async () => undefined } },
+  }) as unknown as IBookshelfPorts
 
 const TINY_JPEG =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wAAAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI/8AAEQgAAQABAwEiAAIRAQMRAf/EABQBAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAGf/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPwB//9k='
@@ -82,6 +90,10 @@ describe.skipIf(!process.env.PROBE)('bookshelf cover update cost probe', () => {
   })
 
   it('compares store writes against visible-item Vue patches', async () => {
+    setHostContext({
+      baseUrl: 'http://localhost/',
+      services: { googleDrive: {}, collectedImage: {}, saveImage: {} },
+    } as never)
     const pinia = createPinia()
     setActivePinia(pinia)
     const bookshelf = useBookshelfStore()
@@ -146,7 +158,7 @@ describe.skipIf(!process.env.PROBE)('bookshelf cover update cost probe', () => {
       seed(200)
       const current = bookshelf.resources[0]
       if (current) {
-        bookshelf.prepareCover(current)
+        bookshelf.prepareCover(shelfPorts(), current)
       }
     }, () => applyOneCover(LARGE_JPEG))
     await record('24 ResourceItems / resources only', () => seed(200), () => {

@@ -1,4 +1,4 @@
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import { VoiceSettings } from '@/services/tts/TtsSettings'
 import {
   patchResourceSettings,
@@ -44,25 +44,29 @@ const asLookupSpeakSettings = (value: unknown): LookupSpeakSettings | undefined 
   return voice
 }
 
-export const loadLookupSpeakVoice = async (simpleId?: string): Promise<LookupSpeakSettings | undefined> => {
+export const loadLookupSpeakVoice = async (
+  kv: IKVStorage | undefined,
+  simpleId?: string,
+): Promise<LookupSpeakSettings | undefined> => {
   const id = simpleId?.trim()
-  if (!id || !hasHostContext()) {
+  if (!id || !kv) {
     return undefined
   }
-  const stored = await readResourceSettings(getHostContext().storage.kv, { simpleId: id })
+  const stored = await readResourceSettings(kv, { simpleId: id })
   return asLookupSpeakSettings(stored?.lookupSpeak)
 }
 
 export const saveLookupSpeakVoice = async (
+  kv: IKVStorage | undefined,
   simpleId: string | undefined,
   voice: LookupSpeakSettings,
 ): Promise<void> => {
   const id = simpleId?.trim()
   const next = asLookupSpeakSettings(voice)
-  if (!id || !next || !hasHostContext()) {
+  if (!id || !next || !kv) {
     return
   }
-  await patchResourceSettings(getHostContext().storage.kv, { simpleId: id }, 'lookupSpeak', next)
+  await patchResourceSettings(kv, { simpleId: id }, 'lookupSpeak', next)
 }
 
 export type LookupSpeakResult = 'playing' | 'failed' | 'aborted'

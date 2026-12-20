@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { computed } from 'vue'
 import { ArrowLeft, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,11 @@ import { useWindowDrag } from '@/window/windowDrag'
 
 const { t } = useLocale()
 const homeShell = useHomeShellStore()
-const { onCaptionDoubleClick } = useAppWindowControls()
+const { onCaptionDoubleClick } = useAppWindowControls(
+  hasHostContext()
+    ? { appWindow: getHostContext().appWindow, device: getHostContext().device }
+    : undefined,
+)
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 
 const showBack = computed(() => isAccountChildSection(homeShell.accountSection))

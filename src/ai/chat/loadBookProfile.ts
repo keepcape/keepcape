@@ -3,7 +3,7 @@ import { readerMatchesBookId } from '@/ai/bookIdentity'
 import { formatAuthors, usableBookTitle } from '@/resource'
 import type { Resource } from '@/resource'
 import { clipUnstuckBlurb } from '@/fulltext-translate/unstuck/explainPassage'
-import { lookupBookshelfResource } from '@/reader/lookupBookshelfResource'
+import { lookupBookshelfResource, type BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 import type { UnanalyzedBookPrompt } from './buildChatSystemPrompt'
 import type { ResourceRef } from './types'
 
@@ -24,6 +24,7 @@ const clip = (value: string) => {
 
 export const loadBookProfile = async (
   resource: Pick<ResourceRef, 'simpleId' | 'title'>,
+  lookup?: BookshelfResourceLookup,
 ): Promise<UnanalyzedBookPrompt> => {
   const simpleId = resource.simpleId.trim()
   let stored: Resource | undefined
@@ -35,7 +36,7 @@ export const loadBookProfile = async (
   try {
     stored = await lookupBookshelfResource({
       simpleId: simpleId,
-    })
+    }, lookup)
     const reader = ReaderHub.readers.find((item) => readerMatchesBookId(item, simpleId))
     const metadata = reader?.context?.metadata
     fileTitle = usableBookTitle(metadata?.title)

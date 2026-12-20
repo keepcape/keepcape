@@ -5,6 +5,7 @@ export {
   resolveHostReaderThemeName,
   resolveReaderThemeName,
 } from './apply-reader-theme'
+export type { ReaderThemePorts } from './apply-reader-theme'
 export { applyStoredReaderTheme } from './apply-stored-theme'
 export {
   clampContentTextColorAlpha,

@@ -1,7 +1,7 @@
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IApiClient } from '@/api/IApiClient'
 import type { Oauth } from '@/user/types'
-import { rememberNetdiskOauth } from './netdiskCredentials'
+import type { INetdiskCredentials } from './INetdiskCredentials'
 import { createAuthorizeRedirectUrl } from './authorizeRedirect'
 import { takeReservedOauthPopup, watchOauthPopupClosed } from './oauthPopup'
 import type { INetdiskAuthorize, NetdiskAuthorizeCallbacks } from './INetdiskAuthorize'
@@ -20,6 +20,7 @@ type AuthorizeEntry = {
 
 export type WebNetdiskAuthorizeDeps = {
   apiClient: IApiClient
+  credentials: INetdiskCredentials
   openWindow?: () => Window | null
   /** Hosts whose script `close()` does not destroy the native popup. */
   closeWindow?: (target: Window | null) => void
@@ -107,7 +108,7 @@ export class WebNetdiskAuthorize implements INetdiskAuthorize {
       }
       const oauth = message.oauth as Oauth | undefined
       const saved = oauth
-        ? await rememberNetdiskOauth({
+        ? await this.deps.credentials.remember({
             ...oauth,
             platformName: oauth.platformName || entry.platform,
             scopeType: 'netdisk',

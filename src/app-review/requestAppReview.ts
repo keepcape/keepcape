@@ -1,8 +1,9 @@
 import type { AppConfigFile } from '@/config/appConfig'
-import { getHostContext, hasHostContext } from '@/hostContext'
-import type { IHostContext } from '@/IHostContext'
 
-export type AppReviewHost = Pick<IHostContext, 'requestReview' | 'appConfig'>
+export type AppReviewHost = {
+  requestReview?: () => Promise<void>
+  appConfig: AppConfigFile
+}
 
 export const getAppReviewUrl = (config?: AppConfigFile) => {
   const url = config?.store?.reviewUrl?.trim()
@@ -32,20 +33,16 @@ export const isCnOemReview = (config?: AppConfigFile) => config?.store?.reviewKi
 export const isAppGalleryReview = (config?: AppConfigFile) =>
   config?.store?.reviewKind === 'app-gallery'
 
-export const canRequestAppReview = (context?: AppReviewHost) => {
-  const host = context ?? (hasHostContext() ? getHostContext() : undefined)
-  if (!host) {
-    return false
-  }
-  if (isCnOemReview(host.appConfig) || isAppGalleryReview(host.appConfig)) {
+export const canRequestAppReview = (context: AppReviewHost) => {
+  if (isCnOemReview(context.appConfig) || isAppGalleryReview(context.appConfig)) {
     return true
   }
-  const url = getAppReviewUrl(host.appConfig)
+  const url = getAppReviewUrl(context.appConfig)
   if (!url) {
     return false
   }
   if (isGooglePlayReviewUrl(url)) {
-    return isGooglePlayPackage(host.appConfig)
+    return isGooglePlayPackage(context.appConfig)
   }
   return true
 }
@@ -91,20 +88,16 @@ export const openAppReviewUrl = (url: string) => {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-export const requestAppReview = async (context?: AppReviewHost) => {
-  const host = context ?? (hasHostContext() ? getHostContext() : undefined)
-  if (!host) {
-    return
-  }
-  if (isCnOemReview(host.appConfig) || isAppGalleryReview(host.appConfig)) {
+export const requestAppReview = async (context: AppReviewHost) => {
+  if (isCnOemReview(context.appConfig) || isAppGalleryReview(context.appConfig)) {
     try {
-      await host.requestReview?.()
+      await context.requestReview?.()
     } catch {
       // The native review page could not open. The dialog is already closed.
     }
     return
   }
-  const url = getAppReviewUrl(host.appConfig)
+  const url = getAppReviewUrl(context.appConfig)
   if (url) {
     openAppReviewUrl(toWriteReviewUrl(url))
   }

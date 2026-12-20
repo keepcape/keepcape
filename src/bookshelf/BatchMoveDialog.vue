@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { ref } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
@@ -25,6 +27,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const notifier = new DomNotifier()
 const treeRef = ref<{ openCreateRoot: () => void } | null>(null)
 
@@ -45,7 +48,7 @@ const bookTitleOf = (resource: BookshelfItem) =>
 
 const onMoveToFolder = async (folderId: string | null) => {
   const moving = props.resources
-  const count = await bookshelf.moveResourcesToFolder(folderId, moving)
+  const count = await bookshelf.moveResourcesToFolder(shelfPorts(), folderId, moving)
   close()
   if (count <= 0) {
     return

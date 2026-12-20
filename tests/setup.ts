@@ -1,6 +1,108 @@
+import 'fake-indexeddb/auto'
 import { config } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
+import { localePortsKey } from '@/i18n/useLocale'
+import { hasHostContext, setHostContext } from '@/hostContext'
+import type { IHostContext } from '@/IHostContext'
+import { createCheckout } from '@/user-center/plans/checkout'
+import { createRestorePurchases } from '@/user-center/restorePurchases'
+
+const testLocale = {
+  onLanguageChange: () => () => {},
+  getText: (_key: string, defaultText: string, named?: Record<string, unknown>) => {
+    if (!named) {
+      return defaultText
+    }
+    return defaultText.replace(/\{(\w+)\}/g, (_, key: string) => String(named[key] ?? `{${key}}`))
+  },
+  getCurrentLanguage: () => 'en-US',
+  getSupportedLanguages: () => [],
+}
+
+const testDevice = {
+  getHostType: () => 'web',
+  getDeviceType: () => 'desktop',
+  getOS: () => 'windows',
+  getOSThemeName: () => 'light',
+  getLanguage: () => 'en-US',
+}
+
+const testHost = {
+  services: {
+    googleDrive: {},
+    collectedImage: {},
+    saveImage: {},
+    baidu: {},
+    dropbox: {},
+    oneDrive: {},
+    opds: {},
+    checkout: createCheckout({
+      device: testDevice,
+      payment: undefined,
+      appConfig: {},
+      locale: testLocale,
+    }),
+    restorePurchases: createRestorePurchases({
+      device: testDevice,
+      payment: undefined,
+      apiClient: { get: async () => ({ success: true, data: { itemList: [] } }) },
+      account: { refreshUser: async () => undefined },
+    }),
+    netdiskCredentials: {
+      readAccessToken: async () => '',
+      remove: async () => false,
+    },
+  },
+  locale: testLocale,
+  getText: testLocale.getText,
+  device: testDevice,
+  apiClient: {
+    get: async () => ({ success: true, data: [] }),
+    post: async () => ({ success: true, data: [] }),
+  },
+  settings: {
+    appearance: {
+      language: 'en-US',
+      colorScheme: 'system',
+      followSystemReaderTheme: false,
+      readerThemeName: 'default',
+    },
+    tabs: {},
+    reader: {},
+    subscribe: () => () => {},
+    getResolvedColorScheme: () => 'light',
+  },
+  events: { on: () => {}, off: () => {}, emit: () => true },
+  owner: { getOwnerId: async () => 'guest' },
+  account: { getOwnerId: async () => 'guest', getUser: async () => undefined },
+  storage: {
+    kv: {
+      get: async () => null,
+      set: async () => undefined,
+      getAll: async () => new Map(),
+    },
+    resource: {
+      list: async () => [],
+      getBySimpleId: async () => undefined,
+    },
+    readingProgress: {
+      get: async () => undefined,
+      set: async () => undefined,
+    },
+  },
+  fileVisitor: {
+    supportFileSystem: () => false,
+    exists: async () => true,
+  },
+  cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
+  cloudSynchronizer: {
+    state: 'idle',
+    allowsSyncPlan: () => false,
+    startIfEnabled: async () => undefined,
+  },
+  baseUrl: 'http://localhost/',
+} as unknown as IHostContext
 
 if (typeof globalThis.DOMMatrix === 'undefined') {
   globalThis.DOMMatrix = class DOMMatrix {
@@ -31,6 +133,24 @@ if (typeof globalThis.DOMMatrix === 'undefined') {
 }
 
 config.global.plugins = [createPinia()]
+config.global.provide = {
+  [localePortsKey as symbol]: {
+    locale: {
+      onLanguageChange: () => () => {},
+      getText: (_key: string, defaultText: string, named?: Record<string, unknown>) => {
+        if (!named) {
+          return defaultText
+        }
+        return defaultText.replace(/\{(\w+)\}/g, (_, key: string) => String(named[key] ?? `{${key}}`))
+      },
+      getCurrentLanguage: () => 'en-US',
+      getSupportedLanguages: () => [],
+    },
+    device: {
+      getLanguage: () => 'en-US',
+    },
+  },
+}
 
 if (typeof document !== 'undefined' && !document.getElementById('overlay-root')) {
   const overlayRoot = document.createElement('div')
@@ -38,6 +158,13 @@ if (typeof document !== 'undefined' && !document.getElementById('overlay-root'))
   document.body.appendChild(overlayRoot)
 }
 
+beforeEach(() => {
+  if (!hasHostContext()) {
+    setHostContext(testHost)
+  }
+})
+
 afterEach(() => {
   document.getElementById('overlay-root')?.replaceChildren()
+  setHostContext(testHost)
 })

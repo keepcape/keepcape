@@ -1,6 +1,8 @@
 import { computeUniqueId } from '@foxycape/core/kernal/common/uuid'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IFileVisitor } from '@/fileVisitor'
 import { sanitizeFileName } from '@/fileVisitor'
+import type { IOwner } from '@/identity/IOwner'
+import type { IStorage } from '@/storage/IStorage'
 import { TableNames } from '@/stores/TableNames'
 import type { StoredFulltextTranslation } from '@/storage/IFulltextTranslationStorage'
 import { serializeTranslateOptionsForCacheKey, type TranslateOptions } from '@/services/translator/ITranslator'
@@ -12,6 +14,12 @@ export type { StoredFulltextTranslation }
 
 export { FULLTEXT_TRANSLATE_DIR }
 export const TRANSLATE_HINTS_TABLE = TableNames.TranslateHintsTableName
+
+export type FulltextCachePorts = {
+  fileVisitor?: IFileVisitor
+  storage?: Pick<IStorage, 'fulltextTranslation' | 'kv'>
+  owner?: IOwner
+}
 
 const toFilePath = (name: string) => `${FULLTEXT_TRANSLATE_DIR}/${sanitizeFileName(name)}`
 
@@ -30,11 +38,11 @@ export const buildTocCacheKey = (
 ): string =>
   computeUniqueId(`${simpleId}-toc-${to}-${serializeTranslateOptionsForCacheKey(options)}`)
 
-const readJsonFile = async <T>(path: string): Promise<T | null> => {
-  if (!hasHostContext()) {
+const readJsonFile = async <T>(ports: FulltextCachePorts | undefined, path: string): Promise<T | null> => {
+  const fileVisitor = ports?.fileVisitor
+  if (!fileVisitor) {
     return null
   }
-  const { fileVisitor } = getHostContext()
   if (!fileVisitor.supportFileSystem()) {
     return null
   }
@@ -52,11 +60,15 @@ const readJsonFile = async <T>(path: string): Promise<T | null> => {
   }
 }
 
-const writeJsonFile = async (path: string, payload: unknown): Promise<void> => {
-  if (!hasHostContext()) {
+const writeJsonFile = async (
+  ports: FulltextCachePorts | undefined,
+  path: string,
+  payload: unknown,
+): Promise<void> => {
+  const fileVisitor = ports?.fileVisitor
+  if (!fileVisitor) {
     return
   }
-  const { fileVisitor } = getHostContext()
   if (!fileVisitor.supportFileSystem()) {
     return
   }
@@ -67,20 +79,21 @@ const writeJsonFile = async (path: string, payload: unknown): Promise<void> => {
   )
 }
 
-const readStoredTranslation = async (key: string) => {
-  if (!hasHostContext() || !key) {
+const readStoredTranslation = async (ports: FulltextCachePorts | undefined, key: string) => {
+  if (!ports?.storage || !ports.owner || !key) {
     return undefined
   }
-  const { storage, owner } = getHostContext()
-  return storage.fulltextTranslation.get(await owner.getOwnerId(), key)
+  return ports.storage.fulltextTranslation.get(await ports.owner.getOwnerId(), key)
 }
 
-const writeStoredTranslation = async (row: StoredFulltextTranslation) => {
-  if (!hasHostContext() || !row.simpleId || !row.cacheKey) {
+const writeStoredTranslation = async (
+  ports: FulltextCachePorts | undefined,
+  row: StoredFulltextTranslation,
+) => {
+  if (!ports?.storage || !ports.owner || !row.simpleId || !row.cacheKey) {
     return
   }
-  const { storage, owner } = getHostContext()
-  await storage.fulltextTranslation.put(await owner.getOwnerId(), row)
+  await ports.storage.fulltextTranslation.put(await ports.owner.getOwnerId(), row)
 }
 
 const toTranslateResult = (stored: StoredFulltextTranslation): TextTranslateResult => ({
@@ -94,20 +107,22 @@ const toTranslateResult = (stored: StoredFulltextTranslation): TextTranslateResu
 })
 
 export const loadCachedTranslationResult = async (
+  ports: FulltextCachePorts | undefined,
   key: string,
 ): Promise<TextTranslateResult | null> => {
-  const stored = await readStoredTranslation(key)
+  const stored = await readStoredTranslation(ports, key)
   if (stored?.contentType === 'text') {
     const result = toTranslateResult(stored)
     if (validateTextTranslateResult(result)) {
       return result
     }
   }
-  const parsed = await readJsonFile<TextTranslateResult>(toFilePath(`${key}.json`))
+  const parsed = await readJsonFile<TextTranslateResult>(ports, toFilePath(`${key}.json`))
   return parsed && validateTextTranslateResult(parsed) ? parsed : null
 }
 
 export const saveCachedTranslationResult = async (
+  ports: FulltextCachePorts | undefined,
   key: string,
   result: TextTranslateResult,
   simpleId?: string,
@@ -116,7 +131,7 @@ export const saveCachedTranslationResult = async (
     return
   }
   if (simpleId) {
-    await writeStoredTranslation({
+    await writeStoredTranslation(ports, {
       cacheKey: key,
       simpleId,
       docUrl: result.docUrl ?? '',
@@ -129,18 +144,21 @@ export const saveCachedTranslationResult = async (
     })
   }
   try {
-    await writeJsonFile(toFilePath(`${key}.json`), result)
+    await writeJsonFile(ports, toFilePath(`${key}.json`), result)
   } catch {
     // Local cache is optional.
   }
 }
 
-export const loadCachedTocPayload = async (key: string): Promise<TextTranslateSegment[] | null> => {
-  const stored = await readStoredTranslation(key)
+export const loadCachedTocPayload = async (
+  ports: FulltextCachePorts | undefined,
+  key: string,
+): Promise<TextTranslateSegment[] | null> => {
+  const stored = await readStoredTranslation(ports, key)
   if (stored?.contentType === 'toc' && Array.isArray(stored.segments)) {
     return stored.segments
   }
-  const parsed = await readJsonFile<TextTranslateSegment[]>(toFilePath(`toc-${key}.json`))
+  const parsed = await readJsonFile<TextTranslateSegment[]>(ports, toFilePath(`toc-${key}.json`))
   if (!parsed || !Array.isArray(parsed)) {
     return null
   }
@@ -148,6 +166,7 @@ export const loadCachedTocPayload = async (key: string): Promise<TextTranslateSe
 }
 
 export const saveCachedTocPayload = async (
+  ports: FulltextCachePorts | undefined,
   key: string,
   segments: TextTranslateSegment[],
   simpleId?: string,
@@ -155,7 +174,7 @@ export const saveCachedTocPayload = async (
   options?: TranslateOptions,
 ): Promise<void> => {
   if (simpleId) {
-    await writeStoredTranslation({
+    await writeStoredTranslation(ports, {
       cacheKey: key,
       simpleId,
       docUrl: '',
@@ -168,28 +187,39 @@ export const saveCachedTocPayload = async (
     })
   }
   try {
-    await writeJsonFile(toFilePath(`toc-${key}.json`), segments)
+    await writeJsonFile(ports, toFilePath(`toc-${key}.json`), segments)
   } catch {
     // Local cache is optional.
   }
 }
 
-export const loadCachedGroupResult = async <T>(fileName: string): Promise<T | null> =>
-  readJsonFile<T>(toFilePath(fileName))
+export const loadCachedGroupResult = async <T>(
+  ports: FulltextCachePorts | undefined,
+  fileName: string,
+): Promise<T | null> =>
+  readJsonFile<T>(ports, toFilePath(fileName))
 
-export const saveCachedGroupResult = async (fileName: string, payload: unknown): Promise<void> => {
+export const saveCachedGroupResult = async (
+  ports: FulltextCachePorts | undefined,
+  fileName: string,
+  payload: unknown,
+): Promise<void> => {
   try {
-    await writeJsonFile(toFilePath(fileName), payload)
+    await writeJsonFile(ports, toFilePath(fileName), payload)
   } catch {
     // Local cache is optional.
   }
 }
 
-export const loadTranslationHint = async (simpleId: string, to: string): Promise<string> => {
-  if (!hasHostContext()) {
+export const loadTranslationHint = async (
+  ports: FulltextCachePorts | undefined,
+  simpleId: string,
+  to: string,
+): Promise<string> => {
+  if (!ports?.storage) {
     return ''
   }
-  const stored = await getHostContext().storage.kv.get<{ hints?: string }>(
+  const stored = await ports.storage.kv.get<{ hints?: string }>(
     TRANSLATE_HINTS_TABLE,
     `${simpleId}:${to}`,
   )
@@ -197,12 +227,13 @@ export const loadTranslationHint = async (simpleId: string, to: string): Promise
 }
 
 export const saveTranslationHint = async (
+  ports: FulltextCachePorts | undefined,
   simpleId: string,
   to: string,
   hints: string,
 ): Promise<void> => {
-  if (!hasHostContext() || !hints.trim()) {
+  if (!ports?.storage || !hints.trim()) {
     return
   }
-  await getHostContext().storage.kv.set(TRANSLATE_HINTS_TABLE, `${simpleId}:${to}`, { hints })
+  await ports.storage.kv.set(TRANSLATE_HINTS_TABLE, `${simpleId}:${to}`, { hints })
 }

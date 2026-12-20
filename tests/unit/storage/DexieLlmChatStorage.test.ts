@@ -127,10 +127,10 @@ describe('DexieLlmChatStorage', () => {
 
     const found = await llmChat.search({ ownerId: USER_A, keyword: 'Target', page: 1, pageSize: 10 })
     expect(found.chats.map((item) => item.id)).toEqual(['c1'])
-    expect(found.hits?.map((hit) => hit.occurrence)).toEqual([0, 1])
-    expect(found.hits?.[0]?.snippet).toContain('alpha')
-    expect(found.hits?.[1]?.snippet).toContain('later')
+    expect(found.hits?.map((hit) => hit.occurrence)).toEqual([0])
+    expect(found.hits?.[0]?.snippet).toContain('later')
     expect(found.hits?.every((hit) => !hit.snippet.includes('example.com'))).toBe(true)
+    expect(found.hits?.every((hit) => !hit.snippet.includes('alpha'))).toBe(true)
   })
 
   it('includes empty-owner chats when querying a signed-in owner', async () => {

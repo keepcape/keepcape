@@ -6,17 +6,22 @@ import {
   pickFilesWithInput,
   type DirectoryHandle,
   type FileHandle,
+  type IFileVisitor,
 } from '@/fileVisitor'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import { formatCatalogAccept, formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 
-const persistFile = async (file: File): Promise<FileHandle | undefined> => {
-  if (!hasHostContext()) {
+export type ChooseBookFilesPorts = {
+  fileVisitor: Pick<IFileVisitor, 'chooseFiles' | 'chooseDirectories' | 'saveFile' | 'readFile' | 'getFileName'>
+  supportChooseDirectories?: () => boolean
+}
+
+const persistFile = async (file: File, ports?: ChooseBookFilesPorts): Promise<FileHandle | undefined> => {
+  if (!ports) {
     return undefined
   }
   try {
     const extension = getExtension(file.name) || ''
-    const path = await getHostContext().fileVisitor.saveFile(file, `${getUuid(true)}/${file.name || `book${extension}`}`, {
+    const path = await ports.fileVisitor.saveFile(file, `${getUuid(true)}/${file.name || `book${extension}`}`, {
       opfs: true,
       root: 'library',
     })
@@ -29,10 +34,11 @@ const persistFile = async (file: File): Promise<FileHandle | undefined> => {
 export const chooseBookFiles = async (
   multiple: boolean,
   options?: { opfs?: boolean },
+  ports?: ChooseBookFilesPorts,
 ): Promise<FileHandle[]> => {
-  if (hasHostContext()) {
+  if (ports) {
     try {
-      return await getHostContext().fileVisitor.chooseFiles(formatCatalogExtensions(), multiple)
+      return await ports.fileVisitor.chooseFiles(formatCatalogExtensions(), multiple)
     } catch {
       return []
     }
@@ -46,7 +52,7 @@ export const chooseBookFiles = async (
   }
   const handles: FileHandle[] = []
   for (const file of files) {
-    const path = await persistFile(file)
+    const path = await persistFile(file, ports)
     if (path) {
       handles.push(path)
     }
@@ -54,36 +60,36 @@ export const chooseBookFiles = async (
   return handles
 }
 
-export const chooseBookDirectories = async (): Promise<DirectoryHandle[]> => {
-  if (!hasHostContext() || getHostContext().supportChooseDirectories?.() !== true) {
+export const chooseBookDirectories = async (ports?: ChooseBookFilesPorts): Promise<DirectoryHandle[]> => {
+  if (!ports || ports.supportChooseDirectories?.() !== true) {
     return []
   }
   try {
-    return await getHostContext().fileVisitor.chooseDirectories(true)
+    return await ports.fileVisitor.chooseDirectories(true)
   } catch {
     return []
   }
 }
 
-export const readBookFile = async (handle: FileHandle) => {
+export const readBookFile = async (handle: FileHandle, ports?: ChooseBookFilesPorts) => {
   if (handle instanceof File) {
     return handle
   }
   if (isFileSystemFileHandle(handle)) {
     return handle.getFile()
   }
-  if (hasHostContext()) {
-    return getHostContext().fileVisitor.readFile(handle)
+  if (ports) {
+    return ports.fileVisitor.readFile(handle)
   }
   return new Blob()
 }
 
-export const getBookFileName = async (handle: FileHandle) => {
+export const getBookFileName = async (handle: FileHandle, ports?: ChooseBookFilesPorts) => {
   if (handle instanceof File) {
     return handle.name
   }
-  if (hasHostContext()) {
-    return getHostContext().fileVisitor.getFileName(handle)
+  if (ports) {
+    return ports.fileVisitor.getFileName(handle)
   }
   return getHandleFileName(handle)
 }

@@ -3,7 +3,8 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { ILocale } from '@foxycape/core/kernal'
 import type { IFileVisitor } from '@/fileVisitor'
-import { setHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext, setHostContext } from '@/hostContext'
+import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
 import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
 import { FileUrlParser, toArrayBuffer } from '../../src-capacitor/src/FileUrlParser'
 
@@ -15,6 +16,17 @@ const createLocale = (): ILocale => ({
   getSupportedLanguages: () => [],
   dispose: async () => undefined,
 })
+
+const parserLookup = (): BookshelfResourceLookup | undefined => {
+  if (!hasHostContext()) {
+    return undefined
+  }
+  const host = getHostContext()
+  if (!host.storage || !host.owner) {
+    return undefined
+  }
+  return { storage: host.storage, owner: host.owner }
+}
 
 const createParser = (httpGet: IHttpClient['get'], fileVisitor?: IFileVisitor) => {
   const httpClient = { get: httpGet } as IHttpClient
@@ -28,6 +40,8 @@ const createParser = (httpGet: IHttpClient['get'], fileVisitor?: IFileVisitor) =
     [],
     undefined,
     fileVisitor,
+    undefined,
+    parserLookup(),
   )
 }
 

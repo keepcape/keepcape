@@ -7,6 +7,7 @@ import {
   CHAT_IMAGE_MAX_COUNT,
   isChatImageFile,
   prepareChatImage,
+  type ChatImagePorts,
   type PreparedChatImage,
 } from '@/ai/chat/prepareChatImages'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,7 @@ const props = defineProps<{
   quote?: DocumentCitation
   seedImages?: string[]
   seedRevision?: number
+  worker?: ChatImagePorts
 }>()
 
 const emit = defineEmits<{
@@ -131,7 +133,10 @@ const addFiles = async (files: FileList | null) => {
         notify(t('reader.aiImageTypeHint', 'Only jpg and png are supported'))
         continue
       }
-      const prepared = await prepareChatImage(file)
+      if (!props.worker) {
+        continue
+      }
+      const prepared = await prepareChatImage(props.worker, file)
       if (images.value.some((item) => item.key === prepared.key)) {
         notify(t('reader.aiImageAlreadyAdded', 'This image is already attached'))
         continue

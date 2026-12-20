@@ -15,9 +15,12 @@ import { cloudSearchCanRequest, DROPBOX_SEARCH_MAX_PAGES } from '../import/cloud
 import { formatFileIconPath } from '@/mediaTypes/formatCatalog'
 import { useBookshelfStore } from '../useBookshelfStore'
 import CloudFileSearch from '../import/CloudFileSearch.vue'
-import { connectDropbox, listDropboxDirectory, searchDropbox, type DropboxPickedFile } from './dropbox'
-import { DropboxAuthError, DropboxScopeError, dropboxAccessToken } from './dropboxAuth'
+import type { DropboxPickedFile } from './dropbox'
+import { DropboxAuthError, DropboxScopeError } from './dropboxAuth'
+import type { NetdiskPage } from '@/netdisk/INetdisk'
 import { importDropboxFiles } from './importDropboxFiles'
+import { bookshelfImportFrom } from '../IBookshelfImport'
+import { toBookshelfPorts } from '../IBookshelfPorts'
 import {
   collapseDropboxCrumbs,
   dropboxCachedEntries,
@@ -46,6 +49,18 @@ const { t, language } = useLocale()
 const { pushHistoryState, historyBack } = useMobileHistoryStack()
 const bookshelf = useBookshelfStore()
 const notifier = new DomNotifier()
+
+const dropboxPageFromNetdisk = (page: NetdiskPage) => ({
+  entries: page.entries.map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    isFolder: entry.isFolder,
+    size: entry.size,
+    modifiedAt: entry.modifiedAt,
+    location: entry.location,
+  })),
+  cursor: page.nextCursor,
+})
 
 const path = ref<DropboxPathCrumb[]>([
   { id: '', name: t('bookshelf.importDropboxRoot', 'Dropbox') },
@@ -176,7 +191,13 @@ const loadNextPage = async (folderId: string, serial: number) => {
   request?.abort()
   request = current
   try {
-    const page = await listDropboxDirectory(folderId, dropboxNextCursor(cache), current.signal)
+    const page = dropboxPageFromNetdisk(
+      await getHostContext().services.dropbox.list({
+        folderId,
+        cursor: dropboxNextCursor(cache),
+        signal: current.signal,
+      }),
+    )
     if (disposed || serial !== showSerial || currentFolderId.value !== folderId) {
       return
     }
@@ -342,7 +363,7 @@ const onAuthorize = async () => {
   isConnecting.value = true
   const force = needsScope.value
   try {
-    const result = await connectDropbox(force)
+    const result = await getHostContext().services.dropbox.connect?.(force)
     if (result === 'ready') {
       needsScope.value = false
       folderCache.delete(currentFolderId.value)
@@ -369,7 +390,12 @@ const onImport = async () => {
     return
   }
   try {
-    const imported = await importDropboxFiles(picked, props.shelfFolderId)
+    const imported = await importDropboxFiles(
+      getHostContext().services.dropbox,
+      picked,
+      props.shelfFolderId,
+      bookshelfImportFrom(bookshelf, toBookshelfPorts(getHostContext())),
+    )
     if (imported.cancelled || imported.failed === 0) {
       if (imported.failed === 0) {
         exitSelecting()
@@ -431,7 +457,13 @@ const loadSearchPage = async (trimmed: string, serial: number) => {
   searchRequest?.abort()
   searchRequest = current
   try {
-    const page = await searchDropbox(trimmed, cursor, current.signal)
+    const page = dropboxPageFromNetdisk(
+      await getHostContext().services.dropbox.list({
+        keyword: trimmed,
+        cursor,
+        signal: current.signal,
+      }),
+    )
     if (disposed || serial !== searchSerial || query.value.trim() !== trimmed) {
       return
     }
@@ -537,7 +569,7 @@ watch(listScroller, (element, previous) => {
 
 onMounted(async () => {
   try {
-    const token = await dropboxAccessToken()
+    const token = await getHostContext().services.netdiskCredentials.readAccessToken('dropbox')
     if (token) {
       await showCurrentFolder()
       return

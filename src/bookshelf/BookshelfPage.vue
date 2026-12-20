@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Swiper as SwiperInstance } from 'swiper'
 import { Swiper, SwiperSlide } from 'swiper/vue'
@@ -49,6 +50,7 @@ import { useResourceDetailResize } from './useResourceDetailResize'
 const { t, language } = useLocale()
 const notifier = new DomNotifier()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const workspace = useWorkspaceStore()
 const homeShell = useHomeShellStore()
 const resumeHook = useResumeHookStore()
@@ -199,8 +201,7 @@ const summaryDeps = computed((): SegmentSummaryGeneratorContextDeps => {
   if (!hasHostContext()) {
     return {} as SegmentSummaryGeneratorContextDeps
   }
-  const { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient } = getHostContext()
-  return { apiClient, account, aiQuota, storage, crypto, events, locale, httpClient }
+  return getHostContext()
 })
 
 const heldExternalOffer = ref<{ fileName?: string } | null>(null)
@@ -403,11 +404,11 @@ const maybeResumeColdStart = async () => {
   if (workspace.hasOpenedWorkspace || workspace.view === 'workspace') {
     return false
   }
-  const target = await bookshelf.readColdStartResume()
+  const target = await bookshelf.readColdStartResume(shelfPorts())
   if (!target?.simpleId) {
     return false
   }
-  return bookshelf.openResource(target, { quiet: true })
+  return bookshelf.openResource(shelfPorts(), target, { quiet: true })
 }
 
 const SHELF_RETURN_IGNORE_MS = 400
@@ -435,7 +436,7 @@ const openResource = (resource: BookshelfItem) => {
     workspace.showWorkspace()
   }
   closeDetailStack()
-  return bookshelf.openResource(resource)
+  return bookshelf.openResource(shelfPorts(), resource)
 }
 
 const onContinueReading = () => {
@@ -566,7 +567,7 @@ watch(
   () => workspace.hasOpenedWorkspace,
   (open, wasOpen) => {
     if (wasOpen && !open) {
-      void bookshelf.consumeExternalOpenOffer()
+      void bookshelf.consumeExternalOpenOffer(shelfPorts())
     }
   },
 )
@@ -628,7 +629,7 @@ const onSheetMove = () => {
 const onItemDetail = (resource: BookshelfItem) => {
   sheetResource.value = null
   closeMoreMenu()
-  bookshelf.openResourceDetail(summaryDeps.value, resource)
+  bookshelf.openResourceDetail(shelfPorts(), summaryDeps.value, resource)
 }
 
 const onContinueReadingDetail = () => {
@@ -656,7 +657,7 @@ const continueFromHook = () => {
 const onSheetDetail = () => {
   const resource = sheetResource.value
   if (resource) {
-    bookshelf.openResourceDetail(summaryDeps.value, resource)
+    bookshelf.openResourceDetail(shelfPorts(), summaryDeps.value, resource)
   }
 }
 
@@ -711,11 +712,11 @@ const reportAllowSync = (result: { ok: boolean; freedBytes: number }) => {
 }
 
 const onConfirmNoSync = async (resource: BookshelfItem) => {
-  const targets = await collectOfficialCloudTargets([resource], (item) => bookshelf.loadFullResource(item))
+  const targets = await collectOfficialCloudTargets([resource], (item) => bookshelf.loadFullResource(shelfPorts(), item))
   closeMoreMenu()
   sheetResource.value = null
   if (targets.length === 0) {
-    reportAllowSync(await bookshelf.setResourceAllowSync(resource, false))
+    reportAllowSync(await bookshelf.setResourceAllowSync(shelfPorts(), resource, false))
     return
   }
   stopSyncResources.value = targets
@@ -739,7 +740,7 @@ const onConfirmStopSync = async () => {
   if (!resource) {
     return
   }
-  reportAllowSync(await bookshelf.setResourceAllowSync(resource, false))
+  reportAllowSync(await bookshelf.setResourceAllowSync(shelfPorts(), resource, false))
 }
 
 const onDetailEdit = (type: ResourceDetailEditType) => {
@@ -782,7 +783,7 @@ const onBatchDelete = () => {
 }
 
 onMounted(() => {
-  bookshelf.bindShelfEvents()
+  bookshelf.bindShelfEvents(shelfPorts())
   void (async () => {
     let opened = false
     try {
@@ -796,9 +797,9 @@ onMounted(() => {
       workspace.finishColdStart()
     }
     if (!opened) {
-      await bookshelf.loadResources()
+      await bookshelf.loadResources(shelfPorts())
     }
-    await bookshelf.finishInitialShelf()
+    await bookshelf.finishInitialShelf(shelfPorts())
   })()
 })
 
@@ -811,7 +812,7 @@ watch(
   () => workspace.view,
   (view) => {
     if (view === 'home') {
-      void bookshelf.loadResources()
+      void bookshelf.loadResources(shelfPorts())
     }
   },
 )
@@ -1210,7 +1211,7 @@ watch(
       overlay-id="bookshelf-external-shelf-offer"
       panel-class="w-[min(320px,100%)]"
       :close-on-backdrop="!bookshelf.isAddingExternalToShelf"
-      @close="bookshelf.declineExternalShelfOffer()"
+      @close="bookshelf.declineExternalShelfOffer(shelfPorts())"
     >
       <h2 class="mb-3 pe-8 text-sm font-medium">
         {{ t('bookshelf.addOpenedBookTitle', 'Add this book to your shelf?') }}
@@ -1235,7 +1236,7 @@ watch(
           variant="ghost"
           data-id="bookshelf-external-shelf-offer-decline"
           :disabled="bookshelf.isAddingExternalToShelf"
-          @click="bookshelf.declineExternalShelfOffer()"
+          @click="bookshelf.declineExternalShelfOffer(shelfPorts())"
         >
           {{ t('bookshelf.addOpenedBookDecline', 'Not now') }}
         </Button>
@@ -1244,7 +1245,7 @@ watch(
           size="sm"
           data-id="bookshelf-external-shelf-offer-confirm"
           :disabled="bookshelf.isAddingExternalToShelf"
-          @click="bookshelf.acceptExternalShelfOffer()"
+          @click="bookshelf.acceptExternalShelfOffer(shelfPorts())"
         >
           <LoaderCircle
             v-if="bookshelf.isAddingExternalToShelf"

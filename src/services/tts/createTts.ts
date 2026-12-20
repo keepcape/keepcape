@@ -1,40 +1,59 @@
+import type { IDevice, IEventEmitter, ILocale } from '@foxycape/core/kernal'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { DomNotifier } from '@/notifier/DomNotifier'
-import { getHostContext } from '@/hostContext'
+import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ITextToSpeech } from './ITextToSpeech'
 import { OnlineTtsPlayer } from './players/OnlineTtsPlayer'
 import { EdgeTtsAudioProvider } from './providers/audio/EdgeTtsAudioProvider'
 import { TextToSpeech } from './TextToSpeech'
 
+export type TtsCreatePorts = {
+  createTts?: () => Promise<ITextToSpeech>
+  storage: { kv: IKVStorage }
+  apiClient: { httpClient: IHttpClient }
+  device: IDevice
+  events: IEventEmitter
+  locale: ILocale
+}
+
 let instance: ITextToSpeech | undefined
 let initPromise: Promise<ITextToSpeech> | undefined
+let boundPorts: TtsCreatePorts | undefined
 
-const createTts = async (): Promise<ITextToSpeech> => {
-  const ctx = getHostContext()
-  if (ctx.createTts) {
-    return ctx.createTts()
+export const bindTtsPorts = (ports: TtsCreatePorts) => {
+  boundPorts = ports
+}
+
+export const createTts = async (ports: TtsCreatePorts): Promise<ITextToSpeech> => {
+  if (ports.createTts) {
+    return ports.createTts()
   }
-  const edge = new EdgeTtsAudioProvider(ctx.storage.kv, ctx.apiClient.httpClient, ctx.device)
+  const edge = new EdgeTtsAudioProvider(ports.storage.kv, ports.apiClient.httpClient, ports.device)
   if (!(await edge.initialize())) {
     throw new Error('Edge TTS is not available')
   }
   const player = new OnlineTtsPlayer()
   const notifier = new DomNotifier()
   return new TextToSpeech({
-    storage: ctx.storage.kv,
-    events: ctx.events,
+    storage: ports.storage.kv,
+    events: ports.events,
     notifier,
-    getText: (key, defaultText) => ctx.locale.getText(key, defaultText),
+    getText: (key, defaultText) => ports.locale.getText(key, defaultText),
     audioProviders: [edge],
     players: [player],
   })
 }
 
-export const getTts = async (): Promise<ITextToSpeech> => {
+export const getTts = async (ports?: TtsCreatePorts): Promise<ITextToSpeech> => {
   if (instance) {
     return instance
   }
+  const resolved = ports ?? boundPorts
+  if (!resolved) {
+    throw new Error('TTS ports are not bound')
+  }
   if (!initPromise) {
-    initPromise = createTts()
+    initPromise = createTts(resolved)
       .then((tts) => {
         instance = tts
         return tts

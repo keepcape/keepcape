@@ -2,7 +2,7 @@ import { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlPars
 import { describe, expect, it } from 'vitest'
 import { cloudSearchCanRequest } from '@/bookshelf/import/cloudSearchLimit'
 import { oneDriveAccount } from '@/bookshelf/onedrive/catalog'
-import { connectOneDrive, isSupportedOneDriveName, oneDriveContentUrl } from '@/bookshelf/onedrive/oneDrive'
+import { createOneDriveNetdisk, isSupportedOneDriveName, oneDriveContentUrl } from '@/bookshelf/onedrive/oneDrive'
 import { isOneDriveUnauthorized, oneDriveRequestOptions } from '@/bookshelf/onedrive/oneDriveAuth'
 import {
   collapseOneDriveCrumbs,
@@ -175,6 +175,14 @@ describe('onedrive import', () => {
 
   it('leaves work or school accounts unimplemented', async () => {
     expect(oneDriveAccount('work').supported).toBe(false)
-    await expect(connectOneDrive('work')).resolves.toBe('not-supported')
+    const oneDrive = createOneDriveNetdisk({
+      credentials: { readAccessToken: async () => '' } as never,
+      authorize: { authorize: async () => undefined } as never,
+      httpClient: {} as never,
+      device: { getHostType: () => 'web' } as never,
+      worker: { computeMd5: async () => '' },
+      kind: 'work',
+    })
+    await expect(oneDrive.connect?.()).resolves.toBe('not-supported')
   })
 })

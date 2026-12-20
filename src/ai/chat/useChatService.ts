@@ -76,7 +76,8 @@ const prepareBookTools = async (
         }
         return consentPromise
       },
-      resolveFileParser: resolveSummaryFileParser,
+      summaryDeps: deps,
+      resolveFileParser: (simpleId) => resolveSummaryFileParser(deps, simpleId),
       signal: input.signal,
     },
   )
@@ -85,7 +86,9 @@ const prepareBookTools = async (
   }
   const skippedIds = new Set([...ensured.declinedIds, ...ensured.noFulltextIds])
   const unanalyzedBooks = await Promise.all(
-    resources.filter((item) => skippedIds.has(item.simpleId)).map((item) => loadBookProfile(item)),
+    resources.filter((item) => skippedIds.has(item.simpleId)).map((item) =>
+      loadBookProfile(item, { storage: deps.storage, owner: deps.owner }),
+    ),
   )
   const usable = resources.filter((item) => ensured.usableSimpleIds.includes(item.simpleId))
   if (usable.length === 0) {

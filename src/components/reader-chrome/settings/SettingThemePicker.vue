@@ -2,7 +2,7 @@
 import { EventNames, type Reader, type Theme } from '@foxycape/core/kernal'
 import { Check } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { hasHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { useLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores'
 import { DEFAULT_THEME_NAME, listBuiltThemes, resolveHostReaderThemeName } from '@/theme'
@@ -24,7 +24,11 @@ const currentThemeName = computed(() => {
   if (props.reader) {
     return liveThemeName.value
   }
-  return resolveHostReaderThemeName()
+  return resolveHostReaderThemeName(
+    hasHostContext()
+      ? { settings: getHostContext().settings, device: getHostContext().device }
+      : undefined,
+  )
 })
 
 const syncTheme = () => {
@@ -35,7 +39,7 @@ const persistAppearance = async (followSystemReaderTheme: boolean, readerThemeNa
   if (!hasHostContext()) {
     return false
   }
-  await settings.patchAppearance({
+  await settings.patchAppearance(getHostContext().settings, {
     followSystemReaderTheme,
     ...(readerThemeName ? { readerThemeName } : {}),
   })

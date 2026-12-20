@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { getHostContext } from '@/hostContext'
+import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { FolderInput, FlagTriangleLeft, Trash2 } from '@lucide/vue'
@@ -20,6 +22,7 @@ const emit = defineEmits<{
 
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
+const shelfPorts = () => toBookshelfPorts(getHostContext())
 const notifier = new DomNotifier()
 const isMarkOpen = ref(false)
 const stopSyncTargets = ref<BookshelfItem[]>([])
@@ -51,7 +54,7 @@ watch(
 
 const onMarkSelectedReadStatus = async (status: ManualReadStatus) => {
   isMarkOpen.value = false
-  const count = await bookshelf.markSelectedReadStatus(status)
+  const count = await bookshelf.markSelectedReadStatus(shelfPorts(), status)
   if (count > 0) {
     notifier.success(t(
       status === 'read' ? 'bookshelf.markedSelectedRead' : 'bookshelf.markedSelectedUnread',
@@ -64,7 +67,7 @@ const onMarkSelectedReadStatus = async (status: ManualReadStatus) => {
 const onRequestDisableSync = async () => {
   const targets = await collectOfficialCloudTargets(
     selectedResources.value,
-    (item) => bookshelf.loadFullResource(item),
+    (item) => bookshelf.loadFullResource(shelfPorts(), item),
   )
   if (targets.length === 0) {
     await onMarkSelectedAllowSync(false)
@@ -157,7 +160,7 @@ onBeforeUnmount(() => {
 
 const onMarkSelectedAllowSync = async (allowSync: boolean) => {
   isMarkOpen.value = false
-  const result = await bookshelf.markSelectedAllowSync(allowSync)
+  const result = await bookshelf.markSelectedAllowSync(shelfPorts(), allowSync)
   if (result.failed > 0) {
     notifier.error(t('bookshelf.doNotSyncFailed', 'Could not remove the cloud file. Please try again.'))
   }

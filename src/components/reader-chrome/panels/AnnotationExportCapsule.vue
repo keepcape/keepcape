@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { ArrowDownToLine, Copy, Ellipsis, ImageDown, LoaderCircle, Share2, Trash2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { ref } from 'vue'
@@ -117,7 +118,7 @@ const choose = (action: 'share' | 'saveImage' | 'export' | 'delete') => {
               {{ t('reader.annotationExportMarkdown', 'Export Markdown') }}
             </button>
             <button
-              v-if="isMobileNativeHost()"
+              v-if="isMobileNativeHost(hasHostContext() ? { device: getHostContext().device, appWindow: getHostContext().appWindow } : undefined)"
               type="button"
               class="flex w-full items-center gap-2 whitespace-nowrap rounded-sm px-2 py-1.5 text-left text-sm hover:bg-muted"
               @click="choose('share')"

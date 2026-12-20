@@ -12,7 +12,7 @@ export class AppClient {
 
     async createReader(options?: Options) {
         await this.ensureInitialized()
-        return createReaderInstance(options)
+        return createReaderInstance(options, getHostContext())
     }
 
     async mountReader(
@@ -24,14 +24,18 @@ export class AppClient {
         const rootContainer = mountOptions?.rootContainer ?? container
         const openOptions = createOpenOptions(source, mountOptions?.openOptions)
         await registerFormatCapabilities(reader, openOptions.extension, getHostContext())
-        await applyStoredReaderTheme(reader, openOptions.extension, getHostContext().storage.kv)
+        const host = getHostContext()
+        await applyStoredReaderTheme(reader, openOptions.extension, host.storage.kv, {
+            settings: host.settings,
+            device: host.device,
+        })
         const previousOnRenderer = reader.onRenderer
         reader.onRenderer = async (renderer) => {
             await previousOnRenderer?.(renderer)
             const { prepareFulltextPreprocessIfEnabled } = await import(
                 '../fulltext-translate/prepareFulltextPreprocess'
             )
-            await prepareFulltextPreprocessIfEnabled(reader)
+            await prepareFulltextPreprocessIfEnabled(reader, getHostContext())
         }
         await reader.open(source, container, rootContainer, openOptions)
         return reader

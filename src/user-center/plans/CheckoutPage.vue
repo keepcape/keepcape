@@ -8,15 +8,7 @@ import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import { useNotifier } from '../../notifier/useNotifier'
 import { formatPromotionMoney, formatPromotionPercent, resolvePromotionCode } from '../referrals/promotion'
-import {
-  checkoutSku,
-  isCheckoutFailed,
-  listCheckoutPlatforms,
-  mustUseApplePay,
-  mustUseGooglePay,
-  mustUseHuaweiPay,
-  type CheckoutPlatform,
-} from './checkout'
+import { isCheckoutFailed, type CheckoutPlatform } from './checkout'
 import {
   formatSkuPrice,
   ORDER_GOODS_TYPE,
@@ -79,16 +71,14 @@ const codeError = ref('')
 const paypalContainerId = 'user-center-paypal-button-container'
 
 const sku = computed(() => checkout.pendingSku)
-const platforms = computed(() => listCheckoutPlatforms(language.value))
+const checkoutService = () => (hasHostContext() ? getHostContext().services.checkout : undefined)
+const platforms = computed(() => checkoutService()?.listCheckoutPlatforms(language.value) ?? [])
 const kind = computed(() => (sku.value ? resolveServiceKind(sku.value) : 'basic'))
 const isAlipay = computed(() => selectedPlatform.value === 'alipay')
 const isWechat = computed(() => selectedPlatform.value === 'wechatpay')
 const isPaypal = computed(() => selectedPlatform.value === 'paypal')
-const isNativePay = computed(
-  () => hasHostContext() && getHostContext().payment?.isNative === true,
-)
-const embedsAlipayPage = () =>
-  hasHostContext() && getHostContext().payment?.embedAlipayPage === true
+const isNativePay = computed(() => checkoutService()?.isNativePay() === true)
+const embedsAlipayPage = () => checkoutService()?.embedsAlipayPage() === true
 const showsPromotionCode = computed(() => {
   if (sku.value?.goodsType !== ORDER_GOODS_TYPE.vip) {
     return false
@@ -99,22 +89,18 @@ const showsPromotionCode = computed(() => {
   return getHostContext().supportsPromotionCode?.() !== false
 })
 const usesNativeCheckout = async (platform: CheckoutPlatform) => {
-  if (!hasHostContext()) {
+  const service = checkoutService()
+  if (!service) {
     return false
   }
-  const payment = getHostContext().payment
-  if (payment?.canNative) {
-    try {
-      return await payment.canNative(platform)
-    } catch {
-      return false
-    }
-  }
-  return payment?.isNative === true
+  return service.canNativePay(platform)
 }
 const isStorePlatform = (platform: CheckoutPlatform | null) =>
   platform === 'applepay' || platform === 'googlepay' || platform === 'huaweipay'
-const usesStoreCatalog = computed(() => mustUseApplePay() || mustUseGooglePay() || mustUseHuaweiPay())
+const usesStoreCatalog = computed(() => {
+  const checkout = checkoutService()
+  return Boolean(checkout?.mustUseApplePay() || checkout?.mustUseGooglePay() || checkout?.mustUseHuaweiPay())
+})
 const storeListPrice = computed(() => {
   const planId = sku.value?.planId?.trim()
   if (!planId) {
@@ -241,9 +227,7 @@ const resetPaySurface = () => {
   payError.value = ''
   isPaying.value = false
   clearPaypalButtons()
-  if (hasHostContext()) {
-    getHostContext().payment?.cancel?.()
-  }
+  checkoutService()?.cancel()
 }
 
 const onPaid = async () => {
@@ -254,7 +238,7 @@ const onPaid = async () => {
     await getHostContext().account.refreshUser(true).catch(() => undefined)
   }
   useNotifier().success(t('userCenter.plansCheckoutSuccess', 'Payment succeeded. Your plan is updated.'))
-  checkout.completeCheckout()
+  checkout.completeCheckout(checkoutService())
 }
 
 const readPayError = (error: unknown) => {
@@ -341,12 +325,12 @@ const applyCodeValue = async (code: string) => {
     appliedPayAmount.value = resolved.payAmount ?? null
     storeOfferPrice.value = null
     if (selectedPlatform.value === 'googlepay' && current.planId) {
-      const quote = getHostContext().payment?.quoteStoreOfferPrice
+      const service = checkoutService()
       let offerPrice: StoreDisplayPrice | null = null
-      if (quote) {
+      if (service) {
         try {
           const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [current]
-          offerPrice = await quote({
+          offerPrice = await service.quoteStoreOfferPrice({
             platform: 'googlepay',
             goodsId: current.goodsId,
             skuId: current.id,
@@ -501,7 +485,7 @@ const startPay = async (platform: CheckoutPlatform, current: PlanSku, nativeChec
   }
   const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [current]
   try {
-    const result = await checkoutSku(platform, current.goodsId, current.id, {
+    const result = await getHostContext().services.checkout.checkoutSku(platform, current.goodsId, current.id, {
       payWindow,
       paypalButtonContainer: `#${paypalContainerId}`,
       currency: current.currency,
@@ -613,21 +597,22 @@ watch(
 
 onMounted(() => {
   if (!sku.value) {
-    checkout.closeCheckout()
+    checkout.closeCheckout(checkoutService())
     return
   }
   if (!usesStoreCatalog.value) {
     return
   }
   const catalog = checkout.catalogSkus.length ? checkout.catalogSkus : [sku.value]
-  void loadStoreDisplayPrices(catalog)
+  const service = checkoutService()
+  if (service) {
+    void loadStoreDisplayPrices(service, catalog)
+  }
 })
 
 onBeforeUnmount(() => {
   stopVerifyProgress()
-  if (hasHostContext()) {
-    getHostContext().payment?.cancel?.()
-  }
+  checkoutService()?.cancel()
 })
 </script>
 

@@ -24,7 +24,7 @@ import {
   type PlanSku,
   type UserPlanTier,
 } from './planTypes'
-import { mustUseApplePay, mustUseGooglePay } from './checkout'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { formatStoreMonthlyAverage } from './storeDisplayPrices'
 
 const props = defineProps<{
@@ -176,7 +176,13 @@ const periodLabel = computed(() => {
 })
 
 const hasStorePrice = computed(() => Boolean(props.storePrice?.formattedPrice?.trim()))
-const requiresStorePrice = computed(() => mustUseApplePay() || mustUseGooglePay())
+const requiresStorePrice = computed(() => {
+  if (!hasHostContext()) {
+    return false
+  }
+  const checkout = getHostContext().services.checkout
+  return checkout.mustUseApplePay() || checkout.mustUseGooglePay()
+})
 const isStorePriceMissing = computed(() => requiresStorePrice.value && !hasStorePrice.value)
 const priceLabel = computed(() => {
   if (hasStorePrice.value) {

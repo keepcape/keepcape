@@ -29,6 +29,7 @@ describe('OrdersPage', () => {
   })
 
   it('shows an empty state when there is no host context', async () => {
+    setHostContext(undefined as never)
     const wrapper = mountOrders()
     await flushPromises()
     expect(wrapper.find('[data-id="user-center-orders"]').exists()).toBe(true)

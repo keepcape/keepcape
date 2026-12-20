@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { getHostContext, hasHostContext } from '@/hostContext'
+import type { IApiClient } from '@/api/IApiClient'
 import { isLoggedIn } from '@/user'
 import { checkShareTopupEligible, isAlreadyShared } from './shareTopup'
 
@@ -10,7 +10,7 @@ export const markShareRewardClaimed = () => {
   isShareRewardEligible.value = false
 }
 
-export const useShareReward = () => {
+export const useShareReward = (apiClient?: IApiClient) => {
   const openShareReward = () => {
     isShareRewardOpen.value = true
   }
@@ -20,12 +20,12 @@ export const useShareReward = () => {
   }
 
   const refreshShareRewardEligibility = async () => {
-    if (!isLoggedIn() || !hasHostContext()) {
+    if (!isLoggedIn() || !apiClient) {
       isShareRewardEligible.value = false
       return false
     }
     try {
-      const result = await checkShareTopupEligible(getHostContext().apiClient)
+      const result = await checkShareTopupEligible(apiClient)
       const eligible = result?.success === true && !isAlreadyShared(result)
       isShareRewardEligible.value = eligible
       return eligible

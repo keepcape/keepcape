@@ -22,7 +22,7 @@ import type {
   QueryMarkOptions,
 } from '@/services/mark/types'
 import { isNonPaintableMarkType } from '@/services/mark/types'
-import { deleteCollectedImage } from '@/image/collectedImage'
+import type { ICollectedImage } from '@/image/ICollectedImage'
 import type { IMarkStorage } from '@/storage/IMarkStorage'
 import type { IOwner } from '@/identity/IOwner'
 import { getSimpleId } from '@/mediaTypes/relatedId'
@@ -64,7 +64,12 @@ export class PdfMarker implements IMarker {
   private readonly cache = new Map<string, Mark>()
   private isInitialized = false
 
-  constructor(renderer: IPdfRenderer, storage: IMarkStorage, owner: IOwner) {
+  constructor(
+    renderer: IPdfRenderer,
+    storage: IMarkStorage,
+    owner: IOwner,
+    private readonly collectedImage: ICollectedImage,
+  ) {
     this.renderer = renderer
     this.storage = storage
     this.owner = owner
@@ -181,7 +186,7 @@ export class PdfMarker implements IMarker {
     await this.remove([markId])
     if (mark) {
       if (mark.type === 'favorite') {
-        await deleteCollectedImage(mark.filePath)
+        await this.collectedImage.delete(mark.filePath)
       }
       this.emitDataChange('delete', [mark])
     }

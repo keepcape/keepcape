@@ -2,7 +2,6 @@ import { getBundleType } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
 import { platform } from '@tauri-apps/plugin-os'
 import type { IFileImporter } from '@/resource'
-import { ensureGoogleDriveAccessToken } from '@/bookshelf/google-drive/googleDrive'
 import { GoogleDriveAuthError } from '@/bookshelf/google-drive/googleDriveAuth'
 import {
   googleDrivePickerLocation,
@@ -161,6 +160,7 @@ export class TauriAppHost extends AppHost {
       const deps = await this.getAuthorizeDeps()
       this.tauriNetdisk = new WebNetdiskAuthorize({
         apiClient: deps.apiClient,
+        credentials: await this.getNetdiskCredentials(),
         openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
         closeWindow: closeOwnedPopup,
       })
@@ -190,7 +190,7 @@ export class TauriAppHost extends AppHost {
     return async (accessToken) => {
       let token = accessToken.trim()
       if (!token) {
-        const access = await ensureGoogleDriveAccessToken()
+        const access = await this.googleDriveAccess()
         if (typeof access !== 'string') {
           throw new GoogleDriveAuthError()
         }

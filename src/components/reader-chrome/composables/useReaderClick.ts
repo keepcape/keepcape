@@ -22,6 +22,24 @@ type ClickPayload = PointerEvent | MouseEvent | { e: Event; reader?: Reader }
 const MIDDLE_ZONE_DIVISOR = 4
 const TAP_SLOP_PX = 10
 
+export const canShowFlipButtons = (reader: Reader) => {
+  const renderer = reader.getRenderer() as
+    | {
+        getPageView?: unknown
+        layout?: { scrollMode?: string }
+        getRendererContainer?: () => HTMLElement | undefined
+      }
+    | undefined
+  if (!renderer) {
+    return false
+  }
+  if (typeof renderer.getPageView === 'function') {
+    return renderer.layout?.scrollMode !== 'vertical'
+  }
+  const container = renderer.getRendererContainer?.()
+  return !!container?.className.split(/\s+/).some((name) => name.startsWith('layout-page-'))
+}
+
 const toPointerEvent = (payload: ClickPayload): { event: PointerEvent; doc?: IDocument } => {
   if (payload && typeof payload === 'object' && 'e' in payload) {
     return { event: payload.e as PointerEvent }

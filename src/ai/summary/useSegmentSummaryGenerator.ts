@@ -4,10 +4,10 @@ import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
-import { getHostContext, hasHostContext } from '@/hostContext'
 import type { IStorage } from '@/storage/IStorage'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
 import { hasOfficialCloudFile } from '@/bookshelf/syncStatus'
+import type { CoverExtractPorts } from '@/bookshelf/cover/extractResourceCover'
 import type { Resource } from '@/resource'
 import { createOpenOptions, openFileMetaFrom } from '@/reader/openSource'
 import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
@@ -24,7 +24,7 @@ import type { FileParserSession } from './types'
 
 let cached: Promise<ISegmentSummaryGenerator> | undefined
 
-export type SegmentSummaryGeneratorContextDeps = {
+export type SegmentSummaryGeneratorContextDeps = CoverExtractPorts & {
   apiClient: IApiClient
   account: IAccount
   aiQuota: IAiQuota
@@ -92,17 +92,19 @@ const findWorkspaceTabSource = async (
   return undefined
 }
 
-const findStoredResource = async (simpleId: string): Promise<Resource | undefined> => {
-  if (!simpleId || !hasHostContext()) {
+const findStoredResource = async (
+  ports: CoverExtractPorts,
+  simpleId: string,
+): Promise<Resource | undefined> => {
+  if (!simpleId || !ports.storage?.resource || !ports.owner) {
     return undefined
   }
-  const { storage, owner } = getHostContext()
-  const ownerId = await owner.getOwnerId()
-  return storage.resource.getBySimpleId(ownerId, simpleId)
+  const ownerId = await ports.owner.getOwnerId()
+  return ports.storage.resource.getBySimpleId(ownerId, simpleId)
 }
 
-const resolveStoredSource = async (simpleId: string): Promise<unknown> => {
-  const resource = await findStoredResource(simpleId)
+const resolveStoredSource = async (ports: CoverExtractPorts, simpleId: string): Promise<unknown> => {
+  const resource = await findStoredResource(ports, simpleId)
   if (resource?.handle == null) {
     return undefined
   }
@@ -116,29 +118,33 @@ const resolveStoredSource = async (simpleId: string): Promise<unknown> => {
 }
 
 const resolveResourceSource = async (
+  ports: CoverExtractPorts,
   simpleId: string,
 ): Promise<{ source: unknown; payload?: ResourceTabPayload }> => {
   const tabSource = await findWorkspaceTabSource(simpleId)
   if (tabSource != null) {
     return { source: tabSource.url, payload: tabSource.payload }
   }
-  return { source: await resolveStoredSource(simpleId) }
+  return { source: await resolveStoredSource(ports, simpleId) }
 }
 
-export const resolveSummaryFileParser = async (simpleId: string): Promise<FileParserSession> => {
+export const resolveSummaryFileParser = async (
+  ports: CoverExtractPorts,
+  simpleId: string,
+): Promise<FileParserSession> => {
   const openReader = findOpenedReader(simpleId)
-  const stored = await findStoredResource(simpleId)
+  const stored = await findStoredResource(ports, simpleId)
   const openParser = openReader?.getFileParser()
   if (openParser) {
     return { fileParser: openParser, simpleId }
   }
 
-  const located = await resolveResourceSource(simpleId)
+  const located = await resolveResourceSource(ports, simpleId)
   if (located.source == null && !hasOfficialCloudFile(stored ?? {})) {
     throw new CustomError('Not found file', 'file-not-found')
   }
 
-  const loader = await createHeadlessFileLoader()
+  const loader = await createHeadlessFileLoader(ports)
   try {
     const openOptions = Object.assign(
       new OpenOptions(),
@@ -147,7 +153,7 @@ export const resolveSummaryFileParser = async (simpleId: string): Promise<FilePa
         ...summaryFileMeta(stored, located.payload),
       }),
     )
-    await registerFormatCapabilities(loader, openOptions.extension, getHostContext())
+    await registerFormatCapabilities(loader, openOptions.extension, ports)
     await loader.load(located.source, openOptions)
   } catch (error) {
     await loader.dispose()
@@ -190,7 +196,7 @@ export const useSegmentSummaryGenerator = (
         account: deps.account,
         crypto: deps.crypto,
         getTextBuilder,
-        resolveFileParser: resolveSummaryFileParser,
+        resolveFileParser: (simpleId) => resolveSummaryFileParser(deps, simpleId),
         getResponseLanguage: () =>
           loadAiReplyLanguage({
             httpClient: deps.httpClient,

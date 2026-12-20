@@ -9,7 +9,7 @@ import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoi
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
-import { getHostContext } from '@/hostContext'
+import { getHostContext, hasHostContext } from '@/hostContext'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import {
   AiPlatformName,
@@ -213,7 +213,10 @@ const resolveTranslationHint = async () => {
   if (type.value !== AiPlatformName) {
     return hint || undefined
   }
-  const background = await formatStoredReadingBackground(props.reader.context?.id)
+  const background = await formatStoredReadingBackground(
+    hasHostContext() ? getHostContext() : undefined,
+    props.reader.context?.id,
+  )
   const combined = [hint, background].filter(Boolean).join('\n\n')
   return combined || undefined
 }
