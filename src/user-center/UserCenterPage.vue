@@ -183,13 +183,6 @@ const isCloudSyncEnabled = computed(
 )
 const { health, iconClass } = useCloudSyncHealth()
 
-const syncButtonTitle = computed(() => {
-  if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
-    return t('userCenter.sync', 'Data sync')
-  }
-  return t('userCenter.officialStorage', 'Official storage')
-})
-
 const syncButtonDetail = computed(() => {
   if (!isLoggedIn.value || !isCloudSyncEnabled.value) {
     return ''
@@ -535,7 +528,7 @@ const onAvatarCropped = async (blob: Blob) => {
           @buy-tokens="onBuyTokens"
         />
       </div>
-      <div :class="dividedGroupClass">
+      <div :class="actionGroupClass">
         <button
           :class="rowClass"
           type="button"
@@ -548,6 +541,8 @@ const onAvatarCropped = async (blob: Blob) => {
             class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
           />
         </button>
+      </div>
+      <div :class="dividedGroupClass">
         <button
           :class="rowClass"
           type="button"
@@ -610,7 +605,7 @@ const onAvatarCropped = async (blob: Blob) => {
             data-id="user-center-sync-health"
             :data-health="health"
           />
-          <span class="min-w-0 flex-1 truncate">{{ syncButtonTitle }}</span>
+          <span class="min-w-0 flex-1 truncate">{{ t('userCenter.sync', 'Data sync') }}</span>
           <span
             v-if="syncButtonDetail"
             class="max-w-[40%] shrink-0 truncate text-xs"
@@ -630,7 +625,7 @@ const onAvatarCropped = async (blob: Blob) => {
           data-id="user-center-join-promotion"
           @click="onOpenChild('promotion')"
         >
-          <Megaphone class="size-4 shrink-0 text-blue-600 dark:text-blue-400" />
+          <Megaphone class="size-4 shrink-0 text-muted-foreground" />
           <span class="min-w-0 flex-1 truncate">{{ t('userCenter.joinPromotion', 'Referrals') }}</span>
           <ChevronRight
             class="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
