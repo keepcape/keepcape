@@ -285,7 +285,7 @@ watch(
           <SettingSelect
             dense
             :model-value="scope"
-            class="px-0"
+            class="px-1"
             :label="t('userCenter.syncScope', 'Sync scope')"
             :options="scopeOptions"
             @update:model-value="onScopeChange"

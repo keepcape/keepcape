@@ -107,7 +107,7 @@ const onHighlightEnd = (event: AnimationEvent) => {
       type="button"
       :class="cn(
         'flex w-full flex-col rounded text-start hover:bg-accent',
-        dense ? 'gap-2 px-2 py-0.5' : 'gap-0.5 px-3 py-3',
+        dense ? 'gap-2 px-1 py-0.5' : 'gap-0.5 px-3 py-3',
         isOpen ? 'bg-accent' : '',
         props.class,
       )"
@@ -129,7 +129,7 @@ const onHighlightEnd = (event: AnimationEvent) => {
         <span
           class="inline-flex min-w-0 items-center gap-1 overflow-hidden"
           :class="[
-            dense ? 'max-w-[70%] px-2 py-1.5' : 'flex-1 origin-center justify-end',
+            dense ? 'max-w-[70%] py-1.5' : 'flex-1 origin-center justify-end',
             highlight ? 'setting-select-highlight' : 'text-muted-foreground/80',
           ]"
           @animationend="onHighlightEnd"

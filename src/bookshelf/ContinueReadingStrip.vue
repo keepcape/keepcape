@@ -65,6 +65,9 @@ const metaText = computed(() =>
   [progressText.value, relativeRead.value].filter(Boolean).join(' · '),
 )
 const showDetail = computed(() => Boolean(hookTitle.value))
+const continueLabel = computed(() =>
+  t('bookshelf.continueReadingTitle', 'Continue {title}', { title: title.value }),
+)
 
 watch(
   () => resource.value.simpleId,
@@ -77,15 +80,17 @@ watch(
 
 <template>
   <div
-    class="flex w-max min-w-0 max-w-[min(28rem,100%)] items-center overflow-hidden rounded-full border border-border bg-popover/95 px-2 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm"
+    class="continue-reading-strip relative flex w-max min-w-0 max-w-[min(28rem,100%)] items-center overflow-hidden rounded-full border border-border bg-popover/95 px-2 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-sm hover:bg-accent"
     data-id="bookshelf-continue-reading"
   >
     <button
-      class="flex min-w-0 items-center gap-3 rounded-full py-2 ps-3 pe-2 text-start hover:bg-accent"
+      class="absolute inset-0 rounded-full"
       type="button"
       data-id="bookshelf-continue-reading-open"
+      :aria-label="continueLabel"
       @click="emit('open')"
-    >
+    />
+    <span class="pointer-events-none relative z-10 flex min-w-0 items-center gap-3 py-2 ps-3 pe-2">
       <img
         class="h-10 w-[33px] shrink-0 rounded object-cover"
         :src="coverSrc || defaultCoverSrc"
@@ -94,7 +99,7 @@ watch(
       >
       <span class="flex min-w-0 flex-col">
         <span class="truncate text-sm font-medium">
-          {{ t('bookshelf.continueReadingTitle', 'Continue {title}', { title }) }}
+          {{ continueLabel }}
         </span>
         <span
           v-if="metaText"
@@ -104,10 +109,10 @@ watch(
           {{ metaText }}
         </span>
       </span>
-    </button>
+    </span>
     <button
       v-if="showDetail"
-      class="ms-1 shrink-0 rounded-full p-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+      class="relative z-10 ms-1 shrink-0 rounded-full p-2 text-xs text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
       :class="isCoarsePointer ? 'min-h-11' : ''"
       type="button"
       data-id="bookshelf-continue-reading-detail"
@@ -116,7 +121,7 @@ watch(
       {{ t('bookshelf.detail', 'Details') }}
     </button>
     <button
-      class="inline-flex items-center justify-center ms-1 shrink-0 rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+      class="relative z-10 ms-1 inline-flex shrink-0 items-center justify-center rounded-full p-2 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
       type="button"
       data-id="bookshelf-continue-reading-close"
       :title="t('bookshelf.closeContinueReading', 'Close quick resume card')"
@@ -127,3 +132,19 @@ watch(
     </button>
   </div>
 </template>
+
+<style scoped>
+.continue-reading-strip {
+  transition: scale 120ms ease-out;
+}
+
+.continue-reading-strip:has([data-id='bookshelf-continue-reading-open']:active) {
+  scale: 0.95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .continue-reading-strip:has([data-id='bookshelf-continue-reading-open']:active) {
+    scale: 1;
+  }
+}
+</style>

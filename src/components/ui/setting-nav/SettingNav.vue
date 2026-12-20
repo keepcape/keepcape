@@ -20,7 +20,7 @@ const props = defineProps<{
     type="button"
     :class="cn(
       'flex w-full flex-col rounded text-start hover:bg-accent',
-      dense ? 'gap-2 px-2 py-0.5' : 'gap-0.5 px-3 py-3',
+      dense ? 'gap-2 px-1 py-0.5' : 'gap-0.5 px-3 py-3',
       disabled ? 'pointer-events-none opacity-50' : '',
       props.class,
     )"
@@ -38,7 +38,7 @@ const props = defineProps<{
       </span>
       <span
         class="inline-flex min-w-0 items-center gap-1 overflow-hidden text-muted-foreground/80"
-        :class="dense ? 'max-w-[70%] px-2 py-1.5' : 'flex-1 origin-center justify-end'"
+        :class="dense ? 'max-w-[70%]  py-1.5' : 'flex-1 origin-center justify-end'"
       >
         <SettingValue
           v-if="value"
