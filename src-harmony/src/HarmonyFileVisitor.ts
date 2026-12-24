@@ -2,11 +2,10 @@ import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
 import { formatSaveFileName } from '@foxycape/core/kernal/common/path'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { isLibraryBookPath, placeInCache } from '@/reader/remoteCachePath'
+import { isLibraryBookPath, placeInCache } from '@/lib/cachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { isImageFileName } from '@/fileVisitor/visibleSave'
-import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
 import {
   isFileSystemFileHandle,
   WebFileVisitor,
@@ -351,7 +350,7 @@ export class HarmonyFileVisitor extends WebFileVisitor {
     }
     try {
       if (typeof this.harmonyHttp.getRange === 'function') {
-        const tracked = bindRemoteDownload(options)
+        const tracked = this.bindDownload(options)
         try {
           if (tracked.options.abortController?.signal.aborted) {
             throw abortError()

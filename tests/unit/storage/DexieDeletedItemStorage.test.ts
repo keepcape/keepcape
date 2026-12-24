@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DeletedItemRow } from '@/storage/IDeletedItemStorage'
 import { WebStorage } from '@/storage/WebStorage'
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 
 let dbSeq = 0
 

@@ -18,13 +18,14 @@ import {
   getUniqueSavePath,
   type DirectoryHandle,
   type FileHandle,
+  type FileVisitorOptions,
   type IFileVisitor,
   type SaveFileOptions,
 } from '@/fileVisitor'
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
-import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import { isLibraryBookPath, placeInCache } from '@/reader/remoteCachePath'
+import { bindTrackedDownload } from '@/fileVisitor/trackDownload'
+import { isLibraryBookPath, placeInCache } from '@/lib/cachePath'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
 import { ensureBookmark, grantBookmark, isAppSandboxed } from './scopedBookmarks'
@@ -85,7 +86,11 @@ export class TauriFileVisitor implements IFileVisitor {
   constructor(
     private readonly httpClient: IHttpClient,
     private readonly storage: IKVStorage,
+    private readonly options?: FileVisitorOptions,
   ) {}
+
+  private bindDownload = (downloadOptions?: FileUrlParserOptions) =>
+    bindTrackedDownload(this.options?.trackDownload, downloadOptions)
 
   supportFileSystem = () => true
 
@@ -330,7 +335,7 @@ export class TauriFileVisitor implements IFileVisitor {
     const partPath = `${target}.part`
     await this.allow(partPath)
     if (typeof this.httpClient.getRange === 'function') {
-      const tracked = bindRemoteDownload(options)
+      const tracked = this.bindDownload(options)
       try {
         if (tracked.options.abortController?.signal.aborted) {
           throw createAbortError()

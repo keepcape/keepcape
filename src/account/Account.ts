@@ -7,7 +7,8 @@ import { ResponseCode } from '@/api/ApiConstants'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IdentityTokenType, User } from '@/user/types'
-import { isLoggedIn, parseUser, readJwtUserId, setCurrentUser } from '@/user/userQueries'
+import { parseUser, readJwtUserId } from '@/user/userQueries'
+import type { IUserSession } from '@/user/IUserSession'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { AccountActionResult, IAccount, UserProfilePatch } from './IAccount'
 
@@ -15,6 +16,7 @@ export type AccountDeps = {
   apiClient: IApiClient
   storage: IKVStorage
   events: IEventEmitter
+  userSession: IUserSession
 }
 
 export class Account implements IAccount {
@@ -31,7 +33,7 @@ export class Account implements IAccount {
 
   initialize = async () => {
     await this.getUser()
-    setCurrentUser(this.currentUser)
+    this.deps.userSession.setCurrentUser(this.currentUser)
     void this.bootstrapSession()
   }
 
@@ -129,12 +131,12 @@ export class Account implements IAccount {
     }
     await this.deps.storage.set(this.userTable, this.identityKey, value)
     this.setCachedUser(value)
-    setCurrentUser(value)
+    this.deps.userSession.setCurrentUser(value)
   }
 
   clearUser = async () => {
     this.setCachedUser(undefined)
-    setCurrentUser(undefined)
+    this.deps.userSession.setCurrentUser(undefined)
     await this.deps.storage.delete(this.userTable, this.identityKey)
   }
 
@@ -235,7 +237,7 @@ export class Account implements IAccount {
         return
       }
       const user = await this.getUser()
-      if (isLoggedIn() && user?.accessToken) {
+      if (this.deps.userSession.isLoggedIn() && user?.accessToken) {
         const userId = readJwtUserId(user.accessToken)
         const queryUserId = readJwtUserId(queryAccessToken)
         if (userId && userId === queryUserId) {

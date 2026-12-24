@@ -1,6 +1,6 @@
-import type { IEventEmitter, ILocale, Language } from '@foxycape/core/kernal'
+import type { ILocale, Language } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import type { LlmModelProviderDeps } from '@/ai/llm'
+import type { ILlmModelProvider } from '@/ai/llm/model/ILlmModelProvider'
 import { useEdgeTranslator } from '@/services/translator/useEdgeTranslator'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IStorage } from '@/storage/IStorage'
@@ -96,10 +96,8 @@ export const saveAiReplyLanguage = async (
 }
 
 export const resolveInuseModelLabel = async (
-  deps: LlmModelProviderDeps,
-  events: Pick<IEventEmitter, 'emit'>,
+  modelProvider: Pick<ILlmModelProvider, 'getInuseModel'>,
 ): Promise<string> => {
-  const { useModelProvider } = await import('@/ai/llm')
-  const inuse = await useModelProvider(deps, events).getInuseModel()
+  const inuse = await modelProvider.getInuseModel()
   return inuse.modelLabel
 }

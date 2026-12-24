@@ -25,12 +25,12 @@ import type { FulltextTextScope } from '@/fulltext-translate'
 import { isDomElement, isDomNode } from '@foxycape/core/kernal/html/realm'
 import { createSelectionCitation, type AiDraft, type DocumentCitation } from '@/ai/chat'
 import { collectExplainContext, resolveSelectionNav } from '@/fulltext-translate/unstuck/collectExplainContext'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import type { ExplainPassageBookContext } from '@/fulltext-translate/unstuck/explainPassage'
 import type { LookupWordBookContext } from '@/fulltext-translate/unstuck/lookupWord'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import type { TranslateMark } from '@/services/translator'
-import { createMarkToolbarMedia } from './media/createMarkToolbarMedia'
+import { createMarkToolbarMedia } from '@/services/mark/createMarkToolbarMedia'
 import {
   buildQuickColorList,
   colorListStorageKey,

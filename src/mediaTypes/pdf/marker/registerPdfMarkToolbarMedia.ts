@@ -1,5 +1,5 @@
 import { createPdfMarkToolbarMedia } from './createPdfMarkToolbarMedia'
-import { registerMarkToolbarMediaFactory } from '@/components/reader-chrome/mark/media/createMarkToolbarMedia'
+import { registerMarkToolbarMediaFactory } from '@/services/mark/createMarkToolbarMedia'
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
 
 let registered = false

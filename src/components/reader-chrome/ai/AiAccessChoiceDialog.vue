@@ -4,7 +4,8 @@ import { ChevronDown, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import type { AiAccessChoiceMode } from '@/stores'
-import { currentUser, isLoggedIn } from '@/user'
+import { getHostContext, hasHostContext } from '@/hostContext'
+import { useCurrentUser } from '@/components/user/useCurrentUser'
 import { resolveUserPlanTier } from '@/user-center/plans/planTypes'
 
 const props = withDefaults(
@@ -26,6 +27,13 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useLocale()
+const currentUser = useCurrentUser(() =>
+  hasHostContext() ? getHostContext().services.userSession : undefined,
+)
+const isLoggedIn = () => {
+  currentUser.value
+  return hasHostContext() && getHostContext().services.userSession.isLoggedIn()
+}
 const isQuotaMenuOpen = ref(false)
 const isQuota = computed(() => props.mode === 'quota' && loggedIn.value)
 const loggedIn = computed(() => isLoggedIn())

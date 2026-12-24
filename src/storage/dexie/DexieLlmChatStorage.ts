@@ -1,8 +1,6 @@
 import Dexie, { type Collection, type Table } from 'dexie'
-import { collectChatSimpleIds } from '@/ai/chat/citations'
-import { collectMessageSearchHits } from '@/ai/chat/messageSearchHits'
-import { orderChatMessages } from '@/ai/chat/orderMessages'
-import type { LlmChat } from '@/ai/chat/types'
+import { collectChatSimpleIds, collectMessageSearchHits, orderChatMessages } from '../models/llmChat'
+import type { LlmChat } from '../models/llmChat'
 import type { DataSearchOptions, StorageOrigin } from '../IStorage'
 import type {
   ILlmChatStorage,

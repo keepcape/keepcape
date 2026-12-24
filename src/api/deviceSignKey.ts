@@ -1,5 +1,4 @@
-import { AppConstants } from '@/AppConstants'
-import { KeepcapeDatabase, type SignKeyRow } from '@/storage/KeepcapeDatabase'
+import type { DeviceSignKeyRecord, IDeviceSignKeyStorage } from '@/storage/IDeviceSignKeyStorage'
 
 const RECORD_ID = 'device'
 const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' } as const
@@ -11,6 +10,10 @@ export type DeviceSignMaterial = {
   publicKeySpki: string
   sign: (query: string) => Promise<string>
 }
+
+export type DeviceSignKeyStoreSource =
+  | IDeviceSignKeyStorage
+  | (() => Promise<IDeviceSignKeyStorage>)
 
 const bytesToBase64 = (bytes: Uint8Array): string => {
   let binary = ''
@@ -37,7 +40,7 @@ const requireSubtle = (): SubtleCrypto => {
   return subtle
 }
 
-const createStoredKey = async (): Promise<SignKeyRow> => {
+const createStoredKey = async (): Promise<DeviceSignKeyRecord> => {
   const subtle = requireSubtle()
   const pair = await subtle.generateKey(ECDSA, true, ['sign', 'verify'])
   const spki = await subtle.exportKey('spki', pair.publicKey)
@@ -61,19 +64,17 @@ const signQuery = async (privateKey: CryptoKey, query: string): Promise<string> 
   return bytesToBase64(new Uint8Array(signature))
 }
 
-const readOrCreateSignKey = async (): Promise<SignKeyRow> => {
-  const db = new KeepcapeDatabase(AppConstants.dbName)
-  try {
-    const stored = await db.deviceSignKeys.get(RECORD_ID)
-    if (stored) {
-      return stored
-    }
-    const created = await createStoredKey()
-    await db.deviceSignKeys.put(created)
-    return created
-  } finally {
-    db.close()
+const resolveStore = async (source: DeviceSignKeyStoreSource): Promise<IDeviceSignKeyStorage> =>
+  typeof source === 'function' ? source() : source
+
+const readOrCreateSignKey = async (store: IDeviceSignKeyStorage): Promise<DeviceSignKeyRecord> => {
+  const stored = await store.get(RECORD_ID)
+  if (stored) {
+    return stored
   }
+  const created = await createStoredKey()
+  await store.put(created)
+  return created
 }
 
 let materialPromise: Promise<DeviceSignMaterial> | null = null
@@ -91,10 +92,12 @@ export const canonicalSignQuery = (parameters: Record<string, unknown>): string 
  * WebKit does not create a login-keychain master key.
  * The same promise is shared so concurrent requests do not create two keys.
  */
-export const ensureDeviceSignMaterial = (): Promise<DeviceSignMaterial> => {
+export const ensureDeviceSignMaterial = (
+  store: DeviceSignKeyStoreSource,
+): Promise<DeviceSignMaterial> => {
   if (materialPromise === null) {
     materialPromise = (async () => {
-      const stored = await readOrCreateSignKey()
+      const stored = await readOrCreateSignKey(await resolveStore(store))
       if (!stored.privateKeyPkcs8 || !stored.publicKeySpki) {
         throw new Error('Stored device signing key is incomplete.')
       }

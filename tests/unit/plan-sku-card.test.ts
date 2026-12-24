@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setHostContext } from '@/hostContext'
 import { attachCheckoutHost } from './checkoutTestHost'
-import PlanSkuCard from '@/user-center/plans/PlanSkuCard.vue'
+import PlanSkuCard from '@/components/user-center/plans/PlanSkuCard.vue'
 import type { PlanSku } from '@/user-center/plans/planTypes'
 import { estimateTokenQuota, formatQuotaCount } from '@/user-center/plans/tokenQuotaEstimate'
 

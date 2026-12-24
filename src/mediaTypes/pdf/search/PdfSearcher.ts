@@ -7,7 +7,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { PdfHighlighter } from '@/mediaTypes/pdf/highlighter/PdfHighlighter'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import { createKeywordHistory } from '@/services/search/keywordHistory'
 import {
   DEFAULT_MAX_SEARCH_COUNT,

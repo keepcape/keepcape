@@ -3,6 +3,7 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ITextToSpeech } from './ITextToSpeech'
+import type { ITtsService } from './ITtsService'
 import { OnlineTtsPlayer } from './players/OnlineTtsPlayer'
 import { EdgeTtsAudioProvider } from './providers/audio/EdgeTtsAudioProvider'
 import { TextToSpeech } from './TextToSpeech'
@@ -14,14 +15,6 @@ export type TtsCreatePorts = {
   device: IDevice
   events: IEventEmitter
   locale: ILocale
-}
-
-let instance: ITextToSpeech | undefined
-let initPromise: Promise<ITextToSpeech> | undefined
-let boundPorts: TtsCreatePorts | undefined
-
-export const bindTtsPorts = (ports: TtsCreatePorts) => {
-  boundPorts = ports
 }
 
 export const createTts = async (ports: TtsCreatePorts): Promise<ITextToSpeech> => {
@@ -44,32 +37,34 @@ export const createTts = async (ports: TtsCreatePorts): Promise<ITextToSpeech> =
   })
 }
 
-export const getTts = async (ports?: TtsCreatePorts): Promise<ITextToSpeech> => {
-  if (instance) {
-    return instance
-  }
-  const resolved = ports ?? boundPorts
-  if (!resolved) {
-    throw new Error('TTS ports are not bound')
-  }
-  if (!initPromise) {
-    initPromise = createTts(resolved)
-      .then((tts) => {
-        instance = tts
-        return tts
-      })
-      .catch((error) => {
-        initPromise = undefined
-        throw error
-      })
-  }
-  return initPromise
-}
+export const createTtsService = (ports: TtsCreatePorts): ITtsService => {
+  let instance: ITextToSpeech | undefined
+  let initPromise: Promise<ITextToSpeech> | undefined
 
-export const resetTts = async () => {
-  if (instance) {
-    await instance.dispose()
+  return {
+    get: async () => {
+      if (instance) {
+        return instance
+      }
+      if (!initPromise) {
+        initPromise = createTts(ports)
+          .then((tts) => {
+            instance = tts
+            return tts
+          })
+          .catch((error) => {
+            initPromise = undefined
+            throw error
+          })
+      }
+      return initPromise
+    },
+    reset: async () => {
+      if (instance) {
+        await instance.dispose()
+      }
+      instance = undefined
+      initPromise = undefined
+    },
   }
-  instance = undefined
-  initPromise = undefined
 }

@@ -1,12 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import PlansPage from '@/user-center/plans/PlansPage.vue'
+import PlansPage from '@/components/user-center/plans/PlansPage.vue'
 import { setHostContext } from '@/hostContext'
-import { setCurrentUser } from '@/user'
+import { setCurrentUser } from '../testUserSession'
 import type { User } from '@/user/types'
 import { useHomeShellStore } from '@/stores'
-import { useCheckoutStore } from '@/user-center/plans/useCheckout'
+import { useCheckoutStore } from '@/stores/useCheckoutStore'
 import { attachCheckoutHost } from './checkoutTestHost'
 
 const get = vi.fn()

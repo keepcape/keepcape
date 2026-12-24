@@ -1,5 +1,5 @@
-import type { FulltextTranslatePrefs } from '@/fulltext-translate/types'
-import { TableNames } from '@/stores/TableNames'
+import type { FulltextTranslatePrefs } from './models/fulltextTranslation'
+import { TableNames } from './TableNames'
 import type { IKVStorage } from './IKVStorage'
 import type { StorageOrigin } from './IStorage'
 

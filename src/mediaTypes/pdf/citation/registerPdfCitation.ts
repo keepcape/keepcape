@@ -1,9 +1,9 @@
 import { FileLocation, type Reader } from '@foxycape/core/kernal'
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { buildPdfXyzDestAtTextOffset } from '@foxycape/core/mediaTypes/pdf/shared/text/pageText'
-import { registerCitationGoto } from '@/ai/chat/gotoCitation'
-import { isImageCitation } from '@/ai/chat/citations'
-import type { DocumentCitation } from '@/ai/chat/types'
+import { registerCitationGoto } from '@/reader-api/citationGoto'
+import { isImageCitation } from '@/storage/models/citation'
+import type { DocumentCitation } from '@/storage/models/citation'
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
 import { waitForPageRendered } from '@/mediaTypes/pdf/marker/PdfGotoAnimation'
 import { playPdfRangeGotoAnimation } from '@/mediaTypes/pdf/marker/pdfMarkLocation'
@@ -152,7 +152,7 @@ export const registerPdfCitationGoto = () => {
     return
   }
   registered = true
-  registerCitationGoto({
+  registerCitationGoto<DocumentCitation>({
     supports: (reader) => isPdfRenderer(reader.getRenderer()),
     goto: (reader, citation, url) => gotoPdfCitation(reader, citation, url),
   })

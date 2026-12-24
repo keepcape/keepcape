@@ -3,12 +3,12 @@ import {
   type Progress,
   type Reader,
 } from '@foxycape/core/kernal'
-import { applyStoredReadingProgress } from '@/components/reader-chrome/resolveDisplayProgress'
+import { applyStoredReadingProgress } from './applyStoredReadingProgress'
 import {
   SESSION_IDLE_MS,
   serializeLocation,
-} from '@/bookshelf/resumeHook/sessionSpan'
-import type { SerializedLocation } from '@/bookshelf/resumeHook/types'
+} from './readingSession'
+import type { SerializedLocation } from './readingSession'
 import type { IKVStorage } from './IKVStorage'
 import type { IReadingProgressStore } from './IReadingProgressStore'
 import { ReadingSessionStore } from './ReadingSessionStore'
@@ -21,8 +21,8 @@ export type TouchLastReadInput = {
   progress?: number
 }
 
-export type BindReadingProgressOptions = {
-  touchLastRead?: (input: TouchLastReadInput) => void | Promise<void>
+export type IReadingProgressPort = {
+  touchLastRead: (input: TouchLastReadInput) => void | Promise<void>
 }
 
 const MAX_TICK_SECONDS = 120
@@ -46,7 +46,7 @@ export const bindReadingProgress = (
   progressStore: IReadingProgressStore,
   getOwnerId: () => Promise<string>,
   kv: IKVStorage,
-  options?: BindReadingProgressOptions,
+  progressPort: IReadingProgressPort,
 ) => {
   const sessionStore = new ReadingSessionStore(kv)
   let lastWrite = 0
@@ -75,7 +75,7 @@ export const bindReadingProgress = (
     takeTick()
     const seconds = pendingSeconds
     pendingSeconds = 0
-    void options?.touchLastRead?.({
+    void progressPort.touchLastRead({
       simpleId,
       durationSeconds: seconds,
       progress: lastProgressSimpleId === simpleId ? lastProgressRatio : undefined,
@@ -83,9 +83,6 @@ export const bindReadingProgress = (
   }
 
   const scheduleLastRead = (simpleId: string) => {
-    if (!options?.touchLastRead) {
-      return
-    }
     const elapsed = Date.now() - lastWrite
     if (elapsed >= LAST_READ_DEBOUNCE_MS) {
       flushSession(simpleId)

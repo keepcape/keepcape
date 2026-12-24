@@ -12,7 +12,7 @@ import {
   resolveVisibleTranslationAnchor,
 } from '@foxycape/core/kernal/html/translationAnchor'
 import { clampRangeToVisibleText } from '@/mediaTypes/html/getHtmlSelectionText'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import {
   getReflowableContentRange,
   getReflowableFallbackContentRange,

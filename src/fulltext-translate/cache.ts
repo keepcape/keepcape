@@ -1,9 +1,7 @@
 import { computeUniqueId } from '@foxycape/core/kernal/common/uuid'
-import type { IFileVisitor } from '@/fileVisitor'
 import { sanitizeFileName } from '@/fileVisitor'
-import type { IOwner } from '@/identity/IOwner'
-import type { IStorage } from '@/storage/IStorage'
-import { TableNames } from '@/stores/TableNames'
+import type { FulltextCachePorts } from '@/fulltext-api/ports'
+import { TableNames } from '@/storage/TableNames'
 import type { StoredFulltextTranslation } from '@/storage/IFulltextTranslationStorage'
 import { serializeTranslateOptionsForCacheKey, type TranslateOptions } from '@/services/translator/ITranslator'
 import { validateTextTranslateResult } from './validator'
@@ -15,11 +13,7 @@ export type { StoredFulltextTranslation }
 export { FULLTEXT_TRANSLATE_DIR }
 export const TRANSLATE_HINTS_TABLE = TableNames.TranslateHintsTableName
 
-export type FulltextCachePorts = {
-  fileVisitor?: IFileVisitor
-  storage?: Pick<IStorage, 'fulltextTranslation' | 'kv'>
-  owner?: IOwner
-}
+export type { FulltextCachePorts }
 
 const toFilePath = (name: string) => `${FULLTEXT_TRANSLATE_DIR}/${sanitizeFileName(name)}`
 

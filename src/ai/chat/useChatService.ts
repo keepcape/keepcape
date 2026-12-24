@@ -1,5 +1,4 @@
 import type { IOwner } from '@/identity/IOwner'
-import { useLlmClient } from '@/ai/llm'
 import {
   resolveSummaryFileParser,
   useSegmentSummaryGenerator,
@@ -114,16 +113,7 @@ export const useChatService = (deps: ChatServiceContextDeps): Promise<ChatServic
   if (!cached) {
     cached = (async () => {
       return createChatService({
-        client: useLlmClient(
-          {
-            apiClient: deps.apiClient,
-            account: deps.account,
-            aiQuota: deps.aiQuota,
-            kv: deps.storage.kv,
-            locale: deps.locale,
-          },
-          deps.events,
-        ),
+        client: deps.llm,
         storage: deps.storage.llmChat,
         getOwnerId: () => deps.owner.getOwnerId(),
         getUiLanguage: () => deps.locale.getCurrentLanguage() || 'en',

@@ -2,9 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import FeedbackPage from '@/user-center/FeedbackPage.vue'
+import FeedbackPage from '@/components/user-center/FeedbackPage.vue'
 import { setHostContext } from '@/hostContext'
-import { setCurrentUser, type User } from '@/user'
+import { setCurrentUser, type User } from '../testUserSession'
 
 const post = vi.fn()
 

@@ -1,58 +1,86 @@
-import { ref } from 'vue'
 import { JsonConvert, type IEventEmitter } from '@foxycape/core/kernal'
 import type { OauthPlatform, OauthScopeType, User } from './types'
+import type { IUserSession } from './IUserSession'
 import { UserEventNames } from './UserEventNames'
 
-export const currentUser = ref<User | undefined>()
+export type { IUserSession } from './IUserSession'
 
-let isBound = false
+export const createUserSession = (): IUserSession => {
+  let currentUser: User | undefined
+  const listeners = new Set<() => void>()
+  let isBound = false
 
-export const setCurrentUser = (value?: User) => {
-  currentUser.value = value ? { ...value } : undefined
-}
+  const notify = () => {
+    for (const listener of listeners) {
+      listener()
+    }
+  }
 
-const onLoginOrRefresh = (value?: User) => {
-  if (value) {
-    currentUser.value = value
+  const setCurrentUser = (value?: User) => {
+    currentUser = value ? { ...value } : undefined
+    notify()
+  }
+
+  const onLoginOrRefresh = (value?: User) => {
+    if (value) {
+      currentUser = value
+      notify()
+    }
+  }
+
+  const onLogout = () => {
+    currentUser = undefined
+    notify()
+  }
+
+  const bind = (events: IEventEmitter) => {
+    if (isBound) {
+      return
+    }
+    isBound = true
+    events.on(UserEventNames.LoginSuccessfully, onLoginOrRefresh)
+    events.on(UserEventNames.RefreshUserSuccessfully, onLoginOrRefresh)
+    events.on(UserEventNames.Logout, onLogout)
+  }
+
+  const isVip = () =>
+    !!(currentUser && currentUser.isVip === 1 && !currentUser.vipState?.expired)
+
+  const isLoggedIn = () => {
+    const user = currentUser
+    if (
+      !user?.accessToken ||
+      !user.accessTokenExpirationTime ||
+      !user.refreshToken ||
+      !user.refreshTokenExpirationTime
+    ) {
+      return false
+    }
+    const now = Date.now()
+    return (
+      new Date(user.accessTokenExpirationTime).getTime() > now &&
+      new Date(user.refreshTokenExpirationTime).getTime() > now
+    )
+  }
+
+  const findOauth = (platform: OauthPlatform, scope: OauthScopeType) =>
+    currentUser?.oauths?.find((item) => item.platformName === platform && item.scopeType === scope)
+
+  return {
+    getCurrentUser: () => currentUser,
+    setCurrentUser,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    bind,
+    isVip,
+    isLoggedIn,
+    findOauth,
   }
 }
-
-const onLogout = () => {
-  currentUser.value = undefined
-}
-
-export const bindUserSession = (events: IEventEmitter) => {
-  if (isBound) {
-    return
-  }
-  isBound = true
-  events.on(UserEventNames.LoginSuccessfully, onLoginOrRefresh)
-  events.on(UserEventNames.RefreshUserSuccessfully, onLoginOrRefresh)
-  events.on(UserEventNames.Logout, onLogout)
-}
-
-export const isVip = () =>
-  !!(currentUser.value && currentUser.value.isVip === 1 && !currentUser.value.vipState?.expired)
-
-export const isLoggedIn = () => {
-  const user = currentUser.value
-  if (
-    !user?.accessToken ||
-    !user.accessTokenExpirationTime ||
-    !user.refreshToken ||
-    !user.refreshTokenExpirationTime
-  ) {
-    return false
-  }
-  const now = Date.now()
-  return (
-    new Date(user.accessTokenExpirationTime).getTime() > now &&
-    new Date(user.refreshTokenExpirationTime).getTime() > now
-  )
-}
-
-export const findOauth = (platform: OauthPlatform, scope: OauthScopeType) =>
-  currentUser.value?.oauths?.find((item) => item.platformName === platform && item.scopeType === scope)
 
 export const parseUser = (data: unknown): User | undefined => {
   if (data == null) {

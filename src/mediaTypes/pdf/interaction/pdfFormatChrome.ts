@@ -1,15 +1,15 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
-import { formatNavChapterLabel } from '@/components/reader-chrome/formatNavChapterLabel'
+import { formatNavChapterLabel } from '@/reader-api/interaction/formatNavChapterLabel'
 import {
   emptyFlip,
   emptyProgress,
   type FlipAvailability,
   type ReaderProgressSnapshot,
   type TranslateFn,
-} from '@/components/reader-chrome/interaction/formatChrome'
-import { noopBindInput } from '@/components/reader-chrome/interaction/readerClickFormat'
-import { resolveDisplayProgressRatio } from '@/components/reader-chrome/resolveDisplayProgress'
+} from '@/reader-api/interaction/formatChrome'
+import { noopBindInput } from '@/reader-api/interaction/readerClickFormat'
+import { resolveDisplayProgressRatio } from '@/reader-api/resolveDisplayProgress'
 
 export const readPdfProgress = async (
   reader: Reader,

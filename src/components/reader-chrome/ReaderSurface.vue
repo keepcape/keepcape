@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+import { shelfPorts } from '@/components/bookshelf/shelfPorts'
 import {
   EventNames,
   type NavPoint,
@@ -18,18 +18,20 @@ import { useDismissOnOutside } from '@/composables/useDismissOnOutside'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { useLocale } from '@/i18n'
 import { getHostContext, hasHostContext } from '@/hostContext'
-import { setActiveMarker } from '@/image/collectedImage'
+import { toAiTranslatorDeps, toFulltextTranslatePrefsHost, toFulltextTranslateRuntimeDeps, toReaderChromePorts } from '@/hostPorts'
+import { createReaderChrome, type ReaderChromeHandle } from '@/reader/createReaderChrome'
+import type { ReaderOpenSession } from '@/reader/readerOpenSession'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import type { ISearcher } from '@/services/search'
 import { BOOK_LAYOUT_DIR_KEY, BOOK_TEXT_DIR_KEY, resolveUiTextDirection } from './textDirection'
 import { isWindowCaptionColumn } from '@/window/captionSide'
-import { FORMAT_CHROME_KEY, emptyProgress } from './interaction/formatChrome'
+import { FORMAT_CHROME_KEY, emptyProgress } from '@/reader-api/interaction/formatChrome'
 import { FULLTEXT_TOC_TRANSLATE_CHANGE, type TranslationDisplayMode } from '@/fulltext-translate/types'
 import {
   getFulltextTextScopeFromContext,
   type FulltextCompatContext,
   type FulltextTextScope,
-} from '@/fulltext-translate/compat/types'
+} from '@/fulltext-api/compat'
 import { canCreateTextTranslator } from '@/fulltext-translate/createTextTranslator'
 import type { FulltextTranslateController } from '@/fulltext-translate/FulltextTranslateController'
 import { SpeechLocation } from '@/services/tts/TtsSettings'
@@ -43,13 +45,13 @@ import {
   shouldParkTtsWhenFulltextChanges,
   type ParkedTtsResume,
 } from '@/services/tts/parkTtsForFulltext'
-import { clearTtsPlaybackOwner, setTtsPlaybackOwner } from '@/services/tts/ttsPlaybackOwner'
+import { clearTtsPlaybackOwner, setTtsPlaybackOwner, setTtsRevealHandler } from '@/services/tts/ttsPlaybackOwner'
 import { useSettingsStore } from '@/stores/useSettingsStore'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { isShelfAddableSource } from '@/bookshelf/fileHandle'
 import { provideReaderDismissMask, useAppWindowControls, useSafeArea } from '@/composables'
-import AppWindowCaptionInset from '@/window/AppWindowCaptionInset.vue'
+import AppWindowCaptionInset from '@/components/window/AppWindowCaptionInset.vue'
 import { useWindowDrag } from '@/window/windowDrag'
 import AdaptiveReaderMenu from './AdaptiveReaderMenu.vue'
 import AiCitationReturnCapsule from './ai/AiCitationReturnCapsule.vue'
@@ -68,31 +70,52 @@ import { useFlipPageButtons } from './composables/useFlipPageButtons'
 import { usePanelResize } from './composables/usePanelResize'
 import type { AiDraft } from '@/ai/chat/types'
 import type { AnnotationShareRequest } from './panels/annotationShare'
-import { generateShareComment, type ShareCommentRequest } from '@/services/share/card/generateShareComment'
+import { generateShareComment, type ShareCommentDeps, type ShareCommentRequest } from '@/services/share/card/generateShareComment'
+import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 import { resolveShareImage } from '@/services/share/card/resolveShareImage'
 import type { ShareCardDraft } from '@/services/share/card/types'
-import { ASK_AI_IMAGE_EVENT } from '@/image/askAi/askAiImage'
 import { getReaderRelatedId } from '@/ai/chat/gotoCitation'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import { resolveOpenedTabTitle } from '@/reader/openSource'
 import { readTabCover } from '@/tabs/readTabCover'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import ProgressScrubber from './compact/ProgressScrubber.vue'
 import MarkNotesPanel from './mark/MarkNotesPanel.vue'
 import ReaderSettingsPanel from './settings/ReaderSettingsPanel.vue'
-import FulltextTranslateSettings from '@/fulltext-translate/ui/FulltextTranslateSettings.vue'
-import TtsExtractLayer from '@/services/tts/ui/TtsExtractLayer.vue'
-import TtsSettingsPanel from '@/services/tts/ui/TtsSettingsPanel.vue'
+import FulltextTranslateSettings from '@/components/fulltext/FulltextTranslateSettings.vue'
+import TtsExtractLayer from '@/components/tts/TtsExtractLayer.vue'
+import TtsSettingsPanel from '@/components/tts/TtsSettingsPanel.vue'
 
 const SearchBar = defineAsyncComponent(() => import('./search/SearchBar.vue'))
 const TocPanel = defineAsyncComponent(() => import('./panels/TocPanel.vue'))
 const MarksPanel = defineAsyncComponent(() => import('./panels/MarksPanel.vue'))
 const MarkToolbar = defineAsyncComponent(() => import('./mark/MarkToolbar.vue'))
-const ShareCardEditor = defineAsyncComponent(() => import('@/services/share/card/ShareCardEditor.vue'))
+const ShareCardEditor = defineAsyncComponent(() => import('@/components/share/ShareCardEditor.vue'))
+
+let readerChrome: ReaderChromeHandle | null = null
+
+const chromePorts = () => {
+  if (!hasHostContext()) {
+    return null
+  }
+  return toReaderChromePorts(getHostContext())
+}
+
+const ensureReaderChrome = (reader: Reader) => {
+  const ports = chromePorts()
+  if (!ports) {
+    readerChrome = null
+    return null
+  }
+  readerChrome = createReaderChrome(reader, ports)
+  return readerChrome
+}
 
 const loadTts = async () => {
-  const { getTts } = await import('@/services/tts/createTts')
-  return getTts()
+  if (readerChrome) {
+    return readerChrome.getTts()
+  }
+  return getHostContext().services.tts.get()
 }
 
 const loadTtsTextProvider = async (
@@ -104,6 +127,7 @@ const loadTtsTextProvider = async (
 
 const props = defineProps<{
   reader: Reader | null
+  openSession?: ReaderOpenSession | null
   columnId?: string
   tabId?: string
   isEmpty?: boolean
@@ -127,7 +151,6 @@ const { onCaptionDoubleClick, captionHostDir, captionSide } = useAppWindowContro
 const { dragAttrs, noDragAttrs } = useWindowDrag()
 const workspace = useWorkspaceStore()
 const bookshelf = useBookshelfStore()
-const shelfPorts = () => toBookshelfPorts(getHostContext())
 const settings = useSettingsStore()
 const { fixedLeftContainer, fixedRightContainer, showBottomBar } = storeToRefs(settings)
 const hostEl = ref<HTMLElement | null>(null)
@@ -373,12 +396,14 @@ const getTranslateMarker = () => translateMarker.value ?? undefined
 
 const disposeMarker = async () => {
   notesOverlayMarkId.value = ''
-  setActiveMarker(null)
   if (!marker.value) {
     return
   }
   await marker.value.dispose()
   marker.value = null
+  if (props.reader) {
+    readerChrome?.clearMarker(props.reader)
+  }
 }
 
 const disposeTranslateMarker = async () => {
@@ -774,13 +799,10 @@ const attachSearcher = async (reader: Reader) => {
     searcher.value = null
     return
   }
-  const { storage, globalWorker } = getHostContext()
-  const { createSearcher } = await import('@/services/search/createSearcher')
-  const created = createSearcher(
-    reader,
-    { storage: storage.kv, globalWorker },
-    { fulltext: getSearchFulltextCompat() },
-  )
+  const chromeHandle = readerChrome ?? ensureReaderChrome(reader)
+  const created = chromeHandle
+    ? await chromeHandle.attachSearcher(reader, getSearchFulltextCompat())
+    : null
   searcher.value = created ? markRaw(created) : null
 }
 
@@ -1025,8 +1047,8 @@ const createFulltextController = async (reader: Reader) => {
   ])
   const host = getHostContext()
   const controller = new FulltextTranslateController(reader, {
-    prefsDeps: createFulltextPrefsHostDeps(host),
-    runtime: host,
+    prefsDeps: createFulltextPrefsHostDeps(toFulltextTranslatePrefsHost(host)),
+    runtime: toFulltextTranslateRuntimeDeps(host),
     getText: t,
     onBusyChange: (isBusy) => {
       fulltextBusy.value = isBusy
@@ -1124,21 +1146,12 @@ const attachMarker = async (reader: Reader) => {
   if (!renderer) {
     return
   }
-  const { storage, owner, globalWorker, services } = getHostContext()
-  const { createMarker } = await import('@/services/mark/createMarker')
-  const created = await createMarker({
-    reader,
-    storage: storage.mark,
-    owner,
-    resizeImage: globalWorker.resizeImage.bind(globalWorker),
-    collectedImage: services.collectedImage,
-  })
+  const chromeHandle = readerChrome ?? ensureReaderChrome(reader)
+  const created = chromeHandle ? await chromeHandle.attachMarker(reader) : null
   if (!created) {
     return
   }
-  await created.initialize()
   marker.value = markRaw(created)
-  setActiveMarker(created)
 }
 
 const attachTranslateMarker = async (reader: Reader) => {
@@ -1147,13 +1160,11 @@ const attachTranslateMarker = async (reader: Reader) => {
   if (!renderer) {
     return
   }
-  const { storage, owner } = getHostContext()
-  const { createTranslateMarker } = await import('@/services/translator/createTranslateMarker')
-  const created = createTranslateMarker(reader, storage.translate, owner)
+  const chromeHandle = readerChrome ?? ensureReaderChrome(reader)
+  const created = chromeHandle ? await chromeHandle.attachTranslateMarker(reader) : null
   if (!created) {
     return
   }
-  await created.initialize()
   translateMarker.value = markRaw(created)
 }
 
@@ -1265,33 +1276,27 @@ const bindReader = (reader: Reader) => {
   const onTocTranslateChange = () => {
     void refreshProgress(reader)
   }
-  const previousOnRenderer = reader.onRenderer
-  reader.onRenderer = async (renderer) => {
-    await previousOnRenderer?.(renderer)
-    await prepareFulltextForLoad(reader)
-  }
+  props.openSession?.setPrepare(prepareFulltextForLoad)
   reader.events.on(EventNames.ProgressChange, onProgress)
   reader.events.on(EventNames.PageChange, onPageChange)
   reader.events.on(EventNames.RendererLoad, onRenderered)
   reader.events.on(EventNames.ReaderCleared, onReaderReset)
   reader.events.on(EventNames.ReaderDisposed, onReaderReset)
   reader.events.on(FULLTEXT_TOC_TRANSLATE_CHANGE, onTocTranslateChange)
-  const onAskAiImage = (...args: unknown[]) => {
-    const draft = args[0] as AiDraft | undefined
-    openAi(draft)
-  }
-  reader.events.on(ASK_AI_IMAGE_EVENT, onAskAiImage)
+  const unbindAskAi = hasHostContext()
+    ? getHostContext().services.askAiImage.bind(reader, (draft) => {
+        openAi(draft)
+      })
+    : undefined
   unbindReader = () => {
-    if (reader.onRenderer) {
-      reader.onRenderer = previousOnRenderer
-    }
+    props.openSession?.setPrepare(null)
+    unbindAskAi?.()
     reader.events.off(EventNames.ProgressChange, onProgress)
     reader.events.off(EventNames.PageChange, onPageChange)
     reader.events.off(EventNames.RendererLoad, onRenderered)
     reader.events.off(EventNames.ReaderCleared, onReaderReset)
     reader.events.off(EventNames.ReaderDisposed, onReaderReset)
     reader.events.off(FULLTEXT_TOC_TRANSLATE_CHANGE, onTocTranslateChange)
-    reader.events.off(ASK_AI_IMAGE_EVENT, onAskAiImage)
   }
 }
 
@@ -1500,23 +1505,23 @@ const openAi = (draft?: AiDraft) => {
   workspace.openAi(draft)
 }
 
-const translatorDeps = computed(() => {
-  const { apiClient, account, aiQuota, storage, locale, events, httpClient } = getHostContext()
-  return { apiClient, account, aiQuota, storage, locale, events, httpClient }
-})
+const translatorDeps = computed(() => toAiTranslatorDeps(getHostContext()))
 
 const shareComment = (input: ShareCommentRequest) => {
   const deps = translatorDeps.value
   return generateShareComment(
     {
-      apiClient: deps.apiClient,
-      account: deps.account,
-      aiQuota: deps.aiQuota,
-      kv: deps.storage.kv,
-      locale: deps.locale,
       httpClient: deps.httpClient,
       storage: deps.storage,
       events: deps.events,
+      llm: deps.llm as ShareCommentDeps['llm'],
+      modelProvider: deps.modelProvider as ShareCommentDeps['modelProvider'],
+      getReplyLanguage: () =>
+        loadAiReplyLanguage({
+          httpClient: deps.httpClient,
+          storage: deps.storage,
+          locale: deps.locale,
+        }),
     },
     input,
   )
@@ -1583,11 +1588,11 @@ const openLanguageSettings = () => {
 }
 
 const openExplainAccessChoice = () => {
-  workspace.openAiAccessChoice()
+  workspace.openAiAccessChoice(undefined, () => getHostContext().services.userSession.isLoggedIn())
 }
 
 const openExplainQuotaChoice = () => {
-  workspace.openAiAccessChoice({ mode: 'quota' })
+  workspace.openAiAccessChoice({ mode: 'quota' }, () => getHostContext().services.userSession.isLoggedIn())
 }
 
 const syncTabSimpleId = (reader: Reader | null) => {
@@ -1838,6 +1843,7 @@ watch(
     unbindReader?.()
     bindTtsShortcuts(reader)
     if (reader) {
+      ensureReaderChrome(reader)
       bindReader(reader)
     }
     await disposeMarker()
@@ -1860,7 +1866,25 @@ watch(
 
 let resizeObserver: ResizeObserver | undefined
 
+const revealSpeakingTab = async (owner: { columnId: string; tabId: string }) => {
+  const column = workspace.columns.find((item) => item.id === owner.columnId)
+  if (!column?.tabIds.includes(owner.tabId)) {
+    return
+  }
+  if (workspace.activeColumnId === owner.columnId && column.activeTabId === owner.tabId) {
+    return
+  }
+  workspace.setActiveTab(owner.columnId, owner.tabId)
+  workspace.showWorkspace()
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => resolve())
+    })
+  })
+}
+
 onMounted(() => {
+  setTtsRevealHandler(revealSpeakingTab)
   chrome.measureHost()
   if (hostEl.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => chrome.measureHost())
@@ -1875,6 +1899,7 @@ watch(
 )
 
 onBeforeUnmount(async () => {
+  setTtsRevealHandler(null)
   hideAiSwitchedHint()
   cancelExtractProgress()
   resizeObserver?.disconnect()
@@ -1890,8 +1915,7 @@ onBeforeUnmount(async () => {
   const shouldResetTts = ownsActiveTts()
   await disposeTtsProvider()
   if (shouldResetTts) {
-    const { resetTts } = await import('@/services/tts/createTts')
-    await resetTts()
+    await (readerChrome?.resetTts() ?? getHostContext().services.tts.reset())
   }
 })
 </script>
@@ -2031,6 +2055,7 @@ onBeforeUnmount(async () => {
           :reader="reader"
           :is-compact="false"
           :format-panel="formatChrome?.settings"
+          :font-loader="getHostContext().fontLoader"
           :show-bottom-bar="showBottomBar"
           @update:show-bottom-bar="onShowBottomBarChange"
         />
@@ -2145,6 +2170,8 @@ onBeforeUnmount(async () => {
         <MarkToolbar
           v-if="reader && marker && hostEl"
           :translator-deps="translatorDeps"
+          :tts-service="getHostContext().services.tts"
+          :owner="getHostContext().owner"
           :reader="reader"
           :get-marker="getMarker"
           :get-translate-marker="getTranslateMarker"
@@ -2295,6 +2322,7 @@ onBeforeUnmount(async () => {
             :reader="reader"
             :is-compact="true"
             :format-panel="formatChrome?.settings"
+            :font-loader="getHostContext().fontLoader"
             :show-bottom-bar="showBottomBar"
             @update:show-bottom-bar="onShowBottomBarChange"
           />
@@ -2336,6 +2364,7 @@ onBeforeUnmount(async () => {
             :reader="reader"
             :is-compact="true"
             :format-panel="formatChrome?.settings"
+            :font-loader="getHostContext().fontLoader"
             :show-bottom-bar="showBottomBar"
             @update:show-bottom-bar="onShowBottomBarChange"
             @update:nested="formatSettingsNested = $event"
@@ -2344,6 +2373,7 @@ onBeforeUnmount(async () => {
             :is="formatChrome?.format"
             v-else-if="formatChrome?.format"
             :reader="reader"
+            :font-loader="getHostContext().fontLoader"
             @open-all-settings="openFormatAllSettings"
           />
         </BottomSheet>

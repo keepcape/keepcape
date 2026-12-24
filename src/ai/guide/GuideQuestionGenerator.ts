@@ -28,6 +28,7 @@ export type GuideQuestionGeneratorDeps = {
   getBookTitle?: (simpleId: string) => Promise<string | undefined>
   getUser?: IAccount['getUser']
   events?: Pick<IEventEmitter, 'emit'>
+  isLoggedIn: () => boolean
 }
 
 export const resetGuideQuestionRuntime = () => {
@@ -232,11 +233,11 @@ export class GuideQuestionGenerator implements IGuideQuestionGenerator {
     if (inuseModel.platformId === DefaultOfficialPlatformId) {
       const user = await this.deps.getUser?.()
       if (!user?.accessToken) {
-        notifyOfficialQuotaExhausted(this.deps.events, { intensity: 'dialog' })
+        notifyOfficialQuotaExhausted(this.deps.events, { intensity: 'dialog', isLoggedIn: this.deps.isLoggedIn })
         throw new CustomError('not login', 'no-ai-token')
       }
       if ((user.availableAITokenCount ?? 0) <= 0) {
-        notifyOfficialQuotaExhausted(this.deps.events, { intensity: 'dialog' })
+        notifyOfficialQuotaExhausted(this.deps.events, { intensity: 'dialog', isLoggedIn: this.deps.isLoggedIn })
         throw new CustomError('no ai token', 'no-ai-token')
       }
     }

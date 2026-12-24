@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatNavChapterLabel } from '@/components/reader-chrome/formatNavChapterLabel'
+import { formatNavChapterLabel } from '@/reader-api/interaction/formatNavChapterLabel'
 
 const t = (_key: string, fallback: string, named?: Record<string, string | number>) =>
   named

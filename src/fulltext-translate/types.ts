@@ -1,5 +1,10 @@
 import type { IDocument, IDisposable } from '@foxycape/core/kernal'
-import { TranslateOptions, type TranslateQuality } from '@/services/translator/ITranslator'
+import { TranslateOptions } from '@/services/translator/ITranslator'
+import type {
+  TextTranslateSegment,
+  TranslationDisplayMode,
+  TranslationStyleLevel,
+} from '@/storage/models/fulltextTranslation'
 
 export type ITextTranslator = IDisposable & {
   refreshSettings: (simpleId: string, isThemeChange?: boolean) => Promise<void>
@@ -41,10 +46,7 @@ export type ITextTranslator = IDisposable & {
   applyLockedGlossaryToOpenDocuments: () => Promise<void>
 }
 
-export type TextTranslateSegment = {
-  key: string
-  translatedText: string
-}
+export type { TextTranslateSegment } from '@/storage/models/fulltextTranslation'
 
 export type TextTranslateResult = {
   simpleId: string
@@ -56,23 +58,14 @@ export type TextTranslateResult = {
   to: string
 }
 
-export type TranslationDisplayMode = 'only-translation' | 'internal-comparison'
-
-export type TranslationStyleLevel = 'subtle' | 'standard' | 'strong'
+export type {
+  FulltextTranslatePrefs,
+  TranslationDisplayMode,
+  TranslationStyleLevel,
+} from '@/storage/models/fulltextTranslation'
 
 export type TextTranslateOptions = TranslateOptions & {
   translationDisplayMode?: TranslationDisplayMode
-}
-
-export type FulltextTranslatePrefs = {
-  enabled: boolean
-  type: string
-  targetLanguage: string
-  quality: TranslateQuality
-  translationDisplayMode: TranslationDisplayMode
-  translationStyleLevel: TranslationStyleLevel
-  offerDismissed?: boolean
-  aiQualityHintDismissed?: boolean
 }
 
 export type TextTranslateSegmentCounts = { translated: number; total: number }

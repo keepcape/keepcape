@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AppReviewDialog from '@/app-review/AppReviewDialog.vue'
+import AppReviewDialog from '@/components/app-review/AppReviewDialog.vue'
 import {
   APP_REVIEW_POPUP_DELAY_MS,
   APP_REVIEW_STATE_KEY,

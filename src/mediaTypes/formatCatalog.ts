@@ -1,35 +1,19 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
-import { EPUB_CATALOG_ENTRIES } from './epub/catalog'
-import { FB2_CATALOG_ENTRIES } from './fb2/catalog'
-import { HTML_CATALOG_ENTRIES } from './html/catalog'
-import { MOBI_CATALOG_ENTRIES } from './mobi/catalog'
-import { PDF_CATALOG_ENTRIES } from './pdf/catalog'
-import { TEXT_CATALOG_ENTRIES } from './txt/catalog'
+import type { FormatCatalogEntry, FormatFamily, FormatId } from './formatModule'
+import { FORMAT_MODULES } from './formatModules'
 
-export type FormatId = 'html' | 'epub' | 'fb2' | 'mobi' | 'txt' | 'pdf'
-
-export type FormatCatalogEntry = {
-  extension: string
-  formatId: FormatId
-  cover?: string
-  tabIcon?: string
-  fileIcon?: string
-}
+export type { FormatCatalogEntry, FormatFamily, FormatId } from './formatModule'
 
 const FALLBACK_COVER = 'images/no-cover.jpg'
 
-const FORMAT_CATALOG_ENTRIES: readonly FormatCatalogEntry[] = [
-  ...HTML_CATALOG_ENTRIES,
-  ...EPUB_CATALOG_ENTRIES,
-  ...FB2_CATALOG_ENTRIES,
-  ...MOBI_CATALOG_ENTRIES,
-  ...TEXT_CATALOG_ENTRIES,
-  ...PDF_CATALOG_ENTRIES,
-]
+const FORMAT_CATALOG_ENTRIES: readonly FormatCatalogEntry[] = FORMAT_MODULES.flatMap(
+  (module) => module.catalog,
+)
 
 const extensions: string[] = []
 const formatIds: FormatId[] = []
 const formatIdByExtension = new Map<string, FormatId>()
+const familyByFormatId = new Map<FormatId, FormatFamily>()
 const covers = new Map<string, string>()
 const tabIcons = new Map<string, string>()
 const fileIcons = new Map<string, string>()
@@ -40,6 +24,10 @@ export const normalizeFormatExtension = (extension?: string | null) => {
     return ''
   }
   return value.startsWith('.') ? value : `.${value}`
+}
+
+for (const module of FORMAT_MODULES) {
+  familyByFormatId.set(module.id, module.family)
 }
 
 for (const entry of FORMAT_CATALOG_ENTRIES) {
@@ -69,6 +57,15 @@ export const formatCatalogIds = () => [...formatIds]
 
 export const formatIdForExtension = (extension?: string | null) =>
   formatIdByExtension.get(normalizeFormatExtension(extension))
+
+export const formatFamilyForId = (formatId?: string | null) =>
+  formatId ? familyByFormatId.get(formatId) : undefined
+
+export const formatFamilyForExtension = (extension?: string | null) =>
+  formatFamilyForId(formatIdForExtension(extension))
+
+export const formatCatalogExtensionsByFamily = (family: FormatFamily) =>
+  extensions.filter((extension) => formatFamilyForExtension(extension) === family)
 
 export const formatCatalogAccept = () => extensions.join(',')
 

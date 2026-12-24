@@ -2,32 +2,9 @@ import { computeUniqueId, getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { DocumentCitation } from '@/ai/chat'
 import { clipUnstuckPassage, EXPLAIN_PROMPT_REVISION, type ExplainPassageDetail } from './explainPassage'
 
-export type ExplainRecord = {
-  id: string
-  detail: ExplainPassageDetail
-  explanation: string
-  promptRevision?: number
-  updatedAt: number
-}
+import type { ExplainMark, ExplainRecord } from '@/storage/models/explainMark'
 
-export type ExplainMark = {
-  markId: string
-  simpleId: string
-  text: string
-  results: ExplainRecord[]
-  url?: string
-  pageNumber?: number
-  fileIndex?: number
-  startTextOffset?: number
-  endTextOffset?: number
-  snippet?: string
-  navUrl?: string
-  navTitle?: string
-  resourceTitle?: string
-  createdAt: number
-  updatedAt: number
-  ownerId?: string
-}
+export type { ExplainMark, ExplainRecord }
 
 export type UpsertExplainRecordInput = {
   detail?: ExplainPassageDetail

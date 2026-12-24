@@ -4,11 +4,12 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
+import type { ILlmClient } from '@/ai/llm/ILlmClient'
+import type { ILlmModelProvider } from '@/ai/llm/model/ILlmModelProvider'
 import { resolveSummaryFileParser } from '@/ai/summary/useSegmentSummaryGenerator'
-import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
+import { hasUsableAiModel } from '@/ai/llm/usableAiModel'
 import type { IStorage } from '@/storage/IStorage'
-import type { CoverExtractPorts } from '@/bookshelf/cover/extractResourceCover'
+import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
 import { ResumeHookCacheStore } from '@/storage/ResumeHookCacheStore'
 import { ReadingSessionStore } from '@/storage/ReadingSessionStore'
@@ -92,6 +93,9 @@ export type ResumeHookDeps = CoverExtractPorts & {
   locale: ILocale
   events: Pick<IEventEmitter, 'emit'>
   httpClient: IHttpClient
+  isLoggedIn: () => boolean
+  llm: ILlmClient
+  modelProvider: ILlmModelProvider
 }
 
 export const loadOrGenerateResumeHook = async (
@@ -127,10 +131,7 @@ export const loadOrGenerateResumeHook = async (
     return fallback
   }
 
-  if (!(await hasUsableAiModel(
-    { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-    deps.events,
-  ))) {
+  if (!(await hasUsableAiModel({ account: deps.account, modelProvider: deps.modelProvider }))) {
     const fallback = fallbackFromSession(session, deps.locale)
     await cacheStore.save(id, fallback)
     return fallback
@@ -142,21 +143,8 @@ export const loadOrGenerateResumeHook = async (
       storage: deps.storage,
       locale: deps.locale,
     })
-    const modelProvider = useModelProvider(
-      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-      deps.events,
-    )
-    const model = await modelProvider.getInuseModel()
-    const response = await useLlmClient(
-      {
-        apiClient: deps.apiClient,
-        account: deps.account,
-        aiQuota: deps.aiQuota,
-        kv: deps.storage.kv,
-        locale: deps.locale,
-      },
-      deps.events,
-    ).complete({
+    const model = await deps.modelProvider.getInuseModel()
+    const response = await deps.llm.complete({
       taskId: getRandomId(true),
       platformId: model.platformId,
       model: model.model,

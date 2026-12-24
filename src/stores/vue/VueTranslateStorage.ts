@@ -5,7 +5,7 @@ import type {
   PagingTranslates,
   StoredTranslateMark,
 } from '@/storage/ITranslateStorage'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,

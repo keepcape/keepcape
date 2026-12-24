@@ -1,4 +1,5 @@
 import { Language } from '@foxycape/core/kernal'
+import type { TranslateQuality } from '@/storage/models/fulltextTranslation'
 
 /** Progress item when a single stream translation completes (`index` is the index within the current batch) */
 export type TranslateProgressItem = {
@@ -58,7 +59,7 @@ export type ITranslator = {
   getLanguage: (code: string, languages?: Language[]) => Promise<Language>
 }
 
-export type TranslateQuality = 'low' | 'medium' | 'high'
+export type { TranslateQuality }
 
 export class TranslateOptions {
   /** Translation platform type, e.g. edgemt or ai */

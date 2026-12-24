@@ -109,6 +109,7 @@ export type LlmDeps = {
   aiQuota: IAiQuota
   kv: IKVStorage
   locale: ILocale
+  isLoggedIn: () => boolean
 }
 
 export type HistoryToChatParamsOptions = {

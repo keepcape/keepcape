@@ -1,4 +1,3 @@
-import { isLoggedIn } from '@/user'
 import { useNotifier } from '../notifier/useNotifier'
 import { resolvePlanRequestLanguage, searchVipPlans } from './plans/fetchPlans'
 import { toIapProducts } from './plans/toIapProducts'
@@ -29,7 +28,7 @@ export const createRestorePurchases = (deps: RestorePurchasesDeps): IRestorePurc
       try {
         const catalog = await searchVipPlans(deps.apiClient, resolvePlanRequestLanguage(deps.device))
         const success = await restore(toIapProducts(catalog.skus))
-        if (success && isLoggedIn()) {
+        if (success && deps.isLoggedIn()) {
           await deps.account?.refreshUser(true).catch(() => undefined)
         }
         if (success) {

@@ -1,4 +1,4 @@
-import type { FulltextTextScope } from '@/fulltext-translate/compat/types'
+import type { FulltextTextScope } from '@/fulltext-api/compat'
 
 const normalizeTag = (tag: string) => tag.trim().toLowerCase()
 

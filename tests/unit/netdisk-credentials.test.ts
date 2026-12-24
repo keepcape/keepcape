@@ -8,7 +8,8 @@ import {
 } from '@/netdisk/netdiskCredentials'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
-import { setCurrentUser } from '@/user/userQueries'
+import { setCurrentUser } from '../testUserSession'
+import { createUserSession } from '@/user/userQueries'
 
 class MemoryKVStorage implements IKVStorage {
   private readonly tables = new Map<string, Map<string, unknown>>()
@@ -91,6 +92,7 @@ describe('netdisk credentials', () => {
       apiClient: { post: vi.fn() } as never,
       storage: new MemoryKVStorage(),
       events: { emit: vi.fn() } as never,
+      userSession: createUserSession(),
     })
     await account.saveUser({
       oauths: [

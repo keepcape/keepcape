@@ -1,5 +1,3 @@
-import { nextTick } from 'vue'
-
 export type ScrollToBottomType = 'auto' | 'force'
 
 const applyScroll = (scrollerElement: HTMLElement, reverse: boolean) => {
@@ -26,7 +24,7 @@ export const checkIsAtBottom = (
   return diff <= deviation
 }
 
-export const scrollToBottom = async (
+export const scrollToBottom = (
   scrollerElement: HTMLElement | null | undefined,
   reverse = false,
   type: ScrollToBottomType = 'auto',
@@ -37,16 +35,12 @@ export const scrollToBottom = async (
   }
 
   if (type === 'force') {
-    await nextTick()
     applyScroll(scrollerElement, reverse)
     return
   }
 
-  const isAtBottom = checkIsAtBottom(scrollerElement, reverse, specifiedDeviation)
-  await nextTick()
-  if (!isAtBottom) {
+  if (!checkIsAtBottom(scrollerElement, reverse, specifiedDeviation)) {
     return
   }
-  await nextTick()
   applyScroll(scrollerElement, reverse)
 }

@@ -1,4 +1,4 @@
-import type { ExplainMark } from '@/fulltext-translate/unstuck/explainMark'
+import type { ExplainMark } from './models/explainMark'
 import type { StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 

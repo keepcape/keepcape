@@ -2,9 +2,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
-import ResourceItem from '@/bookshelf/ResourceItem.vue'
+import ResourceItem from '@/components/bookshelf/ResourceItem.vue'
 import type { BookshelfItem } from '@/bookshelf/types'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { setHostContext } from '@/hostContext'
 
 const summaryDeps = {} as SegmentSummaryGeneratorContextDeps

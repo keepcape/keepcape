@@ -1,5 +1,4 @@
-import type { Mark } from '@/services/mark/Mark'
-import type { MarkType } from '@/services/mark/types'
+import type { Mark, MarkType } from './models/mark'
 import type { DataSearchOptions, StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 

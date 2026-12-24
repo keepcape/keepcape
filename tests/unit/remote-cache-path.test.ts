@@ -6,7 +6,7 @@ import {
   joinRemoteCachePath,
   placeInCache,
   remoteCacheFileName,
-} from '@/reader/remoteCachePath'
+} from '@/cache/remoteCachePath'
 
 describe('remoteCachePath', () => {
   it('joins a cache directory and file name', () => {

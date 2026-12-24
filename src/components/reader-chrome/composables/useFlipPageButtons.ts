@@ -2,7 +2,7 @@ import type { Reader } from '@foxycape/core/kernal'
 import { EventNames } from '@foxycape/core/kernal'
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { isTouchUi } from '../touchUi'
-import type { FlipAvailability } from '../interaction/formatChrome'
+import type { FlipAvailability } from '@/reader-api/interaction/formatChrome'
 
 type MousePayload = MouseEvent | { e: Event; reader?: Reader } | Event
 

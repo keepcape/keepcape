@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import BookshelfStats from '@/bookshelf/BookshelfStats.vue'
+import BookshelfStats from '@/components/bookshelf/BookshelfStats.vue'
 
 const mountStats = (inMenu = false) => {
   const pinia = createPinia()

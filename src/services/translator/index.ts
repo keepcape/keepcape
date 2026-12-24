@@ -1,6 +1,6 @@
 export { useEdgeTranslator, type EdgeTranslatorContextDeps } from './useEdgeTranslator'
-export { useAiTranslator, type AiTranslatorContextDeps } from './useAiTranslator'
-export { resetTranslatorCache, useTranslator } from './useTranslator'
+export { type AiTranslatorContextDeps, type GetAiTranslator } from './AiTranslatorContextDeps'
+export { bindAiTranslatorReset, resetTranslatorCache, useTranslator } from './useTranslator'
 export { EdgeTranslator, type EdgeTranslatorDeps } from './EdgeTranslator'
 export {
   loadSelectionTranslatePrefs,
@@ -14,7 +14,6 @@ export {
   type SelectionTranslatePrefs,
   type SelectionTranslateResult,
 } from './selectionTranslate'
-export { useSelectionTranslate } from './useSelectionTranslate'
 export type { ITranslateMarker, UpsertTranslateMarkerRecordInput } from './ITranslateMarker'
 export {
   createTranslateMarker,

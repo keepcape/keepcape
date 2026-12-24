@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import type { Reader } from '@foxycape/core/kernal'
+import type { IFontLoader, Reader } from '@foxycape/core/kernal'
 import { ChevronLeft } from '@lucide/vue'
 import { computed, ref, watch, type Component } from 'vue'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
-import type { SettingsSubpage } from './settingsSubpage'
-import SettingGroup from './SettingGroup.vue'
-import SettingSwitch from './SettingSwitch.vue'
+import type { SettingsSubpage } from '@/components/reader-settings/settingsSubpage'
+import SettingGroup from '@/components/reader-settings/SettingGroup.vue'
+import SettingSwitch from '@/components/reader-settings/SettingSwitch.vue'
 
 const props = defineProps<{
   reader: Reader | null
   isCompact: boolean
   showBottomBar: boolean
   formatPanel?: Component
+  fontLoader?: IFontLoader
 }>()
 
 const emit = defineEmits<{
@@ -117,6 +118,7 @@ useHistoryLayer(
         v-if="formatPanel"
         v-model:active-subpage="activeSubpage"
         :reader="reader"
+        :font-loader="fontLoader"
         :is-compact="isCompact"
         @update:picker-open="isFontPickerOpen = $event"
       />

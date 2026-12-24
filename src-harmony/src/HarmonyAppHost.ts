@@ -154,10 +154,12 @@ export class HarmonyAppHost extends AppHost {
   protected override async getFileVisitor(): Promise<IFileVisitor> {
     if (!this.harmonyFiles) {
       const { HarmonyFileVisitor } = await import('./HarmonyFileVisitor')
+      const { bindRemoteDownload } = await import('@/cache/remoteDownloadSession')
       this.harmonyFiles = new HarmonyFileVisitor(
         await this.getHttpClient(),
         (await this.getStorage()).kv,
         await this.getOpfsWorker(),
+        { trackDownload: bindRemoteDownload },
       )
     }
     return this.harmonyFiles
@@ -385,13 +387,22 @@ export class HarmonyAppHost extends AppHost {
     }
     this.incomingFileOpens.set(uri, now)
     const name = typeof record?.name === 'string' ? record.name.trim() : ''
-    const { useBookshelfStore } = await import('@/bookshelf/useBookshelfStore')
+    const { useBookshelfStore } = await import('@/stores/useBookshelfStore')
     const { toBookshelfPorts } = await import('@/bookshelf/IBookshelfPorts')
+    const { isReadingBackgroundBusy } = await import('@/fulltext-translate/readingBackground/flight')
     const { getHostContext } = await import('@/hostContext')
-    await useBookshelfStore().openExternalFile(toBookshelfPorts(getHostContext()), uri, {
-      fileName: name && name !== 'unknown' ? name : undefined,
-      offerShelf: true,
-    })
+    const { useWorkspaceStore } = await import('@/stores')
+    await useBookshelfStore().openExternalFile(
+      toBookshelfPorts(getHostContext(), {
+        workspace: useWorkspaceStore(),
+        isBookBusy: isReadingBackgroundBusy,
+      }),
+      uri,
+      {
+        fileName: name && name !== 'unknown' ? name : undefined,
+        offerShelf: true,
+      },
+    )
   }
 
   private handleBack = async (

@@ -16,6 +16,7 @@ export type RelatedSegmentsDeps = {
   getUser?: IAccount['getUser']
   getResponseLanguage: () => Promise<AiReplyLanguage>
   events?: Pick<IEventEmitter, 'emit'>
+  isLoggedIn: () => boolean
 }
 
 const effectiveSummaryTokenCount = (segment: Segment): number => {
@@ -207,7 +208,7 @@ const requestRelatedSegmentIdsOneBatch = async (
   generatingCallback?: RelatedSegmentGeneratingCallback,
 ): Promise<{ ids: string[]; raw: string; thinking: string | null }> => {
   const inuseModel = await deps.modelProvider.getInuseModel()
-  await assertOfficialTokenAvailable(inuseModel.platformId, deps.getUser, deps.events)
+  await assertOfficialTokenAvailable(inuseModel.platformId, deps.getUser, deps.events, deps.isLoggedIn)
   const system = buildRelatedSegmentsSystemContent(
     batchSegments,
     query,

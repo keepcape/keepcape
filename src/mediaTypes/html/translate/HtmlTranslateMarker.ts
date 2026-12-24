@@ -17,7 +17,7 @@ import {
   playHtmlContentRangeGotoAnimation,
 } from '@/mediaTypes/html/marker/htmlMarkLocation'
 import { BaseTranslateMarker } from '@/services/translator/BaseTranslateMarker'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 
 export class HtmlTranslateMarker extends BaseTranslateMarker {
   constructor(

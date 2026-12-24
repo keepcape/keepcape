@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { getHostContext, hasHostContext } from '@/hostContext'
 import type { Reader } from '@foxycape/core/kernal'
+import type { IOwner } from '@/identity/IOwner'
 import type { IMarker } from '@/services/mark/IMarker'
+import type { ITtsService } from '@/services/tts/ITtsService'
 import type { MarkStyleName } from '@/services/mark/types'
 import { computed, inject, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { useReaderDismissMask } from '@/composables'
@@ -20,17 +22,21 @@ import MarkColorsPanel from './MarkColorsPanel.vue'
 import MarkToolbarActions from './MarkToolbarActions.vue'
 import MarkToolbarSettingsPanel from './MarkToolbarSettingsPanel.vue'
 import TranslatePanel from '../translate/TranslatePanel.vue'
-import ExplainPassageCard from '@/fulltext-translate/unstuck/ExplainPassageCard.vue'
-import LookupWordCard from '@/fulltext-translate/unstuck/LookupWordCard.vue'
-import ShareCardEditor from '@/services/share/card/ShareCardEditor.vue'
+import ExplainPassageCard from '@/components/fulltext/ExplainPassageCard.vue'
+import LookupWordCard from '@/components/fulltext/LookupWordCard.vue'
+import ShareCardEditor from '@/components/share/ShareCardEditor.vue'
 import { generateShareComment } from '@/services/share/card/generateShareComment'
+import type { ShareCommentDeps } from '@/services/share/card/generateShareComment'
 import type { ShareCardDraft, ShareFontChoice } from '@/services/share/card/types'
 import type { AiTranslatorContextDeps } from '@/services/translator'
 import { needsExplainAccessChoice } from '@/fulltext-translate/unstuck/explainPassage'
 import type { ShareCommentRequest } from '@/services/share/card/generateShareComment'
+import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
 
 const props = defineProps<{
   translatorDeps: AiTranslatorContextDeps
+  ttsService: ITtsService
+  owner: IOwner
   reader: Reader
   getMarker: () => IMarker | undefined
   getTranslateMarker?: () => ITranslateMarker | undefined
@@ -42,7 +48,13 @@ const props = defineProps<{
 const explainAccessChoice = () => {
   const deps = props.translatorDeps
   return needsExplainAccessChoice(
-    { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
+    {
+      kv: deps.storage.kv,
+      account: deps.account,
+      locale: deps.locale,
+      isLoggedIn: deps.isLoggedIn,
+      modelProvider: deps.modelProvider as import('@/ai/llm/model/ILlmModelProvider').ILlmModelProvider,
+    },
     deps.events,
   )
 }
@@ -51,14 +63,17 @@ const shareComment = (input: ShareCommentRequest) => {
   const deps = props.translatorDeps
   return generateShareComment(
     {
-      apiClient: deps.apiClient,
-      account: deps.account,
-      aiQuota: deps.aiQuota,
-      kv: deps.storage.kv,
-      locale: deps.locale,
       httpClient: deps.httpClient,
       storage: deps.storage,
       events: deps.events,
+      llm: deps.llm as ShareCommentDeps['llm'],
+      modelProvider: deps.modelProvider as ShareCommentDeps['modelProvider'],
+      getReplyLanguage: () =>
+        loadAiReplyLanguage({
+          httpClient: deps.httpClient,
+          storage: deps.storage,
+          locale: deps.locale,
+        }),
     },
     input,
   )
@@ -592,6 +607,7 @@ watch(toolbarVisibilityKey, async () => {
         v-show="state.panelMode === 'explain'"
         :key="`${state.explainMarkId}|${state.explainSourceText}`"
         :translator-deps="translatorDeps"
+        :owner="owner"
         :source-text="state.explainSourceText"
         :mark-id="state.explainMarkId"
         :simple-id="state.explainSimpleId"
@@ -620,6 +636,8 @@ watch(toolbarVisibilityKey, async () => {
         v-show="state.panelMode === 'lookup'"
         :key="`${state.lookupMarkId}|${state.lookupSourceText}`"
         :translator-deps="translatorDeps"
+        :tts-service="ttsService"
+        :owner="owner"
         :source-text="state.lookupSourceText"
         :mark-id="state.lookupMarkId"
         :simple-id="state.lookupSimpleId"

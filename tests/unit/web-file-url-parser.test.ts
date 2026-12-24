@@ -12,7 +12,7 @@ import { createBaiduNetdisk } from '@/bookshelf/baidu/baidu'
 import { createDropboxNetdisk } from '@/bookshelf/dropbox/dropbox'
 import { createNetdiskCredentials } from '@/netdisk/netdiskCredentials'
 import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
-import { setCurrentUser, type User } from '@/user'
+import { setCurrentUser, type User } from '../testUserSession'
 
 const cacheBytesChanged = vi.hoisted(() => vi.fn())
 
@@ -20,7 +20,7 @@ import { createRemoteDownloadResolvers } from '@/bookshelf/remoteDownloadResolve
 import { FilePackageProvider } from '@/reader/FilePackageProvider'
 import type { IFilePackageProvider } from '@/reader/IFilePackageProvider'
 import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
-import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
+import { resetRemoteDownloadSessions } from '@/cache/remoteDownloadSession'
 
 const createLocale = (): ILocale => ({
   onLanguageChange: () => () => undefined,

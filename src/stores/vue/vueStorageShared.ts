@@ -7,19 +7,13 @@ import type { StorageOrigin } from '@/storage/IStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import type { IOwner } from '@/identity/IOwner'
 import { toRaw, unref } from 'vue'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
+import type { TableDataChangeAction, TableDataChangePayload } from '@/storage/tableChange'
+import { syncedServerTime } from '@/storage/tableChange'
 
 export type { StorageOrigin }
-
-export type TableDataChangeAction = 'set' | 'delete'
-
-export interface TableDataChangePayload {
-  key: string
-  content?: unknown
-  resource?: unknown
-  /** Set on deletes when the removed row still had a successful sync stamp. */
-  serverTime?: Date | string
-}
+export type { TableDataChangeAction, TableDataChangePayload }
+export { syncedServerTime }
 
 export interface VueStorageOptions {
   events?: IEventEmitter
@@ -78,25 +72,6 @@ export const toStorageValue = <T>(value: T, seen = new WeakMap<object, unknown>(
 
 export const isSyncableRecord = (value: unknown): value is Record<string, unknown> & SyncMeta =>
   value !== null && typeof value === 'object' && !Array.isArray(value) && isPlainObject(value)
-
-/** A sync stamp that still means the row matched the server. Local edits clear it. */
-export const syncedServerTime = (value: unknown): Date | string | undefined => {
-  if (value == null || typeof value !== 'object') {
-    return undefined
-  }
-  const serverTime = (value as { serverTime?: unknown }).serverTime
-  if (serverTime instanceof Date) {
-    return Number.isNaN(serverTime.getTime()) ? undefined : serverTime
-  }
-  if (typeof serverTime !== 'string') {
-    return undefined
-  }
-  const text = serverTime.trim()
-  if (!text || text === 'undefined' || text === 'null') {
-    return undefined
-  }
-  return text
-}
 
 export const deleteChangePayload = (
   key: string,

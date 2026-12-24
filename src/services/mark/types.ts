@@ -1,17 +1,10 @@
 import type { ContentRange } from "@foxycape/core/kernal/ContentRange";
+import type { MarkStyleName, MarkType } from "@/storage/models/mark";
 
-/** Mark category */
-export type MarkType = "drawline" | "note" | "bookmark" | "favorite" | (string & {});
+export type { MarkStyleName, MarkType };
 
 export const isNonPaintableMarkType = (type: string) =>
     type === "bookmark" || type === "favorite";
-
-/** Drawline visual style */
-export type MarkStyleName =
-    | "mark_pen"
-    | "wavy_line"
-    | "underline_straight"
-    | (string & {});
 
 /** Query options for listing marks */
 export type QueryMarkOptions = {

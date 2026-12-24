@@ -3,7 +3,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import type { IReadingProgressStore } from '@/storage/IReadingProgressStore'
 import type { SyncMeta } from '@/storage/SyncMeta'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,

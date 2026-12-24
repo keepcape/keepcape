@@ -28,8 +28,10 @@ import {
 } from '@/image/viewer'
 import { IMAGE_ICONS } from '@/image/imageIcons'
 import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { IMarker } from '@/services/mark/IMarker'
+import type { IReaderMarkerLookup } from '@/services/mark/IReaderMarkerLookup'
 import type { ISaveImage } from '@/image/ISaveImage'
-import { useMobileHistoryStack } from '@/composables'
+import type { IMobileHistoryPort } from '@/reader-api/IMobileHistoryPort'
 import {
   createImageLensToolbar,
   HIDE_LENS_DELAY_MS,
@@ -40,10 +42,10 @@ import {
 } from '@/image/toolbar'
 import { createEl, setCssStyles } from '@/image/dom'
 import { collectNearbyPdfText, mapPdfTextItem } from '@/image/askAi/imageAskContext'
-import { requestAskAiAboutImage } from '@/image/askAi/askAiImage'
-import { createImageCitation } from '@/ai/chat'
-import { prepareChatImageFromBlob, type ChatImagePorts } from '@/ai/chat/prepareChatImages'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import type { IAskAiImage } from '@/image/askAi/IAskAiImage'
+import { createImageCitation } from '@/storage/models/citation'
+import { prepareChatImageFromBlob, type ChatImagePorts } from '@/image/prepareChatImages'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import { getFlipOnlyMatrix } from '@/image/matrix'
 import lensCss from '@/image/toolbar/lens.css?raw'
 import { asAugmentedCanvasContext } from '../canvasContextHooks'
@@ -122,6 +124,9 @@ export class PdfInternalImageController implements IDisposable {
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
     private readonly chatImage?: ChatImagePorts,
+    private readonly askAiImage?: IAskAiImage,
+    private readonly markerLookup?: IReaderMarkerLookup,
+    private readonly history?: IMobileHistoryPort,
   ) {
     this.extractor = new PdfImageExtractor({
       get numberOfPages() {
@@ -667,7 +672,9 @@ export class PdfInternalImageController implements IDisposable {
     toolbar: ImageLensToolbar,
     descriptor: ImageDescriptor,
   ) => {
-    toolbar.applyCollectState(await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl))
+    toolbar.applyCollectState(
+      await this.collectedImage.isCollected(await this.readMarker(), descriptor.imageUrl, descriptor.docUrl),
+    )
   }
 
   private createPageRange = (doc: IPdfDocument) => {
@@ -783,7 +790,7 @@ export class PdfInternalImageController implements IDisposable {
         tagIndex: descriptor.tagIndex,
         pdfDest: descriptor.pdfDest,
       })
-      requestAskAiAboutImage(this.reader, {
+      this.askAiImage?.request(this.reader, {
         images: [prepared.dataUrl],
         imageContext: imageContext || undefined,
         ...(citation ? { citation } : {}),
@@ -829,7 +836,11 @@ export class PdfInternalImageController implements IDisposable {
     try {
       descriptor.docUrl = String(doc.pageNumber)
       const blobObject = await this.resolveCollectBlob(doc, descriptor)
-      const result = await this.collectedImage.toggle({
+      const marker = await this.readMarker()
+      if (!marker) {
+        throw new Error('Marker is not ready')
+      }
+      const result = await this.collectedImage.toggle(marker, {
         imageUrl: descriptor.imageUrl,
         docUrl: descriptor.docUrl,
         blob: blobObject.data,
@@ -920,7 +931,7 @@ export class PdfInternalImageController implements IDisposable {
     this.collectedViewerIds.clear()
     await Promise.all(
       descriptors.map(async (descriptor) => {
-        if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
+        if (await this.collectedImage.isCollected(await this.readMarker(), descriptor.imageUrl, descriptor.docUrl)) {
           this.collectedViewerIds.add(descriptor.id)
         }
       }),
@@ -1039,7 +1050,8 @@ export class PdfInternalImageController implements IDisposable {
       return this.imageViewer
     }
     const locale = this.reader.locale
-    const { pushHistoryState, historyBack } = useMobileHistoryStack()
+    const pushHistoryState = this.history?.pushHistoryState
+    const historyBack = this.history?.historyBack
     this.imageViewer = new ImageViewer(
       document.body,
       {
@@ -1131,7 +1143,7 @@ export class PdfInternalImageController implements IDisposable {
                 return
               }
               await this.collectDescriptor(doc, descriptor)
-              if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
+              if (await this.collectedImage.isCollected(await this.readMarker(), descriptor.imageUrl, descriptor.docUrl)) {
                 this.collectedViewerIds.add(descriptor.id)
               } else {
                 this.collectedViewerIds.delete(descriptor.id)
@@ -1167,11 +1179,14 @@ export class PdfInternalImageController implements IDisposable {
         preloadRadius: 1,
         disposeDistance: isHandheldPdfDevice() ? 2 : undefined,
         awaitNeighborsBeforeOpen: false,
-        historyBridge: {
-          shouldTrack: () => true,
-          pushState: pushHistoryState,
-          back: historyBack,
-        },
+        historyBridge:
+          pushHistoryState && historyBack
+            ? {
+                shouldTrack: () => true,
+                pushState: pushHistoryState,
+                back: historyBack,
+              }
+            : undefined,
       },
       this.share,
       this.chrome,
@@ -1345,6 +1360,8 @@ export class PdfInternalImageController implements IDisposable {
       this.hideImageLoadingChip(loadingSerial)
     }
   }
+
+  private readMarker = async (): Promise<IMarker | undefined> => this.markerLookup?.get(this.reader)
 
   async dispose(): Promise<void> {
     this.unbindEvents()

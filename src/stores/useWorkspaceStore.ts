@@ -6,7 +6,6 @@ import type { AiDraft } from '@/ai/chat/types'
 import { pageExitHoldMs } from '@/motion/pageTransition'
 import { getTabUrlKey, type OpenTabInput, type TabContent, type WorkspaceColumn } from '@/tabs/types'
 import { disposeTabReader } from '@/reader/tabReader'
-import { isLoggedIn } from '@/user/userQueries'
 import { setAccessGateOccupied } from '@/user/UserEventNames'
 
 export type WorkspaceView = 'home' | 'workspace'
@@ -393,6 +392,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   const openAiAccessChoice = (
     origin?: AiOverlayOrigin | { mode?: AiAccessChoiceMode },
+    isLoggedIn: () => boolean = () => false,
   ) => {
     const mode = origin && 'mode' in origin ? origin.mode : undefined
     const point = origin && 'x' in origin && 'y' in origin ? { x: origin.x, y: origin.y } : null

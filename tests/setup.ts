@@ -7,6 +7,10 @@ import { hasHostContext, setHostContext } from '@/hostContext'
 import type { IHostContext } from '@/IHostContext'
 import { createCheckout } from '@/user-center/plans/checkout'
 import { createRestorePurchases } from '@/user-center/restorePurchases'
+import { createUserSession } from '@/user/userQueries'
+import { createAskAiImage } from '@/image/askAi/askAiImage'
+import { createReaderMarkerLookup } from '@/services/mark/createReaderMarkerLookup'
+import { createTestLlmClient, createTestModelProvider } from './testLlm'
 
 const testLocale = {
   onLanguageChange: () => () => {},
@@ -28,6 +32,8 @@ const testDevice = {
   getLanguage: () => 'en-US',
 }
 
+const testUserSession = createUserSession()
+
 const testHost = {
   services: {
     googleDrive: {},
@@ -48,11 +54,32 @@ const testHost = {
       payment: undefined,
       apiClient: { get: async () => ({ success: true, data: { itemList: [] } }) },
       account: { refreshUser: async () => undefined },
+      isLoggedIn: () => testUserSession.isLoggedIn(),
     }),
     netdiskCredentials: {
       readAccessToken: async () => '',
       remove: async () => false,
     },
+    tts: {
+      get: async () => {
+        throw new Error('TTS is not available in tests')
+      },
+      reset: async () => undefined,
+    },
+    appCache: {
+      register: () => undefined,
+      list: async () => [],
+      clear: async () => undefined,
+      subscribe: () => () => undefined,
+      getSnapshot: () => null,
+      markBytesStale: () => undefined,
+      dispose: () => undefined,
+    },
+    userSession: testUserSession,
+    askAiImage: createAskAiImage(),
+    markerLookup: createReaderMarkerLookup(),
+    llm: createTestLlmClient(),
+    modelProvider: createTestModelProvider(),
   },
   locale: testLocale,
   getText: testLocale.getText,
@@ -166,5 +193,6 @@ beforeEach(() => {
 
 afterEach(() => {
   document.getElementById('overlay-root')?.replaceChildren()
+  testUserSession.setCurrentUser(undefined)
   setHostContext(testHost)
 })

@@ -11,14 +11,6 @@ export type { ICollectedImage, CollectedImageDeps } from './ICollectedImage'
 export const COLLECTED_IMAGES_DIR = 'collected-images'
 export const FAVORITE_MARK_TYPE = 'favorite'
 
-let activeMarker: IMarker | null = null
-
-export const setActiveMarker = (marker: IMarker | null) => {
-  activeMarker = marker
-}
-
-export const getActiveMarker = () => activeMarker
-
 const extensionFromBlob = (blob: Blob, nameHint?: string) => {
   const type = blob.type.toLowerCase()
   if (type.includes('png')) {
@@ -97,23 +89,24 @@ export const createCollectedImage = (deps: CollectedImageDeps): ICollectedImage 
     save,
     delete: deleteImage,
     findMark,
-    isCollected: async (imageUrl: string, docUrl?: string) => {
-      const marker = getActiveMarker()
+    isCollected: async (marker: IMarker | null | undefined, imageUrl: string, docUrl?: string) => {
       if (!marker || !imageUrl) {
         return false
       }
       return !!(await findMark(marker, imageUrl, docUrl))
     },
-    toggle: async (input: {
-      imageUrl: string
-      docUrl?: string
-      blob: Blob
-      target: Range
-      contentRange?: ContentRange
-      text?: string
-      nameHint?: string
-    }): Promise<{ collected: boolean; mark: Mark | null }> => {
-      const marker = getActiveMarker()
+    toggle: async (
+      marker: IMarker,
+      input: {
+        imageUrl: string
+        docUrl?: string
+        blob: Blob
+        target: Range
+        contentRange?: ContentRange
+        text?: string
+        nameHint?: string
+      },
+    ): Promise<{ collected: boolean; mark: Mark | null }> => {
       if (!marker) {
         throw new Error('Marker is not ready')
       }

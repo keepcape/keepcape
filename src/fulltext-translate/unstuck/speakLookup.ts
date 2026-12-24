@@ -1,4 +1,5 @@
 import type { IKVStorage } from '@/storage/IKVStorage'
+import type { ITtsService } from '@/services/tts/ITtsService'
 import { VoiceSettings } from '@/services/tts/TtsSettings'
 import {
   patchResourceSettings,
@@ -80,7 +81,10 @@ export type LookupSpeaker = {
 const isPlayableAudio = (audio: unknown): audio is Blob | string =>
   typeof audio === 'string' ? audio.length > 0 : audio instanceof Blob
 
-export const createLookupSpeaker = (hooks?: { onEnded?: () => void }): LookupSpeaker => {
+export const createLookupSpeaker = (
+  ttsService: ITtsService,
+  hooks?: { onEnded?: () => void },
+): LookupSpeaker => {
   const cache = new Map<string, Blob | string>()
   let audio: HTMLAudioElement | null = null
   let objectUrl = ''
@@ -128,8 +132,7 @@ export const createLookupSpeaker = (hooks?: { onEnded?: () => void }): LookupSpe
     const controller = new AbortController()
     abort = controller
     try {
-      const { getTts } = await import('@/services/tts/createTts')
-      const tts = await getTts()
+      const tts = await ttsService.get()
       if (seq !== playSeq || controller.signal.aborted) {
         return 'aborted'
       }

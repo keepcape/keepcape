@@ -1,5 +1,3 @@
-export { default as AppShell } from './AppShell.vue'
-export { default as AppSidebar } from './AppSidebar.vue'
 export type { AppMoreDialog, PlansAnchor, UserCenterSection } from './types'
 export {
   clampUserRailWidth,

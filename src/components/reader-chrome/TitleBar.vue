@@ -6,7 +6,7 @@ import { useLocale } from '@/i18n'
 import { useAppWindowControls } from '@/composables'
 import type { TranslationDisplayMode } from '@/fulltext-translate'
 import { useUiTextDirection } from './textDirection'
-import BusyRing from './BusyRing.vue'
+import BusyRing from '@/components/ui/BusyRing.vue'
 import ChapterTitleLabel from './ChapterTitleLabel.vue'
 
 const props = defineProps<{

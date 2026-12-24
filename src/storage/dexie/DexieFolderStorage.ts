@@ -1,5 +1,5 @@
 import type { Table } from 'dexie'
-import type { BookshelfFolder } from '@/bookshelf/types'
+import type { BookshelfFolder } from '../Folder'
 import type { IFolderStorage } from '../IFolderStorage'
 import { formatOwnerId, mergeById, ownerIdsForQuery } from '../ownerQuery'
 import { omitEmpty } from '@/lib/stringFormatter'

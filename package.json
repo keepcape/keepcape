@@ -4,10 +4,7 @@
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "description": "Keepcape reader host SDK and Vue UI, built on @foxycape/core",
-  "exports": {
-    ".": "./src/sdk/index.ts"
-  },  
+  "description": "Keepcape reader Vue UI, built on @foxycape/core",
   "homepage": "https://www.keepcape.com",
   "bugs": {
     "url": "https://github.com/keepcape/keepcape/issues"

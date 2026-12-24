@@ -4,15 +4,15 @@ import { bindGesturePageTurning } from '@/mediaTypes/html/flip/HtmlGesturePageTu
 import { bindWheelHorizontalScroll } from '@/mediaTypes/html/flip/HtmlWheelScroll'
 import { isHorizontalRtlPageProgression } from '@/mediaTypes/html/flip/HtmlTouchPageTurning'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
-import { formatNavChapterLabel } from '@/components/reader-chrome/formatNavChapterLabel'
+import { formatNavChapterLabel } from '@/reader-api/interaction/formatNavChapterLabel'
 import {
   emptyFlip,
   emptyProgress,
   type FlipAvailability,
   type ReaderProgressSnapshot,
   type TranslateFn,
-} from '@/components/reader-chrome/interaction/formatChrome'
-import { resolveDisplayProgressRatio } from '@/components/reader-chrome/resolveDisplayProgress'
+} from '@/reader-api/interaction/formatChrome'
+import { resolveDisplayProgressRatio } from '@/reader-api/resolveDisplayProgress'
 import { mapTtsOffsetAcrossLayers, ttsScopeForLayer } from '@/mediaTypes/html/fulltext/mapTtsLayerOffset'
 
 export const readHtmlProgress = async (

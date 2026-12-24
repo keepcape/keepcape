@@ -1,6 +1,6 @@
 import { FileImporter, type FileImportOptions, type PersistImportResult } from '@/resource'
 import { getHandleFileName, isContentUri, type FileHandle } from '@/fileVisitor'
-import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'
+import { isCacheBookPath, isLibraryBookPath } from '@/cache/remoteCachePath'
 import { isCapacitorIos } from './iosLibraryCache'
 
 const isFileUrl = (path: string) => path.startsWith('file://') || path.startsWith('/')

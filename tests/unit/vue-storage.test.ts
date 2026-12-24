@@ -34,7 +34,7 @@ import type { IResourceStorage } from '@/storage/IResourceStorage'
 import type { Segment } from '@/ai/summary/types'
 import { isProxy, isReactive, reactive, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 import { VueKVStorage } from '@/stores/vue/VueKVStorage'
 import { VueLlmChatStorage } from '@/stores/vue/VueLlmChatStorage'
 import { VueMarkStorage } from '@/stores/vue/VueMarkStorage'
@@ -496,6 +496,10 @@ class MemoryStorage implements IStorage {
     deleteByResource: async () => undefined,
     listByOwner: async () => [],
     listByResource: async () => [],
+  }
+  readonly deviceSignKey = {
+    get: async () => undefined,
+    put: async () => undefined,
   }
   disposed = false
 

@@ -3,32 +3,9 @@ import type { DocumentCitation } from '@/ai/chat'
 import { clipUnstuckPassage } from './explainPassage'
 import { LOOKUP_PROMPT_REVISION, type LookupWordDetail } from './lookupWord'
 
-export type LookupRecord = {
-  id: string
-  detail: LookupWordDetail
-  lookup: string
-  promptRevision?: number
-  updatedAt: number
-}
+import type { LookupMark, LookupRecord } from '@/storage/models/lookupMark'
 
-export type LookupMark = {
-  markId: string
-  simpleId: string
-  text: string
-  results: LookupRecord[]
-  url?: string
-  pageNumber?: number
-  fileIndex?: number
-  startTextOffset?: number
-  endTextOffset?: number
-  snippet?: string
-  navUrl?: string
-  navTitle?: string
-  resourceTitle?: string
-  createdAt: number
-  updatedAt: number
-  ownerId?: string
-}
+export type { LookupMark, LookupRecord }
 
 export type UpsertLookupRecordInput = {
   detail: LookupWordDetail

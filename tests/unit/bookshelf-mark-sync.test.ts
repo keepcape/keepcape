@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import MarkAsMenuContent from '@/bookshelf/MarkAsMenuContent.vue'
+import MarkAsMenuContent from '@/components/bookshelf/MarkAsMenuContent.vue'
 import type { BookshelfItem } from '@/bookshelf/types'
 import { setHostContext } from '@/hostContext'
 

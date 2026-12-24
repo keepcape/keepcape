@@ -1,10 +1,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import CloudSyncSettings from '@/cloud/CloudSyncSettings.vue'
+import CloudSyncSettings from '@/components/cloud/CloudSyncSettings.vue'
 import { setHostContext } from '@/hostContext'
 import { useHomeShellStore } from '@/stores/useHomeShellStore'
-import { setCurrentUser } from '@/user'
+import { setCurrentUser } from '../testUserSession'
+import { createUserSession } from '@/user/userQueries'
 import type { User } from '@/user/types'
 
 const signedIn = (overrides: Partial<User> = {}): User =>
@@ -24,6 +25,7 @@ const host = {
     googleDrive: {},
     collectedImage: {},
     saveImage: {},
+    userSession: createUserSession(),
   },
   cloudSyncSettings: { bookSyncScope: 'all', storageBackend: 'official' },
   cloudSynchronizer: {

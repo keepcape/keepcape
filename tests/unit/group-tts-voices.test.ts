@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTtsVoices } from '@/services/tts/ui/groupTtsVoices'
+import { groupTtsVoices } from '@/components/tts/groupTtsVoices'
 import type { TtsVoice } from '@/services/tts/TtsSettings'
 
 const voice = (name: string, lang: string): TtsVoice => ({

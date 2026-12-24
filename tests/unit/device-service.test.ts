@@ -4,6 +4,17 @@ import { describe, expect, it, vi } from 'vitest'
 import type { IDevice } from '@foxycape/core/kernal'
 import { DeviceService, DEVICE_REGIST_PATH } from '@/api/DeviceService'
 import type { IKVStorage } from '@/storage/IKVStorage'
+import type { DeviceSignKeyRecord, IDeviceSignKeyStorage } from '@/storage/IDeviceSignKeyStorage'
+
+const createMemorySignStore = (): IDeviceSignKeyStorage => {
+  const rows = new Map<string, DeviceSignKeyRecord>()
+  return {
+    get: async (id) => rows.get(id),
+    put: async (record) => {
+      rows.set(record.id, record)
+    },
+  }
+}
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
@@ -44,6 +55,7 @@ const createService = (
     device: createDevice(),
     storage,
     getCurrentLanguage: () => 'zh-cn',
+    deviceSignKeyStore: createMemorySignStore(),
   })
 
 describe('device registration gate', () => {

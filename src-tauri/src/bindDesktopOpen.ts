@@ -4,9 +4,11 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getExtension } from '@foxycape/core/kernal/common/path'
 import { formatCatalogExtensions } from '@/mediaTypes/formatCatalog'
 import { IMPORT_PANEL_SELECTOR } from '@/bookshelf/import/importDrop'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+import { isReadingBackgroundBusy } from '@/fulltext-translate/readingBackground/flight'
 import { getHostContext } from '@/hostContext'
+import { useWorkspaceStore } from '@/stores'
 import { isDirectory } from './commands'
 import { grantBookmark } from './scopedBookmarks'
 
@@ -22,7 +24,11 @@ const hitsImportPanel = (position: { x: number; y: number }) => {
   return Boolean(node?.closest(IMPORT_PANEL_SELECTOR))
 }
 
-const shelfPorts = () => toBookshelfPorts(getHostContext())
+const shelfPorts = () =>
+  toBookshelfPorts(getHostContext(), {
+    workspace: useWorkspaceStore(),
+    isBookBusy: isReadingBackgroundBusy,
+  })
 
 const openBook = (path: string) => {
   void useBookshelfStore().openExternalFile(shelfPorts(), path, { offerShelf: true })

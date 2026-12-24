@@ -5,11 +5,11 @@ import { isBlockedFinishReason } from '../llm/contentFilter'
 import type { ILlmClient } from '../llm'
 import type { ILlmChatStorage, PagingLlmChats, StoredLlmChat, StoredLlmMessage } from '@/storage/ILlmChatStorage'
 import type { DataSearchOptions } from '@/storage/IStorage'
+import { lastAssistantMessage, orderChatMessages } from '@/storage/models/llmChat'
 import { isSummaryAbortError, SUMMARY_CANCELLED_MESSAGE, throwIfAborted } from '../summary/abort'
 import { buildChatSystemPrompt, type UnanalyzedBookPrompt } from './buildChatSystemPrompt'
 import { dropConsecutiveUserMessages, messagesToChatHistory } from './chatHistory'
 import { resolveMessageCitations, stripUnmatchedCitationRefs } from './citations'
-import { lastAssistantMessage, orderChatMessages } from './orderMessages'
 import { fetchRelatedQuestions } from './relatedQuestions'
 import type {
   ChatScope,
@@ -112,6 +112,8 @@ export type ChatService = {
   cancel: (taskId?: string) => Promise<void>
   cancelChat: (chatId: string) => Promise<void>
 }
+
+const asAiMessage = (message: StoredLlmMessage): LlmMessage => message as LlmMessage
 
 const fallbackTitle = (text?: string) => {
   const trimmed = text?.replace(/\s+/g, ' ').trim() ?? ''
@@ -266,7 +268,7 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
 
   const loadMessages: ChatService['loadMessages'] = async (chatId) => {
     const ownerId = await owner()
-    const messages = await deps.storage.listMessages(ownerId, chatId)
+    const messages = (await deps.storage.listMessages(ownerId, chatId)).map(asAiMessage)
     for (const message of messages) {
       if (message.state !== 'generating') {
         continue
@@ -583,10 +585,11 @@ export const createChatService = (deps: ChatServiceDeps): ChatService => {
     if (!stored || stored.state !== 'done') {
       return
     }
-    stored.relatedQuestions = questions
+    const next = asAiMessage(stored)
+    next.relatedQuestions = questions
     input.assistantMessage.relatedQuestions = questions
-    await persistMessage(stored)
-    input.callbacks?.onAssistant?.({ ...stored })
+    await persistMessage(next)
+    input.callbacks?.onAssistant?.({ ...next })
   }
 
   const send: ChatService['send'] = async (input, callbacks) => {

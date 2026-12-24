@@ -2,8 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { nextTick } from 'vue'
 import { describe, expect, it } from 'vitest'
-import BookshelfSettingsPanel from '@/bookshelf/BookshelfSettingsPanel.vue'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import BookshelfSettingsPanel from '@/components/bookshelf/BookshelfSettingsPanel.vue'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 
 const mountPanel = (isNarrowToolbar = false) => {
   const pinia = createPinia()

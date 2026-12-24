@@ -7,15 +7,16 @@ import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { useLocale } from '@/i18n'
 import { mapExplainItem } from '@/export/mapAnnotationItems'
-import { selectedCaptureGroups, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
-import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
-import { useAnnotationSelection } from '@/export/useAnnotationSelection'
+import { selectedCaptureGroups, useAnnotationListCapture } from './useAnnotationListCapture'
+import { useAnnotationExportActions } from './useAnnotationExportActions'
+import { useAnnotationSelection } from './useAnnotationSelection'
+import { useSettingsStore } from '@/stores'
 import {
   explainMarkMatchesKeyword,
   type ExplainMark,
 } from '@/fulltext-translate/unstuck/explainMark'
 import { deleteExplainMarks, listExplainMarks } from '@/fulltext-translate/unstuck/explainStore'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import AnnotationDeleteDialog from './AnnotationDeleteDialog.vue'
 import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
 import AnnotationListCapture from './AnnotationListCapture.vue'
@@ -113,10 +114,16 @@ const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId)
 const allIds = computed(() => marks.value.map((item) => item.markId))
 const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
+const settings = useSettingsStore()
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
   ports: annotationPorts(),
   kind: 'explain',
+  exportOptions: () => ({
+    includeIcon: settings.reader.exportAnnotationIcon,
+    includeTime: settings.reader.exportAnnotationTime,
+    includeLocation: settings.reader.exportAnnotationLocation,
+  }),
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {
     const selected = new Set(ids)

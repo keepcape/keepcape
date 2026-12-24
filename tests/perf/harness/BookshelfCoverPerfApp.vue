@@ -2,12 +2,12 @@
 import { computed, nextTick, onMounted } from 'vue'
 import { RecycleScroller } from 'vue-virtual-scroller'
 import 'vue-virtual-scroller/index.css'
-import FolderTree from '@/bookshelf/FolderTree.vue'
-import ResourceItem from '@/bookshelf/ResourceItem.vue'
+import FolderTree from '@/components/bookshelf/FolderTree.vue'
+import ResourceItem from '@/components/bookshelf/ResourceItem.vue'
 import { SMALL_SCROLLBAR_CLASS } from '@/styles/thinScrollbar.ts'
 import { resourceKey, type Resource } from '@/resource'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import { useBookshelfViewport } from '@/bookshelf/useBookshelfViewport'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
+import { useBookshelfViewport } from '@/components/bookshelf/useBookshelfViewport'
 
 import type { ProbeResult } from './perf-api'
 

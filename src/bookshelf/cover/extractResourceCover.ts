@@ -1,12 +1,9 @@
 import { OpenOptions, type IFileParser, type Reader } from '@foxycape/core/kernal'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
-import { registerFormatCapabilities, type RegisterFormatCapabilitiesPorts } from '@/mediaTypes/registerFormatCapabilities'
+import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { createOpenOptions } from '@/reader/openSource'
-import { createHeadlessFileLoader, type HeadlessFileLoaderPorts } from '@/reader/createHeadlessFileLoader'
-import type { IFileVisitor } from '@/fileVisitor'
-import type { IOwner } from '@/identity/IOwner'
-import type { IStorage } from '@/storage/IStorage'
-import type { IGlobalWorker } from '@/workers/IGlobalWorker'
+import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
+import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
 import {
   applyCoverExtractError,
   bibliographicFromMetadata,
@@ -16,25 +13,18 @@ import {
 } from '@/resource'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
 import { resolveBookshelfSource } from '../openBookshelfResource'
-import { hasOfficialCloudFile } from '../syncStatus'
+import { hasOfficialCloudFile } from '@/cloud/officialCloudFile'
 import type { Resource, ResourceCover } from '../types'
 import { blobToDataUrl } from './blobToDataUrl'
 import { finishCoverOnlyCache, noteMissingCoverCache } from './coverOnlyCache'
 
 export { COVER_IMAGE_SIZE } from '@/resource'
+export type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
 
 export type CoverExtractResult = {
   resource: Resource
   cover?: ResourceCover
 }
-
-export type CoverExtractPorts = HeadlessFileLoaderPorts &
-  RegisterFormatCapabilitiesPorts & {
-    fileVisitor: IFileVisitor
-    storage: IStorage
-    owner: IOwner
-    globalWorker: IGlobalWorker
-  }
 
 type FileParserSession = {
   fileParser: IFileParser
@@ -251,6 +241,7 @@ export const extractResourceCover = async (
 export const persistOpenedResourceCover = async (
   reader: Reader | null | undefined,
   host?: CoverExtractPorts,
+  onCoverExtracted?: (result: CoverExtractResult) => void,
 ) => {
   if (!reader || !host) {
     return
@@ -266,10 +257,5 @@ export const persistOpenedResourceCover = async (
     return
   }
   const result = await extractResourceCover(resource, { preferOpenReader: true }, host)
-  try {
-    const { useBookshelfStore } = await import('../useBookshelfStore')
-    useBookshelfStore().applyCoverExtractResult(result)
-  } catch {
-    // Pinia may be unavailable outside the UI
-  }
+  onCoverExtracted?.(result)
 }

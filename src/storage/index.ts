@@ -1,21 +1,4 @@
-export {
-  CACHE_FOLDER_KEY,
-  FILE_HANDLE_TABLE,
-  OPFSWorker,
-  WebFileVisitor,
-  sanitizeFileName,
-  saveBlob,
-  supportFilePicker,
-  supportOPFS,
-} from '../fileVisitor'
-export type {
-  DirectoryHandle,
-  FileHandle,
-  FileVisitorOptions,
-  IFileVisitor,
-  IOPFSWorker,
-  SaveFileOptions,
-} from '../fileVisitor'
+export { FULLTEXT_TRANSLATE_DIR } from './fulltextPaths'
 export type { IStorage, StorageOrigin } from './IStorage'
 export { DataStorageOptions } from './IStorage'
 export type { IKVStorage } from './IKVStorage'
@@ -54,5 +37,13 @@ export type { IReadingProgressStore, StoredReadingProgress } from './IReadingPro
 export type { IReadingBackgroundStorage, ReadingBackground, StoredReadingBackground } from './IReadingBackgroundStorage'
 export type { IBookGlossaryStorage, StoredBookGlossary } from './IBookGlossaryStorage'
 export { bindReadingProgress } from './bindReadingProgress'
+export type { IReadingProgressPort, TouchLastReadInput } from './bindReadingProgress'
+export { applyStoredReadingProgress } from './applyStoredReadingProgress'
+export type {
+  ReadingSessionRecord,
+  ReadingSessionSpan,
+  ResumeHookText,
+  SerializedLocation,
+} from './readingSession'
 export { bindFormatSettings } from './bindFormatSettings'
 export { FORMAT_SETTINGS_TABLE } from './formatSettingsTable'

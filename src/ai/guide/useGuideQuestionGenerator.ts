@@ -1,4 +1,3 @@
-import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { loadAiReplyLanguage } from '../chat/aiPrefs'
 import {
   useSegmentSummaryGenerator,
@@ -16,20 +15,8 @@ export const useGuideQuestionGenerator = (
     cached = (async () => {
       const summaries = await useSegmentSummaryGenerator(deps)
       return createGuideQuestionGenerator({
-        client: useLlmClient(
-          {
-            apiClient: deps.apiClient,
-            account: deps.account,
-            aiQuota: deps.aiQuota,
-            kv: deps.storage.kv,
-            locale: deps.locale,
-          },
-          deps.events,
-        ),
-        modelProvider: useModelProvider(
-          { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-          deps.events,
-        ),
+        client: deps.llm,
+        modelProvider: deps.modelProvider,
         kv: deps.storage.kv,
         summaryGenerator: summaries,
         getResponseLanguage: () =>
@@ -40,6 +27,7 @@ export const useGuideQuestionGenerator = (
           }),
         getUser: () => deps.account.getUser(),
         events: deps.events,
+        isLoggedIn: deps.isLoggedIn,
       })
     })()
   }

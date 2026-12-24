@@ -11,7 +11,7 @@ import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtm
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'
 import { getLayoutGeometry } from '@foxycape/core/mediaTypes/html/renderer/layout/resolveLayoutRoute'
 import { HtmlHighlighter } from '@/mediaTypes/html/highlighter/HtmlHighlighter'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import {
   rangeRectsIntersectViewport,
   shouldYieldHighlightBatch,

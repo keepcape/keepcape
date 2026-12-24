@@ -3,7 +3,6 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import { formatSaveFileName, getExtension, getFileName } from '@foxycape/core/kernal/common/path'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { SETTINGS_TABLE } from '../settings/types'
 import { supportOPFS } from './browserSupport'
 import { parseDirectoryName } from './getDirectoryName'
 import { pickFilesWithInput } from './pickFilesWithInput'
@@ -22,8 +21,10 @@ import { sanitizeFileName } from './sanitizeFileName'
 import { saveBlob } from './saveBlob'
 import { shareImageBlob } from './shareImageBlob'
 import { pullRemoteFile } from './rangedDownload'
-import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import { CACHE_ROOT_DIR, isLibraryBookPath, LIBRARY_ROOT_DIR, placeInCache } from '@/reader/remoteCachePath'
+import { bindTrackedDownload } from './trackDownload'
+import { CACHE_ROOT_DIR, isLibraryBookPath, LIBRARY_ROOT_DIR, placeInCache } from '@/lib/cachePath'
+
+const SETTINGS_TABLE = 'settings'
 
 const isDirectoryHandle = (directory: DirectoryHandle): directory is FileSystemDirectoryHandle =>
   typeof FileSystemDirectoryHandle !== 'undefined' && directory instanceof FileSystemDirectoryHandle
@@ -37,6 +38,7 @@ const getFilePickerWindow = () => window as unknown as FilePickerWindow
 
 export class WebFileVisitor implements IFileVisitor {
   private cacheFolder: string | undefined
+  private readonly trackDownload: FileVisitorOptions['trackDownload']
 
   constructor(
     private readonly httpClient: IHttpClient,
@@ -45,7 +47,11 @@ export class WebFileVisitor implements IFileVisitor {
     options?: FileVisitorOptions,
   ) {
     this.cacheFolder = options?.cacheFolder
+    this.trackDownload = options?.trackDownload
   }
+
+  protected bindDownload = (options?: FileUrlParserOptions) =>
+    bindTrackedDownload(this.trackDownload, options)
 
   supportFileSystem = () => supportOPFS()
 
@@ -410,7 +416,7 @@ export class WebFileVisitor implements IFileVisitor {
     const target = await this.place(targetPath)
     const partPath = `${target}.part`
     if (typeof this.httpClient.getRange === 'function') {
-      const tracked = bindRemoteDownload(options)
+      const tracked = this.bindDownload(options)
       try {
         if (tracked.options.abortController?.signal.aborted) {
           throw new DOMException('The operation was aborted.', 'AbortError')

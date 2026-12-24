@@ -1,7 +1,6 @@
 import type { FileHandle } from '@/fileVisitor'
 import type { IBookshelfPorts } from './IBookshelfPorts'
 import type { ResourceSource } from './types'
-import type { useBookshelfStore } from './useBookshelfStore'
 
 export type BookshelfImportSaveInput = {
   simpleId: string
@@ -12,6 +11,25 @@ export type BookshelfImportSaveInput = {
   fileName: string
   extension: string
   size: number
+}
+
+export type BookshelfImportStore = {
+  runImportBatch: <T>(
+    ports: IBookshelfPorts,
+    items: readonly T[],
+    save: (item: T) => Promise<void>,
+    fileName: (item: T) => string,
+    classifyFailure: (error: unknown) => string,
+  ) => Promise<{
+    savedCount: number
+    failed: number
+    cancelled: boolean
+    failure: string
+  }>
+  saveImportedResource: (
+    ports: IBookshelfPorts,
+    input: BookshelfImportSaveInput,
+  ) => Promise<void>
 }
 
 export interface IBookshelfImport {
@@ -35,7 +53,7 @@ export interface IBookshelfImport {
 }
 
 export const bookshelfImportFrom = (
-  bookshelf: ReturnType<typeof useBookshelfStore>,
+  bookshelf: BookshelfImportStore,
   ports: IBookshelfPorts,
 ): IBookshelfImport => ({
   runImportBatch: (items, save, fileName, classifyFailure) =>

@@ -1,11 +1,54 @@
-import type { OpenTabInput, TabContent } from '@/tabs'
-import { useWorkspaceStore } from '@/stores'
 import { hasRemoteOpenIdentity, openRemoteFrom } from '@/reader/openSource'
 import type { Resource } from './types'
-import { metadataFromResource } from './resourceListMeta'
+import { metadataFromResource, type ResourceMetadataOverlay } from './resourceListMeta'
 import { isLocalFilePath, type IFileVisitor } from '@/fileVisitor'
 
 export type BookshelfSourceVisitor = Pick<IFileVisitor, 'exists'>
+
+export type BookshelfTabPayload = {
+  simpleId?: string
+  bookshelfId?: number
+  remoteResourceId?: string
+  fileName?: string
+  extension?: string
+  fileSize?: number
+  metadata?: ResourceMetadataOverlay
+}
+
+export type BookshelfTabContent = {
+  id?: string
+  type?: string
+  title?: string
+  cover?: unknown
+  url?: unknown
+  payload?: BookshelfTabPayload
+}
+
+export type BookshelfWorkspaceColumn = {
+  id: string
+  tabIds: string[]
+  activeTabId: string | null
+}
+
+export type BookshelfOpenTabInput = {
+  type?: string
+  title?: string
+  cover?: unknown
+  url?: unknown
+  payload?: BookshelfTabPayload
+}
+
+export type BookshelfWorkspacePort = {
+  columns: BookshelfWorkspaceColumn[]
+  tabs: Record<string, BookshelfTabContent>
+  activeColumn: BookshelfWorkspaceColumn | null
+  activeColumnId: string | null
+  hasOpenedWorkspace?: boolean
+  setActiveTab: (columnId: string, tabId: string) => void
+  showWorkspace: () => void
+  updateTab: (tabId: string, patch: Omit<Partial<BookshelfTabContent>, 'id'>) => void
+  addTab: (columnId: string, input?: BookshelfOpenTabInput) => string | null
+}
 
 const nativeSourceExists = async (handle: string, fileVisitor?: BookshelfSourceVisitor) => {
   if (!fileVisitor) {
@@ -29,8 +72,7 @@ export const resolveBookshelfSource = async (
   return resource.handle
 }
 
-const findTabByBookshelfId = (bookshelfId: number) => {
-  const workspace = useWorkspaceStore()
+const findTabByBookshelfId = (workspace: BookshelfWorkspacePort, bookshelfId: number) => {
   for (const column of workspace.columns) {
     const tabId = column.tabIds.find((id) => workspace.tabs[id]?.payload?.bookshelfId === bookshelfId)
     if (tabId) {
@@ -41,7 +83,7 @@ const findTabByBookshelfId = (bookshelfId: number) => {
 }
 
 /** Align with ReaderPane emptiness: no local source and no remote/bookshelf identity. */
-const isEmptyTab = (tab?: TabContent) => {
+const isEmptyTab = (tab?: BookshelfTabContent) => {
   if (!tab || tab.url != null) {
     return false
   }
@@ -54,8 +96,7 @@ const isEmptyTab = (tab?: TabContent) => {
   return true
 }
 
-const findEmptyTab = () => {
-  const workspace = useWorkspaceStore()
+const findEmptyTab = (workspace: BookshelfWorkspacePort) => {
   const column = workspace.activeColumn
   if (!column) {
     return null
@@ -67,18 +108,17 @@ const findEmptyTab = () => {
   return tabId ? { columnId: column.id, tabId } : null
 }
 
-const applyTab = (input: OpenTabInput) => {
-  const workspace = useWorkspaceStore()
+const applyTab = (workspace: BookshelfWorkspacePort, input: BookshelfOpenTabInput) => {
   const bookshelfId = input.payload?.bookshelfId
   if (typeof bookshelfId === 'number') {
-    const existing = findTabByBookshelfId(bookshelfId)
+    const existing = findTabByBookshelfId(workspace, bookshelfId)
     if (existing) {
       workspace.setActiveTab(existing.columnId, existing.tabId)
       workspace.showWorkspace()
       return existing.tabId
     }
   }
-  const empty = findEmptyTab()
+  const empty = findEmptyTab(workspace)
   if (empty) {
     workspace.updateTab(empty.tabId, input)
     workspace.setActiveTab(empty.columnId, empty.tabId)
@@ -102,9 +142,12 @@ const openFileMetaFrom = (resource: Resource) => ({
     : {}),
 })
 
-export const openBookshelfResource = async (resource: Resource) => {
+export const openBookshelfResource = async (
+  resource: Resource,
+  workspace: BookshelfWorkspacePort,
+) => {
   const metadata = metadataFromResource(resource)
-  applyTab({
+  applyTab(workspace, {
     type: 'resource',
     title: metadata?.title || resource.fileName,
     url: resource.handle ?? undefined,
@@ -131,6 +174,7 @@ export const resolveWorkspaceSource = async (
 
 export const openWorkspaceSource = async (
   source: unknown,
+  workspace: BookshelfWorkspacePort,
   title?: string,
   extra?: { fileName?: string; extension?: string },
   fileVisitor?: BookshelfSourceVisitor,
@@ -139,7 +183,7 @@ export const openWorkspaceSource = async (
   if (resolved == null) {
     return
   }
-  applyTab({
+  applyTab(workspace, {
     type: 'resource',
     title,
     url: resolved,

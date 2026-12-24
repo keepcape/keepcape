@@ -1,4 +1,7 @@
-import type { DocumentCitation, LlmChat } from './types'
+import type { DocumentCitation } from './types'
+import { createImageCitation, isImageCitation } from '@/storage/models/citation'
+
+export { createImageCitation, isImageCitation }
 
 /** `[n]`, `[n-n]`, or comma lists like `[445,401,494,542]`. */
 export const CITATION_REF_PATTERN = /\[(\d+(?:\s*[-–—－‑,，]\s*\d+)*)\]/g
@@ -54,15 +57,7 @@ export const parseCiteHref = (href: string | null | undefined): string | undefin
   }
 }
 
-export const collectChatSimpleIds = (chat: Pick<LlmChat, 'scope'>): string[] => {
-  const ids = new Set<string>()
-  for (const id of chat.scope?.simpleIds ?? []) {
-    if (id) {
-      ids.add(id)
-    }
-  }
-  return [...ids]
-}
+export { collectChatSimpleIds } from '@/storage/models/llmChat'
 
 export const createSelectionCitation = (input: {
   simpleId: string
@@ -93,51 +88,6 @@ export const createSelectionCitation = (input: {
     navPointTitle: input.navPointTitle,
     navUrl: input.navUrl?.trim() || undefined,
   }
-}
-
-/** A book image location. Unlike a text selection, it does not need a snippet. */
-export const createImageCitation = (input: {
-  simpleId: string
-  resourceTitle?: string
-  url?: string
-  pageNumber?: number
-  tagName?: string
-  tagIndex?: number
-  pdfDest?: string
-  navPointTitle?: string
-  navUrl?: string
-}): DocumentCitation | undefined => {
-  if (!input.simpleId) {
-    return undefined
-  }
-  const url = input.url?.trim() || undefined
-  const tagName = input.tagName?.trim() || undefined
-  const pdfDest = input.pdfDest?.trim() || undefined
-  const pageNumber = input.pageNumber && input.pageNumber > 0 ? input.pageNumber : undefined
-  if (!url && !tagName && !pdfDest && !pageNumber) {
-    return undefined
-  }
-  return {
-    id: '1',
-    simpleId: input.simpleId,
-    resourceTitle: input.resourceTitle ?? '',
-    url,
-    pageNumber,
-    tagName,
-    tagIndex: input.tagIndex,
-    pdfDest,
-    navPointTitle: input.navPointTitle,
-    navUrl: input.navUrl?.trim() || undefined,
-  }
-}
-
-export const isImageCitation = (
-  citation: Pick<DocumentCitation, 'snippet' | 'tagName' | 'pdfDest' | 'pageNumber' | 'url'> | undefined,
-) => {
-  if (!citation || citation.snippet?.trim()) {
-    return false
-  }
-  return !!(citation.tagName || citation.pdfDest || (citation.pageNumber && citation.pageNumber > 0) || citation.url)
 }
 
 export const formatCitationContext = (citations: DocumentCitation[]): string => {

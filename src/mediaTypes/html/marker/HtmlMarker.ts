@@ -32,7 +32,7 @@ import {
 } from '@foxycape/core/kernal/html/geometry'
 import { getLayoutGeometry } from '@foxycape/core/mediaTypes/html/renderer/layout/resolveLayoutRoute'
 import type { IImage } from '@/image/IImage'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import type { IOwner } from '@/identity/IOwner'
 import { clampRangeToVisibleText, getHtmlSelectionText } from '@/mediaTypes/html/getHtmlSelectionText'
 import { buildMtFallbackContentRange } from '@/mediaTypes/html/fulltext/mtFallbackRange'

@@ -1,4 +1,4 @@
-import type { TranslationDisplayMode } from '@/fulltext-translate'
+import type { TranslationDisplayMode } from '@/storage/models/fulltextTranslation'
 
 export type ParkedTtsResume = {
   url: string

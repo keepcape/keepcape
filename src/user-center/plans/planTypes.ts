@@ -278,20 +278,7 @@ export const resolveSkuPeriodLabel = (sku: PlanSku, kind: PlanServiceKind): Peri
   return { key: 'userCenter.plansPerMonth', fallback: 'month' }
 }
 
-export const isOfficialStorageFull = (user?: {
-  currentFileLength?: number
-  maxFileLength?: number
-}) => {
-  if (!user) {
-    return false
-  }
-  const used = Number(user.currentFileLength)
-  const max = Number(user.maxFileLength)
-  if (!Number.isFinite(used) || !Number.isFinite(max) || max <= 0) {
-    return false
-  }
-  return used >= max
-}
+export { isOfficialStorageFull } from '@/user/officialStorage'
 
 export const resolveStorageFullAction = (tier: UserPlanTier): StorageFullAction => {
   if (tier === 'none') {

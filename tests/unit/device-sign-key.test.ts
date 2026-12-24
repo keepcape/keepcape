@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { AppConstants } from '@/AppConstants'
 import { canonicalSignQuery, ensureDeviceSignMaterial, SIGN_ALG } from '@/api/deviceSignKey'
 import { KeepcapeDatabase } from '@/storage/KeepcapeDatabase'
+import { WebStorage } from '@/storage/WebStorage'
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
@@ -21,7 +22,8 @@ describe('device signing key', () => {
   })
 
   it('signs with a P-256 key stored as PKCS#8 text', async () => {
-    const material = await ensureDeviceSignMaterial()
+    const storage = new WebStorage({ dbName: AppConstants.dbName })
+    const material = await ensureDeviceSignMaterial(storage.deviceSignKey)
     const query = 'X_Public_AppId=20X_Public_SignAlg=ecdsa-p256-sha256'
     const signature = await material.sign(query)
     const key = createPublicKey({

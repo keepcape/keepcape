@@ -14,8 +14,9 @@ import { contentPartsToChatParams } from '@/ai/llm/contentPartsToChatParams'
 import { detectModelCapability } from '@/ai/llm/ILlmClient'
 import { isBlockedFinishReason } from '@/ai/llm/contentFilter'
 import { CustomError } from '@/lib/error'
-import { beginAiQuotaNoticeCycle, consumePendingAiQuotaNotice, consumePendingLoginRequest, setCurrentUser } from '@/user'
+import { beginAiQuotaNoticeCycle, consumePendingAiQuotaNotice, consumePendingLoginRequest, setCurrentUser } from '../testUserSession'
 import type { LlmDeps } from '@/ai/llm/types'
+import { getHostContext } from '@/hostContext'
 
 const { createMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
@@ -91,7 +92,7 @@ const events: Pick<IEventEmitter, 'emit'> = {
 const createLlm = (deps: LlmDeps, emitter: Pick<IEventEmitter, 'emit'>) => {
   const errorThrower = new AiErrorThrower(emitter)
   const modelProvider = new LlmModelProvider(
-    { kv: deps.kv, account: deps.account, locale: deps.locale },
+    { kv: deps.kv, account: deps.account, locale: deps.locale, isLoggedIn: deps.isLoggedIn },
     errorThrower,
     emitter,
   )
@@ -155,7 +156,14 @@ const createDeps = (): LlmDeps => {
     getSupportedLanguages: () => [],
     dispose: async () => undefined,
   }
-  return { apiClient, account, aiQuota, kv: new MemoryKVStorage(), locale }
+  return {
+    apiClient,
+    account,
+    aiQuota,
+    kv: new MemoryKVStorage(),
+    locale,
+    isLoggedIn: () => getHostContext().services.userSession.isLoggedIn(),
+  }
 }
 
 describe('contentPartsToChatParams', () => {

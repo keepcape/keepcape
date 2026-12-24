@@ -1,8 +1,10 @@
-import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { useLlmClient, useModelProvider, type LlmModelProviderDeps } from '@/ai/llm'
 import { extractErrorPayload } from '@/ai/llm/error'
+import {
+  buildAiMetadataDocumentSection,
+  flattenNavOutlineTitles,
+} from '@/ai/summary/bookTextSample'
 import { CustomError } from '@/lib/error'
 import {
   resolveSummaryFileParser,
@@ -11,10 +13,7 @@ import {
 } from '@/ai/summary/useSegmentSummaryGenerator'
 import { isNotLoginResponse } from '@/api/ApiConstants'
 import {
-  buildAiMetadataDocumentSection,
   classifyAiMetadataFailure,
-  flattenNavOutlineTitles,
-  resolveAiModelAvailability,
   parseAiMetadataJson,
   throwIfAborted,
   type ExtractAiMetadataProgress,
@@ -155,30 +154,6 @@ const readBookText = async (
   return { text: fulltext, fromSummaries: false, partCount: 0, tocTitles }
 }
 
-export const resolveUsableAiModel = async (
-  deps: LlmModelProviderDeps,
-  events: Pick<IEventEmitter, 'emit'>,
-) => {
-  try {
-    const modelProvider = useModelProvider(deps, events)
-    const customSettings = await modelProvider.getSettings(true)
-    const hasCustomModel = customSettings.some((setting) => (setting.models ?? []).some((model) => model.name.trim()))
-    const user = await deps.account.getUser()
-    return resolveAiModelAvailability({
-      hasCustomModel,
-      isLoggedIn: !!user?.accessToken,
-      tokenCount: user?.availableAITokenCount ?? 0,
-    })
-  } catch {
-    return { ok: false as const, reason: 'no-model' as const }
-  }
-}
-
-export const hasUsableAiModel = async (
-  deps: LlmModelProviderDeps,
-  events: Pick<IEventEmitter, 'emit'>,
-) => (await resolveUsableAiModel(deps, events)).ok
-
 export const extractAiMetadata = async (
   deps: ExtractAiMetadataDeps,
   options: {
@@ -205,22 +180,9 @@ export const extractAiMetadata = async (
       locale: deps.locale,
     })
     throwIfAborted(signal)
-    const modelProvider = useModelProvider(
-      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-      deps.events,
-    )
-    const model = await modelProvider.getInuseModel()
+    const model = await deps.modelProvider.getInuseModel()
     const taskId = getRandomId(true)
-    const response = await useLlmClient(
-      {
-        apiClient: deps.apiClient,
-        account: deps.account,
-        aiQuota: deps.aiQuota,
-        kv: deps.storage.kv,
-        locale: deps.locale,
-      },
-      deps.events,
-    ).complete({
+    const response = await deps.llm.complete({
       taskId,
       platformId: model.platformId,
       model: model.model,

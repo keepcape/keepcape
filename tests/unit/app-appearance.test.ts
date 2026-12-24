@@ -19,13 +19,13 @@ vi.mock('@/i18n', () => ({
 vi.mock('@/app-shell/appCache', () => ({
   canUseAppCache: () => true,
   getAppCacheSnapshot: () => cacheState.items,
-  subscribeAppCacheChange: (listener: () => void) => {
+  subscribeAppCacheChange: (_cache: unknown, listener: () => void) => {
     cacheState.listeners.add(listener)
     return () => {
       cacheState.listeners.delete(listener)
     }
   },
-  listAppCacheItems: () =>
+  listAppCacheItems: (_cache?: unknown, _refresh?: boolean) =>
     new Promise<Array<{ id: string; size: number; isSafe: boolean }>>((resolve) => {
       cacheState.resolveLoad = (items) => {
         cacheState.items = items
@@ -34,7 +34,7 @@ vi.mock('@/app-shell/appCache', () => ({
     }),
 }))
 
-import { useAppAppearance } from '@/app-shell/useAppAppearance'
+import { useAppAppearance } from '@/components/app-shell/useAppAppearance'
 
 describe('useAppAppearance cache size', () => {
   beforeEach(() => {

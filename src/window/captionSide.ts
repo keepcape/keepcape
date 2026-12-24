@@ -1,5 +1,5 @@
 import type { CaptionSide } from '@/window/IAppWindow'
-import type { BookTextDirection } from '@/components/reader-chrome/textDirection'
+import type { BookTextDirection } from '@/reader-api/textDirection'
 
 export type { CaptionSide }
 

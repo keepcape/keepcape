@@ -84,16 +84,7 @@ export type BookshelfReadStatus = DerivedReadStatus | 'all'
 
 export type BookshelfShelfFilter = BookshelfReadStatus | 'synced' | 'unsynced' | 'recent'
 
-export type BookshelfFolder = {
-  id: string
-  ownerId?: string
-  parentId: string | null
-  name: string
-  sortOrder: number
-  createDate?: number
-  updateDate?: number
-  serverTime?: Date | string | null
-}
+export type { BookshelfFolder } from '@/storage/Folder'
 
 export const ALL_FOLDER_ID = 'all'
 export const UNCATEGORIZED_FOLDER_ID = 'uncategorized'

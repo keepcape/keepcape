@@ -1,1 +1,2 @@
-export { isTouchUi } from '@/composables/adaptiveChrome'
+export { isTouchUi } from '@/reader-api/touchUi'
+

@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
-import BookshelfMoreMenu from '@/bookshelf/BookshelfMoreMenu.vue'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import BookshelfMoreMenu from '@/components/bookshelf/BookshelfMoreMenu.vue'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 
 const mountMenu = () => {
   const pinia = createPinia()

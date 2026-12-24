@@ -4,7 +4,7 @@ import type {
   IFulltextTranslationStorage,
   StoredFulltextTranslation,
 } from '@/storage/IFulltextTranslationStorage'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,

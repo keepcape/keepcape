@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { IEventEmitter } from '@foxycape/core/kernal'
 import { LoaderCircle } from '@lucide/vue'
-import { useModelProvider, type LlmModelProviderDeps, type LlmSetting } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
+import { type LlmSetting } from '@/ai/llm'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 
 const props = defineProps<{
   platform?: LlmSetting | null
-  modelDeps: LlmModelProviderDeps
-  events: Pick<IEventEmitter, 'emit'>
 }>()
 
 const emit = defineEmits<{
@@ -49,7 +47,7 @@ const save = async () => {
   }
   isSaving.value = true
   try {
-    const modelProvider = useModelProvider(props.modelDeps, props.events)
+    const modelProvider = getHostContext().services.modelProvider
     if (isAdd.value) {
       const added = await modelProvider.addSetting({
         id: '',

@@ -3,23 +3,23 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EventNames, Language, type Reader } from '@foxycape/core/kernal'
 import { ChevronLeft, ChevronsUpDown, Copy, Languages, RefreshCw, Settings, Share2 } from '@lucide/vue'
 import { resolveInuseModelLabel } from '@/ai/chat/aiPrefs'
-import { useModelProvider } from '@/ai/llm'
 import { useLocale } from '@/i18n'
-import StackedChoiceButton from '@/components/reader-chrome/settings/StackedChoiceButton.vue'
+import StackedChoiceButton from '@/components/reader-settings/StackedChoiceButton.vue'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside } from '@/composables'
 import type { ITranslateMarker } from '@/services/translator/ITranslateMarker'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { toReadingOrientationPorts } from '@/hostPorts'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import {
   AiPlatformName,
   EdgeMTPlatformName,
-  useSelectionTranslate,
   useTranslator,
   type TranslateMark,
   type TranslateQuality,
   type AiTranslatorContextDeps,
 } from '@/services/translator'
+import { useSelectionTranslate } from './useSelectionTranslate'
 import TranslateLanguagePanel from './TranslateLanguagePanel.vue'
 import { formatStoredReadingBackground } from '@/fulltext-translate/readingBackground/readingBackground'
 
@@ -84,13 +84,7 @@ const {
     kv: storage.kv,
     getTranslator: (engine) => useTranslator(props.translatorDeps, engine),
     getUiLanguage: () => locale.getCurrentLanguage() || 'en',
-    getInuseModel: async () => {
-      const deps = props.translatorDeps
-      return useModelProvider(
-        { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-        deps.events,
-      ).getInuseModel()
-    },
+    getInuseModel: async () => props.translatorDeps.modelProvider.getInuseModel(),
   },
   historyHandlers,
 )
@@ -148,11 +142,7 @@ const refreshModelLabel = async () => {
     return
   }
   try {
-    const deps = props.translatorDeps
-    inuseModelLabel.value = await resolveInuseModelLabel(
-      { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-      deps.events,
-    )
+    inuseModelLabel.value = await resolveInuseModelLabel(props.translatorDeps.modelProvider)
   } catch {
     inuseModelLabel.value = inuseModel.value?.model || ''
   }
@@ -214,7 +204,7 @@ const resolveTranslationHint = async () => {
     return hint || undefined
   }
   const background = await formatStoredReadingBackground(
-    hasHostContext() ? getHostContext() : undefined,
+    hasHostContext() ? toReadingOrientationPorts(getHostContext()) : undefined,
     props.reader.context?.id,
   )
   const combined = [hint, background].filter(Boolean).join('\n\n')

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
-import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
+import SettingSwitch from '@/components/reader-settings/SettingSwitch.vue'
 import AppModal from '@/components/ui/overlay/AppModal.vue'
 import { canExportMarkdownFile } from '@/export/annotationExport'
 import { useLocale } from '@/i18n'

@@ -1,10 +1,8 @@
 import { isBookInSyncSet, type BookSyncScope } from '@/cloud/bookSyncScope'
+import { hasOfficialCloudFile } from '@/cloud/officialCloudFile'
 import type { BookshelfItem } from './types'
 
-const hasText = (value?: string) => Boolean(value?.trim())
-
-export const hasOfficialCloudFile = (resource: Pick<BookshelfItem, 'remoteResourceId'>) =>
-  hasText(resource.remoteResourceId)
+export { hasOfficialCloudFile }
 
 export const officialCloudFileSize = (resource: Pick<BookshelfItem, 'remoteResourceId' | 'size'>) => {
   if (!hasOfficialCloudFile(resource)) {

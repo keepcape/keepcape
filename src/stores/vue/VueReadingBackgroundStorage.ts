@@ -3,7 +3,7 @@ import type { IReadingBackgroundStorage, ReadingBackground } from '@/storage/IRe
 import type { StorageOrigin } from '@/storage/IStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import { isProvisionalSimpleId } from '@/resource'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,

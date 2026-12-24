@@ -1,14 +1,16 @@
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { useLlmClient, useModelProvider, type LlmDeps } from '@/ai/llm'
+import type { ILlmClient } from '@/ai/llm/ILlmClient'
+import type { ILlmModelProvider } from '@/ai/llm/model/ILlmModelProvider'
+import type { LlmDeps } from '@/ai/llm'
 import { languageFamily } from '@/fulltext-translate/bookLanguage'
 import {
   clipUnstuckBlurb,
   clipUnstuckPassage,
 } from './explainPassage'
-import { plainVoice, scenarioChoice } from './replyScenario'
+import { plainVoice, scenarioChoice } from '@/ai/chat/replyScenario'
 
-export type LookupWordDetail = 'brief' | 'detailed'
+export type { LookupWordDetail } from '@/storage/models/lookupMark'
 
 export type LookupWordBookContext = {
   bookTitle?: string
@@ -273,20 +275,22 @@ export const normalizeLookupWord = (content: string): string => {
   return joinBriefSentences(splitSentences(text))
 }
 
+export type LookupWordDeps = LlmDeps & {
+  llm: ILlmClient
+  modelProvider: ILlmModelProvider
+}
+
 export const lookupWord = async (
-  deps: LlmDeps,
-  events: Pick<IEventEmitter, 'emit'>,
+  deps: LookupWordDeps,
+  _events: Pick<IEventEmitter, 'emit'>,
   input: LookupWordInput,
 ): Promise<string> => {
   const passage = clipUnstuckPassage(input.passage)
   if (!passage) {
     return ''
   }
-  const inuse = await useModelProvider(
-    { kv: deps.kv, account: deps.account, locale: deps.locale },
-    events,
-  ).getInuseModel()
-  const result = await useLlmClient(deps, events).complete({
+  const inuse = await deps.modelProvider.getInuseModel()
+  const result = await deps.llm.complete({
     taskId: getRandomId(true),
     platformId: inuse.platformId,
     model: inuse.model,

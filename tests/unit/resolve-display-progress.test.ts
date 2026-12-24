@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { Progress } from '@foxycape/core/kernal'
 import {
-  applyStoredReadingProgress,
   resolveDisplayProgress,
   resolveDisplayProgressRatio,
-} from '@/components/reader-chrome/resolveDisplayProgress'
+} from '@/reader-api/resolveDisplayProgress'
+import { applyStoredReadingProgress } from '@/storage/applyStoredReadingProgress'
 
 const progress = (current: number, total = 1) => new Progress(total, current)
 

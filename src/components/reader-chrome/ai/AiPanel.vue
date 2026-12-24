@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getHostContext } from '@/hostContext'
-import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+import { shelfPorts } from '@/components/bookshelf/shelfPorts'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
@@ -26,7 +26,7 @@ import {
 } from '@/ai/summary'
 import { useChatService, type ChatServiceContextDeps } from '@/ai/chat/useChatService'
 import { activateWorkspaceTabForResource, findOpenedReader, gotoDocumentCitation } from '@/ai/chat/gotoCitation'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { Button } from '@/components/ui/button'
 import { useDismissOnOutside, useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
@@ -68,7 +68,6 @@ const chatService = () => useChatService(props.chatDeps)
 const { t } = useLocale()
 const workspace = useWorkspaceStore()
 const bookshelf = useBookshelfStore()
-const shelfPorts = () => toBookshelfPorts(getHostContext())
 const { aiDraft, aiDraftRevision } = storeToRefs(workspace)
 const inputText = ref('')
 const pendingQuote = ref<DocumentCitation | undefined>()

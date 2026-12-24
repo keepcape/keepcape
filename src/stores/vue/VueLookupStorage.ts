@@ -1,7 +1,7 @@
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import type { ILookupStorage, StoredLookupMark } from '@/storage/ILookupStorage'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,

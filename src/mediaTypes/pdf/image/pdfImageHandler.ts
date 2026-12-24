@@ -2,12 +2,15 @@ import { ImageDescriptor, SimpleMatrix } from '@foxycape/core/kernal'
 import * as pdfjsLib from '@foxycape/core/pdfjs/legacy/build/pdf.mjs'
 import {
   asAugmentedCanvasContext,
-  callOriginalDrawImage,
   markCanvasContextHandled,
-  storeBoundOriginal,
   type DrawImageArgs,
   type PdfAugmentedCanvasContext,
 } from '../canvasContextHooks'
+import {
+  beginPdfCanvasPage,
+  registerPdfDrawImageHandler,
+  registerPdfPaintHandler,
+} from '../PdfCanvasPipeline'
 import { PdfRenderHandleOptions } from './PdfRenderHandleOptions'
 
 export { markCanvasContextHandled } from '../canvasContextHooks'
@@ -168,27 +171,21 @@ export const handleOnlyImages = (
   if (markCanvasContextHandled(canvasContext)) {
     return
   }
-  const ctx = asAugmentedCanvasContext(canvasContext)
   const opts = Object.assign(new PdfRenderHandleOptions(), handleOptions)
   if (disableOtherInstructions) {
-    storeBoundOriginal(ctx, 'originalFillText')
-    canvasContext.fillText = () => {}
-    storeBoundOriginal(ctx, 'originalStrokeText')
-    canvasContext.strokeText = () => {}
-    storeBoundOriginal(ctx, 'originalFill')
-    canvasContext.fill = () => {}
-    storeBoundOriginal(ctx, 'originalFillRect')
-    canvasContext.fillRect = () => {}
-    storeBoundOriginal(ctx, 'originalStroke')
-    canvasContext.stroke = () => {}
-    storeBoundOriginal(ctx, 'originalStrokeRect')
-    canvasContext.strokeRect = () => {}
+    beginPdfCanvasPage(canvasContext)
+    const swallow = (_ctx: unknown, _args: unknown, _next: () => void) => undefined
+    registerPdfPaintHandler(canvasContext, 'fillText', swallow)
+    registerPdfPaintHandler(canvasContext, 'strokeText', swallow)
+    registerPdfPaintHandler(canvasContext, 'fill', swallow)
+    registerPdfPaintHandler(canvasContext, 'fillRect', swallow)
+    registerPdfPaintHandler(canvasContext, 'stroke', swallow)
+    registerPdfPaintHandler(canvasContext, 'strokeRect', swallow)
   }
-  storeBoundOriginal(ctx, 'originalDrawImage')
-  canvasContext.drawImage = (...args: DrawImageArgs) => {
+  registerPdfDrawImageHandler(canvasContext, (_ctx, args: DrawImageArgs, next) => {
     buildImageDescriptors(canvasContext, pageOriginWidth, pageOriginHeight, opts, ...args)
-    callOriginalDrawImage(ctx, args)
-  }
+    next()
+  })
 }
 
 export type { PdfAugmentedCanvasContext }

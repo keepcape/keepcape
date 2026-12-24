@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { Account } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
-import { currentUser, setCurrentUser, type User } from '@/user'
+import { currentUser, setCurrentUser } from '../testUserSession'
+import type { User } from '@/user'
+import { getHostContext } from '@/hostContext'
 
 const createUser = (overrides?: Partial<User>): User =>
   ({
@@ -25,6 +27,7 @@ const createAccount = (post: (method: string, data: unknown) => Promise<unknown>
       apiClient: { post } as unknown as IApiClient,
       storage: storage as unknown as IKVStorage,
       events: { emit: vi.fn(), on: vi.fn(), off: vi.fn() } as Account['deps']['events'],
+      userSession: getHostContext().services.userSession,
     }),
     storage,
   }

@@ -49,7 +49,7 @@ export {
 } from './relatedQuestions'
 export type { FetchRelatedQuestionsInput, RelatedQuestionsLanguage } from './relatedQuestions'
 export { createCitationCollector, remapLocatedCitations } from './remapLocatedCitations'
-export { compareChatMessages, lastAssistantMessage, orderChatMessages } from './orderMessages'
+export { compareChatMessages, lastAssistantMessage, orderChatMessages } from '@/storage/models/llmChat'
 export { dropConsecutiveUserMessages, messagesToChatHistory } from './chatHistory'
 export { useChatService, resetChatService } from './useChatService'
 export type { ChatServiceContextDeps } from './useChatService'

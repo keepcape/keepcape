@@ -25,8 +25,10 @@ import {
 } from '@/image/viewer'
 import { IMAGE_ICONS } from '@/image/imageIcons'
 import type { ICollectedImage } from '@/image/ICollectedImage'
+import type { IMarker } from '@/services/mark/IMarker'
+import type { IReaderMarkerLookup } from '@/services/mark/IReaderMarkerLookup'
 import type { ISaveImage } from '@/image/ISaveImage'
-import { useMobileHistoryStack } from '@/composables'
+import type { IMobileHistoryPort } from '@/reader-api/IMobileHistoryPort'
 import { asReaderThemeProvider } from '@/theme/ReaderThemeProvider'
 import { parseCssColorAlpha } from '@/theme/content-text-color'
 import {
@@ -39,11 +41,11 @@ import {
 } from '@/image/toolbar'
 import { createDiv, setCssStyles } from '@/image/dom'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
-import { requestAskAiAboutImage } from '@/image/askAi/askAiImage'
-import { createImageCitation } from '@/ai/chat'
-import { prepareChatImageFromBlob, type ChatImagePorts } from '@/ai/chat/prepareChatImages'
-import { getSimpleId } from '@/mediaTypes/relatedId'
-import { clipNearbyText } from '@/fulltext-translate/unstuck/explainPassage'
+import type { IAskAiImage } from '@/image/askAi/IAskAiImage'
+import { createImageCitation } from '@/storage/models/citation'
+import { prepareChatImageFromBlob, type ChatImagePorts } from '@/image/prepareChatImages'
+import { getSimpleId } from '@/reader-api/getSimpleId'
+import { clipNearbyText } from '@/lib/clipNearbyText'
 import lensCss from '@/image/toolbar/lens.css?raw'
 import { isHtmlPlaceholderImageUrl } from '@foxycape/core/mediaTypes/html/renderer/image/htmlImagePlaceholderUrl'
 import {
@@ -101,6 +103,9 @@ export class HtmlImageController implements IDisposable {
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
     private readonly chatImage?: ChatImagePorts,
+    private readonly askAiImage?: IAskAiImage,
+    private readonly markerLookup?: IReaderMarkerLookup,
+    private readonly history?: IMobileHistoryPort,
   ) {
     this.surface = this.renderer.getRendererContainer()
     if (getComputedStyle(this.surface).position === 'static') {
@@ -656,7 +661,9 @@ export class HtmlImageController implements IDisposable {
     toolbar: ImageLensToolbar,
     descriptor: ImageDescriptor,
   ) => {
-    toolbar.applyCollectState(await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl))
+    toolbar.applyCollectState(
+      await this.collectedImage.isCollected(await this.readMarker(), descriptor.imageUrl, descriptor.docUrl),
+    )
   }
 
   private resolveImageLookupRoot = async (doc: IDocument | undefined, includeVirtual: boolean) => {
@@ -784,7 +791,7 @@ export class HtmlImageController implements IDisposable {
         tagName: descriptor.tagName,
         tagIndex: descriptor.tagIndex,
       })
-      requestAskAiAboutImage(this.reader, {
+      this.askAiImage?.request(this.reader, {
         images: [prepared.dataUrl],
         imageContext: imageContext || undefined,
         ...(citation ? { citation } : {}),
@@ -828,7 +835,11 @@ export class HtmlImageController implements IDisposable {
           preferIndexedAnchors: true,
           ignoreMtDescendants: true,
         }) ?? undefined
-      const result = await this.collectedImage.toggle({
+      const marker = await this.readMarker()
+      if (!marker) {
+        throw new Error('Marker is not ready')
+      }
+      const result = await this.collectedImage.toggle(marker, {
         imageUrl: descriptor.imageUrl,
         docUrl: descriptor.docUrl,
         blob,
@@ -938,7 +949,7 @@ export class HtmlImageController implements IDisposable {
     this.collectedViewerIds.clear()
     await Promise.all(
       descriptors.map(async (descriptor) => {
-        if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
+        if (await this.collectedImage.isCollected(await this.readMarker(), descriptor.imageUrl, descriptor.docUrl)) {
           this.collectedViewerIds.add(descriptor.id)
         }
       }),
@@ -1083,7 +1094,8 @@ export class HtmlImageController implements IDisposable {
       return this.imageViewer
     }
     const locale = this.reader.locale
-    const { pushHistoryState, historyBack } = useMobileHistoryStack()
+    const pushHistoryState = this.history?.pushHistoryState
+    const historyBack = this.history?.historyBack
     this.imageViewer = new ImageViewer(
       document.body,
       {
@@ -1151,7 +1163,7 @@ export class HtmlImageController implements IDisposable {
                 return
               }
               await this.collectDescriptor(doc, descriptor)
-              if (await this.collectedImage.isCollected(descriptor.imageUrl, descriptor.docUrl)) {
+              if (await this.collectedImage.isCollected(await this.readMarker(), descriptor.imageUrl, descriptor.docUrl)) {
                 this.collectedViewerIds.add(descriptor.id)
               } else {
                 this.collectedViewerIds.delete(descriptor.id)
@@ -1180,11 +1192,14 @@ export class HtmlImageController implements IDisposable {
         zIndex: 10000,
         preloadRadius: document.documentElement.classList.contains('is-mobile') ? 1 : 3,
         awaitNeighborsBeforeOpen: false,
-        historyBridge: {
-          shouldTrack: () => true,
-          pushState: pushHistoryState,
-          back: historyBack,
-        },
+        historyBridge:
+          pushHistoryState && historyBack
+            ? {
+                shouldTrack: () => true,
+                pushState: pushHistoryState,
+                back: historyBack,
+              }
+            : undefined,
       },
       this.share,
       this.chrome,
@@ -1233,6 +1248,8 @@ export class HtmlImageController implements IDisposable {
       this.lensToolbar.browseButton.classList.remove('is-loading')
     }
   }
+
+  private readMarker = async (): Promise<IMarker | undefined> => this.markerLookup?.get(this.reader)
 
   async dispose(): Promise<void> {
     this.unbindEvents()

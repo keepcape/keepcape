@@ -4,18 +4,18 @@ import { calcCursorPosition } from '@foxycape/core/kernal/html/geometry'
 import { checkHasValidRange } from '@foxycape/core/kernal/html/selection'
 import { emitForeignPointer, shouldSuppressDismissClick } from '@/composables'
 import type { IMarker } from '@/services/mark/IMarker'
+import { ANCHOR_SELECTOR } from '@/reader-api/interaction/clickConstants'
 import {
-  ANCHOR_SELECTOR,
+  createEmptyClickFormat,
+  type ReaderClickFormat,
+} from '@/reader-api/interaction/readerClickFormat'
+import {
   FLIP_NEXT_CLASS,
   FLIP_PREV_CLASS,
   FLOAT_MENU_TOGGLE_MS,
 } from '../constants'
 import { isTouchUi } from '../touchUi'
 import type { ReaderChromeState } from './useReaderChromeState'
-import {
-  createEmptyClickFormat,
-  type ReaderClickFormat,
-} from '../interaction/readerClickFormat'
 
 type ClickPayload = PointerEvent | MouseEvent | { e: Event; reader?: Reader }
 

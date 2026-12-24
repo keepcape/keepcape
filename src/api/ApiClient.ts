@@ -8,7 +8,7 @@ import type { ApiSettings, FileInfo, IApiClient } from './IApiClient'
 import { IDevice } from '@foxycape/core/kernal'
 import { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import { isRecord } from '@/lib/is'
-import { canonicalSignQuery, ensureDeviceSignMaterial } from './deviceSignKey'
+import { canonicalSignQuery, ensureDeviceSignMaterial, type DeviceSignKeyStoreSource } from './deviceSignKey'
 
 type ApiResult = {
   code?: number
@@ -59,6 +59,7 @@ export class ApiClient implements IApiClient {
     device: IDevice,
     _crypto: ICrypto,
     public readonly apiSettings: ApiSettings,
+    private readonly deviceSignKeyStore?: DeviceSignKeyStoreSource,
   ) {
     this.currentHttpClient = httpClient
     this.device = device
@@ -363,7 +364,10 @@ export class ApiClient implements IApiClient {
   private signPayload = async (
     payload: Record<string, unknown>,
   ): Promise<Record<string, unknown>> => {
-    const material = await ensureDeviceSignMaterial()
+    if (!this.deviceSignKeyStore) {
+      throw new Error('Device signing key store is unavailable.')
+    }
+    const material = await ensureDeviceSignMaterial(this.deviceSignKeyStore)
     const signed: Record<string, unknown> = {
       ...payload,
       X_Public_SignAlg: material.alg,

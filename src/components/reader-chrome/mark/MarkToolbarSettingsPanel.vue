@@ -13,8 +13,8 @@ import {
   Volume2,
 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import SettingGroup from '@/app-shell/SettingGroup.vue'
-import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
+import SettingGroup from '@/components/reader-settings/SettingGroup.vue'
+import SettingSwitch from '@/components/reader-settings/SettingSwitch.vue'
 import { useLocale } from '@/i18n'
 import { useSettingsStore } from '@/stores'
 import { getHostContext } from '@/hostContext'

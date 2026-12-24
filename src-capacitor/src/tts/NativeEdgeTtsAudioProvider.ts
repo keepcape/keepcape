@@ -1,5 +1,5 @@
 import { KeepcapeCapacitor } from 'keepcape-plugin'
-import { joinRemoteCachePath } from '@/reader/remoteCachePath'
+import { joinRemoteCachePath } from '@/cache/remoteCachePath'
 import { TTS_CACHE_DIR } from '@/services/tts/ttsCache'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ITtsAudioProvider, TtsAudioOptions, TtsAudioResult } from '@/services/tts/ITtsAudioProvider'

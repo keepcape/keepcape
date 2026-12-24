@@ -1,5 +1,5 @@
 import type { Resource } from '@/resource'
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 import { needsOfficialFileUpload, type CloudAssistant } from './CloudAssistant'
 import type { BookSyncResolver } from './BookSyncResolver'
 import type { BookSyncScope } from './bookSyncScope'

@@ -1,15 +1,16 @@
-type ReadingBackgroundRunner = (simpleId: string) => Promise<void>
+type ReadingBackgroundRunner<THost> = (simpleId: string, host: THost) => Promise<void>
 
-type ReadingBackgroundJob = {
+type ReadingBackgroundJob<THost> = {
   id: string
+  host: THost
   promise: Promise<void>
   settle: () => void
 }
 
 /** One background summary at a time. A second request for the same book joins the first. */
-export const createReadingBackgroundQueue = () => {
-  let runner: ReadingBackgroundRunner = async () => {}
-  const jobs = new Map<string, ReadingBackgroundJob>()
+export const createReadingBackgroundQueue = <THost>() => {
+  let runner: ReadingBackgroundRunner<THost> = async () => {}
+  const jobs = new Map<string, ReadingBackgroundJob<THost>>()
   const order: string[] = []
   let active = false
 
@@ -28,7 +29,7 @@ export const createReadingBackgroundQueue = () => {
     }
     active = true
     try {
-      await runner(id)
+      await runner(id, job.host)
     } catch {
       // The runner stores its own failure. Closing the book must not reject waiters.
     } finally {
@@ -39,7 +40,7 @@ export const createReadingBackgroundQueue = () => {
     }
   }
 
-  const ensure = (simpleId: string) => {
+  const ensure = (simpleId: string, host: THost) => {
     const id = simpleId.trim()
     if (!id) {
       return Promise.resolve()
@@ -52,7 +53,7 @@ export const createReadingBackgroundQueue = () => {
     const promise = new Promise<void>((resolve) => {
       settle = resolve
     })
-    jobs.set(id, { id, promise, settle })
+    jobs.set(id, { id, host, promise, settle })
     order.push(id)
     void pump()
     return promise
@@ -69,13 +70,13 @@ export const createReadingBackgroundQueue = () => {
   return {
     ensure,
     isBusy,
-    setRunner: (next: ReadingBackgroundRunner) => {
+    setRunner: (next: ReadingBackgroundRunner<THost>) => {
       runner = next
     },
   }
 }
 
-const readingBackgroundQueue = createReadingBackgroundQueue()
+const readingBackgroundQueue = createReadingBackgroundQueue<unknown>()
 
 export const ensureReadingBackground = readingBackgroundQueue.ensure
 export const isReadingBackgroundBusy = readingBackgroundQueue.isBusy

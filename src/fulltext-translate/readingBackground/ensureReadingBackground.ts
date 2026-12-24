@@ -1,5 +1,4 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
 import {
   resolveSummaryFileParser,
   useSegmentSummaryGenerator,
@@ -8,10 +7,9 @@ import {
 import {
   buildAiMetadataDocumentSection,
   flattenNavOutlineTitles,
-} from '@/bookshelf/aiMetadata/aiMetadata'
-import { hasUsableAiModel } from '@/bookshelf/aiMetadata/extractAiMetadata'
+} from '@/ai/summary/bookTextSample'
+import { hasUsableAiModel } from '@/ai/llm/usableAiModel'
 import { isProvisionalSimpleId } from '@/resource'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
 import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IOwner } from '@/identity/IOwner'
@@ -24,7 +22,10 @@ import {
   hasUsableReadingBackground,
   parseReadingBackgroundJson,
 } from './readingBackground'
-import { ensureReadingBackground as enqueueReadingBackground, setReadingBackgroundRunner } from './flight'
+import {
+  ensureReadingBackground as enqueueReadingBackground,
+  setReadingBackgroundRunner,
+} from './flight'
 
 export type ReadingBackgroundHost = SegmentSummaryGeneratorContextDeps & {
   storage: IStorage
@@ -34,17 +35,11 @@ export type ReadingBackgroundHost = SegmentSummaryGeneratorContextDeps & {
   events: IEventEmitter
   apiClient: IApiClient
   aiQuota: IAiQuota
+  isEnrichingBook?: (simpleId: string) => boolean
 }
 
-let boundHost: ReadingBackgroundHost | undefined
-
-const isEnrichingBook = (simpleId: string) => {
-  const job = useBookshelfStore().aiMetadataJob
-  if (!job || job.key !== simpleId) {
-    return false
-  }
-  return job.phase === 'reading' || job.phase === 'enriching' || job.phase === 'saving'
-}
+const isEnrichingBook = (host: ReadingBackgroundHost, simpleId: string) =>
+  host.isEnrichingBook?.(simpleId) ?? false
 
 const readNavTitles = async (host: ReadingBackgroundHost, simpleId: string) => {
   try {
@@ -110,57 +105,50 @@ const recordFailure = async (host: ReadingBackgroundHost, simpleId: string) => {
   })
 }
 
-const runReadingBackground = async (simpleId: string) => {
-  const host = boundHost
-  if (!simpleId || isProvisionalSimpleId(simpleId) || !host) {
+const runReadingBackground = async (simpleId: string, host: unknown) => {
+  const readingHost = host as ReadingBackgroundHost
+  if (!simpleId || isProvisionalSimpleId(simpleId) || !readingHost) {
     return
   }
-  if (isEnrichingBook(simpleId)) {
+  if (isEnrichingBook(readingHost, simpleId)) {
     return
   }
-  const ownerId = await host.owner.getOwnerId()
-  const resource = await host.storage.resource.getBySimpleId(ownerId, simpleId)
+  const ownerId = await readingHost.owner.getOwnerId()
+  const resource = await readingHost.storage.resource.getBySimpleId(ownerId, simpleId)
   if (!resource) {
     return
   }
   if (hasReadingMetadata(resource)) {
     return
   }
-  const stored = await host.storage.readingBackground.get(ownerId, simpleId)
+  const stored = await readingHost.storage.readingBackground.get(ownerId, simpleId)
   if (hasUsableReadingBackground(stored)) {
     return
   }
   if ((stored?.errorCount ?? 0) >= READING_BACKGROUND_MAX_ERRORS) {
     return
   }
-  if (!(await hasUsableAiModel({ kv: host.storage.kv, account: host.account, locale: host.locale }, host.events))) {
+  if (!(await hasUsableAiModel({ account: readingHost.account, modelProvider: readingHost.modelProvider }))) {
     return
   }
-  if (isEnrichingBook(simpleId)) {
+  if (isEnrichingBook(readingHost, simpleId)) {
     return
   }
-  let sample = ''
+  let sample: string
   try {
-    sample = (await readBookSample(host, simpleId)).trim()
+    sample = (await readBookSample(readingHost, simpleId)).trim()
   } catch {
     return
   }
   if (!sample) {
     return
   }
-  if (isEnrichingBook(simpleId)) {
+  if (isEnrichingBook(readingHost, simpleId)) {
     return
   }
   try {
-    const modelProvider = useModelProvider(
-      { kv: host.storage.kv, account: host.account, locale: host.locale },
-      host.events,
-    )
-    const model = await modelProvider.getInuseModel()
-    const response = await useLlmClient(
-      { apiClient: host.apiClient, account: host.account, aiQuota: host.aiQuota, kv: host.storage.kv, locale: host.locale },
-      host.events,
-    ).complete({
+    const model = await readingHost.modelProvider.getInuseModel()
+    const response = await readingHost.llm.complete({
       taskId: getRandomId(true),
       platformId: model.platformId,
       model: model.model,
@@ -181,10 +169,10 @@ const runReadingBackground = async (simpleId: string) => {
     })
     const parsed = response.success ? parseReadingBackgroundJson(response.content ?? '') : null
     if (!parsed) {
-      await recordFailure(host, simpleId)
+      await recordFailure(readingHost, simpleId)
       return
     }
-    await host.storage.readingBackground.save(ownerId, {
+    await readingHost.storage.readingBackground.save(ownerId, {
       simpleId,
       synopsis: parsed.synopsis,
       background: parsed.background,
@@ -192,7 +180,7 @@ const runReadingBackground = async (simpleId: string) => {
       updatedAt: Date.now(),
     })
   } catch {
-    await recordFailure(host, simpleId)
+    await recordFailure(readingHost, simpleId)
   }
 }
 
@@ -203,6 +191,5 @@ export const ensureReadingBackground = (simpleId: string, host: ReadingBackgroun
   if (!id || isProvisionalSimpleId(id)) {
     return Promise.resolve()
   }
-  boundHost = host
-  return enqueueReadingBackground(id)
+  return enqueueReadingBackground(id, host)
 }

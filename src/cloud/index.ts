@@ -8,8 +8,8 @@ export {
   cloudSyncHealthIconClass,
   type CloudSyncHealth,
 } from './cloudSyncHealth'
-export { useCloudSyncHealth } from './useCloudSyncHealth'
 export { asBookSyncScope, isBookInSyncSet, type BookSyncScope } from './bookSyncScope'
+export { hasOfficialCloudFile } from './officialCloudFile'
 export { resourceLocalKey, resourceSyncKey } from './resourceSyncKey'
 export { parseSegmentSummarySyncKey, segmentSummarySyncKey } from './segmentSummarySyncKey'
 export { CloudSyncSettingsStore, type CloudSyncSettings } from './CloudSyncSettingsStore'

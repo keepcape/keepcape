@@ -3,7 +3,7 @@ import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { ILocale } from '@foxycape/core/kernal'
 import type { IFileVisitor } from '@/fileVisitor'
-import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
+import { resetRemoteDownloadSessions } from '@/cache/remoteDownloadSession'
 import { FileUrlParser } from '../../src-tauri/src/FileUrlParser'
 
 const createLocale = (): ILocale => ({

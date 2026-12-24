@@ -1,6 +1,5 @@
 import type { Reader } from '@foxycape/core/kernal'
-import { markRaw } from 'vue'
-import type { FulltextCompatContext } from '@/fulltext-translate/compat/types'
+import type { FulltextCompatContext } from '@/fulltext-api/compat'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import type { ISearcher } from './ISearcher'
@@ -45,7 +44,7 @@ export const createSearcher = (
   for (const factory of factories) {
     const searcher = factory(context)
     if (searcher) {
-      return markRaw(searcher)
+      return searcher
     }
   }
   return null

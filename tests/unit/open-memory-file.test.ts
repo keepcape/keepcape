@@ -1,10 +1,23 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { getHostContext, setHostContext } from '@/hostContext'
 import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 
-const shelfPorts = () => getHostContext() as unknown as IBookshelfPorts
+const shelfPorts = () =>
+  ({
+    ...(getHostContext() as unknown as IBookshelfPorts),
+    workspace: {
+      columns: [],
+      tabs: {},
+      activeColumn: null,
+      activeColumnId: null,
+      setActiveTab: () => undefined,
+      showWorkspace: () => undefined,
+      updateTab: () => undefined,
+      addTab: () => null,
+    },
+  }) as IBookshelfPorts
 
 const openWorkspaceSource = vi.fn()
 const chooseBookFiles = vi.fn()
@@ -76,7 +89,7 @@ describe('open file keeps URI', () => {
     expect(readFile).not.toHaveBeenCalled()
     expect(bookshelf.resources).toHaveLength(0)
     expect(openWorkspaceSource).toHaveBeenCalledTimes(1)
-    const [source, title, extra] = openWorkspaceSource.mock.calls[0]
+    const [source, , title, extra] = openWorkspaceSource.mock.calls[0]
     expect(source).toBe(uri)
     expect(title).toBe('冲突.epub')
     expect(extra).toEqual({ fileName: '冲突.epub', extension: '.epub' })
@@ -111,7 +124,7 @@ describe('open file keeps URI', () => {
     await bookshelf.openFile(shelfPorts())
     expect(openWorkspaceSource).toHaveBeenCalledTimes(1)
     expect(openWorkspaceSource.mock.calls[0][0]).toBe(file)
-    expect(openWorkspaceSource.mock.calls[0][1]).toBe('web.epub')
+    expect(openWorkspaceSource.mock.calls[0][2]).toBe('web.epub')
   })
 
   it('shows a readable error when a browser File is empty', async () => {

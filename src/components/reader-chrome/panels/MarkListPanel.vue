@@ -23,9 +23,10 @@ import { Button } from '@/components/ui/button'
 import { popFromTriggerClass, useDismissOnOutside, useHistoryLayer, useReaderOverlayMenu } from '@/composables'
 import { useLocale } from '@/i18n'
 import { mapHighlightItem } from '@/export/mapAnnotationItems'
-import { selectedMarkCaptureRows, useAnnotationListCapture } from '@/export/useAnnotationListCapture'
-import { useAnnotationExportActions } from '@/export/useAnnotationExportActions'
-import { useAnnotationSelection } from '@/export/useAnnotationSelection'
+import { selectedMarkCaptureRows, useAnnotationListCapture } from './useAnnotationListCapture'
+import { useAnnotationExportActions } from './useAnnotationExportActions'
+import { useAnnotationSelection } from './useAnnotationSelection'
+import { useSettingsStore } from '@/stores'
 import AnnotationDeleteDialog from './AnnotationDeleteDialog.vue'
 import AnnotationExportCapsule from './AnnotationExportCapsule.vue'
 import AnnotationListCapture from './AnnotationListCapture.vue'
@@ -167,10 +168,16 @@ const visibleIds = computed(() => filteredMarks.value.map((item) => item.markId)
 const allIds = computed(() => marks.value.map((item) => item.markId))
 const selection = useAnnotationSelection(visibleIds, allIds)
 selection.stopWhenInactive(() => props.active)
+const settings = useSettingsStore()
 const exportActions = useAnnotationExportActions({
   reader: () => props.reader,
   ports: annotationPorts(),
   kind: 'highlight',
+  exportOptions: () => ({
+    includeIcon: settings.reader.exportAnnotationIcon,
+    includeTime: settings.reader.exportAnnotationTime,
+    includeLocation: settings.reader.exportAnnotationLocation,
+  }),
   onDone: () => selection.cancel(),
   loadItems: async (ids) => {
     const selected = new Set(ids)

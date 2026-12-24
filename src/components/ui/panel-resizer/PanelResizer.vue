@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount } from 'vue'
-import { beginOverlayPointerLock, endOverlayPointerLock } from './overlayPointerLock'
+import { beginOverlayPointerLock, endOverlayPointerLock } from '@/lib/pointer/overlayPointerLock'
 
 const emit = defineEmits<{
   pointerdown: [event: PointerEvent]

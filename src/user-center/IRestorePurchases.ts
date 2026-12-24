@@ -8,6 +8,7 @@ export type RestorePurchasesDeps = {
   payment?: IPayment
   apiClient: IApiClient
   account?: Pick<IAccount, 'refreshUser'>
+  isLoggedIn: () => boolean
 }
 
 export interface IRestorePurchases {

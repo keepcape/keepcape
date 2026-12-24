@@ -1,7 +1,8 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
-import type { IOwner } from '@/identity/IOwner'
-import type { IStorage } from '@/storage/IStorage'
-import { TableNames } from '@/stores/TableNames'
+import type { BookGlossaryPorts } from '@/fulltext-api/ports'
+import { TableNames } from '@/storage/TableNames'
+import type { BookGlossary, BookGlossaryEntry, BookGlossaryKind } from '@/storage/models/bookGlossary'
+import { glossaryStorageKey, parseGlossarySyncKey } from '@/storage/glossarySyncKey'
 import type { TextTranslateResult } from './types'
 
 export const BOOK_GLOSSARY_TABLE = TableNames.BookGlossaryTableName
@@ -9,35 +10,8 @@ export const BOOK_GLOSSARY_TABLE = TableNames.BookGlossaryTableName
 export const GLOSSARY_EXTRACT_CHAR_LIMIT = 20000
 export const GLOSSARY_EXTRACT_SPINE_LIMIT = 4
 
-export type BookGlossaryKind = 'person' | 'place' | 'term' | 'other'
-
-export type BookGlossaryEntry = {
-  id: string
-  source: string
-  target: string
-  previousTarget?: string
-  aliases?: string[]
-  locked: boolean
-  kind?: BookGlossaryKind
-}
-
-export type BookGlossary = {
-  simpleId: string
-  to: string
-  revision: number
-  extracted: boolean
-  entries: BookGlossaryEntry[]
-}
-
-export const glossaryStorageKey = (simpleId: string, to: string) => `${simpleId}:${to}`
-
-export const parseGlossarySyncKey = (key: string) => {
-  const index = key.indexOf(':')
-  if (index <= 0 || index >= key.length - 1) {
-    return undefined
-  }
-  return { simpleId: key.slice(0, index), to: key.slice(index + 1) }
-}
+export type { BookGlossary, BookGlossaryEntry, BookGlossaryKind }
+export { glossaryStorageKey, parseGlossarySyncKey }
 
 export const createEmptyGlossary = (simpleId: string, to: string): BookGlossary => ({
   simpleId,
@@ -173,10 +147,7 @@ export const parseStoredGlossary = (
   }
 }
 
-export type BookGlossaryPorts = {
-  storage: Pick<IStorage, 'bookGlossary'>
-  owner: IOwner
-}
+export type { BookGlossaryPorts }
 
 export const loadBookGlossary = async (
   ports: BookGlossaryPorts | undefined,

@@ -11,7 +11,6 @@ export {
   type IFileVisitor,
   type SaveFileOptions,
 } from './IFileVisitor'
-export { notifyDownloadStarted, notifyImageSaved, notifySavedDocument } from './fileSaveNotice'
 export { OPFSWorker } from './OPFSWorker'
 export {
   ensureFilePermission,

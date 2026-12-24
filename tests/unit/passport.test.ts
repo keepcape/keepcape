@@ -4,7 +4,8 @@ import { AccessTokenAppender, Account, ApiAccessTokenKey } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { User } from '@/user/types'
-import { setCurrentUser } from '@/user/userQueries'
+import { setCurrentUser } from '../testUserSession'
+import { createUserSession } from '@/user/userQueries'
 import { afterEach, describe, expect, it } from 'vitest'
 
 class MemoryKVStorage implements IKVStorage {
@@ -80,6 +81,7 @@ const createAccount = (storage = new MemoryKVStorage()) =>
     apiClient: createMockApiClient(),
     storage,
     events: new EventEmitter(),
+    userSession: createUserSession(),
   })
 
 const createUser = (overrides: Partial<User> = {}): User =>

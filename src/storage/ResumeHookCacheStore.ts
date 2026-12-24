@@ -1,5 +1,5 @@
 import type { IKVStorage } from './IKVStorage'
-import type { ResumeHookText } from '@/bookshelf/resumeHook/types'
+import type { ResumeHookText } from './readingSession'
 
 export class ResumeHookCacheStore {
   private readonly storageKey = 'resumehook'

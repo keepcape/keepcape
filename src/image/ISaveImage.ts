@@ -1,6 +1,6 @@
 import type { SimpleMatrix } from '@foxycape/core/kernal'
 import type { IClipboard, IFileVisitor } from '@/fileVisitor'
-import type { FileSaveNoticePorts } from '@/fileVisitor/fileSaveNotice'
+import type { FileSaveNoticePorts } from '@/notifier/fileSaveNotice'
 
 export type SaveImageDeps = {
   clipboard: IClipboard

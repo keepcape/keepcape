@@ -1,4 +1,4 @@
-import type { BookshelfFolder } from '@/bookshelf/types'
+import type { BookshelfFolder } from './Folder'
 import type { StorageOrigin } from './IStorage'
 
 export type { BookshelfFolder }

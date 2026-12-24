@@ -3,10 +3,10 @@ import { resolve } from 'node:path'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
-import SettingSlider from '@/components/reader-chrome/settings/SettingSlider.vue'
+import SettingSlider from '@/components/reader-settings/SettingSlider.vue'
 
 const sliderSource = readFileSync(
-  resolve(import.meta.dirname, '../../src/components/reader-chrome/settings/SettingSlider.vue'),
+  resolve(import.meta.dirname, '../../src/components/reader-settings/SettingSlider.vue'),
   'utf8',
 )
 

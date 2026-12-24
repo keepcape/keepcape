@@ -1,4 +1,4 @@
-import { BrowserCapabilities } from '@foxycape/core/kernal'
+export { isTouchUi } from '@/reader-api/touchUi'
 
 export type LayoutSize = 'compact' | 'medium' | 'expanded'
 export type PointerClass = 'coarse' | 'fine' | 'hybrid'
@@ -12,17 +12,6 @@ const matchesMedia = (query: string) =>
   typeof window !== 'undefined' &&
   typeof window.matchMedia === 'function' &&
   window.matchMedia(query).matches
-
-/**
- * True when the device actually has a touch / coarse pointer.
- * Do not use `ontouchstart in window` — Chrome desktop reports that even without a touchscreen.
- */
-export const isTouchUi = (): boolean => {
-  if (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) {
-    return true
-  }
-  return BrowserCapabilities.hasCoarsePointer()
-}
 
 export const resolvePointerClass = (): PointerClass => {
   const hasFine = matchesMedia('(any-pointer: fine)')

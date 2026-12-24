@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import OrdersPage from '@/user-center/OrdersPage.vue'
+import OrdersPage from '@/components/user-center/OrdersPage.vue'
 import { setHostContext } from '@/hostContext'
 
 const get = vi.fn()

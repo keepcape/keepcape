@@ -3,6 +3,7 @@ import { ensureDeviceSignMaterial } from './deviceSignKey'
 import { ResponseCode } from './ApiConstants'
 import type { IApiClient } from './IApiClient'
 import type { IKVStorage } from '@/storage/IKVStorage'
+import type { DeviceSignKeyStoreSource } from './deviceSignKey'
 
 export const DEVICE_REGIST_PATH = '/reader/device/regist'
 
@@ -20,6 +21,7 @@ export type DeviceServiceDeps = {
   device: IDevice
   storage: Pick<IKVStorage, 'get' | 'set'>
   getCurrentLanguage: () => string
+  deviceSignKeyStore: DeviceSignKeyStoreSource
 }
 
 /**
@@ -49,7 +51,7 @@ export class DeviceService {
 
   private registerOnce = async (): Promise<void> => {
     try {
-      const material = await ensureDeviceSignMaterial()
+      const material = await ensureDeviceSignMaterial(this.deps.deviceSignKeyStore)
       if (await this.hasRegisteredKey(material.publicKeySpki)) {
         this.registeredPublicKeySpki = material.publicKeySpki
         return

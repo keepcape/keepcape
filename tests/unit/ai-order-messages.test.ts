@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareChatMessages, lastAssistantMessage, orderChatMessages } from '@/ai/chat/orderMessages'
+import { compareChatMessages, lastAssistantMessage, orderChatMessages } from '@/storage/models/llmChat'
 import type { LlmMessage } from '@/ai/chat/types'
 
 const message = (overrides: Partial<LlmMessage>): LlmMessage => ({

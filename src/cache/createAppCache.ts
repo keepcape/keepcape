@@ -1,5 +1,5 @@
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import type { IFileVisitor } from '@/fileVisitor'
+import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { cacheDirectorySize, deleteCacheDirectory } from './cacheDirectory'
 import { resolveCachePath } from './cachePath'

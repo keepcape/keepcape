@@ -1,4 +1,4 @@
-import type { TextTranslateSegment } from '@/fulltext-translate/types'
+import type { TextTranslateSegment } from './models/fulltextTranslation'
 import type { StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 

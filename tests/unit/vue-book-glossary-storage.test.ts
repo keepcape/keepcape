@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import { VueBookGlossaryStorage } from '@/stores/vue/VueBookGlossaryStorage'
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 import type { BookGlossary } from '@/fulltext-translate/glossary'
 import type { IBookGlossaryStorage, StoredBookGlossary } from '@/storage/IBookGlossaryStorage'
 import type { IKVStorage } from '@/storage/IKVStorage'

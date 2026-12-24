@@ -11,7 +11,7 @@ import {
   type VueStorageOptions,
 } from './vueStorageShared'
 import { resourceLocalKey } from '@/cloud/resourceSyncKey'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 
 /**
  * Vue-aware {@link IResourceStorage} decorator.

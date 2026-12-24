@@ -34,7 +34,7 @@ import type { User } from '@/user/types'
 import { isPaidPlanTier, resolveUserPlanTier } from '@/user-center/plans/planTypes'
 
 const canSync = (user: unknown) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined))
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 import { patchResourceSettings } from '@/storage/resourceSettings'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { IApiClient } from '@/api/IApiClient'

@@ -1,10 +1,16 @@
 import { AiPlatformName, type ITranslator } from './ITranslator'
-import { resetAiTranslator, useAiTranslator, type AiTranslatorContextDeps } from './useAiTranslator'
 import { resetEdgeTranslator, useEdgeTranslator } from './useEdgeTranslator'
+import type { AiTranslatorContextDeps } from './AiTranslatorContextDeps'
+
+let resetAiTranslatorCache: (() => void) | undefined
+
+export const bindAiTranslatorReset = (reset: () => void) => {
+  resetAiTranslatorCache = reset
+}
 
 export const resetTranslatorCache = () => {
   resetEdgeTranslator()
-  resetAiTranslator()
+  resetAiTranslatorCache?.()
 }
 
 export const useTranslator = async (
@@ -12,7 +18,10 @@ export const useTranslator = async (
   type: string,
 ): Promise<ITranslator> => {
   if (type === AiPlatformName) {
-    return await useAiTranslator(deps)
+    if (!deps.getAiTranslator) {
+      throw new Error('AI translator is unavailable.')
+    }
+    return await deps.getAiTranslator(deps)
   }
   return useEdgeTranslator({ httpClient: deps.httpClient, storage: deps.storage })
 }

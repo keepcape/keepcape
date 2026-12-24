@@ -1,4 +1,4 @@
-import { scenarioChoice } from '@/fulltext-translate/unstuck/replyScenario'
+import { scenarioChoice } from './replyScenario'
 import type { DeeperKind } from '../llm/contentParts'
 import type { ResourceRef } from './types'
 

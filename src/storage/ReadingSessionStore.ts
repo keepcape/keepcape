@@ -1,6 +1,6 @@
 import type { IKVStorage } from './IKVStorage'
-import type { ReadingSessionRecord, ReadingSessionSpan } from '@/bookshelf/resumeHook/types'
-import { shouldReplaceLastSession } from '@/bookshelf/resumeHook/sessionSpan'
+import type { ReadingSessionRecord, ReadingSessionSpan } from './readingSession'
+import { shouldReplaceLastSession } from './readingSession'
 
 export class ReadingSessionStore {
   private readonly storageKey = 'readingsession'

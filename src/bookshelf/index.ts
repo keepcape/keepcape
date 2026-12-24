@@ -1,5 +1,4 @@
 export { isBookshelfReady } from './ready'
-export { useBookshelfStore } from './useBookshelfStore'
 export {
   ALL_FOLDER_ID,
   UNCATEGORIZED_FOLDER_ID,

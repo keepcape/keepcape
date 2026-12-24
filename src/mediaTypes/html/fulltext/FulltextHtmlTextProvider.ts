@@ -20,7 +20,7 @@ import {
   getFulltextTextScopeFromContext,
   resolveFulltextTextSourceFromContext,
   type FulltextCompatContext,
-} from '@/fulltext-translate/compat/types'
+} from '@/fulltext-api/compat'
 
 export class FulltextHtmlTextProvider extends HtmlTtsTextProvider {
   constructor(

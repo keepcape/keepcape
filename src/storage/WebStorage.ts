@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { DexieBookGlossaryStorage } from './dexie/DexieBookGlossaryStorage'
+import { DexieDeviceSignKeyStorage } from './dexie/DexieDeviceSignKeyStorage'
 import { DexieCoverStorage } from './dexie/DexieCoverStorage'
 import { DexieReadingBackgroundStorage } from './dexie/DexieReadingBackgroundStorage'
 import { DexieDeletedItemStorage } from './dexie/DexieDeletedItemStorage'
@@ -22,6 +23,7 @@ import type { BookGlossaryRow } from './dexie/DexieBookGlossaryStorage'
 import type { ReadingBackgroundRow } from './dexie/DexieReadingBackgroundStorage'
 import type { ExternalOpenOffer, IExternalOpenOfferStorage } from './IExternalOpenOfferStorage'
 import type { IBookGlossaryStorage } from './IBookGlossaryStorage'
+import type { IDeviceSignKeyStorage } from './IDeviceSignKeyStorage'
 import type { IReadingBackgroundStorage } from './IReadingBackgroundStorage'
 import type { IReadingProgressStore } from './IReadingProgressStore'
 import type { IFolderStorage } from './IFolderStorage'
@@ -37,7 +39,7 @@ import type { IFulltextTranslationStorage } from './IFulltextTranslationStorage'
 import type { ITranslateStorage } from './ITranslateStorage'
 import { DataStorageOptions, type IStorage } from './IStorage'
 import { KeepcapeDatabase } from './KeepcapeDatabase'
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from './TableNames'
 
 /**
  * Web {@link IStorage} backed by Dexie.
@@ -64,6 +66,7 @@ export class WebStorage implements IStorage {
   readonly externalOpenOffer: IExternalOpenOfferStorage
   readonly readingBackground: IReadingBackgroundStorage
   readonly bookGlossary: IBookGlossaryStorage
+  readonly deviceSignKey: IDeviceSignKeyStorage
 
   constructor(options?: DataStorageOptions) {
     this.defaultDbName = options?.dbName ?? 'keepcape'
@@ -117,6 +120,9 @@ export class WebStorage implements IStorage {
       this.disposed
         ? undefined
         : this.db.table<BookGlossaryRow, [string, string, string]>(TableNames.BookGlossaryTableName),
+    )
+    this.deviceSignKey = new DexieDeviceSignKeyStorage(() =>
+      this.disposed ? undefined : this.db.deviceSignKeys,
     )
   }
 

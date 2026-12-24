@@ -1,5 +1,5 @@
 import type { IDevice, Reader } from '@foxycape/core/kernal'
-import { notifyDownloadStarted, notifySavedDocument } from '@/fileVisitor'
+import { notifyDownloadStarted, notifySavedDocument } from '@/notifier/fileSaveNotice'
 import type { IClipboard, IFileVisitor } from '@/fileVisitor'
 import { downloadBlob } from '@/image/dom'
 import type { ISaveImage } from '@/image/ISaveImage'

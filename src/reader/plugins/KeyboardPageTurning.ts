@@ -7,6 +7,7 @@ import {
   type IDocument,
   type Reader,
 } from '@foxycape/core/kernal'
+import { formatCatalogExtensionsByFamily } from '@/mediaTypes/formatCatalog'
 
 export type KeyboardPageTurningOptions = {
   flipPagePreviousKeys?: string
@@ -59,7 +60,7 @@ export class KeyboardPageTurning extends PluginCore {
   }
 
   get supportedExtensions(): string[] {
-    return ['.xml', '.xhtml', '.html', '.epub', '.mobi', '.azw3', '.fb2', '.txt', '.md']
+    return formatCatalogExtensionsByFamily('flow')
   }
 
   get supportedLanguages(): string[] {

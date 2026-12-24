@@ -1,5 +1,4 @@
 import type { IEventEmitter } from '@foxycape/core/kernal'
-import { isLoggedIn } from './userQueries'
 import {
   requestAiQuotaNotice,
   requestLogin,
@@ -8,10 +7,10 @@ import {
 
 /** Official model is blocked. Logged-out users get the access choice; logged-in users get the quota choice. */
 export const notifyOfficialQuotaExhausted = (
-  events?: Pick<IEventEmitter, 'emit'>,
-  options?: { intensity?: AiQuotaNoticeIntensity },
+  events: Pick<IEventEmitter, 'emit'> | undefined,
+  options: { intensity?: AiQuotaNoticeIntensity; isLoggedIn: () => boolean },
 ) => {
-  if (!isLoggedIn()) {
+  if (!options.isLoggedIn()) {
     requestLogin(events, { reason: 'officialAi' })
     return
   }

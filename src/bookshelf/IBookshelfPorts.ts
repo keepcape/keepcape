@@ -9,7 +9,10 @@ import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import type { IDataSynchronizer } from '@/cloud'
 import type { IGoogleDrive } from './google-drive/IGoogleDrive'
 import type { ICollectedImage } from '@/image/ICollectedImage'
-import type { CoverExtractPorts } from './cover/extractResourceCover'
+import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
+import type { IUserSession } from '@/user/IUserSession'
+import type { IReaderMarkerLookup } from '@/services/mark/IReaderMarkerLookup'
+import type { BookshelfWorkspacePort } from './openBookshelfResource'
 
 export type IBookshelfPorts = CoverExtractPorts & {
   storage: IStorage
@@ -25,6 +28,9 @@ export type IBookshelfPorts = CoverExtractPorts & {
   httpClient: IHttpClient
   fileUrlParser: IFileUrlParser
   globalWorker: IGlobalWorker
+  userSession: IUserSession
+  workspace?: BookshelfWorkspacePort
+  isBookBusy?: (simpleId: string) => boolean
 }
 
 export type BookshelfPortsSource = {
@@ -52,11 +58,24 @@ export type BookshelfPortsSource = {
     googleDrive: IGoogleDrive
     collectedImage: ICollectedImage
     saveImage: CoverExtractPorts['services']['saveImage']
+    userSession: IUserSession
+    markerLookup: IReaderMarkerLookup
   }
 }
 
-export const toBookshelfPorts = (source: BookshelfPortsSource): IBookshelfPorts => ({
+export type BookshelfPortsExtras = {
+  workspace?: BookshelfWorkspacePort
+  isBookBusy?: (simpleId: string) => boolean
+}
+
+export const toBookshelfPorts = (
+  source: BookshelfPortsSource,
+  extras?: BookshelfPortsExtras,
+): IBookshelfPorts => ({
   ...source,
   googleDrive: source.services.googleDrive,
   collectedImage: source.services.collectedImage,
+  userSession: source.services.userSession,
+  workspace: extras?.workspace,
+  isBookBusy: extras?.isBookBusy,
 })

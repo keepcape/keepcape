@@ -1,4 +1,4 @@
-import type { IFileVisitor } from '@/fileVisitor'
+import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 
 export const cacheDirectorySize = async (fileVisitor: IFileVisitor, path: string): Promise<number> => {
   if (!path) {

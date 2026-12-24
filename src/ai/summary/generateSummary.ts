@@ -27,17 +27,18 @@ export const assertOfficialTokenAvailable = async (
   platformId: string,
   getUser?: IAccount['getUser'],
   events?: Pick<IEventEmitter, 'emit'>,
+  isLoggedIn: () => boolean = () => false,
 ) => {
   if (platformId !== DefaultOfficialPlatformId) {
     return
   }
   const user = await getUser?.()
   if (!user?.accessToken) {
-    notifyOfficialQuotaExhausted(events, { intensity: 'dialog' })
+    notifyOfficialQuotaExhausted(events, { intensity: 'dialog', isLoggedIn })
     throw new CustomError('not login', 'no-ai-token')
   }
   if ((user.availableAITokenCount ?? 0) <= 0) {
-    notifyOfficialQuotaExhausted(events, { intensity: 'dialog' })
+    notifyOfficialQuotaExhausted(events, { intensity: 'dialog', isLoggedIn })
     throw new CustomError('no ai token', 'no-ai-token')
   }
 }
@@ -49,10 +50,11 @@ export const generateSummary = async (
   getUser?: IAccount['getUser'],
   signal?: AbortSignal,
   events?: Pick<IEventEmitter, 'emit'>,
+  isLoggedIn: () => boolean = () => false,
 ): Promise<SummaryLlmResult> => {
   throwIfAborted(signal)
   const inuseModel = await modelProvider.getInuseModel()
-  await assertOfficialTokenAvailable(inuseModel.platformId, getUser, events)
+  await assertOfficialTokenAvailable(inuseModel.platformId, getUser, events, isLoggedIn)
 
   const formattedContent = formatText(content?.trim(), {
     removeCJWhitespace: true,

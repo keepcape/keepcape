@@ -7,7 +7,7 @@ import type { TtsPlayMetadata } from '@/services/tts/ITtsPlayer'
 import { NativeEdgeTtsAudioProvider } from './tts/NativeEdgeTtsAudioProvider'
 import { NativeTtsPlayer } from './tts/NativeTtsPlayer'
 import { NativeFileVisitor } from './NativeFileVisitor'
-import { joinRemoteCachePath } from '@/reader/remoteCachePath'
+import { joinRemoteCachePath } from '@/cache/remoteCachePath'
 import { TTS_CACHE_DIR } from '@/services/tts/ttsCache'
 
 const TTS_ARTWORK_DIR = 'tts-artwork'

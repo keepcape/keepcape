@@ -1,5 +1,5 @@
 import Dexie, { type Collection, type Table } from 'dexie'
-import { translateMarkMatchesKeyword } from '@/services/translator/TranslateMark'
+import { translateMarkMatchesKeyword } from '../models/translateMark'
 import type { DataSearchOptions, StorageOrigin } from '../IStorage'
 import type { ITranslateStorage, PagingTranslates, StoredTranslateMark } from '../ITranslateStorage'
 import { formatOwnerId, mergeById, ownerIdsForQuery } from '../ownerQuery'

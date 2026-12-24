@@ -1,5 +1,5 @@
 import type { Reader } from '@foxycape/core/kernal'
-import type { FulltextCompatContext } from '@/fulltext-translate/compat/types'
+import type { FulltextCompatContext } from '@/fulltext-api/compat'
 import type { ITtsTextProvider } from '../../ITtsTextProvider'
 
 export interface GetTtsTextProviderOptions {

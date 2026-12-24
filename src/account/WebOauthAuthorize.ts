@@ -2,7 +2,7 @@ import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import type { IApiClient } from '@/api/IApiClient'
 import type { User } from '@/user/types'
-import { isLoggedIn } from '@/user/userQueries'
+import type { IUserSession } from '@/user/IUserSession'
 import { UserEventNames } from '@/user/UserEventNames'
 import type { IAccount } from './IAccount'
 import { createAuthorizeRedirectUrl } from './authorizeRedirect'
@@ -29,6 +29,7 @@ export type WebOauthAuthorizeDeps = {
   apiClient: IApiClient
   account: IAccount
   events: IEventEmitter
+  userSession: IUserSession
   openWindow?: () => Window | null
   /** Hosts whose script `close()` does not destroy the native popup. */
   closeWindow?: (target: Window | null) => void
@@ -149,7 +150,7 @@ export class WebOauthAuthorize implements IOauthAuthorize {
         } else if (channelId === PublicChannelId) {
           const accessToken = message.accessToken as string | undefined
           if (accessToken) {
-            if (!isLoggedIn()) {
+            if (!this.deps.userSession.isLoggedIn()) {
               const remoteUser = await this.deps.account.fetchUser(accessToken, 'accessToken')
               if (remoteUser) {
                 await this.deps.account.saveUser(remoteUser, false)

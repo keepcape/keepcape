@@ -1,6 +1,6 @@
 import type { Reader } from '@foxycape/core/kernal'
 import { lookupBookshelfResource, type BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
-import type { ResourceTabPayload } from '@/tabs/types'
+import type { ResourceTabPayload } from '@/reader-api/resourceTabPayload'
 
 const asId = (value: unknown): string | undefined => {
   if (typeof value !== 'string') {

@@ -9,7 +9,7 @@ import {
   prepareChatImage,
   type ChatImagePorts,
   type PreparedChatImage,
-} from '@/ai/chat/prepareChatImages'
+} from '@/image/prepareChatImages'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'

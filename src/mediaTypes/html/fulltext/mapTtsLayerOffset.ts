@@ -2,7 +2,7 @@ import {
   charOffsetsToRangeForScope,
   getTextOffsetForScope,
 } from './ignoreTags'
-import type { FulltextTextScope } from '@/fulltext-translate/compat/types'
+import type { FulltextTextScope } from '@/fulltext-api/compat'
 
 export const mapTtsOffsetAcrossLayers = (
   root: Element,

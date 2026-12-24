@@ -31,6 +31,7 @@ export const attachCheckoutHost = (host: Record<string, unknown> = {}) => {
     payment: host.payment as never,
     apiClient: (host.apiClient as never) ?? { get: async () => ({ success: true, data: { itemList: [] } }) },
     account: host.account as never,
+    isLoggedIn: () => false,
   })
   const next = {
     ...host,

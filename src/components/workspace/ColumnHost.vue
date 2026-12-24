@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useWorkspaceStore } from '@/stores'
-import { getTabComponent } from '@/tabs'
+import { getTabComponent } from '@/components/workspace/tab-registry'
 import type { TabContent, TabCover } from '@/tabs'
 import TabStrip from './TabStrip.vue'
 

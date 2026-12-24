@@ -1,7 +1,6 @@
 import type { Font, IFontLoader } from '@foxycape/core/kernal'
 import { hash64Hex } from '@foxycape/core/kernal/common/xxh64'
 import { yieldToMain } from '@foxycape/core/kernal/web/scheduler'
-import { reactive } from 'vue'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { formatFontFamily, unwrapFontFamily } from './fontFamily'
@@ -53,6 +52,7 @@ export type FontPreviewDependencies = {
   fileVisitor: IFileVisitor
   fontLoader: IFontLoader
   storage: IKVStorage
+  state?: FontPreviewState
 }
 
 const previewFaceFamily = (font: Font) => `preview-${fontPreviewFileKey(font)}`
@@ -67,11 +67,7 @@ const isCustomStoredPreview = (value: string) => {
 }
 
 export class FontPreview implements IFontPreview {
-  readonly state: FontPreviewState = reactive({
-    text: FONT_PREVIEW_DEFAULT,
-    families: {},
-    pending: {},
-  })
+  readonly state: FontPreviewState
 
   private readonly visible = new Map<string, Font>()
   private readonly queue: PreviewJob[] = []
@@ -87,7 +83,13 @@ export class FontPreview implements IFontPreview {
   private pumping = false
   private activeJob: PreviewJob | undefined
 
-  constructor(private readonly dependencies: FontPreviewDependencies) {}
+  constructor(private readonly dependencies: FontPreviewDependencies) {
+    this.state = dependencies.state ?? {
+      text: FONT_PREVIEW_DEFAULT,
+      families: {},
+      pending: {},
+    }
+  }
 
   applyLocaleFontPreviewText(text: string) {
     this.usesLocaleDefault = true

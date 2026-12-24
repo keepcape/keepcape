@@ -7,8 +7,8 @@ import {
   resolveRendererFlipMode,
 } from '@foxycape/core/mediaTypes/html/renderer/layout/applyLayoutClasses'
 import type { IHtmlRenderer } from '@foxycape/core/mediaTypes/html/renderer/IHtmlRenderer'
-import { pickMarkOverlayAtPoint, queryMarkOverlayElements } from '@/components/reader-chrome/mark/queryMarkOverlayElements'
-import type { MarkToolbarMedia } from '@/components/reader-chrome/mark/types'
+import { pickMarkOverlayAtPoint, queryMarkOverlayElements } from '@/services/mark/queryMarkOverlayElements'
+import type { MarkToolbarMedia } from '@/services/mark/MarkToolbarMedia'
 import { getHtmlSelectionText } from '../getHtmlSelectionText'
 import { getTextOffsetForScope } from '../fulltext/ignoreTags'
 import { hasFontProvider } from '../font/fontProviderChecker'

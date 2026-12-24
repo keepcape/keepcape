@@ -2,7 +2,7 @@ import type { Reader } from '@foxycape/core/kernal'
 import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import { createSelectionCitation, type DocumentCitation } from '@/ai/chat'
 import type { IOwner } from '@/identity/IOwner'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import type { Resource } from '@/resource'
 import type { IStorage } from '@/storage/IStorage'
 import {

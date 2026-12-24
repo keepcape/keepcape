@@ -1,8 +1,6 @@
 import type { IEventEmitter } from '@foxycape/core/kernal'
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import { loadAiReplyLanguage } from '@/ai/chat/aiPrefs'
-import { useLlmClient, useModelProvider, type LlmDeps } from '@/ai/llm'
 import type { IStorage } from '@/storage/IStorage'
 import type { ShareResultKind } from './types'
 
@@ -33,10 +31,37 @@ const SYSTEM_PROMPT = [
   'Output the comment only.',
 ].join('\n')
 
-export type ShareCommentDeps = LlmDeps & {
+export type ShareCommentLanguage = {
+  code: string
+  title: string
+}
+
+export type ShareCommentDeps = {
   httpClient: IHttpClient
   storage: IStorage
   events: Pick<IEventEmitter, 'emit'>
+  llm: {
+    complete: (request: {
+      taskId: string
+      platformId: string
+      model: string
+      purpose: string
+      responseLanguage: string
+      quotaNotice: string
+      loginNotice: string
+      signal?: AbortSignal
+      messages: Array<{ role: string; content: string }>
+      body: {
+        stream: boolean
+        max_completion_tokens: number
+        enable_thinking: boolean
+      }
+    }) => Promise<{ success: boolean; content?: string }>
+  }
+  modelProvider: {
+    getInuseModel: () => Promise<{ platformId: string; model: string }>
+  }
+  getReplyLanguage: () => Promise<ShareCommentLanguage>
 }
 
 export type ShareCommentRequest = {
@@ -51,15 +76,8 @@ export const generateShareComment = async (
   deps: ShareCommentDeps,
   input: ShareCommentRequest,
 ): Promise<string> => {
-  const inuseModel = await useModelProvider(
-    { kv: deps.kv, account: deps.account, locale: deps.locale },
-    deps.events,
-  ).getInuseModel()
-  const language = await loadAiReplyLanguage({
-    httpClient: deps.httpClient,
-    storage: deps.storage,
-    locale: deps.locale,
-  })
+  const inuseModel = await deps.modelProvider.getInuseModel()
+  const language = await deps.getReplyLanguage()
   const lines = [`Passage:\n${clip(input.sourceText, 1600)}`]
   const result = input.resultText?.trim()
   if (input.resultKind && result) {
@@ -71,16 +89,7 @@ export const generateShareComment = async (
   }
   lines.push(`Reply language: ${language.title} (${language.code})`)
 
-  const response = await useLlmClient(
-    {
-      apiClient: deps.apiClient,
-      account: deps.account,
-      aiQuota: deps.aiQuota,
-      kv: deps.kv,
-      locale: deps.locale,
-    },
-    deps.events,
-  ).complete({
+  const response = await deps.llm.complete({
     taskId: getRandomId(true),
     platformId: inuseModel.platformId,
     model: inuseModel.model,

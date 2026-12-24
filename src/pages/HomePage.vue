@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+import { shelfPorts } from '@/components/bookshelf/shelfPorts'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import AppShell from '@/app-shell/AppShell.vue'
+import AppShell from '@/components/app-shell/AppShell.vue'
 import AiSettingsOverlay from '@/components/reader-chrome/ai/AiSettingsOverlay.vue'
 import { useHistoryLayer } from '@/composables/useHistoryLayer'
 import { getHostContext, hasHostContext } from '@/hostContext'
@@ -9,7 +9,7 @@ import { useHomeShellStore } from '@/stores/useHomeShellStore'
 import { pageTransitionDuration } from '@/motion/pageTransition'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 import { useLocale } from '@/i18n'
-import { useFileDragOpener } from '@/drag-opener/useFileDragOpener'
+import { useFileDragOpener } from '@/components/bookshelf/useFileDragOpener'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import {
   consumePendingAiQuotaNotice,
@@ -18,30 +18,40 @@ import {
   setAccessGateOccupied,
   UserEventNames,
 } from '@/user/UserEventNames'
-import { isLoggedIn } from '@/user'
 import { canOfferShareReward } from '@/services/share/reward/shareTopup'
-import { useShareReward } from '@/services/share/reward/useShareReward'
-import PrivacyConsentDialog from '@/privacy/PrivacyConsentDialog.vue'
+import { useShareReward } from '@/components/share/useShareReward'
+import { useCurrentUser } from '@/components/user/useCurrentUser'
+import PrivacyConsentDialog from '@/components/privacy/PrivacyConsentDialog.vue'
 import AiLanguageDialog from '@/components/reader-chrome/ai/AiLanguageDialog.vue'
 import AiAccessChoiceDialog from '@/components/reader-chrome/ai/AiAccessChoiceDialog.vue'
-import StorageFullDialog from '@/user-center/plans/StorageFullDialog.vue'
+import StorageFullDialog from '@/components/user-center/plans/StorageFullDialog.vue'
 
 const WorkspaceView = defineAsyncComponent(() => import('@/components/workspace/WorkspaceView.vue'))
 const ModelSettingsDialog = defineAsyncComponent(
   () => import('@/components/reader-chrome/ai/model/ModelSettingsDialog.vue'),
 )
 const ShareRewardDialog = defineAsyncComponent(
-  () => import('@/services/share/reward/ShareRewardDialog.vue'),
+  () => import('@/components/share/ShareRewardDialog.vue'),
 )
 
 const workspace = useWorkspaceStore()
 const homeShell = useHomeShellStore()
 const { t } = useLocale()
 const { isShareRewardOpen, isShareRewardEligible, openShareReward, closeShareReward, refreshShareRewardEligibility } =
-  useShareReward(hasHostContext() ? getHostContext().apiClient : undefined)
+  useShareReward(
+    hasHostContext() ? getHostContext().apiClient : undefined,
+    () => hasHostContext() && getHostContext().services.userSession.isLoggedIn(),
+  )
+const currentUser = useCurrentUser(() =>
+  hasHostContext() ? getHostContext().services.userSession : undefined,
+)
+const isLoggedIn = () => {
+  currentUser.value
+  return hasHostContext() && getHostContext().services.userSession.isLoggedIn()
+}
 const notifier = new DomNotifier()
 const { overlay: fileDragOverlay } = useFileDragOpener(() =>
-  hasHostContext() ? toBookshelfPorts(getHostContext()) : undefined,
+  hasHostContext() ? shelfPorts() : undefined,
 )
 const isWorkspaceSessionOpen = computed(() => workspace.hasOpenedWorkspace)
 const isReaderLayerMounted = computed(
@@ -116,13 +126,6 @@ watch(
 )
 const isModelSettingsOpen = computed(() => workspace.showAiModelSettings)
 const isLanguageSettingsOpen = computed(() => workspace.showAiLanguageSettings)
-const modelSettingsDeps = computed(() => {
-  const { account, storage, locale, events } = getHostContext()
-  return {
-    modelDeps: { kv: storage.kv, account, locale },
-    events,
-  }
-})
 const replyLanguageDeps = computed(() => {
   const { httpClient, storage, locale } = getHostContext()
   return { httpClient, storage, locale }
@@ -196,7 +199,7 @@ const applyNeedLogin = () => {
     return
   }
   if (pending.reason === 'officialAi') {
-    workspace.openAiAccessChoice()
+    workspace.openAiAccessChoice(undefined, isLoggedIn)
     return
   }
   openLoginForCurrentView()
@@ -208,7 +211,7 @@ const applyAiQuotaNotice = () => {
     return
   }
   if (pending.intensity === 'dialog') {
-    workspace.openAiAccessChoice({ mode: 'quota' })
+    workspace.openAiAccessChoice({ mode: 'quota' }, isLoggedIn)
     return
   }
   notifier.info(t('share_insufficient_ai_tokens', 'Official quota is used up'), {
@@ -368,8 +371,6 @@ onBeforeUnmount(() => {
     >
       <ModelSettingsDialog
         v-if="isModelSettingsOpen"
-        :model-deps="modelSettingsDeps.modelDeps"
-        :events="modelSettingsDeps.events"
         @close="workspace.closeAiModelSettings()"
       />
     </AiSettingsOverlay>

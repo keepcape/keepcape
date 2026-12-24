@@ -1,18 +1,10 @@
-import type { LlmChat, LlmMessage, MessageRole } from '@/ai/chat/types'
+import type { LlmChat, LlmMessage, LlmMessageSearchHit } from './models/llmChat'
 import type { DataSearchOptions, StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 
 export type StoredLlmChat = Syncable<LlmChat>
 export type StoredLlmMessage = Syncable<LlmMessage>
-
-export type LlmMessageSearchHit = {
-  chatId: string
-  messageId: string
-  role: MessageRole
-  snippet: string
-  createdAt?: number
-  occurrence: number
-}
+export type { LlmMessageSearchHit }
 
 export type PagingLlmChats = {
   chats: StoredLlmChat[]

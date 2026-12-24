@@ -4,7 +4,7 @@ import {
   getFulltextIgnoreTags,
   getFulltextTextScope,
   resolveFulltextTextSource,
-} from '@/fulltext-translate/compat/types'
+} from '@/fulltext-api/compat'
 import {
   charOffsetsToRangeForScope,
   charOffsetsToRangeIgnoringTags,

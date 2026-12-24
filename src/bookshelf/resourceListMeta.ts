@@ -1,18 +1,11 @@
 import { formatFileSize } from '@foxycape/core/kernal/common/data'
 import { getExtension } from '@foxycape/core/kernal/common/path'
+import type { ResourceMetadataOverlay } from '@/resource/metadataOverlay'
 import type { BookshelfItem, Resource, ResourceSource } from './types'
 
 type ResourceTextField = 'title' | 'author' | 'publisher' | 'issueDate' | 'abstract'
 
-export type ResourceMetadataOverlay = {
-  title?: string
-  author?: string
-  publisher?: string
-  issueDate?: string
-  fileName?: string
-  extension?: string
-  size?: number
-}
+export type { ResourceMetadataOverlay } from '@/resource/metadataOverlay'
 
 const SOURCE_LABELS: Record<ResourceSource, { key: string; fallback: string }> = {
   local: { key: 'bookshelf.sourceLocal', fallback: 'Local' },

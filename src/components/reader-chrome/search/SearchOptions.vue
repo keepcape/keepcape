@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { SlidersHorizontal } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import SettingSwitch from '@/components/reader-chrome/settings/SettingSwitch.vue'
+import SettingSwitch from '@/components/reader-settings/SettingSwitch.vue'
 import {
   findReaderRoot,
   getSafeViewportRect,

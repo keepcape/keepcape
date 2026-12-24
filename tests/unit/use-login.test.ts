@@ -6,7 +6,7 @@ import {
   requestAiQuotaNotice,
   requestLogin,
   UserEventNames,
-} from '@/user'
+} from '../testUserSession'
 import { describe, expect, it } from 'vitest'
 
 describe('isEmail', () => {

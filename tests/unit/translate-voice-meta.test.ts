@@ -3,7 +3,7 @@ import {
   buildVoiceMetaTranslateMap,
   collectVoiceMetaTexts,
   getLocaleNameForTranslate,
-} from '@/services/tts/ui/translateVoiceMeta'
+} from '@/components/tts/translateVoiceMeta'
 
 describe('translateVoiceMeta', () => {
   it('extracts the parenthetical locale for translation', () => {

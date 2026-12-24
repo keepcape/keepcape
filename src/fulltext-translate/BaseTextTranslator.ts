@@ -1,7 +1,6 @@
-import type { IDocument, IEventEmitter, NavPoint, Reader } from '@foxycape/core/kernal'
+import type { IDocument, NavPoint, Reader } from '@foxycape/core/kernal'
 import { cutString, formatText, getByteLength } from '@foxycape/core/kernal/common/text'
 import { computeUniqueId, getRandomId } from '@foxycape/core/kernal/common/uuid'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { isAiAccessDeniedError } from '@/ai/llm/error'
 import { getTextBuilder } from '@/services/texts'
 import {
@@ -14,9 +13,8 @@ import {
   serializeTranslateOptionsForCacheKey,
   throwIfTranslateAborted,
 } from '@/services/translator/ITranslator'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import { useTranslator } from '@/services/translator/useTranslator'
-import type { AiTranslatorContextDeps } from '@/services/translator/useAiTranslator'
 import { validateTranslateResult } from '@/services/translator/validator'
 import {
   buildFulltextCacheKey,
@@ -29,19 +27,17 @@ import {
   saveCachedTocPayload,
   saveCachedTranslationResult,
   saveTranslationHint,
-  type FulltextCachePorts,
 } from './cache'
+import type { FulltextTranslateRuntimeDeps } from '@/fulltext-api/ports'
 import { extractBookGlossary } from './extractBookGlossary'
 import {
   formatStoredReadingBackground,
-  type ReadingOrientationPorts,
 } from './readingBackground/readingBackground'
 import {
   applyGlossaryToTextTranslateResult,
   applyLockedGlossary,
   formatGlossaryPromptBlock,
   loadBookGlossary,
-  type BookGlossaryPorts,
 } from './glossary'
 import type { FulltextTranslatePrefs } from './types'
 import {
@@ -53,11 +49,7 @@ import {
   type TextTranslateSegment,
 } from './types'
 
-export type FulltextTranslateRuntimeDeps = Omit<AiTranslatorContextDeps, 'events'> & {
-  events: Pick<IEventEmitter, 'emit' | 'on' | 'off'>
-} & FulltextCachePorts &
-  BookGlossaryPorts &
-  ReadingOrientationPorts
+export type { FulltextTranslateRuntimeDeps }
 
 const translatorFor = (deps: FulltextTranslateRuntimeDeps, type: string) =>
   useTranslator(deps, type)
@@ -173,8 +165,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       return resolved
     }
     if (!resolved.platformId || !resolved.model) {
-      const { account, storage, locale, events } = this.runtime
-      const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+      const inuse = await this.runtime.modelProvider.getInuseModel()
       if (!resolved.platformId) {
         resolved.platformId = inuse.platformId
       }
@@ -217,9 +208,9 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     to: string,
     abortController?: AbortController,
   ): Promise<void> {
-    const { apiClient, account, aiQuota, storage, locale, events, httpClient } = this.runtime
+    const { apiClient, account, aiQuota, storage, locale, events, httpClient, llm, modelProvider } = this.runtime
     await extractBookGlossary(
-      { apiClient, account, aiQuota, storage, locale, events, httpClient, owner: this.runtime.owner },
+      { apiClient, account, aiQuota, storage, locale, events, httpClient, owner: this.runtime.owner, isLoggedIn: this.runtime.isLoggedIn, llm, modelProvider },
       this.reader,
       simpleId,
       to,
@@ -350,12 +341,11 @@ export abstract class BaseTextTranslator implements ITextTranslator {
 
     const edgeTranslator = await translatorFor(this.runtime, EdgeMTPlatformName)
     const targetLang = await edgeTranslator.getLanguage(to)
-    const { apiClient, account, aiQuota, storage, locale, events } = this.runtime
-    const client = useLlmClient({ apiClient, account, aiQuota, kv: storage.kv, locale }, events)
+    const client = this.runtime.llm
     let resolvedPlatformId = platformId ?? ''
     let resolvedModel = model ?? ''
     if (!resolvedPlatformId || !resolvedModel) {
-      const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+      const inuse = await this.runtime.modelProvider.getInuseModel()
       resolvedPlatformId = inuse.platformId
       resolvedModel = inuse.model
     }
@@ -527,8 +517,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     let translationHint: string | undefined
     if (currentOptions.type?.toLowerCase() === AiPlatformName) {
       throwIfTranslateAborted(abortController)
-      const { account, storage, locale, events } = this.runtime
-      const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+      const inuse = await this.runtime.modelProvider.getInuseModel()
       translationHint = await this.getTranslationHint(
         simpleId,
         to,
@@ -643,8 +632,7 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     let translationHint: string | undefined
     if (options.type?.toLowerCase() === AiPlatformName) {
       throwIfTranslateAborted(abortController)
-      const { account, storage, locale, events } = this.runtime
-      const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+      const inuse = await this.runtime.modelProvider.getInuseModel()
       translationHint = await this.getTranslationHint(
         simpleId,
         to,
@@ -875,18 +863,14 @@ export abstract class BaseTextTranslator implements ITextTranslator {
       inputJson,
     ].join('\n')
 
-    const { apiClient, account, aiQuota, storage, locale, events } = this.runtime
     let platformId = options?.platformId ?? ''
     let modelName = options?.model ?? ''
     if (!platformId || !modelName) {
-      const inuse = await useModelProvider({ kv: storage.kv, account, locale }, events).getInuseModel()
+      const inuse = await this.runtime.modelProvider.getInuseModel()
       platformId = inuse.platformId
       modelName = inuse.model
     }
-    const aiResult = await useLlmClient(
-      { apiClient, account, aiQuota, kv: storage.kv, locale },
-      events,
-    ).complete({
+    const aiResult = await this.runtime.llm.complete({
       taskId: getRandomId(true),
       platformId,
       model: modelName,

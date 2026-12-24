@@ -9,9 +9,9 @@ import { HtmlTouchPageTurning } from '@/mediaTypes/html/flip/HtmlTouchPageTurnin
 import { rectsLieEntirelyInFlipZones } from '@/mediaTypes/html/flip/markInFlipZone'
 import { HTML_MARK_MASK_CLASS } from '@/mediaTypes/html/marker/HtmlMarkConstants'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
-import { isTouchUi } from '@/components/reader-chrome/touchUi'
-import { ANCHOR_SELECTOR, FLIPPING_PAGE_ATTR } from '@/components/reader-chrome/constants'
-import type { ReaderClickFormat } from '@/components/reader-chrome/interaction/readerClickFormat'
+import { isTouchUi } from '@/reader-api/touchUi'
+import { ANCHOR_SELECTOR, FLIPPING_PAGE_ATTR } from '@/reader-api/interaction/clickConstants'
+import type { ReaderClickFormat } from '@/reader-api/interaction/readerClickFormat'
 import { htmlFootnoteState } from './htmlFootnoteState'
 
 const markFlipping = (element: Element) => {
@@ -104,13 +104,13 @@ export const createHtmlClickFormat = (reader: Reader): ReaderClickFormat => {
       const closestAnchor = element.closest(ANCHOR_SELECTOR)
       if (closestAnchor && detecter && doc) {
         const footnote = await detecter.detectFootnote(doc, closestAnchor)
-        if (footnoteState.value?.isFootnote && footnoteState.value.element === footnote?.element) {
-          footnoteState.value = null
+        if (footnoteState.get()?.isFootnote && footnoteState.get()?.element === footnote?.element) {
+          footnoteState.set(null)
           hideFloatMenus()
           return true
         }
         if (footnote?.isFootnote) {
-          footnoteState.value = footnote
+          footnoteState.set(footnote)
           hideFloatMenus()
           return true
         }
@@ -130,8 +130,8 @@ export const createHtmlClickFormat = (reader: Reader): ReaderClickFormat => {
           return true
         }
       }
-      if (footnoteState.value?.isFootnote) {
-        footnoteState.value = null
+      if (footnoteState.get()?.isFootnote) {
+        footnoteState.set(null)
         hideFloatMenus()
         return true
       }

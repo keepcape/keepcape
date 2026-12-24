@@ -33,8 +33,15 @@ export type SaveFileOptions = {
   chooseLocation?: boolean
 }
 
+export type TrackedDownload = {
+  options: FileUrlParserOptions
+  stop: () => void
+}
+
 export type FileVisitorOptions = {
   cacheFolder?: string
+  /** Register an in-flight download so cache clearing can abort it. */
+  trackDownload?: (options?: FileUrlParserOptions) => TrackedDownload
 }
 
 export interface IFileVisitor {

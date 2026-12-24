@@ -1,8 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { setCurrentUser } from '@/user'
+import { setCurrentUser } from '../testUserSession'
 import type { User } from '@/user/types'
-import StorageFullDialog from '@/user-center/plans/StorageFullDialog.vue'
+import StorageFullDialog from '@/components/user-center/plans/StorageFullDialog.vue'
 
 const user = (overrides: Partial<User> = {}): User =>
   ({

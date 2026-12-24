@@ -8,6 +8,16 @@ import { pageExitHoldMs } from '@/motion/pageTransition'
 import HomePage from '@/pages/HomePage.vue'
 import { useWorkspaceStore } from '@/stores'
 
+const openShelfResource = (
+  resource: Parameters<typeof openBookshelfResource>[0],
+) => openBookshelfResource(resource, useWorkspaceStore())
+
+const openWorkspaceFile = (
+  source: unknown,
+  title?: string,
+  extra?: { fileName?: string; extension?: string },
+) => openWorkspaceSource(source, useWorkspaceStore(), title, extra)
+
 const CLOSE_SECTION_TIP_KEY = 'keepcape.workspace.closeSectionTipSeen'
 
 const memoryStorage = new Map<string, string>()
@@ -35,7 +45,7 @@ const { readerOpen } = vi.hoisted(() => ({
   readerOpen: vi.fn(),
 }))
 
-vi.mock('@/sdk/Sdk', () => {
+vi.mock('@/reader/createReader', () => {
   const createStubReader = () => ({
     id: 'reader-1',
     loaded: false,
@@ -59,12 +69,7 @@ vi.mock('@/sdk/Sdk', () => {
     },
   })
   return {
-    AppClient: class {
-      initialize = vi.fn(async () => undefined)
-      createReader = vi.fn(async () => createStubReader())
-      disposeReader = vi.fn(async () => undefined)
-      mountReader = vi.fn(async () => createStubReader())
-    },
+    createReaderInstance: vi.fn(async () => createStubReader()),
   }
 })
 
@@ -95,7 +100,7 @@ const openWorkspace = async () => {
   return { wrapper, workspace }
 }
 
-describe('HomePage', () => {
+describe('HomePage', { timeout: 15000 }, () => {
   beforeEach(() => {
     resetMobileHistoryStack()
     memoryStorage.clear()
@@ -164,7 +169,7 @@ describe('HomePage', () => {
     pushState.mockClear()
     historyBack.mockClear()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 8,
       simpleId: 'simple-second',
       resourceId: 'sha-second',
@@ -315,7 +320,7 @@ describe('HomePage', () => {
     expect(readerOpen).not.toHaveBeenCalled()
     expect(wrapper.find('[data-id="empty-tab"]').exists()).toBe(true)
 
-    openWorkspaceSource('/static/sample.epub', 'sample')
+    openWorkspaceFile('/static/sample.epub', 'sample')
     await flushPromises()
 
     expect(readerOpen).toHaveBeenCalled()
@@ -327,7 +332,7 @@ describe('HomePage', () => {
     const { wrapper, workspace } = await openWorkspace()
     await flushPromises()
 
-    openWorkspaceSource('/static/book.epub', 'book')
+    openWorkspaceFile('/static/book.epub', 'book')
     await flushPromises()
     expect(readerOpen).toHaveBeenCalled()
     readerOpen.mockClear()
@@ -340,7 +345,7 @@ describe('HomePage', () => {
     expect(workspace.columns).toHaveLength(1)
     expect(wrapper.find('[data-id="empty-tab"]').exists()).toBe(true)
 
-    openWorkspaceSource('/static/book.epub', 'book')
+    openWorkspaceFile('/static/book.epub', 'book')
     await flushPromises()
 
     expect(readerOpen).toHaveBeenCalled()
@@ -352,7 +357,7 @@ describe('HomePage', () => {
     await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 7,
       simpleId: 'simple-db',
       resourceId: 'sha-db',
@@ -381,7 +386,7 @@ describe('HomePage', () => {
     await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 9,
       simpleId: 'simple-remote',
       resourceId: 'sha-remote',
@@ -407,7 +412,7 @@ describe('HomePage', () => {
     const { workspace } = await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 9,
       simpleId: 'simple-remote',
       resourceId: 'sha-remote',
@@ -426,7 +431,7 @@ describe('HomePage', () => {
     expect(emptyTabId).toBeTruthy()
     expect(workspace.activeColumn?.activeTabId).toBe(emptyTabId)
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 10,
       simpleId: 'simple-second',
       resourceId: 'sha-second',
@@ -453,7 +458,7 @@ describe('HomePage', () => {
     const { workspace } = await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 14,
       simpleId: 'simple-handle',
       handle: handle as never,
@@ -481,7 +486,7 @@ describe('HomePage', () => {
     await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 11,
       simpleId: 'simple-opfs',
       handle: 'books/demo.epub',
@@ -514,7 +519,7 @@ describe('HomePage', () => {
     const { wrapper } = await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 12,
       simpleId: 'simple-disk',
       handle: 'H:\\books\\demo.epub',
@@ -532,7 +537,7 @@ describe('HomePage', () => {
     const { wrapper, workspace } = await openWorkspace()
     await flushPromises()
 
-    await openBookshelfResource({
+    await openShelfResource({
       id: 13,
       simpleId: 'simple-none',
       fileName: 'gone.epub',

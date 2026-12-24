@@ -2,7 +2,7 @@ import { getExtension } from '@foxycape/core/kernal/common/path'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import { getHandleFileName, isFileSystemFileHandle, type FileHandle } from '@/fileVisitor'
 import { WebFileImporter, type FileImportOptions, type PersistImportResult } from '@/resource'
-import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'
+import { isCacheBookPath, isLibraryBookPath } from '@/cache/remoteCachePath'
 
 /**
  * Harmony keeps the web picker, then stores a private copy under the app files directory.

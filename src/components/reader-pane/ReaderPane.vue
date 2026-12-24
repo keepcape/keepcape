@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { toBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
+import { shelfPorts } from '@/components/bookshelf/shelfPorts'
 import { useLocale } from '@/i18n'
 import { getHostContext, hasHostContext } from '@/hostContext'
+import { toChatServiceDeps, toCreateReaderPorts, toOpenReaderPorts, toReadingBackgroundHost } from '@/hostPorts'
+import { useMobileHistoryStack } from '@/composables/useMobileHistoryStack'
 import {
   createOpenOptions,
   hasRemoteOpenIdentity,
@@ -12,15 +14,18 @@ import {
   SAMPLE_EPUB_FILE_NAME,
 } from '@/reader/openSource'
 import { bindTabReader, takeTabReader } from '@/reader/tabReader'
-import { AppClient } from '@/sdk/Sdk'
+import { createReaderInstance } from '@/reader/createReader'
 import { useSettingsStore, useWorkspaceStore } from '@/stores'
-import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
+import { openReader } from '@/reader/openReader'
+import { registerReaderInteractionUi } from '@/components/reader-chrome/registerReaderInteractionUi'
+import { createReaderOpenSession, type ReaderOpenSession } from '@/reader/readerOpenSession'
 import { applyStoredReaderTheme, isReaderThemeDark, resolveHostReaderThemeName } from '@/theme'
 import { EventNames, type OpenOptions, type Reader, type Theme } from '@foxycape/core/kernal'
 import { isFileSystemFileHandle, isLocalFilePath } from '@/fileVisitor'
 import { persistOpenedResourceCover } from '@/bookshelf/cover/extractResourceCover'
+import { tabBookIds } from '@/ai/bookIdentity'
 import { keepCoverCache } from '@/bookshelf/cover/coverOnlyCache'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { isProvisionalSimpleId } from '@/resource'
 import { ensureReadingBackground } from '@/fulltext-translate/readingBackground/ensureReadingBackground'
 import { ReaderHub } from '@foxycape/core/ReaderHub'
@@ -32,9 +37,46 @@ import { Button } from '@/components/ui/button'
 import ReaderChrome from '@/components/reader-chrome/ReaderChrome.vue'
 import ReaderViewport from '@/components/reader-viewport/ReaderViewport.vue'
 
-const client = new AppClient()
 const workspace = useWorkspaceStore()
 const settings = useSettingsStore()
+
+const createPaneReader = () =>
+  createReaderInstance(
+    undefined,
+    hasHostContext() ? toCreateReaderPorts(getHostContext()) : undefined,
+  )
+
+const disposePaneReader = async (owned: Reader) => {
+  if (ReaderHub.getReader(owned.id)) {
+    await ReaderHub.disposeReader(owned)
+    return
+  }
+  await owned.dispose()
+}
+
+const findOpenTabSource = (simpleId: string) => {
+  for (const tab of Object.values(workspace.tabs)) {
+    if (tab?.url == null) {
+      continue
+    }
+    if (tabBookIds(tab).includes(simpleId)) {
+      return { url: tab.url, payload: tab.payload }
+    }
+  }
+  return undefined
+}
+
+const isEnrichingBook = (simpleId: string) => {
+  const job = useBookshelfStore().aiMetadataJob
+  if (!job || job.key !== simpleId) {
+    return false
+  }
+  return job.phase === 'reading' || job.phase === 'enriching' || job.phase === 'saving'
+}
+
+const chatServiceDeps = () => toChatServiceDeps(getHostContext(), { findOpenTabSource })
+const readingBackgroundHost = () =>
+  toReadingBackgroundHost(getHostContext(), { findOpenTabSource, isEnrichingBook })
 
 const props = withDefaults(
   defineProps<{
@@ -63,11 +105,11 @@ const emit = defineEmits<{
   opened: [payload: { source: unknown; title: string; cover?: TabCover }]
 }>()
 
-const shelfPorts = () => toBookshelfPorts(getHostContext())
 const { t } = useLocale()
 const paneEl = ref<HTMLElement | null>(null)
 const viewport = ref<{ hostEl: HTMLElement | null } | null>(null)
 const reader = shallowRef<Reader | null>(null)
+const openSession = shallowRef<ReaderOpenSession | null>(null)
 const readerThemePorts = () =>
   hasHostContext()
     ? { settings: getHostContext().settings, device: getHostContext().device }
@@ -137,7 +179,7 @@ watch(reader, (current, previous) => {
   if (tabId && previous && previous !== current) {
     const replaced = takeTabReader(tabId, previous)
     if (replaced && !replaced.disposed && ReaderHub.getReader(replaced.id)) {
-      void client.disposeReader(replaced)
+      void disposePaneReader(replaced)
     }
   }
   if (tabId && current) {
@@ -212,26 +254,37 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
   await nextTick()
   let openRemoteNext = false
   try {
+    if (!openSession.value) {
+      openSession.value = createReaderOpenSession()
+    }
     if (!reader.value) {
-      reader.value = await client.createReader()
+      reader.value = await createPaneReader()
       emit('ready', reader.value)
+      await nextTick()
+    } else {
       await nextTick()
     }
     if (hasHostContext()) {
-      const context = getHostContext()
-      await registerFormatCapabilities(reader.value, openOptions.extension, context)
-      await applyStoredReaderTheme(
+      const session = openSession.value
+      registerReaderInteractionUi()
+      await openReader(
         reader.value,
-        openOptions.extension,
-        context.storage.kv,
-        { settings: context.settings, device: context.device },
+        source,
+        host,
+        root,
+        openOptions,
+        {
+          ...toOpenReaderPorts(getHostContext(), { history: useMobileHistoryStack() }),
+          prepare: session ? (opened) => session.runPrepare(opened) : undefined,
+        },
       )
+    } else {
+      await reader.value.open(source, host, root, openOptions)
     }
     if (generation !== openGeneration) {
       return
     }
     keepCoverCache(openOptions.id)
-    await reader.value.open(source, host, root, openOptions)
     if (generation !== openGeneration) {
       return
     }
@@ -246,12 +299,12 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
         if (!settled || isProvisionalSimpleId(settled)) {
           return
         }
-        void ensureReadingBackground(settled, getHostContext())
+        void ensureReadingBackground(settled, readingBackgroundHost())
       })
     } else {
       const openedId = openedReader?.context?.id?.trim() ?? ''
       if (openedId) {
-        void ensureReadingBackground(openedId, getHostContext())
+        void ensureReadingBackground(openedId, readingBackgroundHost())
       }
     }
     readerThemeName.value = reader.value?.options.themeName || hostReaderThemeName()
@@ -265,7 +318,11 @@ const openSource = async (source: unknown, extra?: Partial<OpenOptions>) => {
       return
     }
     emit('opened', { source, title: openedLabel.value, cover })
-    void persistOpenedResourceCover(reader.value)
+    void persistOpenedResourceCover(
+      reader.value,
+      chatServiceDeps(),
+      (result) => useBookshelfStore().applyCoverExtractResult(result),
+    )
   } catch (error) {
     if (generation !== openGeneration) {
       return
@@ -316,7 +373,7 @@ const ensureReader = async () => {
       return
     }
     if (props.autoCreate) {
-      const created = await client.createReader()
+      const created = await createPaneReader()
       if (hasHostContext()) {
         const context = getHostContext()
         await applyStoredReaderTheme(created, '', context.storage.kv, {
@@ -324,6 +381,7 @@ const ensureReader = async () => {
           device: context.device,
         })
       }
+      openSession.value = createReaderOpenSession()
       reader.value = created
       emit('ready', created)
     }
@@ -389,11 +447,12 @@ onBeforeUnmount(() => {
   unbindActivate = undefined
   const current = reader.value
   reader.value = null
+  openSession.value = null
   const owned = props.tab && current ? takeTabReader(props.tab.id, current) : undefined
   if (!owned || owned.disposed || !ReaderHub.getReader(owned.id)) {
     return
   }
-  void client.disposeReader(owned).then(() => {
+  void disposePaneReader(owned).then(() => {
     emit('disposed')
   })
 })
@@ -446,6 +505,7 @@ onBeforeUnmount(() => {
     </Button>
     <ReaderChrome
       :reader="reader"
+      :open-session="openSession"
       :column-id="columnId"
       :tab-id="tab?.id"
       :is-empty="isEmpty"

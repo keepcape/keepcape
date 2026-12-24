@@ -1,8 +1,8 @@
 import type { Reader } from '@foxycape/core/kernal'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import { isPdfRenderer } from '@/mediaTypes/pdf/isPdfRenderer'
-import { isTouchUi } from '@/components/reader-chrome/touchUi'
-import type { ReaderClickFormat } from '@/components/reader-chrome/interaction/readerClickFormat'
+import { isTouchUi } from '@/reader-api/touchUi'
+import type { ReaderClickFormat } from '@/reader-api/interaction/readerClickFormat'
 
 type PdfImageOpener = {
   tryOpenImageFromEvent: (event: MouseEvent, doc?: IPdfDocument) => Promise<boolean>

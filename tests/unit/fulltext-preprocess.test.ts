@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { MTTAG } from '@foxycape/core/kernal'
-import { HtmlTextTranslator } from '@/mediaTypes/html/fulltext/HtmlTextTranslator'
+import { HtmlTextTranslator } from '@/fulltext-translate/html/HtmlTextTranslator'
 import { buildFulltextCacheKey } from '@/fulltext-translate/cache'
 import { createDefaultFulltextPrefs } from '@/fulltext-translate/prefs'
 import type { FulltextTranslatePrefs, TextTranslateResult } from '@/fulltext-translate/types'

@@ -4,7 +4,7 @@ import {
   endOverlayPointerLock,
   isOverlayPointerLocked,
   subscribeOverlayPointerLock,
-} from '@/components/ui/panel-resizer/overlayPointerLock'
+} from '@/lib/pointer/overlayPointerLock'
 
 describe('overlay pointer lock', () => {
   it('notifies subscribers when the first lock starts and the last lock ends', () => {

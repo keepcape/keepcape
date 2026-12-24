@@ -1,6 +1,6 @@
 import type { DataSearchOptions, StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
-import type { TranslateMark } from '@/services/translator/TranslateMark'
+import type { TranslateMark } from './models/translateMark'
 
 export type StoredTranslateMark = Syncable<TranslateMark>
 

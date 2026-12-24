@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import type { IEventEmitter } from '@foxycape/core/kernal'
 import { Check, LoaderCircle, X } from '@lucide/vue'
-import { useModelProvider, type LlmModel, type LlmModelProviderDeps, type LlmSetting } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
+import { type LlmModel, type LlmSetting } from '@/ai/llm'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
@@ -38,8 +38,6 @@ const asErrorMessage = (error: unknown): string => {
 
 const props = defineProps<{
   platform: LlmSetting
-  modelDeps: LlmModelProviderDeps
-  events: Pick<IEventEmitter, 'emit'>
 }>()
 
 const emit = defineEmits<{
@@ -184,7 +182,7 @@ const listRemote = async () => {
   errorMessage.value = ''
   listError.value = ''
   try {
-    remoteModels.value = await useModelProvider(props.modelDeps, props.events).listModels(
+    remoteModels.value = await getHostContext().services.modelProvider.listModels(
       props.platform.baseUrl,
       props.platform.apiKey ?? '',
     )
@@ -240,7 +238,7 @@ const saveManual = async () => {
   isSaving.value = true
   errorMessage.value = ''
   try {
-    await useModelProvider(props.modelDeps, props.events).addModel(props.platform.id, {
+    await getHostContext().services.modelProvider.addModel(props.platform.id, {
       name: modelName,
       title: title.value.trim() || modelName,
     })
@@ -260,7 +258,7 @@ const saveSelected = async () => {
   isSaving.value = true
   errorMessage.value = ''
   try {
-    const modelProvider = useModelProvider(props.modelDeps, props.events)
+    const modelProvider = getHostContext().services.modelProvider
     const adding = remoteModels.value.filter((model) => selectedNames.value.includes(model.name))
     for (const model of adding) {
       await modelProvider.addModel(props.platform.id, {

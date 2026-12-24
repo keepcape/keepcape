@@ -1,5 +1,5 @@
 import { createSelectionCitation, type AiDraft } from '@/ai/chat'
-import { prepareChatImageFromBlob, type ChatImagePorts } from '@/ai/chat/prepareChatImages'
+import { prepareChatImageFromBlob, type ChatImagePorts } from '@/image/prepareChatImages'
 import type { IFileVisitor } from '@/fileVisitor'
 import { composeImageAskContext } from '@/image/askAi/imageAskContext'
 import type { Mark } from '@/services/mark/Mark'

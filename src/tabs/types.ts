@@ -1,20 +1,10 @@
-import type { ResourceMetadataOverlay } from '@/bookshelf/resourceListMeta'
+import type { ResourceTabPayload } from '@/reader-api/resourceTabPayload'
+
+export type { ResourceTabPayload }
 
 export type TabContentType = 'resource' | (string & {})
 
 export type TabCover = string | ArrayBuffer
-
-/** Fields stored on an open resource tab. Book identity is only `simpleId`. */
-export type ResourceTabPayload = {
-    simpleId?: string
-    /** Bookshelf row id. Not the book identity. */
-    bookshelfId?: number
-    remoteResourceId?: string
-    fileName?: string
-    extension?: string
-    fileSize?: number
-    metadata?: ResourceMetadataOverlay
-}
 
 export type TabContent = {
     id: string

@@ -1,10 +1,11 @@
-import { glossaryStorageKey, parseGlossarySyncKey, type BookGlossary } from '@/fulltext-translate/glossary'
+import { glossaryStorageKey, parseGlossarySyncKey } from '@/storage/glossarySyncKey'
+import type { BookGlossary } from '@/fulltext-translate/glossary'
 import type { IBookGlossaryStorage, StoredBookGlossary } from '@/storage/IBookGlossaryStorage'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import type { SyncMeta } from '@/storage/SyncMeta'
 import { isProvisionalSimpleId } from '@/resource'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,

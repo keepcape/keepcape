@@ -1,25 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import type { IEventEmitter } from '@foxycape/core/kernal'
 import { Check, ChevronLeft, LoaderCircle, Plus, Trash2, X } from '@lucide/vue'
 import {
   DefaultOfficialPlatformId,
-  useModelProvider,
   type LlmModel,
-  type LlmModelProviderDeps,
   type LlmSetting,
 } from '@/ai/llm'
+import { getHostContext } from '@/hostContext'
 import { Button } from '@/components/ui/button'
 import { useHistoryLayer } from '@/composables'
 import { useLocale } from '@/i18n'
 import { THIN_SCROLLBAR_CLASS } from '@/styles/thinScrollbar'
 import EditModelForm from './EditModelForm.vue'
 import EditPlatformForm from './EditPlatformForm.vue'
-
-const props = defineProps<{
-  modelDeps: LlmModelProviderDeps
-  events: Pick<IEventEmitter, 'emit'>
-}>()
 
 const emit = defineEmits<{
   close: []
@@ -64,7 +57,7 @@ const load = async (options?: { silent?: boolean }) => {
     isLoading.value = true
   }
   try {
-    platforms.value = await useModelProvider(props.modelDeps, props.events).getSettings()
+    platforms.value = await getHostContext().services.modelProvider.getSettings()
   } finally {
     isLoading.value = false
   }
@@ -83,7 +76,7 @@ const useModel = async (platform: LlmSetting, model: LlmModel) => {
     return
   }
   applyInUse(platform.id, model.name)
-  await useModelProvider(props.modelDeps, props.events).setInUseModel(platform.id, model.name)
+  await getHostContext().services.modelProvider.setInUseModel(platform.id, model.name)
   await load({ silent: true })
 }
 
@@ -106,7 +99,7 @@ const confirmRemovePlatform = async () => {
   }
   isDeleting.value = true
   try {
-    await useModelProvider(props.modelDeps, props.events).removeSetting(platform.id)
+    await getHostContext().services.modelProvider.removeSetting(platform.id)
     pendingDelete.value = null
     await load()
   } finally {
@@ -118,7 +111,7 @@ const removeModel = async (platform: LlmSetting, model: LlmModel) => {
   if (platform.isOfficial) {
     return
   }
-  await useModelProvider(props.modelDeps, props.events).removeModel(platform.id, model.name)
+  await getHostContext().services.modelProvider.removeModel(platform.id, model.name)
   await load()
 }
 
@@ -198,16 +191,12 @@ onMounted(() => {
         <EditPlatformForm
           v-if="view === 'platform'"
           :platform="editingPlatform"
-          :model-deps="modelDeps"
-          :events="events"
           @saved="onSaved"
           @cancel="backToList"
         />
         <EditModelForm
           v-else-if="view === 'model' && editingPlatform"
           :platform="editingPlatform"
-          :model-deps="modelDeps"
-          :events="events"
           @saved="onSaved"
         />
         <div v-else class="flex flex-col">

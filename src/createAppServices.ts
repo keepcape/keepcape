@@ -1,6 +1,6 @@
 import type { IDevice, ILocale } from '@foxycape/core/kernal'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
-import type { IAccount } from '@/account'
+import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { AppConfigFile } from '@/config/appConfig'
 import type { IClipboard, IFileVisitor } from '@/fileVisitor'
@@ -9,6 +9,12 @@ import type { IStorage } from '@/storage/IStorage'
 import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import type { INetdiskAuthorize } from '@/netdisk/INetdiskAuthorize'
 import type { IAppServices } from '@/IAppServices'
+import type { IEventEmitter } from '@foxycape/core/kernal'
+import { createAppCache } from '@/cache'
+import { createTtsService } from '@/services/tts/createTts'
+import type { ITextToSpeech } from '@/services/tts/ITextToSpeech'
+import { createUserSession } from '@/user/userQueries'
+import type { IUserSession } from '@/user/IUserSession'
 import type { INetdiskCredentials } from '@/netdisk/INetdiskCredentials'
 import { createCheckout } from '@/user-center/plans/checkout'
 import { createRestorePurchases } from '@/user-center/restorePurchases'
@@ -20,6 +26,9 @@ import { createOpdsCatalog } from '@/bookshelf/opds/opds'
 import { createGoogleDrive } from '@/bookshelf/google-drive/googleDrive'
 import { createSaveImage } from '@/image/saveImage'
 import { createCollectedImage } from '@/image/collectedImage'
+import { createAskAiImage } from '@/image/askAi/askAiImage'
+import { createReaderMarkerLookup } from '@/services/mark/createReaderMarkerLookup'
+import { createLlmServices } from '@/ai/llm/createLlm'
 
 export type CreateAppServicesDeps = {
   device: IDevice
@@ -38,18 +47,34 @@ export type CreateAppServicesDeps = {
     accessToken: string,
   ) => Promise<{ id?: string; name?: string; sizeBytes?: number | string }[] | null>
   netdiskCredentials?: INetdiskCredentials
+  events: IEventEmitter
+  createTts?: () => Promise<ITextToSpeech>
+  userSession?: IUserSession
+  aiQuota: IAiQuota
 }
 
 export const createNetdiskCredentialsFromHost = (deps: Pick<CreateAppServicesDeps, 'apiClient' | 'storage'>) =>
   createNetdiskCredentials({ apiClient: deps.apiClient, storage: deps.storage })
 
 export const createAppServices = (deps: CreateAppServicesDeps): IAppServices => {
+  const userSession = deps.userSession ?? createUserSession()
   const netdiskCredentials =
     deps.netdiskCredentials ??
     createNetdiskCredentials({
       apiClient: deps.apiClient,
       storage: deps.storage,
     })
+  const { llm, modelProvider } = createLlmServices(
+    {
+      apiClient: deps.apiClient,
+      account: deps.account,
+      aiQuota: deps.aiQuota,
+      kv: deps.storage.kv,
+      locale: deps.locale,
+      isLoggedIn: () => userSession.isLoggedIn(),
+    },
+    deps.events,
+  )
   const netdiskDeps = {
     credentials: netdiskCredentials,
     authorize: deps.netdiskAuthorize,
@@ -69,6 +94,7 @@ export const createAppServices = (deps: CreateAppServicesDeps): IAppServices => 
       payment: deps.payment,
       apiClient: deps.apiClient,
       account: deps.account,
+      isLoggedIn: () => userSession.isLoggedIn(),
     }),
     netdiskCredentials,
     baidu: createBaiduNetdisk({
@@ -100,5 +126,23 @@ export const createAppServices = (deps: CreateAppServicesDeps): IAppServices => 
       fileVisitor: deps.fileVisitor,
       resizeImage: deps.globalWorker.resizeImage.bind(deps.globalWorker),
     }),
+    tts: createTtsService({
+      createTts: deps.createTts,
+      storage: deps.storage,
+      apiClient: { httpClient: deps.httpClient },
+      device: deps.device,
+      events: deps.events,
+      locale: deps.locale,
+    }),
+    appCache: createAppCache({
+      fileVisitor: deps.fileVisitor,
+      storage: deps.storage,
+      events: deps.events,
+    }),
+    userSession,
+    askAiImage: createAskAiImage(),
+    markerLookup: createReaderMarkerLookup(),
+    llm,
+    modelProvider,
   }
 }

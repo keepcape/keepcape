@@ -4,7 +4,7 @@ import { nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppConstants } from '@/AppConstants'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
-import ChangelogDialog from '@/updater/ChangelogDialog.vue'
+import ChangelogDialog from '@/components/updater/ChangelogDialog.vue'
 import { UPGRADE_POPUP_DELAY_MS } from '@/updater/upgradeLog'
 
 const loadUnread = vi.fn()
@@ -32,10 +32,31 @@ vi.mock('@/hostContext', () => ({
   getHostContext: () => ({
     resolveAppPackageHref: () => packageHref(),
     urlOpener: { openUrl },
+    apiClient: {},
+    httpClient: {},
+    storage: {},
+    account: {},
+    aiQuota: {},
+    locale: {},
+    events: { emit: () => true },
+    services: {
+      userSession: { isLoggedIn: () => false },
+      llm: {
+        complete: async () => {
+          throw new Error('LLM is not available in tests')
+        },
+        cancel: async () => undefined,
+        cancelAll: async () => undefined,
+        resolveModel: async () => ({ platformId: '', model: '', capability: 'text' }),
+      },
+      modelProvider: {
+        getInuseModel: async () => ({ platformId: '', model: '', modelLabel: '' }),
+      },
+    },
   }),
 }))
 
-vi.mock('@/updater/useUpgradeLog', () => ({
+vi.mock('@/components/updater/useUpgradeLog', () => ({
   useUpgradeLog: () => ({
     logs,
     isLoading: ref(false),

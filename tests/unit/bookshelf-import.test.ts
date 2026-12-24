@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseDirectoryName } from '@/fileVisitor/getDirectoryName'
 import { CacheEventNames } from '@/cache'
 
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import type { BookshelfFolder, Resource } from '@/bookshelf/types'
 import { upsertResourceInList } from '@/bookshelf/upsertResourceInList'
 import { getHostContext, setHostContext } from '@/hostContext'

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { BookGlossary } from '@/fulltext-translate/glossary'
+import type { BookGlossary } from '../models/bookGlossary'
 import { omitEmpty } from '@/lib/stringFormatter'
 import type { IBookGlossaryStorage, StoredBookGlossary } from '../IBookGlossaryStorage'
 import type { StorageOrigin } from '../IStorage'

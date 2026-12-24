@@ -47,6 +47,7 @@ export type LlmModelProviderDeps = {
   kv: IKVStorage
   account: Pick<IAccount, 'getUser'>
   locale: Pick<ILocale, 'getText'>
+  isLoggedIn: () => boolean
 }
 
 export class LlmModelProvider implements ILlmModelProvider {
@@ -174,7 +175,7 @@ export class LlmModelProvider implements ILlmModelProvider {
     if (user && (user.availableAITokenCount ?? 0) <= 0) {
       removeAll(settings, (x) => x.isOfficial)
       if (settings.length === 0) {
-        notifyOfficialQuotaExhausted(this.events, { intensity: 'dialog' })
+        notifyOfficialQuotaExhausted(this.events, { intensity: 'dialog', isLoggedIn: this.deps.isLoggedIn })
         this.errorThrower.throw('Official AI quota used up', 'no-ai-token')
       }
     }

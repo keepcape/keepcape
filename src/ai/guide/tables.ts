@@ -1,4 +1,4 @@
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 
 export const RESOURCE_QUESTIONS_TABLE = TableNames.ResourceQuestionsTableName
 

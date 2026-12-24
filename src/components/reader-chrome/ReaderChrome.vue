@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { EventNames, type Reader } from '@foxycape/core/kernal'
 import { onBeforeUnmount, provide, shallowRef, watch, type Component } from 'vue'
-import { FORMAT_CHROME_KEY, type FormatChrome } from './interaction/formatChrome'
-import { resolveReaderInteraction } from './interaction/registry'
+import { FORMAT_CHROME_KEY, type FormatChrome } from '@/reader-api/interaction/formatChrome'
+import { resolveReaderInteraction } from '@/reader-api/interaction/registry'
 import ReaderSurface from './ReaderSurface.vue'
+import type { ReaderOpenSession } from '@/reader/readerOpenSession'
 
 const props = defineProps<{
   reader: Reader | null
+  openSession?: ReaderOpenSession | null
   columnId?: string
   tabId?: string
   isEmpty?: boolean
@@ -72,6 +74,7 @@ onBeforeUnmount(() => {
 <template>
   <ReaderSurface
     :reader="reader"
+    :open-session="openSession"
     :column-id="columnId"
     :tab-id="tabId"
     :is-empty="isEmpty"

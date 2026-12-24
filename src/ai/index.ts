@@ -1,6 +1,6 @@
 export { isCloudLlmReady } from './llm'
 export { isOnDeviceLlmReady } from './on-device'
-export { useLlmClient, useModelProvider } from './llm'
+export { createLlmServices } from './llm'
 export type { ILlmClient, ILlmModelProvider, LlmDeps } from './llm'
 export {
   collectChatSimpleIds,

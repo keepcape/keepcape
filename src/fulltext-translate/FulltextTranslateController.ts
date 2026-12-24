@@ -1,14 +1,13 @@
 import { EventNames, type IDocument, type Reader } from '@foxycape/core/kernal'
 import { isNullOrWhiteSpace } from '@foxycape/core/kernal/common/text'
-import { getSimpleId } from '@/mediaTypes/relatedId'
-import { useModelProvider } from '@/ai/llm'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 import { isAiAccessDeniedError } from '@/ai/llm/error'
 import { CustomError } from '@/lib/error'
 import { DefaultOfficialPlatformId } from '@/ai/llm/model/ILlmModelProvider'
 import { beginAiQuotaNoticeCycle, lastRequestedLoginReason, UserEventNames } from '@/user/UserEventNames'
 import { onInuseModelChange } from '@/ai/llm/model/inuseModelChange'
 import { AiPlatformName, EdgeMTPlatformName, isTranslateAbortError } from '@/services/translator/ITranslator'
-import { bindFulltextTranslateRuntime, canCreateTextTranslator, createTextTranslator } from './createTextTranslator'
+import { canCreateTextTranslator, createTextTranslator } from './createTextTranslator'
 import type { FulltextTranslateRuntimeDeps } from './BaseTextTranslator'
 import {
   loadBookGlossary,
@@ -49,6 +48,9 @@ export type FulltextTranslateControllerOptions = {
 export class FulltextTranslateController {
   prefs: FulltextTranslatePrefs = createDefaultFulltextPrefs()
   isBusy = false
+  get prefsDeps() {
+    return this.options.prefsDeps
+  }
   private translator: ITextTranslator | null = null
   private translateAbortController: AbortController | null = null
   /** Stops new AI requests without removing translations already on the page. */
@@ -63,7 +65,6 @@ export class FulltextTranslateController {
     private readonly reader: Reader,
     private readonly options: FulltextTranslateControllerOptions,
   ) {
-    bindFulltextTranslateRuntime(options.runtime)
     this.bindEvents()
     this.bindAccessResume()
   }
@@ -189,7 +190,7 @@ export class FulltextTranslateController {
   }
 
   private hasAiAccess = async (): Promise<boolean> => {
-    const { account, storage, locale, events } = this.options.runtime
+    const { account } = this.options.runtime
     const user = await account.getUser()
     if (!user?.accessToken) {
       return false
@@ -197,7 +198,7 @@ export class FulltextTranslateController {
     if (this.prefs.type !== AiPlatformName) {
       return true
     }
-    const modelProvider = useModelProvider({ kv: storage.kv, account, locale }, events)
+    const modelProvider = this.options.runtime.modelProvider
     const inuse = await modelProvider.getInuseModel()
     if (inuse.platformId !== DefaultOfficialPlatformId) {
       const settings = await modelProvider.getSettings()

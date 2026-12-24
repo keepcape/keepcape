@@ -1,6 +1,6 @@
 import type { SimpleMatrix } from '@foxycape/core/kernal'
 import { getBlob } from '@foxycape/core/kernal/html/image'
-import { notifyImageSaved } from '@/fileVisitor'
+import { notifyImageSaved } from '@/notifier/fileSaveNotice'
 import { downloadBlob } from './dom'
 import { transcodeImageToPng } from './exportImageBlob'
 import type { ISaveImage, SaveImageDeps } from './ISaveImage'

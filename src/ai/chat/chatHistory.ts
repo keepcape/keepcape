@@ -1,7 +1,7 @@
 import type { ChatCompletionMessageParam } from 'openai/resources'
 import { contentPartsToChatParams } from '../llm/contentPartsToChatParams'
 import type { ContentPart } from '../llm/contentParts'
-import { orderChatMessages } from './orderMessages'
+import { orderChatMessages } from '@/storage/models/llmChat'
 import type { LlmMessage } from './types'
 
 const assistantReplyText = (reply: LlmMessage) => {

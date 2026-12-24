@@ -1,5 +1,5 @@
 import { createHtmlMarkToolbarMedia } from './createHtmlMarkToolbarMedia'
-import { registerMarkToolbarMediaFactory } from '@/components/reader-chrome/mark/media/createMarkToolbarMedia'
+import { registerMarkToolbarMediaFactory } from '@/services/mark/createMarkToolbarMedia'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
 
 let registered = false

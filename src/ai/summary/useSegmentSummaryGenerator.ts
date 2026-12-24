@@ -6,16 +6,16 @@ import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IStorage } from '@/storage/IStorage'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
-import { hasOfficialCloudFile } from '@/bookshelf/syncStatus'
-import type { CoverExtractPorts } from '@/bookshelf/cover/extractResourceCover'
+import { hasOfficialCloudFile } from '@/cloud/officialCloudFile'
+import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
 import type { Resource } from '@/resource'
 import { createOpenOptions, openFileMetaFrom } from '@/reader/openSource'
 import { createHeadlessFileLoader } from '@/reader/createHeadlessFileLoader'
 import { registerFormatCapabilities } from '@/mediaTypes/registerFormatCapabilities'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
-import type { ResourceTabPayload } from '@/tabs/types'
-import { tabBookIds } from '../bookIdentity'
+import type { ILlmClient } from '@/ai/llm/ILlmClient'
+import type { ILlmModelProvider } from '@/ai/llm/model/ILlmModelProvider'
+import type { ResourceTabPayload } from '@/reader-api/resourceTabPayload'
 import { findOpenedReader } from '../chat/gotoCitation'
 import { CustomError } from '@/lib/error'
 import { loadAiReplyLanguage } from '../chat/aiPrefs'
@@ -23,6 +23,11 @@ import type { ISegmentSummaryGenerator } from './ISegmentSummaryGenerator'
 import type { FileParserSession } from './types'
 
 let cached: Promise<ISegmentSummaryGenerator> | undefined
+
+export type OpenTabSource = {
+  url: unknown
+  payload?: ResourceTabPayload
+}
 
 export type SegmentSummaryGeneratorContextDeps = CoverExtractPorts & {
   apiClient: IApiClient
@@ -33,6 +38,10 @@ export type SegmentSummaryGeneratorContextDeps = CoverExtractPorts & {
   events: Pick<IEventEmitter, 'emit'>
   locale: ILocale
   httpClient: IHttpClient
+  isLoggedIn: () => boolean
+  llm: ILlmClient
+  modelProvider: ILlmModelProvider
+  findOpenTabSource?: (simpleId: string) => OpenTabSource | undefined
 }
 
 const extensionFromName = (fileName?: string) => {
@@ -67,30 +76,10 @@ export const summaryFileMeta = (
   })
 }
 
-type WorkspaceTabSource = {
-  url: unknown
-  payload?: ResourceTabPayload
-}
-
-const findWorkspaceTabSource = async (
+const findWorkspaceTabSource = (
+  ports: SegmentSummaryGeneratorContextDeps,
   simpleId: string,
-): Promise<WorkspaceTabSource | undefined> => {
-  try {
-    const { useWorkspaceStore } = await import('@/stores')
-    const workspace = useWorkspaceStore()
-    for (const tab of Object.values(workspace.tabs)) {
-      if (tab?.url == null) {
-        continue
-      }
-      if (tabBookIds(tab).includes(simpleId)) {
-        return { url: tab.url, payload: tab.payload }
-      }
-    }
-  } catch {
-    // Pinia may be unavailable outside the UI (tests, workers).
-  }
-  return undefined
-}
+): OpenTabSource | undefined => ports.findOpenTabSource?.(simpleId)
 
 const findStoredResource = async (
   ports: CoverExtractPorts,
@@ -118,10 +107,10 @@ const resolveStoredSource = async (ports: CoverExtractPorts, simpleId: string): 
 }
 
 const resolveResourceSource = async (
-  ports: CoverExtractPorts,
+  ports: SegmentSummaryGeneratorContextDeps,
   simpleId: string,
 ): Promise<{ source: unknown; payload?: ResourceTabPayload }> => {
-  const tabSource = await findWorkspaceTabSource(simpleId)
+  const tabSource = findWorkspaceTabSource(ports, simpleId)
   if (tabSource != null) {
     return { source: tabSource.url, payload: tabSource.payload }
   }
@@ -129,7 +118,7 @@ const resolveResourceSource = async (
 }
 
 export const resolveSummaryFileParser = async (
-  ports: CoverExtractPorts,
+  ports: SegmentSummaryGeneratorContextDeps,
   simpleId: string,
 ): Promise<FileParserSession> => {
   const openReader = findOpenedReader(simpleId)
@@ -178,20 +167,8 @@ export const useSegmentSummaryGenerator = (
     cached = (async () => {
       const { SegmentSummaryGenerator } = await import('./SegmentSummaryGenerator')
       return new SegmentSummaryGenerator({
-        client: useLlmClient(
-          {
-            apiClient: deps.apiClient,
-            account: deps.account,
-            aiQuota: deps.aiQuota,
-            kv: deps.storage.kv,
-            locale: deps.locale,
-          },
-          deps.events,
-        ),
-        modelProvider: useModelProvider(
-          { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-          deps.events,
-        ),
+        client: deps.llm,
+        modelProvider: deps.modelProvider,
         storage: deps.storage.segmentSummary,
         account: deps.account,
         crypto: deps.crypto,
@@ -204,6 +181,7 @@ export const useSegmentSummaryGenerator = (
             locale: deps.locale,
           }),
         events: deps.events,
+        isLoggedIn: deps.isLoggedIn,
       })
     })()
   }

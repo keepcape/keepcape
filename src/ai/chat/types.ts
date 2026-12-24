@@ -1,6 +1,15 @@
 import type { ChatCompletionContentPart } from 'openai/resources'
 import type { ContentPart, DeeperKind } from '../llm/contentParts'
 import type { TokenUsage } from '../llm/types'
+import type {
+  ChatScope,
+  DocumentCitation,
+  LlmChat,
+  LlmChatType,
+  LlmMessage as StoredLlmMessage,
+  LlmMessageState,
+  MessageRole,
+} from '@/storage/models'
 
 export type ResourceRef = {
   simpleId: string
@@ -8,67 +17,19 @@ export type ResourceRef = {
   cover?: string
 }
 
-export type ChatScope = {
-  simpleIds: string[]
+export type {
+  ChatScope,
+  DocumentCitation,
+  LlmChat,
+  LlmChatType,
+  LlmMessageState,
+  MessageRole,
 }
 
-export type DocumentCitation = {
-  id: string
-  simpleId: string
-  resourceTitle: string
-  url?: string
-  fileIndex?: number
-  pageNumber?: number
-  startTextOffset?: number
-  endTextOffset?: number
-  snippet?: string
-  navPointTitle?: string
-  /** TOC entry href, such as `chapter.xhtml#anchor`. Distinct from the spine {@link url}. */
-  navUrl?: string
-  /** Element name used to jump back to a quoted image. */
-  tagName?: string
-  /** Element index used with {@link tagName} to jump back to a quoted image. */
-  tagIndex?: number
-  /** PDF destination for a quoted image, same shape as the image viewer uses. */
-  pdfDest?: string
-}
-
-export type LlmChatType = 'chat' | (string & {})
-
-export type LlmChat = {
-  id: string
-  type: LlmChatType
-  title: string
-  titleIsModifiedByUser?: boolean
-  titleIsModified?: boolean
-  createdAt: number
-  updatedAt: number
-  scope: ChatScope
-}
-
-export type MessageRole = 'developer' | 'system' | 'user' | 'assistant' | 'tool' | 'function'
-
-export type LlmMessageState = 'loading' | 'done' | 'error' | 'generating'
-
-export type LlmMessage = {
-  id: string
-  chatId: string
-  createdAt?: number
-  model?: string
-  role: MessageRole
+export type LlmMessage = Omit<StoredLlmMessage, 'input' | 'contents' | 'usage'> & {
   input: string | Array<ChatCompletionContentPart>
-  content: string
-  reasoningContent?: string
-  displayReasoningContent?: boolean
   contents?: ContentPart[]
-  inputMessageId?: string
   usage?: TokenUsage
-  requestId?: string
-  state?: LlmMessageState
-  error?: string
-  /** Locations of fragments this message actually cites, not the full retrieval set. */
-  citations?: DocumentCitation[]
-  relatedQuestions?: string[]
 }
 
 export type AiDraft = {

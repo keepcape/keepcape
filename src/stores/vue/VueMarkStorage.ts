@@ -2,7 +2,7 @@ import type { MarkType } from '@/services/mark/types'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { DataSearchOptions, StorageOrigin } from '@/storage/IStorage'
 import type { IMarkStorage, PagingMarks, StoredMark } from '@/storage/IMarkStorage'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import { isProvisionalSimpleId } from '@/resource'
 import {
   clearSyncingData,

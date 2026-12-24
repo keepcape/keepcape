@@ -1,9 +1,8 @@
 import { getRandomId } from '@foxycape/core/kernal/common/uuid'
 import type { Reader } from '@foxycape/core/kernal'
-import { useLlmClient, useModelProvider } from '@/ai/llm'
 import { getTextBuilder } from '@/services/texts'
 import { EdgeMTPlatformName, throwIfTranslateAborted } from '@/services/translator/ITranslator'
-import type { AiTranslatorContextDeps } from '@/services/translator/useAiTranslator'
+import type { AiTranslatorContextDeps } from '@/services/translator/AiTranslatorContextDeps'
 import { useTranslator } from '@/services/translator/useTranslator'
 import {
   buildGlossaryExtractPrompt,
@@ -65,21 +64,9 @@ const runExtract = async (
   }
   const edgeTranslator = await useTranslator(deps, EdgeMTPlatformName)
   const targetLang = await edgeTranslator.getLanguage(to)
-  const inuse = await useModelProvider(
-    { kv: deps.storage.kv, account: deps.account, locale: deps.locale },
-    deps.events,
-  ).getInuseModel()
+  const inuse = await deps.modelProvider.getInuseModel()
   throwIfTranslateAborted(abortController)
-  const aiResult = await useLlmClient(
-    {
-      apiClient: deps.apiClient,
-      account: deps.account,
-      aiQuota: deps.aiQuota,
-      kv: deps.storage.kv,
-      locale: deps.locale,
-    },
-    deps.events,
-  ).complete({
+  const aiResult = await deps.llm.complete({
     taskId: getRandomId(true),
     platformId: inuse.platformId,
     model: inuse.model,

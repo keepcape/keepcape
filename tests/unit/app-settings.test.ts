@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { describe, expect, it } from 'vitest'
 import {
@@ -215,5 +217,11 @@ describe('AppSettings', () => {
     const second = new AppSettings(storage)
     await second.hydrate()
     expect(second.firstUsedAt).toBe(1_234)
+  })
+
+  it('keeps AppSettings free of vue', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/settings/AppSettings.ts'), 'utf8')
+    expect(source).not.toMatch(/from ['"]vue['"]/)
+    expect(source).not.toMatch(/from ['"]pinia['"]/)
   })
 })

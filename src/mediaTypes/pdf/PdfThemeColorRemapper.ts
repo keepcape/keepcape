@@ -1,11 +1,14 @@
 import type { IDisposable, Reader, Theme } from '@foxycape/core/kernal'
 import {
   asAugmentedCanvasContext,
-  callOriginalDrawImage,
-  storeBoundOriginal,
   type DrawImageArgs,
   type PdfAugmentedCanvasContext,
 } from './canvasContextHooks'
+import {
+  registerPdfDrawImageHandler,
+  registerPdfPaintHandler,
+  type PdfPaintMethod,
+} from './PdfCanvasPipeline'
 import { LabColor } from './color/LabColor'
 import type { CustomPdfOptions } from './CustomPdfOptions'
 import { createEl } from './dom'
@@ -32,15 +35,6 @@ type PaintMethodName =
   | 'stroke'
   | 'strokeRect'
   | 'strokeText'
-
-const ORIGINAL_PAINT_KEYS = {
-  fill: 'originalFill',
-  fillRect: 'originalFillRect',
-  fillText: 'originalFillText',
-  stroke: 'originalStroke',
-  strokeRect: 'originalStrokeRect',
-  strokeText: 'originalStrokeText',
-} as const satisfies Record<PaintMethodName, keyof PdfAugmentedCanvasContext>
 
 /**
  * Remaps PDF page canvas colors to the reader theme (doq-inspired).
@@ -126,8 +120,7 @@ export class PdfThemeColorRemapper implements IDisposable {
       this.wrapPaint(ctx, 'strokeRect', 'strokeStyle')
     }
     if (opts.handleDrawImage) {
-      storeBoundOriginal(ctx, 'originalDrawImage')
-      canvasContext.drawImage = (...args: DrawImageArgs) => {
+      registerPdfDrawImageHandler(canvasContext, (_pipelineCtx, args, next) => {
         try {
           this.handleDrawImage(
             ctx,
@@ -135,15 +128,16 @@ export class PdfThemeColorRemapper implements IDisposable {
             pageOriginHeight,
             opts,
             args,
+            next,
           )
         } catch {
           try {
-            callOriginalDrawImage(ctx, args)
+            next()
           } catch {
             // The page canvas was recycled while this image was painting.
           }
         }
-      }
+      })
     }
   }
 
@@ -200,32 +194,25 @@ export class PdfThemeColorRemapper implements IDisposable {
     methodName: M,
     styleProp: 'fillStyle' | 'strokeStyle',
   ) => {
-    const originalKey = ORIGINAL_PAINT_KEYS[methodName]
-    type Args = Parameters<CanvasRenderingContext2D[M]>
-    type PaintFn = (...args: Args) => void
-    const canvasMethod = CanvasRenderingContext2D.prototype[methodName] as PaintFn
-    const original = canvasMethod.bind(ctx) as PaintFn
-    ctx[originalKey] = original as PdfAugmentedCanvasContext[typeof originalKey]
-
-    ctx[methodName] = ((...args: Args) => {
+    registerPdfPaintHandler(ctx, methodName as PdfPaintMethod, (_pipelineCtx, _args, next) => {
       if (!this.isRemapActive) {
-        original(...args)
+        next()
         return
       }
       const current = ctx[styleProp]
       const remapped = this.remapStyle(current)
       if (remapped == null || remapped === current) {
-        original(...args)
+        next()
         return
       }
       ctx.save()
       try {
         ctx[styleProp] = remapped
-        original(...args)
+        next()
       } finally {
         ctx.restore()
       }
-    }) as CanvasRenderingContext2D[M]
+    })
   }
 
   private handleDrawImage = (
@@ -234,6 +221,7 @@ export class PdfThemeColorRemapper implements IDisposable {
     pageOriginHeight: number,
     handleOptions: PdfRenderHandleOptions,
     args: DrawImageArgs,
+    next: () => void,
   ) => {
     if (!handleOptions.imageMinWidth) {
       handleOptions.imageMinWidth = this.minWidth
@@ -249,6 +237,7 @@ export class PdfThemeColorRemapper implements IDisposable {
     const pageCanvasHeight = pageCanvas?.height ?? 0
 
     if (!ctx.originalDrawImage) {
+      next()
       return
     }
     const canvasRecycled =
@@ -258,13 +247,13 @@ export class PdfThemeColorRemapper implements IDisposable {
         pageCanvas.width <= 0 ||
         pageCanvas.height <= 0)
     if (!this.isRemapActive || canvasRecycled || !this.canSamplePageImage(ctx, handleOptions)) {
-      callOriginalDrawImage(ctx, args)
+      next()
       return
     }
 
     const isDark = this.theme?.colorMode === 'dark'
     if (!isDark) {
-      callOriginalDrawImage(ctx, args)
+      next()
       return
     }
 
@@ -272,14 +261,14 @@ export class PdfThemeColorRemapper implements IDisposable {
     const isGrayscale = this.isGrayscaleImageSource(source, ctx.canvas)
     if (!isGrayscale) {
       // Color images always stay original.
-      callOriginalDrawImage(ctx, args)
+      next()
       return
     }
 
     ctx.save()
     try {
       ctx.filter = DARK_GRAYSCALE_INVERT_FILTER
-      callOriginalDrawImage(ctx, args)
+      next()
     } finally {
       ctx.restore()
     }

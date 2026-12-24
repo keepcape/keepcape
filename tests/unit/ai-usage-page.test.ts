@@ -1,9 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import AiUsagePage from '@/user-center/AiUsagePage.vue'
+import AiUsagePage from '@/components/user-center/AiUsagePage.vue'
 import { setHostContext } from '@/hostContext'
-import { setCurrentUser } from '@/user'
+import { setCurrentUser } from '../testUserSession'
 import type { User } from '@/user/types'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
 
@@ -57,7 +57,9 @@ describe('AiUsagePage', () => {
   })
 
   it('shows remaining quota and an empty trend without a host', async () => {
-    setHostContext(undefined as never)
+    setHostContext({
+      settings: { appearance: { language: 'en-US' } },
+    } as never)
     setCurrentUser(loggedIn({ availableAITokenCount: 12800 }))
     const { wrapper, pinia } = mountUsage()
     await flushPromises()

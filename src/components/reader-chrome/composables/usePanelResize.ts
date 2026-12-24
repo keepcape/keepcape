@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
 import {
   beginOverlayPointerLock,
   endOverlayPointerLock,
-} from '@/components/ui/panel-resizer/overlayPointerLock'
+} from '@/lib/pointer/overlayPointerLock'
 import {
   DEFAULT_PANEL_WIDTH,
   LEFT_PANEL_WIDTH_KEY,

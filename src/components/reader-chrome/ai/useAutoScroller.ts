@@ -1,4 +1,4 @@
-import { onBeforeUnmount, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, type Ref } from 'vue'
 import { scrollToBottom, type ScrollToBottomType } from '@/ai/chat/autoScroller'
 
 const BOTTOM_DEVIATION = 30
@@ -12,10 +12,11 @@ export const useAutoScroller = (scrollerEl: Ref<HTMLElement | null>) => {
 
   const getScroller = () => scrollerEl.value
 
-  const follow = (type?: ScrollToBottomType) => {
+  const follow = async (type?: ScrollToBottomType) => {
     lastScrollTime = Date.now()
     const mode = type ?? (allowForceScroll ? 'force' : 'auto')
-    return scrollToBottom(getScroller(), false, mode, BOTTOM_DEVIATION)
+    await nextTick()
+    scrollToBottom(getScroller(), false, mode, BOTTOM_DEVIATION)
   }
 
   const followThrottled = (type?: ScrollToBottomType) => {

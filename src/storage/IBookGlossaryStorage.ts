@@ -1,4 +1,4 @@
-import type { BookGlossary } from '@/fulltext-translate/glossary'
+import type { BookGlossary } from './models/bookGlossary'
 import type { StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 

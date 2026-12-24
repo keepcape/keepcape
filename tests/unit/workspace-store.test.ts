@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageExitHoldMs } from '@/motion/pageTransition'
 import { bindTabReader } from '@/reader/tabReader'
 import { useWorkspaceStore } from '@/stores'
-import { setCurrentUser, type User } from '@/user'
+import { setCurrentUser, type User } from '../testUserSession'
 
 const useExitTimers = () => {
   vi.useFakeTimers()
@@ -490,7 +490,7 @@ describe('useWorkspaceStore', () => {
       refreshTokenExpirationTime: new Date(Date.now() + 60_000),
     } as User)
     const workspace = useWorkspaceStore()
-    workspace.openAiAccessChoice({ mode: 'quota' })
+    workspace.openAiAccessChoice({ mode: 'quota' }, () => true)
     expect(workspace.showAiAccessChoice).toBe(true)
     expect(workspace.aiAccessChoiceMode).toBe('quota')
     workspace.closeAiAccessChoice()

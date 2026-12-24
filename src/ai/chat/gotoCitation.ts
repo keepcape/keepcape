@@ -1,28 +1,18 @@
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { FileLocation, type Reader } from '@foxycape/core/kernal'
-import type { ResourceTabPayload } from '@/tabs/types'
+import type { ResourceTabPayload } from '@/reader-api/resourceTabPayload'
 import { readerBookIds, readerMatchesBookId, tabBookIds } from '../bookIdentity'
 import type { DocumentCitation } from './types'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
+import {
+  listCitationGotos,
+  registerCitationGoto,
+  type CitationGoto,
+  type CitationGotoHandler,
+} from '@/reader-api/citationGoto'
 
-export type CitationGoto = (
-  reader: Reader,
-  citation: DocumentCitation,
-  url?: string,
-) => Promise<boolean>
-
-export type CitationGotoHandler = {
-  supports: (reader: Reader) => boolean
-  goto: CitationGoto
-}
-
-const citationGotos: CitationGotoHandler[] = []
-
-export const registerCitationGoto = (handler: CitationGotoHandler): void => {
-  if (!citationGotos.includes(handler)) {
-    citationGotos.push(handler)
-  }
-}
+export { registerCitationGoto }
+export type { CitationGoto, CitationGotoHandler }
 
 type WorkspaceTabLocator = {
   columns: Array<{ id: string; tabIds: string[] }>
@@ -101,7 +91,7 @@ export const gotoDocumentCitation = async (
     activateWorkspaceTabForResource(workspace, citation.simpleId)
   }
   const url = await resolveCitationUrl(reader, citation)
-  for (const handler of citationGotos) {
+  for (const handler of listCitationGotos()) {
     if (!handler.supports(reader)) {
       continue
     }

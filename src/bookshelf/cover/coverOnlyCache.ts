@@ -1,4 +1,4 @@
-import { composeRemoteCachePath } from '@/reader/remoteCachePath'
+import { composeRemoteCachePath } from '@/cache/remoteCachePath'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { Resource } from '../types'
 

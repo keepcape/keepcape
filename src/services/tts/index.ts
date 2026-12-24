@@ -1,4 +1,5 @@
-export { getTts, resetTts } from './createTts'
+export { createTts, createTtsService } from './createTts'
+export type { ITtsService } from './ITtsService'
 export { isTtsEngineReady } from './engines'
 export { isTtsProviderReady } from './providers'
 export { TtsEventNames } from './TtsEventNames'

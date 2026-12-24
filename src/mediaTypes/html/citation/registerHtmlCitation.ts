@@ -2,8 +2,8 @@ import { FileLocation, type Reader } from '@foxycape/core/kernal'
 import { getElementIndex } from '@foxycape/core/kernal/html/finder'
 import { getTextOffsetInElement } from '@foxycape/core/kernal/html/selection'
 import type { IHtmlDocument } from '@foxycape/core/mediaTypes/html/renderer/IHtmlDocument'
-import { registerCitationGoto } from '@/ai/chat/gotoCitation'
-import type { DocumentCitation } from '@/ai/chat/types'
+import { registerCitationGoto } from '@/reader-api/citationGoto'
+import type { DocumentCitation } from '@/storage/models/citation'
 import { isHtmlRenderer } from '@/mediaTypes/html/isHtmlRenderer'
 import { playHtmlContentRangeGotoAnimation } from '@/mediaTypes/html/marker/htmlMarkLocation'
 import { rangeToReflowableContentRange } from '@/mediaTypes/html/marker/HtmlTextHighlighter'
@@ -112,7 +112,7 @@ export const registerHtmlCitationGoto = () => {
     return
   }
   registered = true
-  registerCitationGoto({
+  registerCitationGoto<DocumentCitation>({
     supports: (reader) => isHtmlRenderer(reader.getRenderer()),
     goto: gotoHtmlCitation,
   })

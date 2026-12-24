@@ -37,6 +37,7 @@ export type SegmentSummaryGeneratorDeps = {
   resolveFileParser: (simpleId: string) => Promise<FileParserSession>
   getResponseLanguage?: RelatedSegmentsDeps['getResponseLanguage']
   events?: Pick<IEventEmitter, 'emit'>
+  isLoggedIn: () => boolean
 }
 
 type SummaryJob = {
@@ -99,6 +100,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
         getUser: () => this.deps.account.getUser(),
         getResponseLanguage,
         events: this.deps.events,
+        isLoggedIn: this.deps.isLoggedIn,
       },
       segments,
       trimmed,
@@ -274,7 +276,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
   /** Fail before any empty segment row is written, so a later retry still hits the byte threshold. */
   private assertTokensBeforeNewSummaries = async () => {
     const inuseModel = await this.deps.modelProvider.getInuseModel()
-    await assertOfficialTokenAvailable(inuseModel.platformId, this.deps.account.getUser, this.deps.events)
+    await assertOfficialTokenAvailable(inuseModel.platformId, this.deps.account.getUser, this.deps.events, this.deps.isLoggedIn)
   }
 
   private executeGenerateSummariesWork = async (
@@ -372,6 +374,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
             this.deps.account.getUser,
             signal,
             this.deps.events,
+            this.deps.isLoggedIn,
           )
           results[index] = {
             ...segment,
@@ -513,6 +516,7 @@ export class SegmentSummaryGenerator implements ISegmentSummaryGenerator {
           this.deps.account.getUser,
           signal,
           this.deps.events,
+          this.deps.isLoggedIn,
         )
         results[index] = {
           ...identity,

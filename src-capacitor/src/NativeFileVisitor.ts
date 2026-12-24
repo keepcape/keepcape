@@ -21,6 +21,7 @@ import { parseDirectoryName } from '@/fileVisitor/getDirectoryName'
 import {
   type DirectoryHandle,
   type FileHandle,
+  type FileVisitorOptions,
   type IFileVisitor,
   type SaveFileOptions,
 } from '@/fileVisitor/IFileVisitor'
@@ -28,8 +29,8 @@ import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { isImageFileName, numberedFileName } from '@/fileVisitor/visibleSave'
 import { nextCacheSegment, toStableCacheRelativePath } from '@/fileVisitor/stableCachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
-import { bindRemoteDownload } from '@/reader/remoteDownloadSession'
-import { CACHE_ROOT_DIR, LIBRARY_ROOT_DIR } from '@/reader/remoteCachePath'
+import { bindTrackedDownload } from '@/fileVisitor/trackDownload'
+import { CACHE_ROOT_DIR, LIBRARY_ROOT_DIR } from '@/lib/cachePath'
 import { copyFileNatively } from './nativeFileCopy'
 import { FileChunkManagerHelper } from './file-chunk-manager/file-chunk.manager.helper'
 import { decodePercentEncodedFileName, decodePercentEncodedFileUrlIfNeeded, toFileChunkPath } from './fileNames'
@@ -88,7 +89,13 @@ const shareWasCancelled = (error: unknown) => {
 }
 
 export class NativeFileVisitor implements IFileVisitor {
-  constructor(private readonly httpClient: IHttpClient) {}
+  constructor(
+    private readonly httpClient: IHttpClient,
+    private readonly options?: FileVisitorOptions,
+  ) {}
+
+  private bindDownload = (downloadOptions?: FileUrlParserOptions) =>
+    bindTrackedDownload(this.options?.trackDownload, downloadOptions)
 
   private readonly segmentSize = 2 * 1024 * 1024
   private cacheFolder: string | undefined
@@ -734,7 +741,7 @@ export class NativeFileVisitor implements IFileVisitor {
       headers[options.authorizationKey] = options.authorizationValue
     }
     const partPath = `${targetPath}.part`
-    const tracked = bindRemoteDownload(options)
+    const tracked = this.bindDownload(options)
     try {
       if (tracked.options.abortController?.signal.aborted) {
         throw new DOMException('The operation was aborted.', 'AbortError')

@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { createRafMove } from '@/components/ui/panel-resizer/rafPointerMove'
+import { createRafMove } from '@/lib/pointer/rafPointerMove'
 import { SWIPE_AXIS_LOCK_PX, shouldCommitSwipe } from '@/gestures/swipeCommit'
 
 export const AI_SHEET_SWIPE_MS = 280

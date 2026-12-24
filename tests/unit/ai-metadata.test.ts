@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AI_METADATA_MAX_ERRORS,
+  isUsableAiModel,
+  resolveAiModelAvailability,
+} from '@/ai/llm/usableAiModel'
+import {
   AI_METADATA_NO_TOC_MID,
   AI_METADATA_NO_TOC_PREFIX,
   AI_METADATA_NO_TOC_SUFFIX,
@@ -10,16 +13,17 @@ import {
   AI_METADATA_WITH_TOC_PREFIX,
   AI_METADATA_WITH_TOC_SUFFIX,
   buildAiMetadataDocumentSection,
-  classifyAiMetadataFailure,
   flattenNavOutlineTitles,
-  hasUsefulAiMetadata,
-  isUsableAiModel,
   isUsefulAiMetadataToc,
+  sampleBookTextForMetadata,
+} from '@/ai/summary/bookTextSample'
+import {
+  AI_METADATA_MAX_ERRORS,
+  classifyAiMetadataFailure,
+  hasUsefulAiMetadata,
   parseAiMetadataJson,
   resolveAiMetadataFailNotice,
   resolveAiMetadataStatusKind,
-  resolveAiModelAvailability,
-  sampleBookTextForMetadata,
   shouldAutoEnrichAiMetadata,
   shouldShowAiMetadataFailure,
 } from '@/bookshelf/aiMetadata/aiMetadata'

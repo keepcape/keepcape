@@ -18,7 +18,10 @@ import type { ProbeImageSize } from './image/collectHtmlImages'
 import type { HtmlImageSizeOwnerIdSource } from './image/StoredHtmlImageLoader'
 import type { ISaveImage } from '@/image/ISaveImage'
 import type { ICollectedImage } from '@/image/ICollectedImage'
-import type { ChatImagePorts } from '@/ai/chat/prepareChatImages'
+import type { IAskAiImage } from '@/image/askAi/IAskAiImage'
+import type { IReaderMarkerLookup } from '@/services/mark/IReaderMarkerLookup'
+import type { IMobileHistoryPort } from '@/reader-api/IMobileHistoryPort'
+import type { ChatImagePorts } from '@/image/prepareChatImages'
 import { HtmlMediaLoader } from './renderer/HtmlMediaLoader'
 import { HtmlVideoFullscreenHistory } from './renderer/HtmlVideoFullscreenHistory'
 
@@ -41,6 +44,9 @@ export type FlowRendererServices = {
   saveImage: ISaveImage
   collectedImage: ICollectedImage
   chatImage?: ChatImagePorts
+  askAiImage?: IAskAiImage
+  markerLookup: IReaderMarkerLookup
+  history?: IMobileHistoryPort
 }
 
 export type CreateHtmlRendererOptions = {
@@ -106,7 +112,7 @@ export const createHtmlRenderer = async (
     constructor() {
       super(owner, fileParser, readerContainer, htmlOptions)
       this.mediaLoader = new HtmlMediaLoader(owner)
-      this.videoFullscreenHistory = new HtmlVideoFullscreenHistory(owner)
+      this.videoFullscreenHistory = new HtmlVideoFullscreenHistory(owner, services.history)
       this.addDocumentPreprocess(this.mediaLoader.preprocessObjects)
       this.imageController = new HtmlImageController(
         this,
@@ -117,6 +123,9 @@ export const createHtmlRenderer = async (
         services.share,
         services.chrome,
         services.chatImage,
+        services.askAiImage,
+        services.markerLookup,
+        services.history,
       )
       this.fontProvider = new HtmlFontProvider(
         this,

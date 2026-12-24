@@ -152,7 +152,10 @@ export class NativeAppHost extends AppHost {
 
   protected override async getFileVisitor(): Promise<NativeFileVisitor> {
     if (!this.nativeFiles) {
-      this.nativeFiles = new NativeFileVisitor(await this.getHttpClient())
+      const { bindRemoteDownload } = await import('@/cache/remoteDownloadSession')
+      this.nativeFiles = new NativeFileVisitor(await this.getHttpClient(), {
+        trackDownload: bindRemoteDownload,
+      })
     }
     return this.nativeFiles
   }
@@ -453,13 +456,22 @@ export class NativeAppHost extends AppHost {
   }
 
   private openNativeFile = async (uri: string, fileName?: string) => {
-    const { useBookshelfStore } = await import('@/bookshelf/useBookshelfStore')
+    const { useBookshelfStore } = await import('@/stores/useBookshelfStore')
     const { toBookshelfPorts } = await import('@/bookshelf/IBookshelfPorts')
+    const { isReadingBackgroundBusy } = await import('@/fulltext-translate/readingBackground/flight')
     const { getHostContext } = await import('@/hostContext')
+    const { useWorkspaceStore } = await import('@/stores')
     const resolvedName = fileName && fileName !== 'unknown' ? fileName : undefined
-    await useBookshelfStore().openExternalFile(toBookshelfPorts(getHostContext()), uri, {
-      fileName: resolvedName,
-      offerShelf: true,
-    })
+    await useBookshelfStore().openExternalFile(
+      toBookshelfPorts(getHostContext(), {
+        workspace: useWorkspaceStore(),
+        isBookBusy: isReadingBackgroundBusy,
+      }),
+      uri,
+      {
+        fileName: resolvedName,
+        offerShelf: true,
+      },
+    )
   }
 }

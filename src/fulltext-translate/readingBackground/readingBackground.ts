@@ -1,6 +1,5 @@
-import type { IOwner } from '@/identity/IOwner'
+import type { ReadingOrientationPorts } from '@/fulltext-api/ports'
 import type { Resource } from '@/resource'
-import type { IStorage } from '@/storage/IStorage'
 import type { ReadingBackground } from '@/storage/IReadingBackgroundStorage'
 
 export const READING_BACKGROUND_MAX_ERRORS = 3
@@ -79,10 +78,7 @@ export const formatReadingBackgroundBlock = (input: { abstract?: string; backgro
   return lines.join('\n')
 }
 
-export type ReadingOrientationPorts = {
-  storage: Pick<IStorage, 'resource' | 'readingBackground'>
-  owner: IOwner
-}
+export type { ReadingOrientationPorts }
 
 export const loadReadingOrientation = async (
   ports: ReadingOrientationPorts | undefined,

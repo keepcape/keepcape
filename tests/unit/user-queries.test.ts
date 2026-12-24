@@ -1,14 +1,8 @@
 import { EventEmitter } from '@foxycape/core/kernal'
 import type { User } from '@/user/types'
 import { UserEventNames } from '@/user/UserEventNames'
-import {
-  bindUserSession,
-  findOauth,
-  isLoggedIn,
-  isVip,
-  setCurrentUser,
-} from '@/user/userQueries'
-import { afterEach, describe, expect, it } from 'vitest'
+import { createUserSession } from '@/user/userQueries'
+import { describe, expect, it } from 'vitest'
 
 const future = () => new Date(Date.now() + 60_000)
 
@@ -25,53 +19,52 @@ const createUser = (overrides: Partial<User> = {}): User =>
     ...overrides,
   }) as User
 
-afterEach(() => {
-  setCurrentUser(undefined)
-})
-
 describe('userQueries session', () => {
   it('isLoggedIn and isVip read from currentUser', () => {
-    expect(isLoggedIn()).toBe(false)
-    expect(isVip()).toBe(false)
+    const session = createUserSession()
+    expect(session.isLoggedIn()).toBe(false)
+    expect(session.isVip()).toBe(false)
 
-    setCurrentUser(
+    session.setCurrentUser(
       createUser({
         isVip: 1,
         vipState: { purchasetype: 1, expired: false },
       }),
     )
 
-    expect(isLoggedIn()).toBe(true)
-    expect(isVip()).toBe(true)
+    expect(session.isLoggedIn()).toBe(true)
+    expect(session.isVip()).toBe(true)
   })
 
   it('findOauth reads oauths from currentUser', () => {
-    setCurrentUser(
+    const session = createUserSession()
+    session.setCurrentUser(
       createUser({
         oauths: [{ platformName: 'google', scopeType: 'netdisk', accessToken: 'g' }],
       }),
     )
-    expect(findOauth('google', 'netdisk')?.accessToken).toBe('g')
-    expect(findOauth('dropbox', 'netdisk')).toBeUndefined()
+    expect(session.findOauth('google', 'netdisk')?.accessToken).toBe('g')
+    expect(session.findOauth('dropbox', 'netdisk')).toBeUndefined()
   })
 
   it('updates currentUser from login, refresh, and logout events', () => {
+    const session = createUserSession()
     const events = new EventEmitter()
-    bindUserSession(events)
+    session.bind(events)
 
     const loggedIn = createUser({ id: 'login-user' })
     events.emit(UserEventNames.LoginSuccessfully, loggedIn)
-    expect(isLoggedIn()).toBe(true)
+    expect(session.isLoggedIn()).toBe(true)
 
     const refreshed = createUser({
       id: 'refresh-user',
       oauths: [{ platformName: 'google', scopeType: 'netdisk' }],
     })
     events.emit(UserEventNames.RefreshUserSuccessfully, refreshed)
-    expect(findOauth('google', 'netdisk')).toBeTruthy()
+    expect(session.findOauth('google', 'netdisk')).toBeTruthy()
 
     events.emit(UserEventNames.Logout)
-    expect(isLoggedIn()).toBe(false)
-    expect(findOauth('google', 'netdisk')).toBeUndefined()
+    expect(session.isLoggedIn()).toBe(false)
+    expect(session.findOauth('google', 'netdisk')).toBeUndefined()
   })
 })

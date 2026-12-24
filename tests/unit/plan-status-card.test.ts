@@ -1,8 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import PlanStatusCard from '@/user-center/plans/PlanStatusCard.vue'
+import PlanStatusCard from '@/components/user-center/plans/PlanStatusCard.vue'
 import { setHostContext } from '@/hostContext'
-import { setCurrentUser, type User } from '@/user'
+import { setCurrentUser, type User } from '../testUserSession'
 
 const mountCard = () =>
   mount(PlanStatusCard, {

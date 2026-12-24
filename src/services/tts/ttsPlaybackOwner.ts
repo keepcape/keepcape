@@ -1,14 +1,19 @@
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
-
 type TtsPlaybackOwner = {
   columnId: string
   tabId: string
 }
 
+type TtsRevealHandler = (owner: TtsPlaybackOwner) => Promise<void> | void
+
 let playbackOwner: TtsPlaybackOwner | null = null
+let revealHandler: TtsRevealHandler | null = null
 
 export const setTtsPlaybackOwner = (owner: TtsPlaybackOwner | null) => {
   playbackOwner = owner
+}
+
+export const setTtsRevealHandler = (handler: TtsRevealHandler | null) => {
+  revealHandler = handler
 }
 
 export const clearTtsPlaybackOwner = (owner?: TtsPlaybackOwner | null) => {
@@ -25,23 +30,8 @@ export const clearTtsPlaybackOwner = (owner?: TtsPlaybackOwner | null) => {
 
 /** Bring the speaking book tab to the front before syncing location. */
 export const revealTtsPlaybackOwner = async () => {
-  if (!playbackOwner) {
+  if (!playbackOwner || !revealHandler) {
     return
   }
-  const workspace = useWorkspaceStore()
-  const { columnId, tabId } = playbackOwner
-  const column = workspace.columns.find((item) => item.id === columnId)
-  if (!column?.tabIds.includes(tabId)) {
-    return
-  }
-  if (workspace.activeColumnId === columnId && column.activeTabId === tabId) {
-    return
-  }
-  workspace.setActiveTab(columnId, tabId)
-  workspace.showWorkspace()
-  await new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => resolve())
-    })
-  })
+  await revealHandler(playbackOwner)
 }

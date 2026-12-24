@@ -1,4 +1,4 @@
-import type { Segment } from '@/ai/summary/types'
+import type { Segment } from './models/segment'
 import type { StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 

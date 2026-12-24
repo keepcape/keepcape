@@ -7,7 +7,7 @@ import type {
   StoredLlmMessage,
 } from '@/storage/ILlmChatStorage'
 import type { DataSearchOptions, StorageOrigin } from '@/storage/IStorage'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,

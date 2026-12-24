@@ -500,7 +500,7 @@ export class LlmClient implements ILlmClient {
       await this.deps.aiQuota.markExhausted?.()
       const intensity = request.quotaNotice ?? 'dialog'
       if (intensity !== 'none') {
-        notifyOfficialQuotaExhausted(this.events, { intensity })
+        notifyOfficialQuotaExhausted(this.events, { intensity, isLoggedIn: this.deps.isLoggedIn })
       }
       this.errorThrower.throw(JSON.stringify(this.quotaExhaustedPayload()), 'no-ai-token')
     }

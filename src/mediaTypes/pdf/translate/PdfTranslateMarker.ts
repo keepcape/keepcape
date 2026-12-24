@@ -16,7 +16,7 @@ import {
   selectionToPdfContentRange,
 } from '@/mediaTypes/pdf/marker/pdfMarkLocation'
 import { BaseTranslateMarker } from '@/services/translator/BaseTranslateMarker'
-import { getSimpleId } from '@/mediaTypes/relatedId'
+import { getSimpleId } from '@/reader-api/getSimpleId'
 
 export class PdfTranslateMarker extends BaseTranslateMarker {
   constructor(

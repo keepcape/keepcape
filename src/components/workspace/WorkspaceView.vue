@@ -9,12 +9,14 @@ import { COMPACT_LAYOUT_PX, EXPANDED_LAYOUT_PX } from '@/composables/adaptiveChr
 import { AI_SHEET_SWIPE_MS, type AiSheetDrag } from '@/components/reader-chrome/ai/useAiSheetSwipe'
 
 const AiPanel = defineAsyncComponent(() => import('@/components/reader-chrome/ai/AiPanel.vue'))
-const LoginPanel = defineAsyncComponent(() => import('@/user/LoginPanel.vue'))
+const LoginPanel = defineAsyncComponent(() => import('@/components/user/LoginPanel.vue'))
 import ColumnHost from './ColumnHost.vue'
 import ColumnResizer from './ColumnResizer.vue'
 import { migratePrefKey } from '@/lib/prefKeys'
 import { getHostContext } from '@/hostContext'
+import { toChatServiceDeps } from '@/hostPorts'
 import type { ChatServiceContextDeps } from '@/ai/chat/useChatService'
+import { tabBookIds } from '@/ai/bookIdentity'
 
 const MIN_RATIO = 0.12
 const DEFAULT_AI_WIDTH = 360
@@ -24,8 +26,6 @@ const AI_PANEL_WIDTH_KEY = migratePrefKey(
   'foxycape.workspace.aiPanelWidth',
   'keepcape.workspace.aiPanelWidth',
 )
-
-const chatDeps = computed((): ChatServiceContextDeps => getHostContext())
 
 const readAiWidth = () => {
   try {
@@ -47,6 +47,22 @@ const writeAiWidth = (value: number) => {
 
 const workspace = useWorkspaceStore()
 const { columns, showAi, showLogin, aiSheetDiscardNonce } = storeToRefs(workspace)
+
+const findOpenTabSource = (simpleId: string) => {
+  for (const tab of Object.values(workspace.tabs)) {
+    if (tab?.url == null) {
+      continue
+    }
+    if (tabBookIds(tab).includes(simpleId)) {
+      return { url: tab.url, payload: tab.payload }
+    }
+  }
+  return undefined
+}
+
+const chatDeps = computed((): ChatServiceContextDeps =>
+  toChatServiceDeps(getHostContext(), { findOpenTabSource }),
+)
 const root = ref<HTMLElement | null>(null)
 const readingColumnEl = ref<HTMLElement | null>(null)
 const isNarrow = ref(false)

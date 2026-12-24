@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
-import { useUserRailSwipe } from '@/app-shell/useUserRailSwipe'
+import { useUserRailSwipe } from '@/components/app-shell/useUserRailSwipe'
 import { clearShelfSwipeClaim, markShelfSwipeClaim, shelfClaimsNextSwipe } from '@/bookshelf/shelfSwipeClaim'
 import {
   clampUserRailWidth,

@@ -68,9 +68,11 @@ export class TauriAppHost extends AppHost {
 
   protected override async getFileVisitor(): Promise<IFileVisitor> {
     if (!this.tauriFiles) {
+      const { bindRemoteDownload } = await import('@/cache/remoteDownloadSession')
       this.tauriFiles = new TauriFileVisitor(
         await this.getHttpClient(),
         (await this.getStorage()).kv,
+        { trackDownload: bindRemoteDownload },
       )
     }
     return this.tauriFiles
@@ -148,6 +150,7 @@ export class TauriAppHost extends AppHost {
         apiClient: deps.apiClient,
         account: deps.account,
         events: deps.events,
+        userSession: this.getUserSession(),
         openWindow: () => (typeof window === 'undefined' ? null : window.open('about:blank')),
         closeWindow: closeOwnedPopup,
       })

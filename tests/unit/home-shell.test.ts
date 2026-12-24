@@ -2,17 +2,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { loadSampleEpubFile } from '@/reader/openSource'
-import ResourceActionSheet from '@/bookshelf/ResourceActionSheet.vue'
-import AppTopBar from '@/app-shell/AppTopBar.vue'
+import ResourceActionSheet from '@/components/bookshelf/ResourceActionSheet.vue'
+import AppTopBar from '@/components/app-shell/AppTopBar.vue'
 import HomePage from '@/pages/HomePage.vue'
 import { resetMobileHistoryStack } from '@/composables'
 import { useHomeShellStore, useWorkspaceStore } from '@/stores'
 import { setHostContext } from '@/hostContext'
 import { APPEARANCE_DEFAULTS, READER_DEFAULTS, TABS_DEFAULTS } from '@/settings'
 import type { IHostContext } from '@/IHostContext'
-import { setCurrentUser, type User } from '@/user'
+import { setCurrentUser, type User } from '../testUserSession'
+import { createUserSession } from '@/user/userQueries'
 import * as requestAppReview from '@/app-review/requestAppReview'
 
 Object.defineProperty(window, 'matchMedia', {
@@ -42,17 +43,7 @@ vi.mock('@/reader/openSource', async () => {
   }
 })
 
-vi.mock('@/ai/llm', () => ({
-  DefaultOfficialPlatformId: 'official',
-  useModelProvider: vi.fn(() => ({
-    getSettings: vi.fn(async () => []),
-    setInUseModel: vi.fn(),
-    removeSetting: vi.fn(),
-    removeModel: vi.fn(),
-  })),
-}))
-
-vi.mock('@/sdk/Sdk', () => {
+vi.mock('@/reader/createReader', () => {
   const createStubReader = () => ({
     id: 'reader-1',
     loaded: false,
@@ -76,12 +67,7 @@ vi.mock('@/sdk/Sdk', () => {
     },
   })
   return {
-    AppClient: class {
-      initialize = vi.fn(async () => undefined)
-      createReader = vi.fn(async () => createStubReader())
-      disposeReader = vi.fn(async () => undefined)
-      mountReader = vi.fn(async () => createStubReader())
-    },
+    createReaderInstance: vi.fn(async () => createStubReader()),
   }
 })
 
@@ -216,6 +202,22 @@ const shellHost = (deviceType = 'desktop', os = 'windows') => ({
       readAccessToken: async () => '',
       remove: async () => false,
     },
+    tts: {
+      get: async () => {
+        throw new Error('TTS is not available in tests')
+      },
+      reset: async () => undefined,
+    },
+    appCache: {
+      register: () => undefined,
+      list: async () => [],
+      clear: async () => undefined,
+      subscribe: () => () => undefined,
+      getSnapshot: () => null,
+      markBytesStale: () => undefined,
+      dispose: () => undefined,
+    },
+    userSession: createUserSession(),
   },
 })
 

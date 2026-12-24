@@ -4,7 +4,7 @@ import type { IKVStorage } from '@/storage/IKVStorage'
 import { HtmlSearcher } from '@/mediaTypes/html/search/HtmlSearcher'
 import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import { charOffsetsToRangeForScope, getTextForScope } from './ignoreTags'
-import { getFulltextTextScopeFromContext, type FulltextCompatContext } from '@/fulltext-translate/compat/types'
+import { getFulltextTextScopeFromContext, type FulltextCompatContext } from '@/fulltext-api/compat'
 
 export class FulltextHtmlSearcher extends HtmlSearcher {
   constructor(

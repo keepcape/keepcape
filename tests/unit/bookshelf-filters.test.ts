@@ -1,10 +1,11 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, type BookshelfItem } from '@/bookshelf/types'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
-import { setHostContext } from '@/hostContext'
-import { setCurrentUser } from '@/user'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
+import { getHostContext, setHostContext } from '@/hostContext'
+import { setCurrentUser } from '../testUserSession'
 import type { User } from '@/user/types'
+import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 
 const memoryLocalStorage = () => {
   const store = new Map<string, string>()
@@ -100,6 +101,10 @@ describe('bookshelf filters', () => {
   it('hides unmarked synced files while scope is selected', () => {
     setCurrentUser({ bookSyncScope: 'selected' } as User)
     const bookshelf = useBookshelfStore()
+    bookshelf.bindShelfEvents({
+      userSession: getHostContext().services.userSession,
+      events: { on: () => undefined, off: () => undefined },
+    } as unknown as IBookshelfPorts)
     bookshelf.resources = [
       book({ id: 1, simpleId: 'local', fileName: 'local.epub' }),
       book({

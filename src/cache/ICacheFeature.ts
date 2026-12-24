@@ -1,4 +1,4 @@
-import type { IFileVisitor } from '@/fileVisitor'
+import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 import type { IKVStorage } from '@/storage/IKVStorage'
 
 export type CacheFeatureId = 'fulltext' | 'spineTexts' | 'fonts' | 'books' | 'collectedImages' | 'tts'

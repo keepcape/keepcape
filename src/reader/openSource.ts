@@ -1,7 +1,8 @@
 import { OpenOptions } from '@foxycape/core/kernal'
 import { getExtension, getFileName } from '@foxycape/core/kernal/common/path'
 import sampleEpubUrl from '@/assets/sample.epub?url'
-import type { ResourceTabPayload } from '@/tabs/types'
+import { formatCatalogExtensions, normalizeFormatExtension } from '@/mediaTypes/formatCatalog'
+import type { ResourceTabPayload } from '@/reader-api/resourceTabPayload'
 
 export const SAMPLE_EPUB_FILE_NAME = 'sample.epub'
 
@@ -25,7 +26,7 @@ export const loadSampleEpubFile = async () => {
   })
 }
 
-const FILE_NAME_TITLE_PATTERN = /\.(epub|pdf|txt|mobi|azw3?|fb2|html?)$/i
+const catalogTitleExtensions = new Set(formatCatalogExtensions())
 
 export const isLikelyFileNameTitle = (title: string, fileName?: string) => {
   const value = title.trim()
@@ -35,7 +36,7 @@ export const isLikelyFileNameTitle = (title: string, fileName?: string) => {
   if (fileName && value === fileName.trim()) {
     return true
   }
-  return FILE_NAME_TITLE_PATTERN.test(value)
+  return catalogTitleExtensions.has(normalizeFormatExtension(getExtension(value, true)))
 }
 
 export const resolveOpenedTabTitle = (input: {

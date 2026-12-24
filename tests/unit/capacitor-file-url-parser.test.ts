@@ -5,7 +5,7 @@ import type { ILocale } from '@foxycape/core/kernal'
 import type { IFileVisitor } from '@/fileVisitor'
 import { getHostContext, hasHostContext, setHostContext } from '@/hostContext'
 import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
-import { resetRemoteDownloadSessions } from '@/reader/remoteDownloadSession'
+import { resetRemoteDownloadSessions } from '@/cache/remoteDownloadSession'
 import { FileUrlParser, toArrayBuffer } from '../../src-capacitor/src/FileUrlParser'
 
 const createLocale = (): ILocale => ({

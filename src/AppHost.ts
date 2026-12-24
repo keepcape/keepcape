@@ -25,7 +25,8 @@ import type { INetdiskAuthorize } from "./netdisk/INetdiskAuthorize";
 import { WebNetdiskAuthorize } from "./netdisk/WebNetdiskAuthorize";
 import type { AppConfigFile } from "./config/appConfig";
 import { SimpleLocale } from "./i18n/SimpleLocale";
-import { bindUserSession } from "./user/userQueries";
+import { createUserSession } from "./user/userQueries";
+import type { IUserSession } from "./user/IUserSession";
 import type { User } from "./user/types";
 import { requestLogin } from "./user/UserEventNames";
 import type { IGlobalWorker } from "./workers";
@@ -37,9 +38,10 @@ import { WebPayment } from "./payment/WebPayment";
 import { ensureReadableStreamAsyncIterator } from "./lib/ensureReadableStreamAsyncIterator";
 import type { IUrlOpener } from "./urlHandlers/IUrlOpener";
 import { DefaultUrlOpener } from "./urlHandlers/DefaultUrlOpener";
-import { bindAppCache } from "./app-shell/appCache";
-import { bindTtsPorts } from "./services/tts/createTts";
 import { createAppServices, createNetdiskCredentialsFromHost } from "./createAppServices";
+import { registerAppCacheFeatures } from "./app-shell/registerCacheFeatures";
+import { resetAiTranslator } from "./ai/translator";
+import { bindAiTranslatorReset } from "./services/translator";
 import type { INetdiskCredentials } from "./netdisk/INetdiskCredentials";
 import type { IAppServices } from "./IAppServices";
 import type { IGoogleDrive } from "./bookshelf/google-drive/IGoogleDrive";
@@ -95,6 +97,14 @@ export abstract class AppHost {
     private appServices?: IAppServices;
     private googleDrive?: IGoogleDrive;
     private payment?: IHostContext["payment"];
+    private userSession?: IUserSession;
+
+    protected getUserSession(): IUserSession {
+        if (!this.userSession) {
+            this.userSession = createUserSession();
+        }
+        return this.userSession;
+    }
 
     protected async getHttpClient() {
         if (!this.httpClient) {
@@ -191,7 +201,13 @@ export abstract class AppHost {
                 internalUrlBuilder,
                 async () => device.getId(),
             );
-            this.apiClient = new ApiClient(httpClient, device, await this.getCrypto(), apiSettings);
+            this.apiClient = new ApiClient(
+                httpClient,
+                device,
+                await this.getCrypto(),
+                apiSettings,
+                async () => (await this.getStorage()).deviceSignKey,
+            );
         }
         return this.apiClient;
     }
@@ -210,6 +226,7 @@ export abstract class AppHost {
                 apiClient: await this.getApiClient(),
                 storage: this.rawStorage?.kv ?? storage.kv,
                 events: await this.getEvents(),
+                userSession: this.getUserSession(),
             });
             this.storageOptions.owner = this.account;
         }
@@ -253,6 +270,7 @@ export abstract class AppHost {
                 apiClient: deps.apiClient,
                 account: deps.account,
                 events: deps.events,
+                userSession: this.getUserSession(),
                 openWindow: () => (typeof window === "undefined" ? null : window.open("about:blank")),
             });
         }
@@ -326,10 +344,12 @@ export abstract class AppHost {
     protected async getFileVisitor(): Promise<IFileVisitor> {
         if (!this.fileVisitor) {
             const { WebFileVisitor } = await import("./fileVisitor");
+            const { bindRemoteDownload } = await import("./cache/remoteDownloadSession");
             this.fileVisitor = new WebFileVisitor(
                 await this.getHttpClient(),
                 (await this.getStorage()).kv,
                 await this.getOpfsWorker(),
+                { trackDownload: bindRemoteDownload },
             );
         }
         return this.fileVisitor;
@@ -644,6 +664,7 @@ export abstract class AppHost {
             device: services.device,
             storage: rawKv,
             getCurrentLanguage: () => services.locale.getCurrentLanguage(),
+            deviceSignKeyStore: async () => (await this.getStorage()).deviceSignKey,
         });
         const registerDevice = () => deviceService.ensureRegistered();
         this.registerDevice = registerDevice;
@@ -654,7 +675,7 @@ export abstract class AppHost {
         services.apiClient.requestHandler = (data, options) =>
             accessTokenAppender.appendAccessToken(data, options);
         const aiQuota = await this.getAiQuota();
-        const oauthAuthorize = await this.getOauthAuthorize();
+        await this.getOauthAuthorize();
         const netdiskAuthorize = await this.getNetdiskAuthorize();
         const passport = await this.getPassport();
         const isWXAppInstalled = () => this.isWXAppInstalled();
@@ -667,11 +688,6 @@ export abstract class AppHost {
 
         const globalWorker = await this.getGlobalWorker();
         const fileVisitor = await this.getFileVisitor();
-        bindAppCache({
-            fileVisitor,
-            storage: services.storage,
-            events: services.events,
-        });
         const fontActivator = await this.getFontActivator();
         const fontLoader = await this.getFontLoader();
         await fontLoader.initialize();
@@ -696,6 +712,7 @@ export abstract class AppHost {
                     canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
                 }),
         );
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
         const host = this;
         const context: IHostContext = {
             ...services,
@@ -727,15 +744,25 @@ export abstract class AppHost {
                 ),
             aiMetadata: {
                 resolveUsableModel: () =>
-                    import("./bookshelf/aiMetadata/extractAiMetadata").then(({ resolveUsableAiModel }) =>
+                    import("./ai/llm/usableAiModel").then(({ resolveUsableAiModel }) =>
                         resolveUsableAiModel(
-                            { kv: context.storage.kv, account: context.account, locale: context.locale },
-                            context.events,
+                            {
+                                account: context.account,
+                                modelProvider: context.services.modelProvider,
+                            },
                         ),
                     ),
                 extract: (options) =>
                     import("./bookshelf/aiMetadata/extractAiMetadata").then(({ extractAiMetadata }) =>
-                        extractAiMetadata(context, options),
+                        extractAiMetadata(
+                            {
+                                ...context,
+                                isLoggedIn: () => context.services.userSession.isLoggedIn(),
+                                llm: context.services.llm,
+                                modelProvider: context.services.modelProvider,
+                            },
+                            options,
+                        ),
                     ),
             },
             supportChooseDirectories: () => this.supportChooseDirectories(),
@@ -774,7 +801,14 @@ export abstract class AppHost {
             clipboard: context.clipboard,
             pickGoogleDriveFiles: context.pickGoogleDriveFiles,
             netdiskCredentials: await this.getNetdiskCredentials(),
+            events: context.events,
+            createTts: context.createTts,
+            userSession: this.getUserSession(),
+            aiQuota: context.aiQuota,
         });
+        registerAppCacheFeatures(context.services.appCache);
+        bindAiTranslatorReset(resetAiTranslator);
+        this.getUserSession().bind(context.events);
         this.appServices = context.services;
         this.googleDrive = context.services.googleDrive;
         this.netdiskCredentials = context.services.netdiskCredentials;
@@ -784,15 +818,6 @@ export abstract class AppHost {
         settings.subscribe((change) => {
             void this.applyAppearance(context, change);
         });
-        bindTtsPorts({
-            createTts: context.createTts,
-            storage: context.storage,
-            apiClient: context.apiClient,
-            device: context.device,
-            events: context.events,
-            locale: context.locale,
-        });
-        bindUserSession(services.events);
         if (this.shouldDeferPrivacyStartup()) {
             context.privacyConsent = this.createPrivacyConsent(context);
             setHostContext(context);

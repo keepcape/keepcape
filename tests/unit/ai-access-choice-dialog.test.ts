@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import AiAccessChoiceDialog from '@/components/reader-chrome/ai/AiAccessChoiceDialog.vue'
-import { setCurrentUser } from '@/user'
+import { setCurrentUser } from '../testUserSession'
 import type { User } from '@/user/types'
 
 const loggedIn = (overrides: Partial<User> = {}): User =>

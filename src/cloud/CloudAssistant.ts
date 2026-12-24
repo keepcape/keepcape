@@ -11,7 +11,7 @@ import { OSS_STORAGE_FULL_CODE } from '@/oss'
 import type { IStorage } from '@/storage/IStorage'
 import { requestStorageFullNotice } from '@/user/UserEventNames'
 import type { StorageOrigin } from '@/storage/IStorage'
-import { isOfficialStorageFull } from '@/user-center/plans/planTypes'
+import { isOfficialStorageFull } from '@/user/officialStorage'
 
 export type CloudAssistantDeps = {
   objectBackend: IObjectBackend

@@ -3,7 +3,7 @@ import { PdfOptions } from '@foxycape/core/mediaTypes/pdf/PdfOptions'
 import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
 import type { ISaveImage } from '@/image/ISaveImage'
 import type { ICollectedImage } from '@/image/ICollectedImage'
-import type { ChatImagePorts } from '@/ai/chat/prepareChatImages'
+import type { ChatImagePorts } from '@/image/prepareChatImages'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import type { ISpineTextsFileStore } from '@/services/texts/ISpineTextsFileStore'
 import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
@@ -17,6 +17,13 @@ import { registerPdfInteraction } from './interaction/registerPdfInteraction'
 import { registerPdfSearcher } from './search/registerPdfSearcher'
 import { registerPdfTextBuilder } from './text/registerPdfTextBuilder'
 import { registerPdfTtsTextProvider } from './text/registerPdfTtsTextProvider'
+import type { IAskAiImage } from '@/image/askAi/IAskAiImage'
+import type { IReaderMarkerLookup } from '@/services/mark/IReaderMarkerLookup'
+import type { IMobileHistoryPort } from '@/reader-api/IMobileHistoryPort'
+import {
+  createWindowPdfPasswordPrompt,
+  type IPdfPasswordPrompt,
+} from './IPdfPasswordPrompt'
 
 let themeAlphaRegistered = false
 
@@ -48,6 +55,10 @@ export type RegisterPdfMediaTypeOptions = {
   saveImage: ISaveImage
   collectedImage: ICollectedImage
   chatImage?: ChatImagePorts
+  askAiImage?: IAskAiImage
+  markerLookup?: IReaderMarkerLookup
+  pdfPasswordPrompt?: IPdfPasswordPrompt
+  history?: IMobileHistoryPort
 }
 
 const passwordPromptBound = new WeakSet<MediaTypeHost>()
@@ -57,7 +68,10 @@ const joinAssetUrl = (baseUrl: string, path: string) => {
   return `${normalizedBase}${path.replace(/^\//, '')}`
 }
 
-const bindPdfPasswordPrompt = (host: MediaTypeHost) => {
+const bindPdfPasswordPrompt = (
+  host: MediaTypeHost,
+  prompt: IPdfPasswordPrompt = createWindowPdfPasswordPrompt(),
+) => {
   if (passwordPromptBound.has(host)) {
     return
   }
@@ -68,7 +82,7 @@ const bindPdfPasswordPrompt = (host: MediaTypeHost) => {
       callback: (password: string | Error) => Promise<void> | void,
       reason: string,
     ) => {
-      const password = window.prompt(reason)
+      const password = await prompt.prompt(reason)
       if (password == null) {
         await callback(new Error('password cancelled'))
         return
@@ -121,7 +135,7 @@ export const registerPdfMediaType = async (
     pdfOptions.showPasswordPrompt = true
   }
   if (shouldPromptPassword) {
-    bindPdfPasswordPrompt(host)
+    bindPdfPasswordPrompt(host, config.pdfPasswordPrompt)
   }
   const documentInitParametersCallback = pdfOptions.documentInitParametersCallback
   pdfOptions.documentInitParametersCallback = (documentInitParameters) => {
@@ -187,6 +201,9 @@ export const registerPdfMediaType = async (
         config.share,
         config.chrome,
         config.chatImage,
+        config.askAiImage,
+        config.markerLookup,
+        config.history,
       )
     },
   )

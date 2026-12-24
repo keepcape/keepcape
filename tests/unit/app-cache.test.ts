@@ -17,9 +17,10 @@ import {
   IMPORTED_FONTS_TABLE,
 } from '@/services/font/fontStorage'
 import { SPINE_TEXTS_DIR } from '@/services/texts/ISpineTextsFileStore'
-import { bindAppCache, resetAppCache } from '@/app-shell/appCache'
-import * as remoteDownloadSession from '@/reader/remoteDownloadSession'
-import { BOOKS_CACHE_DIR } from '@/reader/remoteCachePath'
+import { createBoundAppCache } from '@/app-shell/appCache'
+import type { IAppCache } from '@/cache'
+import * as remoteDownloadSession from '@/cache/remoteDownloadSession'
+import { BOOKS_CACHE_DIR } from '@/cache/remoteCachePath'
 import { FONT_PREVIEW_DIR } from '@/services/font/FontPreview'
 
 const createHost = (overrides?: {
@@ -112,13 +113,21 @@ const createHost = (overrides?: {
 }
 
 describe('appCache', () => {
+  let cache: IAppCache | undefined
+  const bind = (host: { fileVisitor: unknown; storage: unknown; events?: unknown }) => {
+    cache?.dispose()
+    cache = createBoundAppCache(host as never)
+    return cache
+  }
+
   afterEach(() => {
-    invalidateAppCacheItems()
-    resetAppCache()
+    invalidateAppCacheItems(cache)
+    cache?.dispose()
+    cache = undefined
   })
 
   it('hides empty items and defaults only safe entries to selected', async () => {
-    bindAppCache(
+    bind(
       createHost({
         sizes: {
           [FULLTEXT_TRANSLATE_DIR]: 12,
@@ -131,14 +140,14 @@ describe('appCache', () => {
       }) as never,
     )
 
-    const items = await listAppCacheItems()
+    const items = await listAppCacheItems(cache)
     expect(items.map((item) => item.id)).toEqual(['fulltext', 'fonts', 'books', 'collectedImages'])
     expect(items.find((item) => item.id === 'fulltext')?.isSafe).toBe(true)
     expect(items.find((item) => item.id === 'fonts')?.isSafe).toBe(false)
     expect(items.find((item) => item.id === 'books')?.isSafe).toBe(true)
     expect(items.find((item) => item.id === 'collectedImages')?.isSafe).toBe(false)
-    expect(await getAppCacheTotalSize()).toBe(66)
-    expect(getAppCacheSnapshot()).toEqual(items)
+    expect(await getAppCacheTotalSize(cache)).toBe(66)
+    expect(getAppCacheSnapshot(cache)).toEqual(items)
   })
 
   it('reuses the last scan until refresh or invalidate', async () => {
@@ -155,13 +164,13 @@ describe('appCache', () => {
       sizeCalls += 1
       return getDirectorySize(path)
     }
-    bindAppCache(host as never)
+    bind(host as never)
 
-    const first = await listAppCacheItems(true)
-    const second = await listAppCacheItems()
+    const first = await listAppCacheItems(cache, true)
+    const second = await listAppCacheItems(cache)
     expect(second).toBe(first)
     const callsAfterReuse = sizeCalls
-    await listAppCacheItems(true)
+    await listAppCacheItems(cache, true)
     expect(sizeCalls).toBeGreaterThan(callsAfterReuse)
   })
 
@@ -176,10 +185,10 @@ describe('appCache', () => {
       books: [{ handle: 'novel.epub', size: 16 }, { handle: { name: 'picker.epub' } }],
       currentFont: { name: 'imported:a', family: 'A', title: 'A', source: 'imported' },
     })
-    bindAppCache(host as never)
+    bind(host as never)
 
-    expect(canUseAppCache()).toBe(true)
-    await clearAppCacheItems(['fulltext', 'fonts'])
+    expect(canUseAppCache(host.fileVisitor as never)).toBe(true)
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['fulltext', 'fonts'])
     expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR, IMPORTED_FONT_DIR, FONT_PREVIEW_DIR])
     expect(host.deletedDirs.includes('')).toBe(false)
     expect(host.deletedFiles).toEqual([])
@@ -188,7 +197,7 @@ describe('appCache', () => {
   })
 
   it('adds preview images to the font cache size', async () => {
-    bindAppCache(
+    bind(
       createHost({
         sizes: {
           [IMPORTED_FONT_DIR]: 8,
@@ -198,12 +207,12 @@ describe('appCache', () => {
       }) as never,
     )
 
-    const items = await listAppCacheItems(true)
+    const items = await listAppCacheItems(cache, true)
     expect(items.find((item) => item.id === 'fonts')?.size).toBe(11)
   })
 
   it('measures each feature directory under the cache root', async () => {
-    bindAppCache(
+    bind(
       createHost({
         sizes: {
           [`cache/${FULLTEXT_TRANSLATE_DIR}`]: 12,
@@ -213,10 +222,10 @@ describe('appCache', () => {
       }) as never,
     )
 
-    const items = await listAppCacheItems(true)
+    const items = await listAppCacheItems(cache, true)
     expect(items.map((item) => item.id)).toEqual(['fulltext', 'books'])
     expect(items.find((item) => item.id === 'books')?.size).toBe(80)
-    expect(await getAppCacheTotalSize()).toBe(92)
+    expect(await getAppCacheTotalSize(cache)).toBe(92)
   })
 
   it('deletes only the books directory when books are selected', async () => {
@@ -225,9 +234,9 @@ describe('appCache', () => {
       books: [{ handle: 'D:/books/local.epub', size: 9 }],
       cacheFolder: 'cache/',
     })
-    bindAppCache(host as never)
+    bind(host as never)
 
-    await clearAppCacheItems(['books'])
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['books'])
     expect(abort).toHaveBeenCalledTimes(1)
     expect(host.deletedFiles).toEqual([])
     expect(host.deletedDirs).toEqual([`cache/${BOOKS_CACHE_DIR}`])
@@ -237,9 +246,9 @@ describe('appCache', () => {
   it('does not abort downloads when another directory is cleared', async () => {
     const abort = vi.spyOn(remoteDownloadSession, 'abortRemoteDownloads').mockImplementation(() => undefined)
     const host = createHost({ cacheFolder: '' })
-    bindAppCache(host as never)
+    bind(host as never)
 
-    await clearAppCacheItems(['fulltext'])
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['fulltext'])
     expect(abort).not.toHaveBeenCalled()
     expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR])
     abort.mockRestore()
@@ -254,34 +263,33 @@ describe('appCache', () => {
         [COLLECTED_IMAGES_DIR]: 12,
       },
     })
-    bindAppCache(host as never)
+    bind(host as never)
 
-    await clearAppCacheItems(['fulltext'])
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['fulltext'])
     expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR])
 
-    await clearAppCacheItems(['collectedImages'])
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['collectedImages'])
     expect(host.deletedDirs).toEqual([FULLTEXT_TRANSLATE_DIR, COLLECTED_IMAGES_DIR])
   })
 
   it('keeps remaining items in the snapshot and notifies listeners after a clear', async () => {
-    bindAppCache(
-      createHost({
-        sizes: {
-          [FULLTEXT_TRANSLATE_DIR]: 12,
-          [SPINE_TEXTS_DIR]: 0,
-          [IMPORTED_FONT_DIR]: 8,
-          [COLLECTED_IMAGES_DIR]: 6,
-          [BOOKS_CACHE_DIR]: 40,
-        },
-      }) as never,
-    )
+    const host = createHost({
+      sizes: {
+        [FULLTEXT_TRANSLATE_DIR]: 12,
+        [SPINE_TEXTS_DIR]: 0,
+        [IMPORTED_FONT_DIR]: 8,
+        [COLLECTED_IMAGES_DIR]: 6,
+        [BOOKS_CACHE_DIR]: 40,
+      },
+    })
+    bind(host as never)
 
-    await listAppCacheItems(true)
+    await listAppCacheItems(cache, true)
     const notified = vi.fn()
-    const stop = subscribeAppCacheChange(notified)
-    await clearAppCacheItems(['fulltext'])
+    const stop = subscribeAppCacheChange(cache, notified)
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['fulltext'])
     expect(notified).toHaveBeenCalledTimes(2)
-    expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
+    expect(getAppCacheSnapshot(cache)?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
     stop()
   })
 
@@ -295,8 +303,8 @@ describe('appCache', () => {
         [BOOKS_CACHE_DIR]: 40,
       },
     })
-    bindAppCache(host as never)
-    await listAppCacheItems(true)
+    bind(host as never)
+    await listAppCacheItems(cache, true)
 
     let releaseScan: (() => void) | undefined
     const scanHold = new Promise<void>((resolve) => {
@@ -310,17 +318,17 @@ describe('appCache', () => {
 
     const notified = vi.fn()
     notified.mockImplementationOnce(() => {
-      void listAppCacheItems(true)
+      void listAppCacheItems(cache, true)
     })
-    const stop = subscribeAppCacheChange(notified)
-    await clearAppCacheItems(['fulltext'])
+    const stop = subscribeAppCacheChange(cache, notified)
+    await clearAppCacheItems(cache, host.fileVisitor as never, ['fulltext'])
     expect(notified).toHaveBeenCalledTimes(2)
-    expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
+    expect(getAppCacheSnapshot(cache)?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
 
     releaseScan?.()
     await Promise.resolve()
     await Promise.resolve()
-    expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
+    expect(getAppCacheSnapshot(cache)?.map((item) => item.id)).toEqual(['fonts', 'books', 'collectedImages'])
     stop()
   })
 
@@ -347,14 +355,14 @@ describe('appCache', () => {
         [FULLTEXT_TRANSLATE_DIR]: 12,
       },
     })
-    bindAppCache({ ...host, events } as never)
+    bind({ ...host, events } as never)
 
-    await listAppCacheItems(true)
-    expect(getAppCacheSnapshot()?.map((item) => item.id)).toEqual(['fulltext'])
+    await listAppCacheItems(cache, true)
+    expect(getAppCacheSnapshot(cache)?.map((item) => item.id)).toEqual(['fulltext'])
     const notified = vi.fn()
-    const stop = subscribeAppCacheChange(notified)
+    const stop = subscribeAppCacheChange(cache, notified)
     events.emit()
-    expect(getAppCacheSnapshot()).toBeNull()
+    expect(getAppCacheSnapshot(cache)).toBeNull()
     expect(notified).toHaveBeenCalledTimes(1)
     stop()
   })

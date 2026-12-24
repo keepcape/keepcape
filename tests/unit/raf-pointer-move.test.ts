@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRafMove } from '@/components/ui/panel-resizer/rafPointerMove'
+import { createRafMove } from '@/lib/pointer/rafPointerMove'
 
 describe('createRafMove', () => {
   it('applies only the latest value once per animation frame', () => {

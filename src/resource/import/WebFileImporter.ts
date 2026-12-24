@@ -1,5 +1,5 @@
 import { getExtension } from '@foxycape/core/kernal/common/path'
-import { isCacheBookPath, isLibraryBookPath } from '@/reader/remoteCachePath'
+import { isCacheBookPath, isLibraryBookPath } from '@/cache/remoteCachePath'
 import { getUuid } from '@foxycape/core/kernal/common/uuid'
 import {
   getHandleFileName,

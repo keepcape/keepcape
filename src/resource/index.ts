@@ -29,6 +29,7 @@ export {
 export type { ProvisionalSource } from './provisionalSimpleId'
 export { deriveReadStatus } from './readStatus'
 export type { DerivedReadStatus } from './readStatus'
+export type { ResourceMetadataOverlay } from './metadataOverlay'
 export { resourceKey } from './types'
 export type {
   CoverExtractStatus,

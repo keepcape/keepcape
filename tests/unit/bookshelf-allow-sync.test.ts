@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookshelfItem, Resource } from '@/bookshelf/types'
-import { useBookshelfStore } from '@/bookshelf/useBookshelfStore'
+import { useBookshelfStore } from '@/stores/useBookshelfStore'
 import { getHostContext, setHostContext } from '@/hostContext'
 import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
 

@@ -1,5 +1,5 @@
 import { EventNames, type IDisposable, type IDocument, type Reader } from '@foxycape/core/kernal'
-import { useMobileHistoryStack, type HistoryTarget } from '@/composables/useMobileHistoryStack'
+import type { HistoryTarget, IMobileHistoryPort } from '@/reader-api/IMobileHistoryPort'
 import { exitContentFullscreen } from './exitContentFullscreen'
 
 /**
@@ -13,7 +13,10 @@ export class HtmlVideoFullscreenHistory implements IDisposable {
   private tracking = false
   private disposed = false
 
-  constructor(private readonly owner: Reader) {
+  constructor(
+    private readonly owner: Reader,
+    private readonly history?: IMobileHistoryPort,
+  ) {
     this.owner.events.on(EventNames.DocumentLoad, this.onDocumentLoad)
     this.owner.events.on(EventNames.DocumentDisposing, this.onDocumentDisposing)
   }
@@ -68,12 +71,12 @@ export class HtmlVideoFullscreenHistory implements IDisposable {
   }
 
   private rememberHistory = () => {
-    if (this.tracking) {
+    if (this.tracking || !this.history) {
       return
     }
     this.tracking = true
     this.target.closed = false
-    useMobileHistoryStack().pushHistoryState(this.target, () => {
+    this.history.pushHistoryState(this.target, () => {
       exitContentFullscreen()
     })
   }
@@ -83,6 +86,6 @@ export class HtmlVideoFullscreenHistory implements IDisposable {
       return
     }
     this.tracking = false
-    useMobileHistoryStack().historyBack(this.target)
+    this.history?.historyBack(this.target)
   }
 }

@@ -1,14 +1,9 @@
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { registerStoredThemeAlpha } from '@/theme/apply-stored-theme'
-import { EPUB_EXTENSIONS } from '../epub/catalog'
-import { FB2_EXTENSIONS } from '../fb2/catalog'
-import { MOBI_EXTENSIONS } from '../mobi/catalog'
-import { TEXT_EXTENSIONS } from '../txt/catalog'
+import { formatCatalogExtensionsByFamily } from '../formatCatalog'
 import type { MediaTypeHost } from '../MediaTypeHost'
-import { HTML_EXTENSIONS } from './catalog'
 import { CustomHtmlOptions } from './CustomHtmlOptions'
 import { applyFlowFormat, FlowFormatStore } from './format/flowFormat'
-import { registerHtmlTextTranslator } from './fulltext/registerHtmlTextTranslator'
 import { registerHtmlInteraction } from './interaction/registerHtmlInteraction'
 import { registerHtmlSearcher } from './search/registerHtmlSearcher'
 import { registerFlowTextBuilder } from './text/registerFlowTextBuilder'
@@ -25,9 +20,7 @@ const preparedByHost = new WeakMap<MediaTypeHost, Promise<PreparedFlowMedia>>()
 let themeAlphaRegistered = false
 
 const flowExtensions = new Set(
-  [...HTML_EXTENSIONS, ...EPUB_EXTENSIONS, ...FB2_EXTENSIONS, ...MOBI_EXTENSIONS, ...TEXT_EXTENSIONS].map(
-    (extension) => extension.replace(/^\./, ''),
-  ),
+  formatCatalogExtensionsByFamily('flow').map((extension) => extension.replace(/^\./, '')),
 )
 
 const registerHtmlThemeAlpha = () => {
@@ -48,7 +41,6 @@ const ensureFlowCapabilities = () => {
   registerFlowTextBuilder()
   registerHtmlSearcher()
   registerHtmlTtsTextProvider()
-  registerHtmlTextTranslator()
   registerHtmlInteraction()
   registerHtmlThemeAlpha()
 }

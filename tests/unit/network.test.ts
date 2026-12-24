@@ -6,6 +6,19 @@ import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import type { HttpClientOptions, IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { ApiClient } from '@/api/ApiClient'
 import { isNotLoginResponse, isOutOfAvailableAITokenResponse, ResponseCode } from '@/api/ApiConstants'
+import type { DeviceSignKeyRecord, IDeviceSignKeyStorage } from '@/storage/IDeviceSignKeyStorage'
+
+const createMemorySignStore = (): IDeviceSignKeyStorage => {
+  const rows = new Map<string, DeviceSignKeyRecord>()
+  return {
+    get: async (id) => rows.get(id),
+    put: async (record) => {
+      rows.set(record.id, record)
+    },
+  }
+}
+
+const signStore = createMemorySignStore()
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true })
@@ -71,7 +84,7 @@ describe('reader network', () => {
       getSecret: async () => 'secret',
       camelcase: true,
       serverIsSupportCamelcase: false,
-    })
+    }, signStore)
 
     const result = (await apiClient.post('/reader/ping', { foo: 'bar' })) as {
       code: number
@@ -110,7 +123,7 @@ describe('reader network', () => {
       endPoint: 'https://api.example.com',
       appId: 'test-app',
       getSecret: async () => 'secret',
-    })
+    }, signStore)
     apiClient.setEnsureDeviceRegistered(() => registration)
 
     const pending = apiClient.post('/reader/license/verify', { license: 'key' })
@@ -133,7 +146,7 @@ describe('reader network', () => {
       endPoint: 'https://api.example.com',
       appId: 'test-app',
       getSecret: async () => 'secret',
-    })
+    }, signStore)
     apiClient.setEnsureDeviceRegistered(async () => {
       waited = true
     })
@@ -153,7 +166,7 @@ describe('reader network', () => {
       endPoint: 'https://api.example.com',
       appId: 'test-app',
       getSecret: async () => 'secret',
-    })
+    }, signStore)
     apiClient.setEnsureDeviceRegistered(async () => {
       waited = true
     })

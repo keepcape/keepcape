@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Segment } from '@/ai/summary/types'
+import type { Segment } from '../models/segment'
 import type {
   ISegmentSummaryStorage,
   SegmentSummaryStatusFilter,

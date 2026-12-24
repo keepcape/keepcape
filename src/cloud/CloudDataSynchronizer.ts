@@ -10,9 +10,9 @@ import {
   syncedServerTime,
   type TableDataChangeAction,
   type TableDataChangePayload,
-} from '@/stores/vue/vueStorageShared'
+} from '@/storage/tableChange'
 import type { StorageOrigin } from '@/storage/IStorage'
-import { TableNames } from '@/stores/TableNames'
+import { TableNames } from '@/storage/TableNames'
 import { UserEventNames } from '@/user/UserEventNames'
 import { BookSyncResolver } from './BookSyncResolver'
 import { CloudAssistant } from './CloudAssistant'

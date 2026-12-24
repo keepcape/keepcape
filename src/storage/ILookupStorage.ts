@@ -1,4 +1,4 @@
-import type { LookupMark } from '@/fulltext-translate/unstuck/lookupMark'
+import type { LookupMark } from './models/lookupMark'
 import type { StorageOrigin } from './IStorage'
 import type { Syncable } from './SyncMeta'
 

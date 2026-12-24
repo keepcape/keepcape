@@ -4,8 +4,8 @@ import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDo
 import type { IPdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfRenderer'
 import { PdfSelection } from '@foxycape/core/mediaTypes/pdf/shared/selection/PdfSelection'
 import type { IPdfSelection } from '@foxycape/core/mediaTypes/pdf/shared/selection/IPdfSelection'
-import { pickMarkOverlayAtPoint, queryMarkOverlayElements } from '@/components/reader-chrome/mark/queryMarkOverlayElements'
-import type { MarkToolbarMedia } from '@/components/reader-chrome/mark/types'
+import { pickMarkOverlayAtPoint, queryMarkOverlayElements } from '@/services/mark/queryMarkOverlayElements'
+import type { MarkToolbarMedia } from '@/services/mark/MarkToolbarMedia'
 import { DEFAULT_MARK_COLORS } from './PdfMarkConstants'
 
 const getVisualRange = (doc: Document): Range | null => {

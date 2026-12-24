@@ -9,7 +9,7 @@ import { WheelPageTurning } from '@foxycape/core/kernal/plugins/mouse/WheelPageT
 import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { SimpleIdProvider } from '@/fileVisitor/SimpleIdProvider'
 import { bindFormatSettings } from '@/storage/bindFormatSettings'
-import { bindReadingProgress } from '@/storage/bindReadingProgress'
+import { bindReadingProgress, type IReadingProgressPort } from '@/storage/bindReadingProgress'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IOwner } from '@/identity/IOwner'
 import type { IStorage } from '@/storage/IStorage'
@@ -30,11 +30,7 @@ export type CreateReaderPorts = {
   storage: Pick<IStorage, 'readingProgress' | 'kv' | 'resource'>
   owner: IOwner
   settings: ReaderThemePorts['settings']
-  touchReadingProgress?: (input: {
-    simpleId: string
-    durationSeconds: number
-    progress?: number
-  }) => Promise<void>
+  readingProgress: IReadingProgressPort
 }
 
 const registerInteractivePlugins = async () => {
@@ -82,9 +78,13 @@ export const createReaderInstance = async (options?: Options, ports?: CreateRead
         ),
         notifier: new DomNotifier(),
     })
-    bindReadingProgress(reader, ports.storage.readingProgress, () => ports.owner.getOwnerId(), ports.storage.kv, {
-      touchLastRead: (input) => ports.touchReadingProgress?.(input),
-    })
+    bindReadingProgress(
+      reader,
+      ports.storage.readingProgress,
+      () => ports.owner.getOwnerId(),
+      ports.storage.kv,
+      ports.readingProgress,
+    )
     bindFormatSettings(reader, ports.storage.kv)
     const themeProvider = new ReaderThemeProvider(() => reader.options.themeName)
     await themeProvider.initialize()

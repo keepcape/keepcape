@@ -11,64 +11,49 @@ export type AppCachePorts = {
   events?: Parameters<typeof createAppCache>[0]['events']
 }
 
-let installed: IAppCache | undefined
-let boundVisitor: IFileVisitor | undefined
-
-export const resetAppCache = () => {
-  installed?.dispose()
-  installed = undefined
-  boundVisitor = undefined
-}
-
-export const bindAppCache = (ports: AppCachePorts) => {
-  if (installed && boundVisitor === ports.fileVisitor) {
-    return installed
-  }
-  installed?.dispose()
+export const createBoundAppCache = (ports: AppCachePorts): IAppCache => {
   const cache = createAppCache(ports)
   registerAppCacheFeatures(cache)
-  installed = cache
-  boundVisitor = ports.fileVisitor
   return cache
 }
 
-const ensureAppCache = () => installed
+export const canUseAppCache = (fileVisitor?: IFileVisitor) =>
+  Boolean(fileVisitor?.supportFileSystem())
 
-export const canUseAppCache = () => Boolean(boundVisitor?.supportFileSystem())
+export const getAppCacheSnapshot = (cache?: IAppCache) => cache?.getSnapshot() ?? null
 
-export const getAppCacheSnapshot = () => installed?.getSnapshot() ?? null
-
-export const subscribeAppCacheChange = (listener: () => void) => {
-  const cache = ensureAppCache()
+export const subscribeAppCacheChange = (cache: IAppCache | undefined, listener: () => void) => {
   if (!cache) {
     return () => undefined
   }
   return cache.subscribe(listener)
 }
 
-export const invalidateAppCacheItems = () => {
-  installed?.markBytesStale()
+export const invalidateAppCacheItems = (cache?: IAppCache) => {
+  cache?.markBytesStale()
 }
 
-export const listAppCacheItems = async (refresh = false): Promise<AppCacheItem[]> => {
-  const cache = ensureAppCache()
+export const listAppCacheItems = async (
+  cache: IAppCache | undefined,
+  refresh = false,
+): Promise<AppCacheItem[]> => {
   if (!cache) {
     return []
   }
   return cache.list(refresh)
 }
 
-export const getAppCacheTotalSize = async (refresh = false): Promise<number> => {
-  const items = await listAppCacheItems(refresh)
+export const getAppCacheTotalSize = async (cache: IAppCache | undefined, refresh = false): Promise<number> => {
+  const items = await listAppCacheItems(cache, refresh)
   return items.reduce((sum, item) => sum + item.size, 0)
 }
 
-export const clearAppCacheItems = async (ids: CacheFeatureId[]): Promise<void> => {
-  if (!canUseAppCache() || ids.length === 0) {
-    return
-  }
-  const cache = ensureAppCache()
-  if (!cache) {
+export const clearAppCacheItems = async (
+  cache: IAppCache | undefined,
+  fileVisitor: IFileVisitor | undefined,
+  ids: CacheFeatureId[],
+): Promise<void> => {
+  if (!canUseAppCache(fileVisitor) || ids.length === 0 || !cache) {
     return
   }
   await cache.clear(ids)

@@ -12,8 +12,12 @@ import { PdfRenderer } from '@foxycape/core/mediaTypes/pdf/renderer/PdfRenderer'
 import type { ImageViewerChromeSource, ImageViewerShare } from '@/image/viewer'
 import type { ISaveImage } from '@/image/ISaveImage'
 import type { ICollectedImage } from '@/image/ICollectedImage'
-import type { ChatImagePorts } from '@/ai/chat/prepareChatImages'
+import type { IAskAiImage } from '@/image/askAi/IAskAiImage'
+import type { IReaderMarkerLookup } from '@/services/mark/IReaderMarkerLookup'
+import type { IMobileHistoryPort } from '@/reader-api/IMobileHistoryPort'
+import type { ChatImagePorts } from '@/image/prepareChatImages'
 import { asAugmentedCanvasContext } from './canvasContextHooks'
+import { beginPdfCanvasPage } from './PdfCanvasPipeline'
 import { CustomPdfOptions, isPdfImagePreviewEnabled, type PdfViewPreferencePatch } from './CustomPdfOptions'
 import type { IPdfDocument } from '@foxycape/core/mediaTypes/pdf/renderer/IPdfDocument'
 import type { IPdfImageSource } from './image/IPdfImageSource'
@@ -62,6 +66,9 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
     private readonly share?: ImageViewerShare,
     private readonly chrome?: ImageViewerChromeSource,
     private readonly chatImage?: ChatImagePorts,
+    private readonly askAiImage?: IAskAiImage,
+    private readonly markerLookup?: IReaderMarkerLookup,
+    private readonly history?: IMobileHistoryPort,
   ) {
     super(owner, fileParser, readerContainer, options)
     this.customOptions = options
@@ -83,6 +90,9 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
         this.share,
         this.chrome,
         this.chatImage,
+        this.askAiImage,
+        this.markerLookup,
+        this.history,
       )
     }
   }
@@ -161,6 +171,9 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
           this.share,
           this.chrome,
           this.chatImage,
+          this.askAiImage,
+          this.markerLookup,
+          this.history,
         )
       }
     } else {
@@ -351,6 +364,7 @@ export class CustomPdfRenderer extends PdfRenderer implements IPdfImageSource {
       return
     }
     canvasContext.page = pageView.id
+    beginPdfCanvasPage(canvasContext)
 
     const enableImages = isPdfImagePreviewEnabled(this.customOptions)
     this.pdfThemeColorRemapper.handle(

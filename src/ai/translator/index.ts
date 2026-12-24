@@ -1,4 +1,5 @@
 export { AITranslator, type AITranslatorDeps } from './AITranslator'
+export { resetAiTranslator, useAiTranslator } from './useAiTranslator'
 export {
   assembleOutputsById,
   createTranslationOutputsStreamProgress,

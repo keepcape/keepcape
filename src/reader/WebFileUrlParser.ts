@@ -13,8 +13,8 @@ import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { CacheEventNames } from '@/cache'
 import type { IFilePackageProvider } from './IFilePackageProvider'
 import { lookupBookshelfResource, type BookshelfResourceLookup } from './lookupBookshelfResource'
-import { composeRemoteCachePath } from './remoteCachePath'
-import { joinRemoteDownload } from './remoteDownloadSession'
+import { composeRemoteCachePath } from '@/cache/remoteCachePath'
+import { joinRemoteDownload } from '@/cache/remoteDownloadSession'
 import type { RemoteDownloadResolver, RemoteFetchTarget } from './RemoteDownloadResolver'
 
 const isFetchableHttpUrl = (url: string) => checkIsHttpUrl(url)

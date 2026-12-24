@@ -1,13 +1,8 @@
-import type { ILocale } from '@foxycape/core/kernal'
-import type { IStorage } from '@/storage/IStorage'
 import { useTranslator } from '@/services/translator/useTranslator'
-import type { AiTranslatorContextDeps } from '@/services/translator/useAiTranslator'
+import type { FulltextTranslatePrefsHost } from '@/fulltext-api/ports'
 import type { FulltextTranslatePrefsDeps } from './prefs'
 
-export type FulltextTranslatePrefsHost = AiTranslatorContextDeps & {
-  storage: IStorage
-  locale: ILocale
-}
+export type { FulltextTranslatePrefsHost }
 
 export const createFulltextPrefsHostDeps = (
   host: FulltextTranslatePrefsHost,

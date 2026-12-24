@@ -1,6 +1,6 @@
 export const isCloudLlmReady = true
 
-export { useLlmClient, useModelProvider } from './useLlm'
+export { createLlmServices } from './createLlm'
 export { LlmClient } from './LlmClient'
 export { detectModelCapability, isMultimodalContentPart, isVisionContentPart, type ILlmClient } from './ILlmClient'
 export { LlmModelProvider, type LlmModelProviderDeps } from './model/LlmModelProvider'

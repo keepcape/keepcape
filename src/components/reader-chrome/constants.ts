@@ -21,6 +21,3 @@ export const FLOAT_MENU_TOGGLE_MS = 100
 
 export const FLIP_PREV_CLASS = 'reader-goto-previous-page'
 export const FLIP_NEXT_CLASS = 'reader-goto-next-page'
-export const FLIPPING_PAGE_ATTR = 'data-keepcape-flipping-page'
-
-export const ANCHOR_SELECTOR = 'a,[data-wr-footernote]'

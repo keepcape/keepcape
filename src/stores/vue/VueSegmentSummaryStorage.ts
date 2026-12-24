@@ -7,7 +7,7 @@ import type {
 } from '@/storage/ISegmentSummaryStorage'
 import type { StorageOrigin } from '@/storage/IStorage'
 import { segmentSummarySyncKey } from '@/cloud/segmentSummarySyncKey'
-import { TableNames } from '../TableNames'
+import { TableNames } from '@/storage/TableNames'
 import {
   clearSyncingData,
   deleteChangePayload,
