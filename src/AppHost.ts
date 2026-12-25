@@ -841,11 +841,11 @@ export abstract class AppHost {
         return;
     }
 
-    /** Account session, cloud sync, then host listeners. Safe to call once consent is recorded. */
+    /** Account session, then host listeners. Cloud sync starts after the vault unlocks. */
     protected async resumeDeferredStartup(context: IHostContext) {
         const accountReady = context.account.initialize();
         setHostContext(context);
-        void accountReady.then(() => context.cloudSynchronizer.initialize()).catch(() => undefined);
+        void accountReady.catch(() => undefined);
         await this.onStarted(context);
     }
 

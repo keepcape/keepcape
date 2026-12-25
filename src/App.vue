@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { RouterView } from 'vue-router'
 import { ConfigProvider } from 'reka-ui'
+import VaultGate from '@/components/vault/VaultGate.vue'
 import { provideLocale } from '@/i18n'
 import { resolveUiLanguage } from '@/i18n/resolveUiLanguage'
 import { resolveUiTextDirection } from '@/components/reader-chrome/textDirection'
@@ -39,7 +40,9 @@ const uiDir = computed(() => {
 <template>
   <ConfigProvider :dir="uiDir">
     <div class="h-full w-full">
-      <RouterView />
+      <VaultGate>
+        <RouterView />
+      </VaultGate>
     </div>
   </ConfigProvider>
 </template>

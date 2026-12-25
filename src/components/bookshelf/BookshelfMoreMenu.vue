@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Settings2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Lock, Settings2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { Button } from '@/components/ui/button'
 import { SettingLabel, SettingValue } from '@/components/ui/setting-text'
@@ -11,6 +11,7 @@ import { useWorkspaceStore } from '@/stores'
 import BookshelfSettingsPanel from './BookshelfSettingsPanel.vue'
 import type { BookshelfSortField } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/stores/useBookshelfStore'
+import { useVaultStore } from '@/stores/useVaultStore'
 
 const props = withDefaults(
   defineProps<{
@@ -25,6 +26,7 @@ const props = withDefaults(
 const { t } = useLocale()
 const bookshelf = useBookshelfStore()
 const workspace = useWorkspaceStore()
+const vault = useVaultStore()
 const isMoreOpen = ref(false)
 const morePanel = ref<'root' | 'sort'>('root')
 const moreTriggerEl = ref<HTMLElement | null>(null)
@@ -108,6 +110,11 @@ const hasShelf = computed(() => !bookshelf.isInitialLoading && bookshelf.resourc
 const onSort = (field: BookshelfSortField) => {
   bookshelf.changeSort(field)
 }
+
+const onLock = () => {
+  closeMoreMenu()
+  void vault.lock()
+}
 </script>
 
 <template>
@@ -180,6 +187,16 @@ const onSort = (field: BookshelfSortField) => {
             <div class="my-1 border-t" />
             <BookshelfSettingsPanel :is-narrow-toolbar="props.isNarrowToolbar" />
           </template>
+          <div class="my-1 border-t" />
+          <button
+            :class="moreItemClass"
+            type="button"
+            data-id="bookshelf-lock"
+            @click="onLock"
+          >
+            <Lock class="size-3.5 text-muted-foreground" />
+            <SettingLabel>{{ t('vault.lock', 'Lock') }}</SettingLabel>
+          </button>
         </div>
         <template v-else-if="morePanel === 'sort'">
           <button
