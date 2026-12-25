@@ -1,6 +1,7 @@
 export { isBookshelfReady } from './ready'
 export {
   ALL_FOLDER_ID,
+  MAIN_SHELF_ID,
   UNCATEGORIZED_FOLDER_ID,
 } from './types'
 export type {

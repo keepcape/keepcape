@@ -86,6 +86,7 @@ export type BookshelfShelfFilter = BookshelfReadStatus | 'synced' | 'unsynced' |
 
 export type { BookshelfFolder } from '@/storage/Folder'
 
+export const MAIN_SHELF_ID = 'main'
 export const ALL_FOLDER_ID = 'all'
 export const UNCATEGORIZED_FOLDER_ID = 'uncategorized'
 
