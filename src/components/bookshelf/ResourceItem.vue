@@ -571,6 +571,7 @@ const onHookClick = () => {
 .bookshelf-cover__face {
   transform: translateY(0) rotate(var(--cover-tilt, 0deg));
   transition: transform 180ms ease;
+  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
