@@ -377,6 +377,7 @@ let unbindInput: (() => void) | undefined
 let unbindReader: (() => void) | undefined
 let ttsShortcuts: TtsShortcutController | undefined
 let fulltextReader: Reader | null = null
+let fulltextGeneration = 0
 
 const flipButtons = useFlipPageButtons({
   getReader: () => props.reader,
@@ -444,17 +445,20 @@ const getTtsTextScope = (): FulltextTextScope => {
   return compat ? getFulltextTextScopeFromContext(compat) : {}
 }
 
-const disposeFulltext = async () => {
-  if (!fulltextController.value) {
-    fulltextReader = null
+const disposeFulltext = async (expectedGeneration?: number) => {
+  if (expectedGeneration != null && expectedGeneration !== fulltextGeneration) {
     return
   }
-  await fulltextController.value.dispose()
+  const controller = fulltextController.value
   fulltextController.value = null
   fulltextReader = null
   fulltextEnabled.value = false
   fulltextBusy.value = false
   showFulltextSettings.value = false
+  if (!controller) {
+    return
+  }
+  await controller.dispose()
 }
 
 const persistTtsProgress = () => {
@@ -1124,6 +1128,7 @@ const ensureFulltextController = async (reader: Reader) => {
     return fulltextController.value
   }
   await disposeFulltext()
+  fulltextGeneration += 1
   return await createFulltextController(reader)
 }
 
@@ -1301,11 +1306,25 @@ const bindReader = (reader: Reader) => {
 }
 
 const onReaderReset = async () => {
+  const generation = fulltextGeneration
+  const controller = fulltextController.value
+  if (controller) {
+    fulltextController.value = null
+    fulltextReader = null
+    fulltextEnabled.value = false
+    fulltextBusy.value = false
+    showFulltextSettings.value = false
+    fulltextGeneration += 1
+  }
   await disposeMarker()
   await disposeTranslateMarker()
   await disposeSearcher()
   await disposeTtsProvider()
-  await disposeFulltext()
+  if (controller) {
+    await controller.dispose()
+    return
+  }
+  await disposeFulltext(generation)
 }
 
 const attachAndBind = async (reader: Reader) => {
@@ -1323,8 +1342,16 @@ const attachAndBind = async (reader: Reader) => {
     })
   }
   unbindInput = formatChrome.value?.bindInput(reader)
-  await attachMarker(reader)
-  await attachTranslateMarker(reader)
+  try {
+    await attachMarker(reader)
+  } catch {
+    marker.value = null
+  }
+  try {
+    await attachTranslateMarker(reader)
+  } catch {
+    translateMarker.value = null
+  }
   await attachFulltext(reader)
   await attachSearcher(reader)
   try {
@@ -1335,6 +1362,9 @@ const attachAndBind = async (reader: Reader) => {
   }
   flipButtons.refreshEnabled()
   await refreshProgress(reader)
+  if (fulltextEnabled.value) {
+    await refreshProgress(reader)
+  }
   syncTabSimpleId(reader)
 }
 

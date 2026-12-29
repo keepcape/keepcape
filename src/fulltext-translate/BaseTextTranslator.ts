@@ -623,10 +623,16 @@ export abstract class BaseTextTranslator implements ITextTranslator {
 
     const key = buildTocCacheKey(simpleId, to, options)
     const cached = await loadCachedTocPayload(this.runtime, key)
-    if (cached) {
-      this.applyTocTranslationsToNavPoints(flat, await this.withLockedGlossaryToc(simpleId, to, cached))
-      this.reader.events.emit(FULLTEXT_TOC_TRANSLATE_CHANGE)
-      return
+    throwIfTranslateAborted(abortController)
+    if (cached?.length) {
+      const applied = this.applyTocTranslationsToNavPoints(
+        flat,
+        await this.withLockedGlossaryToc(simpleId, to, cached),
+      )
+      if (applied > 0) {
+        this.reader.events.emit(FULLTEXT_TOC_TRANSLATE_CHANGE)
+        return
+      }
     }
 
     let translationHint: string | undefined
@@ -701,17 +707,20 @@ export abstract class BaseTextTranslator implements ITextTranslator {
     return acc
   }
 
-  protected applyTocTranslationsToNavPoints = (flat: NavPoint[], segments: TextTranslateSegment[]): void => {
+  protected applyTocTranslationsToNavPoints = (flat: NavPoint[], segments: TextTranslateSegment[]): number => {
     if (!segments?.length) {
-      return
+      return 0
     }
     const map = new Map(segments.map((segment) => [segment.key, segment.translatedText]))
+    let applied = 0
     for (const item of flat) {
-      const translated = map.get(item.key)
+      const translated = map.get(item.key)?.trim()
       if (translated) {
         item.translatedTitle = translated
+        applied += 1
       }
     }
+    return applied
   }
 
   protected async translateTocGroups(

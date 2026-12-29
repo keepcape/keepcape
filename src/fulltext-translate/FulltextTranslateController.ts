@@ -53,6 +53,8 @@ export class FulltextTranslateController {
   }
   private translator: ITextTranslator | null = null
   private translateAbortController: AbortController | null = null
+  private tocAbortController: AbortController | null = null
+  private tocRestoreInflight: Promise<void> | null = null
   /** Stops new AI requests without removing translations already on the page. */
   private accessPaused = false
   private unbindAccessResume: (() => void) | undefined
@@ -88,6 +90,7 @@ export class FulltextTranslateController {
   initialize = async (): Promise<void> => {
     await this.loadPrefsIfNeeded()
     if (this.prefs.enabled && this.canUse) {
+      await this.restoreTableOfContents()
       void this.translate()
     }
   }
@@ -103,6 +106,46 @@ export class FulltextTranslateController {
     }
     const translator = this.ensureTranslator()
     translator?.prepareForDocumentLoad()
+    await this.restoreTableOfContents()
+  }
+
+  /**
+   * Reapply cached TOC titles after reopen. Uses its own abort controller so
+   * body translation / chapter switches cannot cancel the restore.
+   */
+  restoreTableOfContents = async (): Promise<void> => {
+    if (this.disposed || !this.prefs.enabled || !this.canUse) {
+      return
+    }
+    const to = this.prefs.targetLanguage?.trim() ?? ''
+    if (isNullOrWhiteSpace(to) || to === 'auto') {
+      return
+    }
+    if (this.tocRestoreInflight) {
+      await this.tocRestoreInflight
+      return
+    }
+    const translator = this.ensureTranslator()
+    if (!translator) {
+      return
+    }
+    const abortController = new AbortController()
+    this.tocAbortController = abortController
+    const task = translator
+      .translateTableOfContents(this.getSimpleIdId(), to, abortController)
+      .catch((error) => {
+        this.onBackgroundTranslateError('translateTableOfContents', error)
+      })
+      .finally(() => {
+        if (this.tocRestoreInflight === task) {
+          this.tocRestoreInflight = null
+        }
+        if (this.tocAbortController === abortController) {
+          this.tocAbortController = null
+        }
+      })
+    this.tocRestoreInflight = task
+    await task
   }
 
   private loadPrefsIfNeeded = async (): Promise<void> => {
@@ -490,6 +533,9 @@ export class FulltextTranslateController {
     this.clearAccessPause()
     this.translateAbortController?.abort()
     this.translateAbortController = null
+    this.tocAbortController?.abort()
+    this.tocAbortController = null
+    this.tocRestoreInflight = null
     this.resetProgress()
     this.prefs.enabled = false
     await this.persistPrefs()
@@ -681,6 +727,9 @@ export class FulltextTranslateController {
     this.unbindEvents()
     this.translateAbortController?.abort()
     this.translateAbortController = null
+    this.tocAbortController?.abort()
+    this.tocAbortController = null
+    this.tocRestoreInflight = null
     await this.translator?.dispose()
     this.translator = null
   }

@@ -131,7 +131,7 @@ const isExpanded = (node: NavPoint) =>
             <span class="line-clamp-2">{{ primaryLabel(node) }}</span>
             <span
               v-if="hasComparisonTitle(node)"
-              class="mt-0.5 block line-clamp-2"
+              class="mt-0.5 block line-clamp-2 text-xs leading-snug text-muted-foreground/70"
             >{{ translatedTitle(node) }}</span>
           </span>
           <span
