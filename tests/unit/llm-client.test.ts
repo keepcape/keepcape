@@ -132,7 +132,6 @@ const createDeps = (): LlmDeps => {
     httpClient: {
       get: async () => ({}),
       post: async () => ({}),
-      getConfig: async (_urls, defaultValue) => defaultValue,
     } as IHttpClient,
     apiSettings: {
       endPoint: 'https://gw.test.example',

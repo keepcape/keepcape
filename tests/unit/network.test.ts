@@ -75,7 +75,7 @@ describe('reader network', () => {
         calls.push({ url, body: data as FormData })
         return { code: ResponseCode.Success, Message: 'ok' }
       },
-      getConfig: async (_urls, defaultValue) => defaultValue,
+      fetch: async () => new Response(),
     }
 
     const apiClient = new ApiClient(httpClient, createMockDevice(), createMockCrypto(), {
@@ -117,7 +117,7 @@ describe('reader network', () => {
         calls.push(url)
         return { code: ResponseCode.Success }
       },
-      getConfig: async (_urls, defaultValue) => defaultValue,
+      fetch: async () => new Response(),
     }
     const apiClient = new ApiClient(httpClient, createMockDevice(), createMockCrypto(), {
       endPoint: 'https://api.example.com',
@@ -140,7 +140,7 @@ describe('reader network', () => {
     const httpClient: IHttpClient = {
       get: async () => ({}),
       post: async (url) => url,
-      getConfig: async (_urls, defaultValue) => defaultValue,
+      fetch: async () => new Response(),
     }
     const apiClient = new ApiClient(httpClient, createMockDevice(), createMockCrypto(), {
       endPoint: 'https://api.example.com',
@@ -160,7 +160,7 @@ describe('reader network', () => {
     const httpClient: IHttpClient = {
       get: async () => ({}),
       post: async () => ({}),
-      getConfig: async (_urls, defaultValue) => defaultValue,
+      fetch: async () => new Response(),
     }
     const apiClient = new ApiClient(httpClient, createMockDevice(), createMockCrypto(), {
       endPoint: 'https://api.example.com',
@@ -183,7 +183,6 @@ describe('reader network', () => {
       {
         get: async () => ({}),
         post: async () => ({}),
-        getConfig: async (_urls, defaultValue) => defaultValue,
       },
       createMockDevice(),
       createMockCrypto(),

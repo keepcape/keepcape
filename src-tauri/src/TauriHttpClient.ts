@@ -206,35 +206,5 @@ export class TauriHttpClient implements IHttpClient {
     }
   }
 
-  getConfig = async <T>(urls: string[], defaultValue: T, responseType?: ResponseType): Promise<T> => {
-    if (!urls || urls.length === 0) {
-      return {} as T
-    }
-    const kind = responseType ?? 'json'
-    const datas: unknown[] = []
-    let dataIsArray = false
-    for (const url of urls) {
-      try {
-        const data = await this.get(url, { responseType: kind })
-        if (data) {
-          if (!dataIsArray) {
-            dataIsArray = Array.isArray(data)
-          }
-          datas.push(data)
-        }
-      } catch (error) {
-        console.log(error)
-      }
-    }
-    if (datas.length === 0) {
-      return defaultValue
-    }
-    if (defaultValue) {
-      return Object.assign(defaultValue as object, ...datas) as T
-    }
-    if (dataIsArray) {
-      return Object.assign([], ...datas) as T
-    }
-    return Object.assign({}, ...datas) as T
-  }
+  fetch = (input: RequestInfo | URL, init?: RequestInit) => this.web.fetch(input, init)
 }

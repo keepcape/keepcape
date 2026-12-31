@@ -243,8 +243,7 @@ export class HarmonyHttpClient implements IHttpClient {
     }
   }
 
-  getConfig = async <T>(urls: string[], defaultValue: T, responseType?: ResponseType): Promise<T> =>
-    this.fallback.getConfig(urls, defaultValue, responseType)
+  fetch = (input: RequestInfo | URL, init?: RequestInit) => this.fallback.fetch(input, init)
 
   private transfer = async (
     method: 'GET' | 'POST',

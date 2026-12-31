@@ -82,6 +82,8 @@ export class HttpClientProxy implements IHttpClient {
     return this.readRangeBuffered(url, range, options)
   }
 
+  fetch = (input: RequestInfo | URL, init?: RequestInit) => this.fallback.fetch(input, init)
+
   private readRangeBuffered = async (
     url: string,
     range: ByteRange,
@@ -252,9 +254,6 @@ export class HttpClientProxy implements IHttpClient {
     }
   }
 
-  async getConfig<T>(urls: string[], defaultValue: T, responseType?: ResponseType): Promise<T> {
-    return this.fallback.getConfig(urls, defaultValue, responseType)
-  }
 }
 
 type ByteRange = { start: number; end: number }

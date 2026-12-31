@@ -1,0 +1,109 @@
+import type { DriveRequest } from '../../request'
+import {
+  asBody,
+  chunkRanges,
+  readUploadChunks,
+  requireStatus,
+  sendWithServerRetry,
+} from '../upload-stream'
+
+const mebibyte = 1024 * 1024
+
+/** Google Drive multipart upload accepts at most 5 MiB. */
+export const googleSimpleLimit = 5 * mebibyte
+
+/** 8 MiB is 32 times 256 KiB, which is the Drive resumable chunk alignment. */
+export const googleChunkSize = 8 * mebibyte
+
+type GoogleResumableTarget =
+  | { name: string; parents: string[]; mimeType: string }
+  | { id: string; mimeType: string }
+
+/** Opens a resumable session and returns the Location URL that receives the byte ranges. */
+const beginGoogleResumable = async (
+  request: DriveRequest,
+  target: GoogleResumableTarget,
+  total: number,
+  match?: string,
+) => {
+  const metadata = 'id' in target
+    ? { mimeType: target.mimeType }
+    : { name: target.name, parents: target.parents, mimeType: target.mimeType }
+  const url = 'id' in target
+    ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(target.id)}?uploadType=resumable`
+    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable'
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json; charset=UTF-8',
+    'X-Upload-Content-Type': target.mimeType,
+    'X-Upload-Content-Length': String(total),
+  }
+  if (match) {
+    headers['If-Match'] = match
+  }
+  const opened = await sendWithServerRetry(() =>
+    request(url, {
+      method: 'id' in target ? 'PATCH' : 'POST',
+      headers,
+      body: JSON.stringify(metadata),
+    }),
+  )
+  requireStatus(opened, 'Google Drive', [200])
+  const location = opened.headers.get('Location')
+  await opened.body?.cancel()
+  if (!location) {
+    throw new Error('Google Drive resumable upload returned no location')
+  }
+  return location
+}
+
+/** One resumable chunk. The request keeps the bearer token from the authorized fetch. */
+const putGoogleRange = async (
+  request: DriveRequest,
+  location: string,
+  bytes: Uint8Array,
+  offset: number,
+  total: number,
+) => {
+  const end = offset + bytes.byteLength
+  const response = await sendWithServerRetry(() =>
+    request(location, {
+      method: 'PUT',
+      headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${total}` },
+      body: asBody(bytes),
+    }),
+  )
+  const finished = end === total
+  requireStatus(response, 'Google Drive', finished ? [200, 201] : [200, 201, 308])
+  await response.body?.cancel()
+}
+
+/** Resumable Drive upload. The file appears only after the last chunk is accepted. */
+export const uploadGoogleResumable = async (
+  request: DriveRequest,
+  target: GoogleResumableTarget,
+  bytes: Uint8Array,
+  chunkSize = googleChunkSize,
+) => {
+  const total = bytes.byteLength
+  const location = await beginGoogleResumable(request, target, total)
+  for (const range of chunkRanges(total, chunkSize)) {
+    await putGoogleRange(request, location, bytes.subarray(range.start, range.end), range.start, total)
+  }
+}
+
+/** Resumable Drive upload fed from a stream. Each request carries one chunk. */
+export const uploadGoogleResumableStream = async (
+  request: DriveRequest,
+  target: GoogleResumableTarget,
+  body: ReadableStream<Uint8Array>,
+  size: number,
+  chunkSize = googleChunkSize,
+  match?: string,
+) => {
+  const location = await beginGoogleResumable(request, target, size, match)
+  let offset = 0
+  for await (const chunk of readUploadChunks(body, size, chunkSize)) {
+    await putGoogleRange(request, location, chunk, offset, size)
+    offset += chunk.byteLength
+  }
+}

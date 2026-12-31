@@ -2,6 +2,7 @@ import { DefaultLocale } from "@foxycape/core/kernal/i18n/DefaultLocale";
 import { HttpClient, Language, WebBrowser, type IDevice } from "@foxycape/core/kernal";
 import type { IHttpClient } from "@foxycape/core/kernal/network/IHttpClient";
 import { resolveAssetUrl } from "@/config/assetBase";
+import { getConfig } from "@/network/getConfig";
 
 const FALLBACK_LANGUAGE = "en-us";
 
@@ -117,7 +118,8 @@ export class SimpleLocale extends DefaultLocale {
 
     private loadSupportedLanguages = async () => {
         try {
-            const supportedLanguagesJson = await this.httpClient.getConfig<SupportedLanguageJson[]>(
+            const supportedLanguagesJson = await getConfig<SupportedLanguageJson[]>(
+                this.httpClient,
                 [resolveAssetUrl("locales/supported_languages.json")],
                 [],
             );
@@ -137,7 +139,7 @@ export class SimpleLocale extends DefaultLocale {
 
     private getTranslateData = async (language: string) => {
         const translateUrl = resolveAssetUrl(`locales/${language}.json`);
-        return await this.httpClient.getConfig<Record<string, string>>([translateUrl], {});
+        return await getConfig<Record<string, string>>(this.httpClient, [translateUrl], {});
     };
 
     private getDefaultSupportedLanguages = () => {

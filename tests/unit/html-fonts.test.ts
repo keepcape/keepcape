@@ -195,7 +195,7 @@ describe('selected google font subsets', () => {
 const createMockHttpClient = (handler: (url: string, options?: HttpClientOptions) => Promise<unknown>): IHttpClient => ({
   get: async (url, options) => handler(url, options),
   post: async () => ({}),
-  getConfig: async (_urls, defaultValue) => defaultValue,
+  fetch: async () => new Response(),
 })
 
 const listGoogleFonts = (

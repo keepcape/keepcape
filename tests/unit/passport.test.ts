@@ -60,7 +60,7 @@ class MemoryKVStorage implements IKVStorage {
 const createMockHttpClient = (): IHttpClient => ({
   get: async () => ({}),
   post: async () => ({}),
-  getConfig: async (_urls, defaultValue) => defaultValue,
+  fetch: async () => new Response(),
 })
 
 const createMockApiClient = (): IApiClient => ({

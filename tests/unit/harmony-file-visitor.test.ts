@@ -31,7 +31,6 @@ const storage = {
 const httpClient = {
   get: async () => new Blob(),
   post: async () => ({}),
-  getConfig: async (_urls: unknown, defaultValue: unknown) => defaultValue,
 } as IHttpClient
 
 const files = new Map<string, Uint8Array>()

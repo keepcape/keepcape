@@ -16,16 +16,14 @@ const createMockDevice = (language = 'zh-cn'): IDevice => ({
 })
 
 const createMockHttpClient = (files: Record<string, unknown>): IHttpClient => ({
-  get: async () => ({}),
-  post: async () => ({}),
-  getConfig: async (urls, defaultValue) => {
-    for (const url of urls) {
-      if (url in files) {
-        return files[url] as typeof defaultValue
-      }
+  get: async (url) => {
+    if (url in files) {
+      return files[url]
     }
-    return defaultValue
+    throw new Error(`missing ${url}`)
   },
+  post: async () => ({}),
+  fetch: async () => new Response(),
 })
 
 const localeFiles = {

@@ -198,7 +198,7 @@ const createMockOpfsWorker = (): IOPFSWorker & {
 const createMockHttpClient = (blob = new Blob(['remote'], { type: 'application/epub+zip' })): IHttpClient => ({
   get: async (_url: string, _options?: HttpClientOptions) => blob,
   post: async () => ({}),
-  getConfig: async (_urls, defaultValue) => defaultValue,
+  fetch: async () => new Response(),
 })
 
 const enableOpfs = () => {

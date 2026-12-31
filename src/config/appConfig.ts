@@ -2,6 +2,7 @@ import { AppConstants } from '@/AppConstants'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { ApiSettings } from '@/api/IApiClient'
+import { getConfig } from '@/network/getConfig'
 
 /** JSON shape of `apiSettings` (functions are filled in at runtime). */
 export type ApiSettingsFile = {
@@ -190,9 +191,9 @@ export const loadAppConfig = async (
     ? await internalUrlBuilder.getAbsoluteUrl(`config/appconfig.production.json?t=${timestamp}`)
     : undefined
   const [base, overlay] = await Promise.all([
-    httpClient.getConfig<AppConfigFile>([baseUrl], {}),
+    getConfig<AppConfigFile>(httpClient, [baseUrl], {}),
     overlayUrl
-      ? httpClient.getConfig<AppConfigFile>([overlayUrl], {})
+      ? getConfig<AppConfigFile>(httpClient, [overlayUrl], {})
       : Promise.resolve({} as AppConfigFile),
   ])
   return mergeAppConfig(mergeAppConfig(APP_CONFIG_DEFAULTS, base ?? {}), overlay ?? {})
