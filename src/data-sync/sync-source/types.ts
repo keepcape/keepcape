@@ -1,4 +1,4 @@
-import type { DriveRequest } from './request'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 
 /** One row an app may pack or store. The library does not parse payload. */
 export type SyncRecord = {
@@ -10,9 +10,12 @@ export type SyncRecord = {
   syncedAt?: number
 }
 
-/** Google Drive, OneDrive, Dropbox, or WebDAV. The caller supplies an authenticated request. */
+/** Drive sources that `createDriveFileStorage` can open. WebDAV uses `createWebdavFileStorage`. */
+export type DriveSourceId = 'google-drive' | 'one-drive' | 'dropbox' | 'baidu' | 'aliyun-drive'
+
+/** Google Drive, OneDrive, Dropbox, Baidu, Aliyun Drive, or WebDAV. The caller supplies an authenticated HTTP client. */
 export type FileStorageOptions = {
-  request: DriveRequest
+  httpClient: IHttpClient
   /** Folder path under the drive root. Defaults to keepcape. */
   root?: string
 }

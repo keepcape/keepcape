@@ -1,5 +1,5 @@
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { resolveRoot } from '../../drive-path'
-import type { DriveRequest } from '../../request'
 import type { FileStorageOptions } from '../../types'
 
 export const folderMime = 'application/vnd.google-apps.folder'
@@ -21,14 +21,14 @@ export const fail = (response: Response): never => {
 }
 
 export type GoogleDriveClient = {
-  request: DriveRequest
+  httpClient: IHttpClient
   listFiles: (query: string, fields?: string) => Promise<DriveFile[]>
   locateParent: (directory: string[], create: boolean) => Promise<string | undefined>
 }
 
 /** One Google Drive client. Folder ids stay here so storage and listing can share them. */
 export const createGoogleDriveClient = (options: FileStorageOptions): GoogleDriveClient => {
-  const request = options.request
+  const httpClient = options.httpClient
   const rootSegments = resolveRoot(options.root)
   const folderIds = new Map<string, string>()
   let rootId: string | undefined
@@ -47,7 +47,7 @@ export const createGoogleDriveClient = (options: FileStorageOptions): GoogleDriv
       if (pageToken) {
         params.set('pageToken', pageToken)
       }
-      const response = await request(`https://www.googleapis.com/drive/v3/files?${params}`)
+      const response = await httpClient.fetch(`https://www.googleapis.com/drive/v3/files?${params}`)
       if (!response.ok) {
         await response.body?.cancel()
         fail(response)
@@ -66,7 +66,7 @@ export const createGoogleDriveClient = (options: FileStorageOptions): GoogleDriv
   }
 
   const createFolder = async (parentId: string, name: string) => {
-    const response = await request('https://www.googleapis.com/drive/v3/files', {
+    const response = await httpClient.fetch('https://www.googleapis.com/drive/v3/files', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, mimeType: folderMime, parents: [parentId] }),
@@ -141,5 +141,5 @@ export const createGoogleDriveClient = (options: FileStorageOptions): GoogleDriv
     return parent
   }
 
-  return { request, listFiles, locateParent }
+  return { httpClient, listFiles, locateParent }
 }

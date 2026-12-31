@@ -1,4 +1,4 @@
-import type { DriveRequest } from '../../request'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import {
   asBody,
   chunkRanges,
@@ -21,7 +21,7 @@ type GoogleResumableTarget =
 
 /** Opens a resumable session and returns the Location URL that receives the byte ranges. */
 const beginGoogleResumable = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   target: GoogleResumableTarget,
   total: number,
   match?: string,
@@ -41,7 +41,7 @@ const beginGoogleResumable = async (
     headers['If-Match'] = match
   }
   const opened = await sendWithServerRetry(() =>
-    request(url, {
+    httpClient.fetch(url, {
       method: 'id' in target ? 'PATCH' : 'POST',
       headers,
       body: JSON.stringify(metadata),
@@ -58,7 +58,7 @@ const beginGoogleResumable = async (
 
 /** One resumable chunk. The request keeps the bearer token from the authorized fetch. */
 const putGoogleRange = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   location: string,
   bytes: Uint8Array,
   offset: number,
@@ -66,7 +66,7 @@ const putGoogleRange = async (
 ) => {
   const end = offset + bytes.byteLength
   const response = await sendWithServerRetry(() =>
-    request(location, {
+    httpClient.fetch(location, {
       method: 'PUT',
       headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${total}` },
       body: asBody(bytes),
@@ -79,31 +79,31 @@ const putGoogleRange = async (
 
 /** Resumable Drive upload. The file appears only after the last chunk is accepted. */
 export const uploadGoogleResumable = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   target: GoogleResumableTarget,
   bytes: Uint8Array,
   chunkSize = googleChunkSize,
 ) => {
   const total = bytes.byteLength
-  const location = await beginGoogleResumable(request, target, total)
+  const location = await beginGoogleResumable(httpClient, target, total)
   for (const range of chunkRanges(total, chunkSize)) {
-    await putGoogleRange(request, location, bytes.subarray(range.start, range.end), range.start, total)
+    await putGoogleRange(httpClient, location, bytes.subarray(range.start, range.end), range.start, total)
   }
 }
 
 /** Resumable Drive upload fed from a stream. Each request carries one chunk. */
 export const uploadGoogleResumableStream = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   target: GoogleResumableTarget,
   body: ReadableStream<Uint8Array>,
   size: number,
   chunkSize = googleChunkSize,
   match?: string,
 ) => {
-  const location = await beginGoogleResumable(request, target, size, match)
+  const location = await beginGoogleResumable(httpClient, target, size, match)
   let offset = 0
   for await (const chunk of readUploadChunks(body, size, chunkSize)) {
-    await putGoogleRange(request, location, chunk, offset, size)
+    await putGoogleRange(httpClient, location, chunk, offset, size)
     offset += chunk.byteLength
   }
 }

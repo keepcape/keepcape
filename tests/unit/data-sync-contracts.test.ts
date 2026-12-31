@@ -7,7 +7,9 @@ import {
 } from '@/data-sync/syncRecordJson'
 import { MemoryFileStorage } from '@/data-sync/MemoryFileStorage'
 import { itemPath, packIndexPath } from '@/data-sync/syncPaths'
-import { createNetdiskRequest } from '@/data-sync/createNetdiskRequest'
+import { HttpClient } from '@foxycape/core/kernal/network/HttpClient'
+import { createNetdiskRequest } from '@/data-sync/sync-source/create-netdisk-request'
+import { authorizeBaidu, authorizeBasic, authorizeBearer } from '@/data-sync/sync-source/authorize-http'
 import { syncFileChannel } from '@/data-sync/fileChannelSync'
 import type { ISyncTableRegistry } from '@/data-sync/ISyncTableRegistry'
 import type { DeletedDataStorage } from '@/cloud/DeletedDataStorage'
@@ -166,9 +168,9 @@ describe('syncFileChannel', () => {
 })
 
 describe('createNetdiskRequest', () => {
-  it('caches the token and refreshes once after 401', async () => {
+  it('retries once after 401 with forceRefresh', async () => {
     const seen: string[] = []
-    let reads = 0
+    const refreshFlags: boolean[] = []
     vi.stubGlobal('fetch', async (_input: string, init?: RequestInit) => {
       const auth = new Headers(init?.headers).get('Authorization') ?? ''
       seen.push(auth)
@@ -178,21 +180,45 @@ describe('createNetdiskRequest', () => {
       return new Response('ok', { status: 200 })
     })
     const request = createNetdiskRequest(
-      {
-        remember: async () => true,
-        remove: async () => true,
-        takeHandoff: async () => true,
-        readAccessToken: async (_platform, forceRefresh) => {
-          reads += 1
-          return forceRefresh ? 'fresh' : 'stale'
-        },
-      },
-      'google',
+      new HttpClient(),
+      authorizeBearer(async (forceRefresh) => {
+        refreshFlags.push(forceRefresh)
+        return forceRefresh ? 'fresh' : 'stale'
+      }),
     )
     const response = await request('https://example.test/item')
     expect(response.status).toBe(200)
-    expect(reads).toBe(2)
+    expect(refreshFlags).toEqual([false, true])
     expect(seen).toEqual(['Bearer stale', 'Bearer fresh'])
     vi.unstubAllGlobals()
+  })
+
+  it('lets authorize rewrite the request URL', async () => {
+    const seen: string[] = []
+    vi.stubGlobal('fetch', async (input: string) => {
+      seen.push(input)
+      return new Response('ok', { status: 200 })
+    })
+    const request = createNetdiskRequest(
+      new HttpClient(),
+      authorizeBaidu(async () => 'baidu-token'),
+    )
+    const response = await request('https://pan.baidu.com/rest/2.0/xpan/file?method=list')
+    expect(response.status).toBe(200)
+    expect(seen).toEqual(['https://pan.baidu.com/rest/2.0/xpan/file?method=list&access_token=baidu-token'])
+    vi.unstubAllGlobals()
+  })
+
+  it('writes Basic and Bearer headers from the helpers', async () => {
+    const basic = await authorizeBasic('user', 'pass')(
+      { input: 'https://example.test/dav' },
+      { forceRefresh: false },
+    )
+    const bearer = await authorizeBearer(async () => 'drive-token')(
+      { input: 'https://example.test/drive' },
+      { forceRefresh: false },
+    )
+    expect(new Headers(basic.init?.headers).get('Authorization')).toBe(`Basic ${btoa('user:pass')}`)
+    expect(new Headers(bearer.init?.headers).get('Authorization')).toBe('Bearer drive-token')
   })
 })

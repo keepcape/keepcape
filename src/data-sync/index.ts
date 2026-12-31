@@ -27,9 +27,23 @@ export { MemoryFileStorage } from './MemoryFileStorage'
 export { OfficialSyncChannel } from './OfficialSyncChannel'
 export { SyncOrchestrator } from './SyncOrchestrator'
 export { SyncTableRegistry } from './SyncTableRegistry'
-export { createDriveFileStorage } from './driveFileStorage'
-export { createWebdavFileStorage } from './WebdavFileStorage'
-export { createNetdiskRequest } from './createNetdiskRequest'
+export { createDriveFileStorage } from './sync-source'
+export type { DriveSourceId } from './sync-source'
+export { createWebdavFileStorage } from './sync-source'
+export type { CreateWebdavFileStorageOptions as WebdavFileStorageOptions } from './sync-source'
+export { createNetdiskRequest } from './sync-source'
+export {
+  authorizeBaidu,
+  authorizeBasic,
+  authorizeBearer,
+  withAuthorizedHttpClient,
+} from './sync-source'
+export type {
+  AuthorizeHttpContext,
+  AuthorizeHttpRequest,
+  AuthorizedHttpRequest,
+  ReadAccessToken,
+} from './sync-source'
 export { packRecords, unpackRecords } from './packRecords'
 export type { PackedRecord } from './packRecords'
 export { syncFileChannel } from './fileChannelSync'

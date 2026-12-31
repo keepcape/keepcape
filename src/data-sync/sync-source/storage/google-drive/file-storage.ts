@@ -31,9 +31,9 @@ export class GoogleDriveFileStorage implements IFileStorage {
       const path = resolveFilePath(filePath)
       const target = await this.requireTarget(path)
       if (size > googleSimpleLimit) {
-        await uploadGoogleResumableStream(this.client.request, this.resumableTarget(target, blobContentType), body, size)
+        await uploadGoogleResumableStream(this.client.httpClient, this.resumableTarget(target, blobContentType), body, size)
       } else if (target.fileId) {
-        const response = await this.client.request(
+        const response = await this.client.httpClient.fetch(
           `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(target.fileId)}?uploadType=media`,
           streamBody(limitStream(body, size), {
             method: 'PATCH',
@@ -59,7 +59,7 @@ export class GoogleDriveFileStorage implements IFileStorage {
     if (!target?.fileId) {
       return
     }
-    const response = await this.client.request(
+    const response = await this.client.httpClient.fetch(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(target.fileId)}`,
       { method: 'DELETE' },
     )
@@ -115,7 +115,7 @@ export class GoogleDriveFileStorage implements IFileStorage {
     if (!target?.fileId) {
       return undefined
     }
-    const response = await this.client.request(
+    const response = await this.client.httpClient.fetch(
       `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(target.fileId)}?alt=media`,
     )
     if (response.status === 404) {
@@ -131,7 +131,7 @@ export class GoogleDriveFileStorage implements IFileStorage {
 
   private uploadNew = async (target: FileTarget, body: ReadableStream<Uint8Array>, size: number) => {
     if (size > googleSimpleLimit) {
-      await uploadGoogleResumableStream(this.client.request, this.resumableTarget(target, blobContentType), body, size)
+      await uploadGoogleResumableStream(this.client.httpClient, this.resumableTarget(target, blobContentType), body, size)
       return undefined
     }
     const boundary = `keepcape${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`
@@ -141,7 +141,7 @@ export class GoogleDriveFileStorage implements IFileStorage {
       `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${blobContentType}\r\n\r\n`,
     )
     const tail = encoder.encode(`\r\n--${boundary}--`)
-    const response = await this.client.request(
+    const response = await this.client.httpClient.fetch(
       'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
       streamBody(chainStreams([bytesStream(head), limitStream(body, size), bytesStream(tail)]), {
         method: 'POST',

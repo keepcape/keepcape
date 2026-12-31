@@ -1,16 +1,16 @@
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import { resolveRoot } from '../../drive-path'
-import type { DriveRequest } from '../../request'
 import type { FileStorageOptions } from '../../types'
 
 export type DropboxClient = {
-  request: DriveRequest
+  httpClient: IHttpClient
   fullPath: (path: string) => string
   missing: (response: Response) => Promise<boolean>
 }
 
 /** One Dropbox client. File storage and listing share it when both are open. */
 export const createDropboxClient = (options: FileStorageOptions): DropboxClient => {
-  const request = options.request
+  const httpClient = options.httpClient
   const root = resolveRoot(options.root)
   const fullPath = (path: string) => {
     const suffix = path.split('/').filter(Boolean).join('/')
@@ -24,5 +24,5 @@ export const createDropboxClient = (options: FileStorageOptions): DropboxClient 
     }
     throw new Error(`Dropbox request failed: ${response.status}`)
   }
-  return { request, fullPath, missing }
+  return { httpClient, fullPath, missing }
 }

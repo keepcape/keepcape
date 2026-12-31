@@ -14,7 +14,7 @@ export class DropboxFileStorage implements IFileStorage {
   }
 
   hasFile = async (filePath: string) => {
-    const response = await this.client.request('https://api.dropboxapi.com/2/files/get_metadata', {
+    const response = await this.client.httpClient.fetch('https://api.dropboxapi.com/2/files/get_metadata', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: this.client.fullPath(resolveFilePath(filePath)) }),
@@ -39,9 +39,9 @@ export class DropboxFileStorage implements IFileStorage {
     try {
       const path = resolveFilePath(filePath)
       if (needsDropboxSession(size)) {
-        await uploadDropboxSessionStream(this.client.request, this.client.fullPath(path), body, size)
+        await uploadDropboxSessionStream(this.client.httpClient, this.client.fullPath(path), body, size)
       } else {
-        const response = await this.client.request(
+        const response = await this.client.httpClient.fetch(
           'https://content.dropboxapi.com/2/files/upload',
           streamBody(limitStream(body, size), {
             method: 'POST',
@@ -65,7 +65,7 @@ export class DropboxFileStorage implements IFileStorage {
   }
 
   deleteFile = async (filePath: string) => {
-    const response = await this.client.request('https://api.dropboxapi.com/2/files/delete_v2', {
+    const response = await this.client.httpClient.fetch('https://api.dropboxapi.com/2/files/delete_v2', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: this.client.fullPath(resolveFilePath(filePath)) }),
@@ -83,7 +83,7 @@ export class DropboxFileStorage implements IFileStorage {
   }
 
   private downloadResponse = async (path: string) => {
-    const response = await this.client.request('https://content.dropboxapi.com/2/files/download', {
+    const response = await this.client.httpClient.fetch('https://content.dropboxapi.com/2/files/download', {
       method: 'POST',
       headers: { 'Dropbox-API-Arg': headerJson({ path: this.client.fullPath(path) }) },
     })

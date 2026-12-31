@@ -1,4 +1,4 @@
-import type { DriveRequest } from '../../request'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import {
   asBody,
   chunkRanges,
@@ -19,9 +19,9 @@ export const needsDropboxSession = (byteLength: number) => byteLength > dropboxS
 export const headerJson = (value: unknown) =>
   JSON.stringify(value).replace(/[\u007f-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
-const postDropbox = async (request: DriveRequest, url: string, arg: unknown, body: Uint8Array) => {
+const postDropbox = async (httpClient: IHttpClient, url: string, arg: unknown, body: Uint8Array) => {
   const response = await sendWithServerRetry(() =>
-    request(url, {
+    httpClient.fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/octet-stream',
@@ -35,9 +35,9 @@ const postDropbox = async (request: DriveRequest, url: string, arg: unknown, bod
 }
 
 /** Starts a session with the first bytes and returns the session id. */
-const startDropboxSession = async (request: DriveRequest, bytes: Uint8Array) => {
+const startDropboxSession = async (httpClient: IHttpClient, bytes: Uint8Array) => {
   const started = await postDropbox(
-    request,
+    httpClient,
     'https://content.dropboxapi.com/2/files/upload_session/start',
     { close: false },
     bytes,
@@ -51,13 +51,13 @@ const startDropboxSession = async (request: DriveRequest, bytes: Uint8Array) => 
 
 /** Appends a middle part. The cursor offset is the number of bytes already accepted. */
 const appendDropboxSession = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   sessionId: string,
   offset: number,
   bytes: Uint8Array,
 ) => {
   const response = await postDropbox(
-    request,
+    httpClient,
     'https://content.dropboxapi.com/2/files/upload_session/append_v2',
     { cursor: { session_id: sessionId, offset }, close: false },
     bytes,
@@ -67,7 +67,7 @@ const appendDropboxSession = async (
 
 /** Commits the session. The last part's bytes are this request's body. */
 const finishDropboxSession = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   sessionId: string,
   offset: number,
   path: string,
@@ -75,7 +75,7 @@ const finishDropboxSession = async (
   mode: { '.tag': 'overwrite' } | { '.tag': 'add' } | { '.tag': 'update'; update: string } = { '.tag': 'overwrite' },
 ) => {
   const finished = await postDropbox(
-    request,
+    httpClient,
     'https://content.dropboxapi.com/2/files/upload_session/finish',
     {
       cursor: { session_id: sessionId, offset },
@@ -88,7 +88,7 @@ const finishDropboxSession = async (
 
 /** Dropbox upload session. Each request stays on the normal content API and keeps the bearer token. */
 export const uploadDropboxSession = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   path: string,
   bytes: Uint8Array,
   chunkSize = dropboxChunkSize,
@@ -98,22 +98,22 @@ export const uploadDropboxSession = async (
   if (!first) {
     throw new Error('Dropbox upload session needs bytes')
   }
-  const sessionId = await startDropboxSession(request, bytes.subarray(first.start, first.end))
+  const sessionId = await startDropboxSession(httpClient, bytes.subarray(first.start, first.end))
   let offset = first.end
   for (const range of ranges.slice(1, -1)) {
-    await appendDropboxSession(request, sessionId, offset, bytes.subarray(range.start, range.end))
+    await appendDropboxSession(httpClient, sessionId, offset, bytes.subarray(range.start, range.end))
     offset = range.end
   }
   const last = ranges.length === 1 ? { start: offset, end: offset } : ranges[ranges.length - 1]
   if (!last) {
     throw new Error('Dropbox upload session needs bytes')
   }
-  await finishDropboxSession(request, sessionId, offset, path, bytes.subarray(last.start, last.end))
+  await finishDropboxSession(httpClient, sessionId, offset, path, bytes.subarray(last.start, last.end))
 }
 
 /** Dropbox upload session fed from a stream. Each request carries one chunk. */
 export const uploadDropboxSessionStream = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   path: string,
   body: ReadableStream<Uint8Array>,
   size: number,
@@ -126,14 +126,14 @@ export const uploadDropboxSessionStream = async (
     const end = offset + chunk.byteLength
     const last = end === size
     if (!sessionId) {
-      sessionId = await startDropboxSession(request, chunk)
+      sessionId = await startDropboxSession(httpClient, chunk)
       if (last) {
-        await finishDropboxSession(request, sessionId, end, path, new Uint8Array(), mode)
+        await finishDropboxSession(httpClient, sessionId, end, path, new Uint8Array(), mode)
       }
     } else if (last) {
-      await finishDropboxSession(request, sessionId, offset, path, chunk, mode)
+      await finishDropboxSession(httpClient, sessionId, offset, path, chunk, mode)
     } else {
-      await appendDropboxSession(request, sessionId, offset, chunk)
+      await appendDropboxSession(httpClient, sessionId, offset, chunk)
     }
     offset = end
   }

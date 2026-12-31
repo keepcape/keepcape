@@ -14,7 +14,7 @@ export class OneDriveFileStorage implements IFileStorage {
   }
 
   hasFile = async (filePath: string) => {
-    const response = await this.client.request(this.client.itemUrl(resolveFilePath(filePath)))
+    const response = await this.client.httpClient.fetch(this.client.itemUrl(resolveFilePath(filePath)))
     if (response.status === 404) {
       await response.body?.cancel()
       return false
@@ -37,13 +37,13 @@ export class OneDriveFileStorage implements IFileStorage {
       const path = resolveFilePath(filePath)
       if (size > oneDriveSimpleLimit) {
         await uploadOneDriveSessionStream(
-          this.client.request,
+          this.client.httpClient,
           `${this.client.itemUrl(path)}:/createUploadSession`,
           body,
           size,
         )
       } else {
-        const response = await this.client.request(
+        const response = await this.client.httpClient.fetch(
           `${this.client.itemUrl(path)}:/content`,
           streamBody(limitStream(body, size), {
             method: 'PUT',
@@ -63,7 +63,7 @@ export class OneDriveFileStorage implements IFileStorage {
   }
 
   deleteFile = async (filePath: string) => {
-    const response = await this.client.request(this.client.itemUrl(resolveFilePath(filePath)), { method: 'DELETE' })
+    const response = await this.client.httpClient.fetch(this.client.itemUrl(resolveFilePath(filePath)), { method: 'DELETE' })
     if (response.status === 404) {
       await response.body?.cancel()
       return
@@ -76,7 +76,7 @@ export class OneDriveFileStorage implements IFileStorage {
   }
 
   private contentResponse = async (path: string) => {
-    const response = await this.client.request(`${this.client.itemUrl(path)}:/content`)
+    const response = await this.client.httpClient.fetch(`${this.client.itemUrl(path)}:/content`)
     if (response.status === 404) {
       await response.body?.cancel()
       return undefined

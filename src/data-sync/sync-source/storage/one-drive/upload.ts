@@ -1,4 +1,4 @@
-import type { DriveRequest } from '../../request'
+import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import {
   asBody,
   chunkRanges,
@@ -17,12 +17,12 @@ export const oneDriveChunkSize = 10 * mebibyte
 
 /** Opens a OneDrive upload session. Returns the pre-authenticated upload URL. */
 const beginOneDriveSession = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   createUrl: string,
   conflictBehavior: 'fail' | 'replace' = 'replace',
 ) => {
   const opened = await sendWithServerRetry(() =>
-    request(createUrl, {
+    httpClient.fetch(createUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': conflictBehavior } }),
@@ -37,10 +37,16 @@ const beginOneDriveSession = async (
 }
 
 /** One chunk PUT. The upload URL is pre-authenticated, so this request sends no bearer token. */
-const putOneDriveRange = async (uploadUrl: string, bytes: Uint8Array, offset: number, total: number) => {
+const putOneDriveRange = async (
+  httpClient: IHttpClient,
+  uploadUrl: string,
+  bytes: Uint8Array,
+  offset: number,
+  total: number,
+) => {
   const end = offset + bytes.byteLength
   const response = await sendWithServerRetry(() =>
-    fetch(uploadUrl, {
+    httpClient.fetch(uploadUrl, {
       method: 'PUT',
       headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${total}` },
       body: asBody(bytes),
@@ -55,31 +61,31 @@ const putOneDriveRange = async (uploadUrl: string, bytes: Uint8Array, offset: nu
  * OneDrive session upload. Chunk PUTs go to the pre-authenticated upload URL and do not send a bearer token.
  */
 export const uploadOneDriveSession = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   createUrl: string,
   bytes: Uint8Array,
   chunkSize = oneDriveChunkSize,
 ) => {
-  const uploadUrl = await beginOneDriveSession(request, createUrl)
+  const uploadUrl = await beginOneDriveSession(httpClient, createUrl)
   const total = bytes.byteLength
   for (const range of chunkRanges(total, chunkSize)) {
-    await putOneDriveRange(uploadUrl, bytes.subarray(range.start, range.end), range.start, total)
+    await putOneDriveRange(httpClient, uploadUrl, bytes.subarray(range.start, range.end), range.start, total)
   }
 }
 
 /** OneDrive session upload fed from a stream. Each request carries one chunk. */
 export const uploadOneDriveSessionStream = async (
-  request: DriveRequest,
+  httpClient: IHttpClient,
   createUrl: string,
   body: ReadableStream<Uint8Array>,
   size: number,
   chunkSize = oneDriveChunkSize,
   conflictBehavior: 'fail' | 'replace' = 'replace',
 ) => {
-  const uploadUrl = await beginOneDriveSession(request, createUrl, conflictBehavior)
+  const uploadUrl = await beginOneDriveSession(httpClient, createUrl, conflictBehavior)
   let offset = 0
   for await (const chunk of readUploadChunks(body, size, chunkSize)) {
-    await putOneDriveRange(uploadUrl, chunk, offset, size)
+    await putOneDriveRange(httpClient, uploadUrl, chunk, offset, size)
     offset += chunk.byteLength
   }
 }

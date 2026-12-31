@@ -1,9 +1,26 @@
-export type { DriveRequest } from './request'
 export type { IFileStorage } from './storage/IFileStorage'
 export { filePath } from './storage/two-level-path'
 export { GoogleDriveFileStorage } from './storage/google-drive/file-storage'
 export { OneDriveFileStorage } from './storage/one-drive/file-storage'
 export { DropboxFileStorage } from './storage/dropbox/file-storage'
+export { BaiduFileStorage } from './storage/baidu/file-storage'
+export { AliyunDriveFileStorage } from './storage/aliyun-drive/file-storage'
 export { WebdavFileStorage } from './storage/webdav/file-storage'
 export type { WebdavFileStorageOptions } from './storage/webdav/file-storage'
-export type { FileStorageOptions, SyncRecord } from './types'
+export type { DriveSourceId, FileStorageOptions, SyncRecord } from './types'
+export {
+  authorizeBaidu,
+  authorizeBasic,
+  authorizeBearer,
+  withAuthorizedHttpClient,
+} from './authorize-http'
+export type {
+  AuthorizeHttpContext,
+  AuthorizeHttpRequest,
+  AuthorizedHttpRequest,
+  ReadAccessToken,
+} from './authorize-http'
+export { createNetdiskRequest } from './create-netdisk-request'
+export { createDriveFileStorage } from './create-drive-file-storage'
+export { createWebdavFileStorage } from './create-webdav-file-storage'
+export type { CreateWebdavFileStorageOptions } from './create-webdav-file-storage'
