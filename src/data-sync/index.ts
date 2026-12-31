@@ -31,6 +31,8 @@ export { createDriveFileStorage } from './sync-source'
 export type { DriveSourceId } from './sync-source'
 export { createWebdavFileStorage } from './sync-source'
 export type { CreateWebdavFileStorageOptions as WebdavFileStorageOptions } from './sync-source'
+export { createOfficialFileStorage } from './sync-source'
+export type { CreateOfficialFileStorageOptions } from './sync-source'
 export { createNetdiskRequest } from './sync-source'
 export {
   authorizeBaidu,
