@@ -1,5 +1,5 @@
 export type { IFileStorage } from './storage/IFileStorage'
-export { filePath } from './storage/two-level-path'
+export { filePath } from '../syncPaths'
 export { GoogleDriveFileStorage } from './storage/google-drive/file-storage'
 export { OneDriveFileStorage } from './storage/one-drive/file-storage'
 export { DropboxFileStorage } from './storage/dropbox/file-storage'

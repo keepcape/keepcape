@@ -83,7 +83,7 @@ const createDriver = (
   return {
     autoSyncOnChange: driver.autoSyncOnChange ?? true,
     simpleIdOf,
-    toPayload: async (key, value) => {
+    toPayload: async (key, value, _channelId) => {
       if (!allowRelatedRow(deps, driver.name, value, key, simpleIdOf)) {
         return null
       }
@@ -113,7 +113,7 @@ const kvDriver = (deps: SyncTableDriverDeps, name: string, simpleIdOf?: ISyncTab
     },
   })
 
-const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown) => {
+const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown, channelId?: string) => {
   if (!isPlainObject(value)) {
     return null
   }
@@ -123,8 +123,9 @@ const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown) => {
   if (!included && !revokedId) {
     return null
   }
+  const officialChannel = !channelId || channelId === officialChannelId
   if (included) {
-    if (deps.cloudAssistant) {
+    if (officialChannel && deps.cloudAssistant) {
       resource = await deps.cloudAssistant.synchronizeResource(resource)
       if (!resourceSyncKey(resource)) {
         return null
@@ -133,7 +134,10 @@ const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown) => {
         resource = await deps.cloudAssistant.uploadOfficialFile(resource)
       }
     }
-    if (!resource.remoteResourceId?.trim() && !resource.customFileId?.trim()) {
+    if (officialChannel && !resource.remoteResourceId?.trim() && !resource.customFileId?.trim()) {
+      return null
+    }
+    if (!officialChannel && !resourceSyncKey(resource)) {
       return null
     }
   } else if (!resourceSyncKey(resource)) {
@@ -464,7 +468,7 @@ export const createSyncTableDrivers = (deps: SyncTableDriverDeps): ISyncTableDri
           await storage.resource.delete(ownerId, existing.id, from)
         }
       },
-      toPayload: async (_key, value) => resourcePayload(deps, value),
+      toPayload: async (_key, value, channelId) => resourcePayload(deps, value, channelId),
       fromPayload: async (key, payload) => resourceFromPayload(deps, key, payload),
       preparePush: async (channelId, _key, value) => {
         if (channelId !== officialChannelId) {

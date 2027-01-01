@@ -1,7 +1,7 @@
 import type { SyncState } from './syncState'
 
 /**
- * Runs enabled channels one after another, and each channel table by table.
+ * Runs the single enabled file channel.
  * Official storage is optional. Drive-only and WebDAV-only setups are valid.
  */
 export type ISyncOrchestrator = {
@@ -11,6 +11,7 @@ export type ISyncOrchestrator = {
   holdSync: () => void
   releaseSync: () => Promise<void>
   syncOnce: () => Promise<void>
+  switchSource: (nextChannelId: string) => Promise<void>
   onAppForeground: () => void
   readonly channelIds: string[]
   readonly state: SyncState

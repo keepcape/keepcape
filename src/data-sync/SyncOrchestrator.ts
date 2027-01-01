@@ -1,23 +1,23 @@
-import type { ISyncChannel } from './ISyncChannel'
+import type { DeletedDataStorage } from '@/cloud/DeletedDataStorage'
+import {
+  createFileSyncChannelState,
+  type IFileSyncStateStorage,
+} from './IFileSyncStateStorage'
+import type { FileSyncChannel } from './FileSyncChannel'
 import type { ISyncOrchestrator } from './ISyncOrchestrator'
 import type { ISyncTableRegistry } from './ISyncTableRegistry'
-import type { SyncRecordJson } from './syncRecordJson'
 import type { SyncState } from './syncState'
-import { createSyncRecordJson } from './syncRecordJson'
 
 export type SyncOrchestratorDeps = {
+  channels: () => FileSyncChannel[]
+  stateStorage: IFileSyncStateStorage
   registry: ISyncTableRegistry
-  channels: () => ISyncChannel[]
-  ownerId: () => Promise<string>
-  isEnabled: (channel: ISyncChannel) => Promise<boolean>
-  applyPulled: (channel: ISyncChannel, records: SyncRecordJson[]) => Promise<void>
-  listOutgoing: (channel: ISyncChannel, tableName: string) => Promise<SyncRecordJson[]>
-  acknowledge: (channel: ISyncChannel, tableName: string, records: SyncRecordJson[]) => Promise<void>
+  deletedDataStorage: DeletedDataStorage
 }
 
 /**
- * Runs enabled channels in order. Each channel pulls, then pushes table by table.
- * A failed table stays dirty; later tables and channels still run.
+ * Runs the single enabled file channel.
+ * Drive-only and WebDAV-only setups are valid.
  */
 export class SyncOrchestrator implements ISyncOrchestrator {
   private currentState: SyncState = 'unstart'
@@ -68,41 +68,86 @@ export class SyncOrchestrator implements ISyncOrchestrator {
     if (this.stopped || this.holdCount > 0 || this.currentState === 'syncing') {
       return
     }
-    this.currentState = 'syncing'
-    let failed = false
+    const channel = await this.enabledChannel()
+    if (!channel) {
+      this.currentState = 'synced'
+      return
+    }
+    await this.runChannel(channel)
+  }
+
+  switchSource = async (nextChannelId: string) => {
+    const next = this.deps.channels().find((channel) => channel.id === nextChannelId)
+    if (!next) {
+      return
+    }
+    const current = await this.enabledChannel()
+    if (current?.id === next.id) {
+      await this.syncOnce()
+      return
+    }
+    this.holdSync()
     try {
-      for (const channel of this.deps.channels()) {
-        if (!(await this.deps.isEnabled(channel))) {
-          continue
+      await this.runChannel(next)
+      if (this.currentState === 'exception') {
+        await this.writeEnabled(next, false)
+        if (current) {
+          await this.writeEnabled(current, true)
         }
-        try {
-          const pulled = await channel.pull()
-          if (pulled.records.length > 0) {
-            await this.deps.applyPulled(channel, pulled.records)
-          }
-          await channel.commitPull?.()
-          for (const tableName of this.deps.registry.listNames()) {
-            const outgoing = await this.deps.listOutgoing(channel, tableName)
-            if (outgoing.length === 0) {
-              continue
-            }
-            try {
-              const pushed = await channel.pushTable(tableName, outgoing)
-              await this.deps.acknowledge(channel, tableName, pushed.accepted)
-            } catch {
-              failed = true
-            }
-          }
-        } catch {
-          failed = true
-        }
+        return
       }
-      this.currentState = failed ? 'exception' : 'synced'
-    } catch {
+      if (current) {
+        await this.writeEnabled(current, false)
+      }
+      await this.writeEnabled(next, true)
+    } finally {
+      this.holdCount = Math.max(0, this.holdCount - 1)
+    }
+  }
+
+  private enabledChannel = async () => {
+    for (const channel of this.deps.channels()) {
+      const state = await this.deps.stateStorage.getChannel(channel.id)
+      if (state?.enabled) {
+        return channel
+      }
+    }
+    return undefined
+  }
+
+  private writeEnabled = async (channel: FileSyncChannel, enabled: boolean) => {
+    await this.deps.stateStorage.setEnabled(channel.id, channel.kind, enabled)
+  }
+
+  private runChannel = async (channel: FileSyncChannel) => {
+    this.currentState = 'syncing'
+    const previous = (await this.deps.stateStorage.getChannel(channel.id))
+      ?? createFileSyncChannelState(channel.id, channel.kind, false)
+    await this.deps.stateStorage.setChannel({
+      ...previous,
+      kind: channel.kind,
+      state: 'syncing',
+    })
+    try {
+      await channel.sync()
+      const current = (await this.deps.stateStorage.getChannel(channel.id)) ?? previous
+      await this.deps.stateStorage.setChannel({
+        ...current,
+        kind: channel.kind,
+        state: 'synced',
+        lastSyncedAt: Date.now(),
+        lastError: undefined,
+      })
+      this.currentState = 'synced'
+    } catch (error) {
+      const current = (await this.deps.stateStorage.getChannel(channel.id)) ?? previous
+      await this.deps.stateStorage.setChannel({
+        ...current,
+        kind: channel.kind,
+        state: 'exception',
+        lastError: error instanceof Error ? error.message : String(error),
+      })
       this.currentState = 'exception'
     }
   }
 }
-
-export const tombstoneRecord = (tableName: string, key: string): SyncRecordJson =>
-  createSyncRecordJson({ tableName, key, deleted: true })

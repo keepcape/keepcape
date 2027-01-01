@@ -1,4 +1,11 @@
-export type SyncChannelKind = 'official' | 'google-drive' | 'one-drive' | 'dropbox' | 'webdav'
+export type SyncChannelKind =
+  | 'official'
+  | 'google-drive'
+  | 'one-drive'
+  | 'dropbox'
+  | 'baidu'
+  | 'aliyun-drive'
+  | 'webdav'
 
 export type SyncChannelId = string
 

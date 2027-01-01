@@ -22,13 +22,6 @@ export const tableIndexPath = (tableName: string) => `metadata/${pathSegment(tab
 /** Revision time of every table index. */
 export const tablesStampPath = 'metadata/_tables.json'
 
-/** Pack catalog for one table. */
-export const packIndexPath = (tableName: string) => `packs/${pathSegment(tableName)}/_index.json`
-
-/** One packed zip for a table time window. */
-export const packPath = (tableName: string, packId: string) =>
-  `packs/${pathSegment(tableName)}/${pathSegment(packId)}.zip`
-
 /** File bytes at `files/{two hex}/{digest}`. */
 export const filePath = async (id: string) => {
   const digest = await digestHex(id)

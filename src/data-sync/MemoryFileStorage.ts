@@ -1,4 +1,4 @@
-import type { IFileStorage } from './IFileStorage'
+import type { IFileStorage } from './sync-source'
 
 const encoder = new TextEncoder()
 

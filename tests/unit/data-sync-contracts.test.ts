@@ -1,36 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
-import { packRecords, unpackRecords } from '@/data-sync/packRecords'
 import {
   createSyncRecordJson,
   parseSyncRecordJson,
   stringifySyncRecordJson,
 } from '@/data-sync/syncRecordJson'
 import { MemoryFileStorage } from '@/data-sync/MemoryFileStorage'
-import { itemPath, packIndexPath } from '@/data-sync/syncPaths'
+import { itemPath } from '@/data-sync/syncPaths'
 import { HttpClient } from '@foxycape/core/kernal/network/HttpClient'
 import { createNetdiskRequest } from '@/data-sync/sync-source/create-netdisk-request'
 import { authorizeBaidu, authorizeBasic, authorizeBearer } from '@/data-sync/sync-source/authorize-http'
 import { syncFileChannel } from '@/data-sync/fileChannelSync'
+import { FileSyncChannel } from '@/data-sync/FileSyncChannel'
+import { SyncOrchestrator } from '@/data-sync/SyncOrchestrator'
+import { SyncScheduler } from '@/data-sync/SyncScheduler'
+import { MemoryFileSyncStateStorage } from '@/data-sync/MemoryFileSyncStateStorage'
+import { createSyncTableDrivers } from '@/data-sync/tables/createSyncTableDrivers'
+import { TableNames } from '@/storage/TableNames'
 import type { ISyncTableRegistry } from '@/data-sync/ISyncTableRegistry'
+import type { BookSyncResolver } from '@/cloud/BookSyncResolver'
+import type { IStorage } from '@/storage/IStorage'
 import type { DeletedDataStorage } from '@/cloud/DeletedDataStorage'
-import type { IKVStorage } from '@/storage/IKVStorage'
-
-class MemoryKV {
-  private readonly tables = new Map<string, Map<string, unknown>>()
-
-  async get<T>(tableName: string, key: string) {
-    return this.tables.get(tableName)?.get(key) as T
-  }
-
-  async set<T>(tableName: string, key: string, content: T) {
-    let table = this.tables.get(tableName)
-    if (!table) {
-      table = new Map()
-      this.tables.set(tableName, table)
-    }
-    table.set(key, content)
-  }
-}
+import type { IFileStorage } from '@/data-sync/sync-source'
 
 type StoredRow = {
   key: string
@@ -68,6 +58,28 @@ const createRegistry = (tables: Record<string, Map<string, StoredRow>>) => {
   return registry as unknown as ISyncTableRegistry
 }
 
+class MemoryDeleted {
+  private readonly keys = new Map<string, Set<string>>()
+
+  add = (tableName: string, key: string) => {
+    const next = this.keys.get(tableName) ?? new Set<string>()
+    next.add(key)
+    this.keys.set(tableName, next)
+  }
+
+  listKeys = async (tableName: string) => [...(this.keys.get(tableName) ?? [])]
+
+  deleteItems = async (tableName: string, keys: string[]) => {
+    const next = this.keys.get(tableName)
+    if (!next) {
+      return
+    }
+    for (const key of keys) {
+      next.delete(key)
+    }
+  }
+}
+
 const deletedDataStorage = {
   listKeys: async () => [],
   deleteItems: async () => {},
@@ -94,17 +106,8 @@ describe('sync record json', () => {
   })
 })
 
-describe('packRecords', () => {
-  it('round-trips records through the app zip helper', async () => {
-    const records = [
-      { table: 'marks', key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, deleted: false },
-    ]
-    expect(await unpackRecords(await packRecords(records))).toEqual(records)
-  })
-})
-
 describe('syncFileChannel', () => {
-  it('writes one dirty row as json and packs a larger table batch', async () => {
+  it('writes each dirty row as its own json file', async () => {
     const files = new MemoryFileStorage()
     const marks = new Map<string, StoredRow>([
       ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
@@ -119,20 +122,21 @@ describe('syncFileChannel', () => {
       channelId: 'google-drive',
       ownerId: 'owner',
       files,
-      kv: new MemoryKV() as unknown as IKVStorage,
+      stateStorage: new MemoryFileSyncStateStorage(),
       registry: createRegistry({ marks, readingprogress: progress }),
       deletedDataStorage,
     })
     expect(await files.hasFile(itemPath('marks', 'm1'))).toBe(true)
-    expect(await files.hasFile(itemPath('readingprogress', 'p1'))).toBe(false)
-    const packIndex = JSON.parse((await files.readText(packIndexPath('readingprogress'))) ?? '{}') as {
-      packs?: { path: string }[]
+    expect(await files.hasFile(itemPath('readingprogress', 'p1'))).toBe(true)
+    expect(await files.hasFile(itemPath('readingprogress', 'p4'))).toBe(true)
+    const stored = JSON.parse((await files.readText(itemPath('marks', 'm1'))) ?? '{}') as {
+      tableName?: string
+      key?: string
     }
-    expect(packIndex.packs).toHaveLength(1)
-    expect(await files.hasFile(packIndex.packs?.[0]?.path ?? '')).toBe(true)
+    expect(stored).toMatchObject({ tableName: 'marks', key: 'm1' })
   })
 
-  it('lets a new device pull item json and packed rows', async () => {
+  it('lets a new device pull item json rows', async () => {
     const files = new MemoryFileStorage()
     const sourceMarks = new Map<string, StoredRow>([
       ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
@@ -147,7 +151,7 @@ describe('syncFileChannel', () => {
       channelId: 'google-drive',
       ownerId: 'owner',
       files,
-      kv: new MemoryKV() as unknown as IKVStorage,
+      stateStorage: new MemoryFileSyncStateStorage(),
       registry: createRegistry({ marks: sourceMarks, readingprogress: sourceProgress }),
       deletedDataStorage,
     })
@@ -158,12 +162,236 @@ describe('syncFileChannel', () => {
       channelId: 'google-drive',
       ownerId: 'owner',
       files,
-      kv: new MemoryKV() as unknown as IKVStorage,
+      stateStorage: new MemoryFileSyncStateStorage(),
       registry: createRegistry({ marks: targetMarks, readingprogress: targetProgress }),
       deletedDataStorage,
     })
     expect(targetMarks.get('m1')?.payload).toEqual({ markId: 'm1' })
     expect([...targetProgress.keys()].sort()).toEqual(['p1', 'p2', 'p3', 'p4'])
+  })
+})
+
+describe('single-source sync', () => {
+  const channelDeps = (
+    stateStorage: MemoryFileSyncStateStorage,
+    registry: ISyncTableRegistry,
+    deleted: MemoryDeleted,
+  ) => ({
+    ownerId: 'owner',
+    stateStorage,
+    registry,
+    deletedDataStorage: deleted as unknown as DeletedDataStorage,
+  })
+
+  it('does not write a remote when no source is enabled', async () => {
+    const stateStorage = new MemoryFileSyncStateStorage()
+    const marks = new Map<string, StoredRow>([
+      ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
+    ])
+    const registry = createRegistry({ marks })
+    const deleted = new MemoryDeleted()
+    const files = new MemoryFileStorage()
+    const google = new FileSyncChannel('google-drive', 'google-drive', files, channelDeps(stateStorage, registry, deleted))
+    const orchestrator = new SyncOrchestrator({
+      channels: () => [google],
+      stateStorage,
+      registry,
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    await orchestrator.start()
+    await orchestrator.syncOnce()
+    expect(await files.hasFile(itemPath('marks', 'm1'))).toBe(false)
+  })
+
+  it('syncs only the enabled source and stores its pull cursor', async () => {
+    const stateStorage = new MemoryFileSyncStateStorage()
+    await stateStorage.setEnabled('google-drive', 'google-drive', true)
+    const marks = new Map<string, StoredRow>([
+      ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
+    ])
+    const registry = createRegistry({ marks })
+    const deleted = new MemoryDeleted()
+    const googleFiles = new MemoryFileStorage()
+    const dropboxFiles = new MemoryFileStorage()
+    const google = new FileSyncChannel('google-drive', 'google-drive', googleFiles, channelDeps(stateStorage, registry, deleted))
+    const dropbox = new FileSyncChannel('dropbox', 'dropbox', dropboxFiles, channelDeps(stateStorage, registry, deleted))
+    const orchestrator = new SyncOrchestrator({
+      channels: () => [google, dropbox],
+      stateStorage,
+      registry,
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    await orchestrator.start()
+    await orchestrator.syncOnce()
+    expect(await googleFiles.hasFile(itemPath('marks', 'm1'))).toBe(true)
+    expect(await dropboxFiles.hasFile(itemPath('marks', 'm1'))).toBe(false)
+    expect(await stateStorage.getChannel('google-drive')).toMatchObject({
+      channelId: 'google-drive',
+      enabled: true,
+      state: 'synced',
+    })
+    expect((await stateStorage.getChannel('google-drive'))?.cursor.rows['marks\0m1']).toEqual({ updatedAt: 1 })
+    expect(orchestrator.state).toBe('synced')
+  })
+
+  it('keeps the old source when switching fails', async () => {
+    const stateStorage = new MemoryFileSyncStateStorage()
+    await stateStorage.setEnabled('google-drive', 'google-drive', true)
+    const marks = new Map<string, StoredRow>([
+      ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
+    ])
+    const registry = createRegistry({ marks })
+    const deleted = new MemoryDeleted()
+    const googleFiles = new MemoryFileStorage()
+    const failing: IFileStorage = {
+      hasFile: async () => false,
+      downloadFile: async () => undefined,
+      uploadFile: async () => {
+        throw new Error('drive down')
+      },
+      deleteFile: async () => {},
+    }
+    const google = new FileSyncChannel('google-drive', 'google-drive', googleFiles, channelDeps(stateStorage, registry, deleted))
+    const dropbox = new FileSyncChannel('dropbox', 'dropbox', failing, channelDeps(stateStorage, registry, deleted))
+    const orchestrator = new SyncOrchestrator({
+      channels: () => [google, dropbox],
+      stateStorage,
+      registry,
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    await orchestrator.start()
+    await orchestrator.syncOnce()
+    await orchestrator.switchSource('dropbox')
+    expect(await stateStorage.getChannel('google-drive')).toMatchObject({ enabled: true })
+    expect(await stateStorage.getChannel('dropbox')).toMatchObject({
+      enabled: false,
+      state: 'exception',
+      lastError: 'drive down',
+    })
+    expect(orchestrator.state).toBe('exception')
+  })
+
+  it('switches to the new source only after it syncs', async () => {
+    const stateStorage = new MemoryFileSyncStateStorage()
+    await stateStorage.setEnabled('google-drive', 'google-drive', true)
+    const marks = new Map<string, StoredRow>([
+      ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
+    ])
+    const registry = createRegistry({ marks })
+    const deleted = new MemoryDeleted()
+    const googleFiles = new MemoryFileStorage()
+    const dropboxFiles = new MemoryFileStorage()
+    const google = new FileSyncChannel('google-drive', 'google-drive', googleFiles, channelDeps(stateStorage, registry, deleted))
+    const dropbox = new FileSyncChannel('dropbox', 'dropbox', dropboxFiles, channelDeps(stateStorage, registry, deleted))
+    const orchestrator = new SyncOrchestrator({
+      channels: () => [google, dropbox],
+      stateStorage,
+      registry,
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    await orchestrator.start()
+    await orchestrator.syncOnce()
+    await orchestrator.switchSource('dropbox')
+    expect(await dropboxFiles.hasFile(itemPath('marks', 'm1'))).toBe(true)
+    expect(await stateStorage.getChannel('google-drive')).toMatchObject({ enabled: false })
+    expect(await stateStorage.getChannel('dropbox')).toMatchObject({ enabled: true, state: 'synced' })
+  })
+
+  it('does not revive a local delete when pulling a live remote row', async () => {
+    const files = new MemoryFileStorage()
+    const sourceMarks = new Map<string, StoredRow>([
+      ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
+    ])
+    await syncFileChannel({
+      channelId: 'google-drive',
+      ownerId: 'owner',
+      files,
+      stateStorage: new MemoryFileSyncStateStorage(),
+      registry: createRegistry({ marks: sourceMarks }),
+      deletedDataStorage,
+    })
+
+    const targetMarks = new Map<string, StoredRow>()
+    const deleted = new MemoryDeleted()
+    deleted.add('marks', 'm1')
+    await syncFileChannel({
+      channelId: 'google-drive',
+      ownerId: 'owner',
+      files,
+      stateStorage: new MemoryFileSyncStateStorage(),
+      registry: createRegistry({ marks: targetMarks }),
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    expect(targetMarks.has('m1')).toBe(false)
+    expect(await deleted.listKeys('marks')).toEqual([])
+    const index = JSON.parse((await files.readText('metadata/marks/_index.json')) ?? '{}') as {
+      entries?: { key: string; deleted?: boolean }[]
+    }
+    expect(index.entries).toEqual([{ key: 'm1', updatedAt: expect.any(Number), deleted: true }])
+  })
+
+  it('clears deleted-items after the current source pushes the delete', async () => {
+    const stateStorage = new MemoryFileSyncStateStorage()
+    await stateStorage.setEnabled('google-drive', 'google-drive', true)
+    const marks = new Map<string, StoredRow>()
+    const registry = createRegistry({ marks })
+    const deleted = new MemoryDeleted()
+    deleted.add('marks', 'm1')
+    const googleFiles = new MemoryFileStorage()
+    const google = new FileSyncChannel('google-drive', 'google-drive', googleFiles, channelDeps(stateStorage, registry, deleted))
+    const orchestrator = new SyncOrchestrator({
+      channels: () => [google],
+      stateStorage,
+      registry,
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    await orchestrator.start()
+    await orchestrator.syncOnce()
+    const googleIndex = JSON.parse((await googleFiles.readText('metadata/marks/_index.json')) ?? '{}') as {
+      entries?: { key: string; deleted?: boolean }[]
+    }
+    expect(googleIndex.entries).toEqual([{ key: 'm1', updatedAt: expect.any(Number), deleted: true }])
+    expect(await deleted.listKeys('marks')).toEqual([])
+  })
+
+  it('runs the enabled source from the scheduler', async () => {
+    const stateStorage = new MemoryFileSyncStateStorage()
+    await stateStorage.setEnabled('google-drive', 'google-drive', true)
+    const marks = new Map<string, StoredRow>([
+      ['m1', { key: 'm1', payload: { markId: 'm1' }, updatedAt: 1, syncedAtByChannel: {} }],
+    ])
+    const registry = createRegistry({ marks })
+    const deleted = new MemoryDeleted()
+    const files = new MemoryFileStorage()
+    const google = new FileSyncChannel('google-drive', 'google-drive', files, channelDeps(stateStorage, registry, deleted))
+    const orchestrator = new SyncOrchestrator({
+      channels: () => [google],
+      stateStorage,
+      registry,
+      deletedDataStorage: deleted as unknown as DeletedDataStorage,
+    })
+    const scheduler = new SyncScheduler(orchestrator, 60_000)
+    await orchestrator.initialize()
+    scheduler.start()
+    await vi.waitFor(async () => {
+      expect(await files.hasFile(itemPath('marks', 'm1'))).toBe(true)
+    })
+    scheduler.stop()
+  })
+
+  it('writes resource json for a drive channel without an official file id', async () => {
+    const drivers = createSyncTableDrivers({
+      storage: {} as IStorage,
+      bookResolver: {
+        isIncluded: () => true,
+        isIdIncluded: () => true,
+      } as unknown as BookSyncResolver,
+      getScope: () => 'all',
+    })
+    const resource = drivers.find((driver) => driver.name === TableNames.ResourceTableName)
+    const payload = await resource?.toPayload('book-1', { simpleId: 'book-1', title: 'Netdisk book' }, 'google-drive')
+    expect(payload).toMatchObject({ simpleId: 'book-1', title: 'Netdisk book' })
+    expect(await resource?.toPayload('book-1', { simpleId: 'book-1', title: 'Netdisk book' }, 'official')).toBeNull()
   })
 })
 

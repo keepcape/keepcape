@@ -6,8 +6,13 @@ export {
   officialChannelId,
   touchChannelSyncMeta,
 } from './channelSyncMeta'
-export type { IFileStorage } from './IFileStorage'
-export type { ISyncChannel, SyncChannelPullResult, SyncChannelPushResult } from './ISyncChannel'
+export type { FileSyncChannelState, FileSyncCursor, IFileSyncStateStorage } from './IFileSyncStateStorage'
+export {
+  createFileSyncChannelState,
+  emptyFileSyncCursor,
+} from './IFileSyncStateStorage'
+export { MemoryFileSyncStateStorage } from './MemoryFileSyncStateStorage'
+export type { IFileStorage } from './sync-source'
 export type { ISyncOrchestrator } from './ISyncOrchestrator'
 export type { ISyncScheduler } from './ISyncScheduler'
 export type { ISyncTableDriver, SyncStorageOrigin, SyncTableLocalRow } from './ISyncTableDriver'
@@ -18,14 +23,15 @@ export {
   filePath,
   itemPath,
   pathSegment,
-  packIndexPath,
-  packPath,
   tableIndexPath,
   tablesStampPath,
 } from './syncPaths'
 export { MemoryFileStorage } from './MemoryFileStorage'
-export { OfficialSyncChannel } from './OfficialSyncChannel'
+export { FileSyncChannel } from './FileSyncChannel'
+export type { FileSyncChannelDeps } from './FileSyncChannel'
 export { SyncOrchestrator } from './SyncOrchestrator'
+export type { SyncOrchestratorDeps } from './SyncOrchestrator'
+export { SyncScheduler, syncPollIntervalMs } from './SyncScheduler'
 export { SyncTableRegistry } from './SyncTableRegistry'
 export { createDriveFileStorage } from './sync-source'
 export type { DriveSourceId } from './sync-source'
@@ -46,8 +52,6 @@ export type {
   AuthorizedHttpRequest,
   ReadAccessToken,
 } from './sync-source'
-export { packRecords, unpackRecords } from './packRecords'
-export type { PackedRecord } from './packRecords'
 export { syncFileChannel } from './fileChannelSync'
 export type { ParsedSyncRecordJson, SyncRecordJson } from './syncRecordJson'
 export {
