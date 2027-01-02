@@ -16,11 +16,9 @@ import type { StoredBookGlossary } from '@/storage/IBookGlossaryStorage'
 import { glossaryStorageKey, parseGlossarySyncKey } from '@/storage/glossarySyncKey'
 import { resourceLocalKey, resourceSyncKey } from '@/cloud/resourceSyncKey'
 import { parseSegmentSummarySyncKey, segmentSummarySyncKey } from '@/cloud/segmentSummarySyncKey'
-import { needsOfficialFileUpload, type CloudAssistant } from '@/cloud/CloudAssistant'
 import type { BookSyncResolver } from '@/cloud/BookSyncResolver'
 import type { BookSyncScope } from '@/cloud/bookSyncScope'
 import type { ISyncTableDriver } from '../ISyncTableDriver'
-import { officialChannelId } from '../channelSyncMeta'
 import {
   asIssueDateText,
   cloneRecord,
@@ -33,7 +31,6 @@ export type SyncTableDriverDeps = {
   storage: IStorage
   bookResolver: BookSyncResolver
   getScope: () => BookSyncScope
-  cloudAssistant?: CloudAssistant
 }
 
 const allowRelatedRow = (
@@ -113,34 +110,17 @@ const kvDriver = (deps: SyncTableDriverDeps, name: string, simpleIdOf?: ISyncTab
     },
   })
 
-const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown, channelId?: string) => {
+const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown, _channelId?: string) => {
   if (!isPlainObject(value)) {
     return null
   }
-  let resource = value as Resource
+  const resource = value as Resource
   const revokedId = resource.revokedRemoteResourceId?.trim()
   const included = deps.bookResolver.isIncluded(resource, deps.getScope())
   if (!included && !revokedId) {
     return null
   }
-  const officialChannel = !channelId || channelId === officialChannelId
-  if (included) {
-    if (officialChannel && deps.cloudAssistant) {
-      resource = await deps.cloudAssistant.synchronizeResource(resource)
-      if (!resourceSyncKey(resource)) {
-        return null
-      }
-      if (needsOfficialFileUpload(resource)) {
-        resource = await deps.cloudAssistant.uploadOfficialFile(resource)
-      }
-    }
-    if (officialChannel && !resource.remoteResourceId?.trim() && !resource.customFileId?.trim()) {
-      return null
-    }
-    if (!officialChannel && !resourceSyncKey(resource)) {
-      return null
-    }
-  } else if (!resourceSyncKey(resource)) {
+  if (!resourceSyncKey(resource)) {
     return null
   }
   const serverData = stripLocalSyncFields(cloneRecord(resource)) as Resource & {
@@ -470,12 +450,6 @@ export const createSyncTableDrivers = (deps: SyncTableDriverDeps): ISyncTableDri
       },
       toPayload: async (_key, value, channelId) => resourcePayload(deps, value, channelId),
       fromPayload: async (key, payload) => resourceFromPayload(deps, key, payload),
-      preparePush: async (channelId, _key, value) => {
-        if (channelId !== officialChannelId) {
-          return value
-        }
-        return value
-      },
     }),
     createDriver(deps, {
       name: TableNames.FolderTableName,

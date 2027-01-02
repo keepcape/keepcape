@@ -1,30 +1,21 @@
-import type { ISyncOrchestrator } from './ISyncOrchestrator'
 import type { ISyncScheduler } from './ISyncScheduler'
 
 /** Drive and WebDAV poll interval. Matches the official poller. */
 export const syncPollIntervalMs = 15_000
 
-/** Polls enabled file channels. Official SSE stays outside this scheduler. */
+/** Polls by calling the injected run callback. Official SSE stays outside this scheduler. */
 export class SyncScheduler implements ISyncScheduler {
   private timer: ReturnType<typeof setTimeout> | undefined
   private stopped = true
 
   constructor(
-    private readonly orchestrator: ISyncOrchestrator,
+    private readonly run: () => Promise<void>,
     private readonly intervalMs = syncPollIntervalMs,
   ) {}
 
   start = () => {
     this.stopped = false
-    void this.boot()
-  }
-
-  private boot = async () => {
-    await this.orchestrator.start()
-    if (this.stopped) {
-      return
-    }
-    await this.runNow()
+    void this.runNow()
   }
 
   stop = () => {
@@ -33,7 +24,6 @@ export class SyncScheduler implements ISyncScheduler {
       clearTimeout(this.timer)
       this.timer = undefined
     }
-    void this.orchestrator.stop()
   }
 
   runNow = async () => {
@@ -41,7 +31,7 @@ export class SyncScheduler implements ISyncScheduler {
       return
     }
     try {
-      await this.orchestrator.syncOnce()
+      await this.run()
     } finally {
       this.scheduleNext()
     }

@@ -9,7 +9,7 @@ export { WebdavFileStorage } from './storage/webdav/file-storage'
 export type { WebdavFileStorageOptions } from './storage/webdav/file-storage'
 export { OfficialFileStorage } from './storage/official/file-storage'
 export type { OfficialFileStorageOptions } from './storage/official/client'
-export type { DriveSourceId, FileStorageOptions, SyncRecord } from './types'
+export type { DriveSourceId, FileStorageOptions, SyncRecord, SyncSourceId } from './types'
 export {
   authorizeBaidu,
   authorizeBasic,
