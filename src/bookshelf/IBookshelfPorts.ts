@@ -6,7 +6,7 @@ import type { IOwner } from '@/identity/IOwner'
 import type { IFileImporter } from '@/resource'
 import type { IStorage } from '@/storage/IStorage'
 import type { IGlobalWorker } from '@/workers/IGlobalWorker'
-import type { IDataSynchronizer } from '@/cloud'
+import type { IDataSynchronizer } from '@/data-sync/IDataSynchronizer'
 import type { IGoogleDrive } from './google-drive/IGoogleDrive'
 import type { ICollectedImage } from '@/image/ICollectedImage'
 import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
@@ -50,7 +50,6 @@ export type BookshelfPortsSource = {
   locale: CoverExtractPorts['locale']
   internalUrlBuilder: CoverExtractPorts['internalUrlBuilder']
   crypto: CoverExtractPorts['crypto']
-  apiClient: CoverExtractPorts['apiClient']
   fontLoader: CoverExtractPorts['fontLoader']
   fontActivator: CoverExtractPorts['fontActivator']
   appWindow?: CoverExtractPorts['appWindow']

@@ -36,7 +36,7 @@ import { useResumeHookStore } from '@/stores/useResumeHookStore'
 import { pickContinueReading } from '@/bookshelf/continueReading'
 import type { BookshelfItem, ResourceDetailEditType, ResourceItemMenuAnchor } from '@/bookshelf/types'
 import { ALL_FOLDER_ID, UNCATEGORIZED_FOLDER_ID, resourceKey } from '@/bookshelf/types'
-import { collectOfficialCloudTargets } from '@/bookshelf/syncStatus'
+import { collectSyncedFileTargets } from '@/bookshelf/syncStatus'
 import { clearShelfSwipeClaim, markShelfSwipeClaim } from '@/bookshelf/shelfSwipeClaim'
 import type { AiReplyLanguageDeps } from '@/ai/chat/aiPrefs'
 import type { SegmentSummaryGeneratorContextDeps } from '@/ai/summary/useSegmentSummaryGenerator'
@@ -720,7 +720,7 @@ const reportAllowSync = (result: { ok: boolean; freedBytes: number }) => {
 }
 
 const onConfirmNoSync = async (resource: BookshelfItem) => {
-  const targets = await collectOfficialCloudTargets([resource], (item) => bookshelf.loadFullResource(shelfPorts(), item))
+  const targets = await collectSyncedFileTargets([resource], (item) => bookshelf.loadFullResource(shelfPorts(), item))
   closeMoreMenu()
   sheetResource.value = null
   if (targets.length === 0) {

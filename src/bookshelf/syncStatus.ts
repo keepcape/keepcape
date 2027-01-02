@@ -1,17 +1,17 @@
 import { isBookInSyncSet, type BookSyncScope } from '@/cloud/bookSyncScope'
-import { hasOfficialCloudFile } from '@/cloud/officialCloudFile'
+import { hasSyncedFile } from '@/resource/types'
 import type { BookshelfItem } from './types'
 
-export { hasOfficialCloudFile }
+export { hasSyncedFile }
 
-export const officialCloudFileSize = (resource: Pick<BookshelfItem, 'remoteResourceId' | 'size'>) => {
-  if (!hasOfficialCloudFile(resource)) {
+export const syncedFileSize = (resource: Pick<BookshelfItem, 'filePath' | 'size'>) => {
+  if (!hasSyncedFile(resource)) {
     return 0
   }
   return typeof resource.size === 'number' && Number.isFinite(resource.size) ? resource.size : 0
 }
 
-/** Synced only after the sync task sets `fileSynced`. Import source and OSS id do not count. */
+/** Synced only after the sync task sets `fileSynced`. Import source and stored path do not count. */
 export const isUnsyncedResource = (
   resource: Pick<BookshelfItem, 'fileSynced' | 'allowSync'>,
   scope: BookSyncScope = 'all',
@@ -22,21 +22,21 @@ export const isUnsyncedResource = (
   return resource.fileSynced !== true
 }
 
-export const collectOfficialCloudTargets = async (
+export const collectSyncedFileTargets = async (
   resources: readonly BookshelfItem[],
   loadFull: (
     resource: BookshelfItem,
-  ) => Promise<Pick<BookshelfItem, 'remoteResourceId' | 'size'> | undefined>,
+  ) => Promise<Pick<BookshelfItem, 'filePath' | 'size'> | undefined>,
 ) => {
   const targets: BookshelfItem[] = []
   for (const resource of resources) {
     const full = (await loadFull(resource)) ?? resource
-    if (!hasOfficialCloudFile(full)) {
+    if (!hasSyncedFile(full)) {
       continue
     }
     targets.push({
       ...resource,
-      remoteResourceId: full.remoteResourceId,
+      filePath: full.filePath,
       size: typeof full.size === 'number' ? full.size : resource.size,
     })
   }

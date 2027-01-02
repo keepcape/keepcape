@@ -3,7 +3,7 @@ import { isCoverPath } from '@/lib/cachePath'
 import type { ResourceCover } from '@/resource'
 import type { DexieCoverStorage } from './dexie/DexieCoverStorage'
 import type { ICoverStorage } from './ICoverStorage'
-import { isCoverDataUrl, persistCoverValue, readCoverValue } from './coverFiles'
+import { isCoverDataUrl, persistCoverValue, readCoverHash, readCoverValue } from './coverFiles'
 
 /** Persists cover bytes as local files. Callers still read and write data URLs. */
 export class FileCoverStorage implements ICoverStorage {
@@ -44,6 +44,15 @@ export class FileCoverStorage implements ICoverStorage {
       }
     }
     return hydrated
+  }
+
+  getHash = async (ownerId: string, simpleId: string) => {
+    const record = await this.inner.get(ownerId, simpleId)
+    if (!record) {
+      return undefined
+    }
+    const visitor = await this.resolveFileVisitor()
+    return (await readCoverHash(record.customCover, visitor)) ?? readCoverHash(record.cover, visitor)
   }
 
   put = async (ownerId: string, record: ResourceCover): Promise<void> => {

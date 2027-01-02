@@ -1,64 +1,46 @@
 import type { IAccount } from '@/account'
-import type { IFileVisitor } from '@/fileVisitor'
+import { digestStream } from '@/crypto/hash'
+import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor/fileHandle'
+import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 import type { Resource } from '@/resource'
+import { bytesToCoverDataUrl, coverDataUrlToBytes, isCoverDataUrl } from '@/storage/coverFiles'
 import type { IStorage } from '@/storage/IStorage'
 import { TableNames } from '@/storage/TableNames'
 import type { BookSyncResolver } from '@/cloud/BookSyncResolver'
 import type { BookSyncScope } from '@/cloud/bookSyncScope'
 import { resourceSyncKey } from '@/cloud/resourceSyncKey'
 import type { ISynchronizedDataConvert } from '@/cloud/SynchronizedDataConvert'
-import { coverPath, filePath, sha1Hex } from './syncPaths'
-import { readStorageBlob, writeStorageBlob } from './fileStorageBytes'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
+import { asCoverPath, asFilePath, coverPath, filePath, sha1Hex } from './syncPaths'
+import { readStorageBytes, writeStorageBlob, writeStorageBytes } from './fileStorageBytes'
 import type { IFileStorage } from './sync-source'
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const cloneRecord = <T>(value: T): T => {
-  if (!isPlainObject(value)) {
-    return value
-  }
-  return { ...value } as T
-}
-
-const asIssueDateText = (value: unknown) => {
-  if (typeof value === 'string') {
-    return value
-  }
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString()
-  }
-  return undefined
-}
+import { cloneRecord, isPlainObject, toLocalResource, toRemoteResource } from './tables/syncTableHelpers'
 
 export type SyncDataConvertDeps = {
   files: IFileStorage
   fileVisitor: IFileVisitor
+  globalWorker?: Pick<IGlobalWorker, 'computeFileHash'>
   storage: IStorage
   account: IAccount
   bookResolver: BookSyncResolver
   getScope: () => BookSyncScope
 }
 
-const dataUrlToBlob = async (dataUrl: string) => {
-  if (!dataUrl.startsWith('data:')) {
+const readCoverBytes = (value: string | undefined) => {
+  if (!isCoverDataUrl(value)) {
     return undefined
   }
-  const response = await fetch(dataUrl)
-  return response.blob()
-}
-
-const blobToDataUrl = async (blob: Blob) => {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let binary = ''
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
+  try {
+    const bytes = coverDataUrlToBytes(value)
+    return bytes.byteLength > 0 ? bytes : undefined
+  } catch {
+    return undefined
   }
-  return `data:${blob.type || 'image/jpeg'};base64,${btoa(binary)}`
 }
 
 /**
- * Converts local rows for metadata sync. Book bytes go through {@link IFileStorage}.
+ * Converts local rows for metadata sync. Book bytes go through {@link IFileStorage} on push.
+ * Pull keeps `filePath`; the book itself downloads when it is opened.
  */
 export class SyncDataConvert implements ISynchronizedDataConvert {
   constructor(private readonly deps: SyncDataConvertDeps) {}
@@ -136,145 +118,99 @@ export class SyncDataConvert implements ISynchronizedDataConvert {
     return String(value.simpleId ?? '')
   }
 
-  private resourceLocalToServerData = async (value: unknown) => {
+  private resourceLocalToServerData = async (value: unknown): Promise<Resource | null> => {
     if (!isPlainObject(value)) {
       return null
     }
-    let resource = value as Resource
-    const revokedId = resource.revokedRemoteResourceId?.trim()
-    const included = this.deps.bookResolver.isIncluded(resource, this.deps.getScope())
-    if (!included && !revokedId) {
-      return null
-    }
+    const resource = value as Resource
     const syncKey = resourceSyncKey(resource)
     if (!syncKey) {
       return null
     }
-    let storedFilePath: string | undefined
-    let storedCoverPath: string | undefined
-    if (included) {
-      const uploadedFile = await this.uploadBookFile(resource)
-      resource = uploadedFile.resource
-      storedFilePath = uploadedFile.path
-      const uploadedCover = await this.uploadCover(resource, syncKey)
-      resource = uploadedCover.resource
-      storedCoverPath = uploadedCover.path
+    const knownPath = asFilePath(resource.filePath)
+    if (!this.deps.bookResolver.isIncluded(resource, this.deps.getScope())) {
+      // The processor removes this file and the record, then reports the opt-out.
+      return knownPath ? { ...toRemoteResource(resource), filePath: knownPath, handle: null } : null
     }
-    const serverData = cloneRecord(resource) as Resource & {
-      handle?: unknown
-      opfs?: boolean
-      sourceUrl?: string
-      filePath?: string
-      coverPath?: string
+    const storedFilePath = await this.ensureBookFile(resource, knownPath)
+    if (!storedFilePath && !resource.customFileId?.trim()) {
+      return null
     }
-    delete serverData.id
-    delete serverData.revokedRemoteResourceId
-    delete serverData.sourceUrl
-    delete serverData.remoteCover
+    // Cover extraction and edits may land while the book uploads.
+    const ownerId = (await this.deps.account.getOwnerId()) || resource.ownerId || ''
+    const remote = toRemoteResource((await this.deps.storage.resource.getBySimpleId(ownerId, syncKey)) ?? resource)
     if (storedFilePath) {
-      serverData.filePath = storedFilePath
-    }
-    if (storedCoverPath) {
-      serverData.coverPath = storedCoverPath
-    }
-    if (!included) {
-      delete serverData.remoteResourceId
-      serverData.handle = null
-      delete serverData.opfs
-      return serverData
-    }
-    if (resource.customFileId && typeof resource.handle === 'string') {
-      serverData.handle = resource.handle
+      remote.filePath = storedFilePath
     } else {
-      serverData.handle = null
+      delete remote.filePath
     }
-    delete serverData.opfs
-    return serverData
+    const storedCoverPath = await this.ensureCover(ownerId, syncKey, asCoverPath(resource.coverPath))
+    if (storedCoverPath) {
+      remote.coverPath = storedCoverPath
+    } else {
+      delete remote.coverPath
+    }
+    return remote
   }
 
-  private uploadBookFile = async (resource: Resource) => {
-    if (resource.customFileId?.trim() || !resource.handle) {
-      return { resource, path: undefined as string | undefined }
+  /** A recorded path was uploaded by an earlier push, so it is reused as is. */
+  private ensureBookFile = async (resource: Resource, knownPath: string | undefined) => {
+    const handle = resource.handle
+    if (knownPath || resource.customFileId?.trim() || !handle) {
+      return knownPath
     }
-    const blob = await this.deps.fileVisitor.readFile(resource.handle)
+    if (isFileSystemFileHandle(handle) && !(await ensureFilePermission(handle))) {
+      throw new Error('No permission to read file')
+    }
+    const blob = await this.deps.fileVisitor.readFile(handle)
     if (!blob || blob.size === 0) {
       throw new Error('File is empty')
     }
-    const path = filePath(await sha1Hex(blob))
+    const worker = this.deps.globalWorker
+    const path = filePath(worker ? await worker.computeFileHash(blob, 'SHA-1') : await sha1Hex(blob))
     if (!(await this.deps.files.hasFile(path))) {
       await writeStorageBlob(this.deps.files, path, blob)
     }
-    return { resource: { ...resource, fileSynced: true }, path }
+    return path
   }
 
-  private uploadCover = async (resource: Resource, syncKey: string) => {
-    const ownerId = (await this.deps.account.getOwnerId()) || resource.ownerId || ''
+  /** Reads the cover bytes only when the local cover differs from the recorded one. */
+  private ensureCover = async (ownerId: string, syncKey: string, knownPath: string | undefined) => {
+    const hash = await this.deps.storage.cover.getHash(ownerId, syncKey)
+    if (!hash || coverPath(hash) === knownPath) {
+      return knownPath
+    }
     const cover = await this.deps.storage.cover.get(ownerId, syncKey)
-    const dataUrl = cover?.customCover || cover?.cover
-    if (!dataUrl) {
-      return { resource, path: undefined as string | undefined }
+    const bytes = readCoverBytes(cover?.customCover) ?? readCoverBytes(cover?.cover)
+    if (!bytes) {
+      return knownPath
     }
-    const blob = await dataUrlToBlob(dataUrl)
-    if (!blob || blob.size === 0) {
-      return { resource, path: undefined as string | undefined }
-    }
-    const path = coverPath(await sha1Hex(blob))
+    const path = coverPath(await digestStream(bytes, 'SHA-1'))
     if (!(await this.deps.files.hasFile(path))) {
-      await writeStorageBlob(this.deps.files, path, blob)
+      await writeStorageBytes(this.deps.files, path, bytes)
     }
-    return { resource, path }
+    return path
   }
 
   private resourceServerToLocalData = async (key: string, value: unknown) => {
     if (!isPlainObject(value)) {
       return undefined
     }
-    const resource = { ...(value as Resource) }
-    delete resource.id
-    const issueDate = asIssueDateText(resource.issueDate)
-    if (issueDate) {
-      resource.issueDate = issueDate
-    }
-    const aiIssueDate = asIssueDateText(resource.aiMetadata?.issueDate)
-    if (resource.aiMetadata && aiIssueDate) {
-      resource.aiMetadata = { ...resource.aiMetadata, issueDate: aiIssueDate }
-    }
-    const simpleId = resource.simpleId?.trim() ?? ''
+    const simpleId = (value as Resource).simpleId?.trim() ?? ''
     if (!simpleId) {
       return undefined
     }
     const existing = this.deps.bookResolver.findSyncedResource(simpleId)
-    if (existing) {
-      resource.handle = existing.handle
-      resource.simpleId = existing.simpleId
-      resource.id = existing.id
-      resource.opfs = existing.opfs
-      if (existing.sourceUrl) {
-        resource.sourceUrl = existing.sourceUrl
-      } else {
-        delete resource.sourceUrl
-      }
-      if (!resource.remoteResourceId?.trim() && existing.remoteResourceId?.trim()) {
-        resource.remoteResourceId = existing.remoteResourceId
+    const local = toLocalResource(value as Resource, existing)
+    if (local.coverPath) {
+      // A cover that is gone remotely is extracted again when the book is opened.
+      const hasCover = await this.downloadCover(simpleId, local.coverPath)
+      local.coverStatus = hasCover ? 'done' : 'pending'
+      local.coverErrorCount = 0
+      if (!hasCover) {
+        local.coverPath = undefined
       }
     }
-    if (!resource.handle) {
-      const path = typeof value.filePath === 'string' ? value.filePath.trim() : ''
-      if (path) {
-        const blob = await readStorageBlob(this.deps.files, path)
-        if (blob && blob.size > 0) {
-          const fileName = resource.fileName || `${simpleId}${resource.extension ?? ''}`
-          resource.handle = await this.deps.fileVisitor.saveFile(blob, fileName, { opfs: true, root: 'library' })
-          resource.opfs = true
-          resource.fileSynced = true
-        }
-      }
-    }
-    const storedCoverPath = typeof value.coverPath === 'string' ? value.coverPath.trim() : ''
-    await this.downloadCover(simpleId, storedCoverPath)
-    const local = resource as Resource & { filePath?: string; coverPath?: string }
-    delete local.filePath
-    delete local.coverPath
     return {
       tableName: TableNames.ResourceTableName,
       key: existing?.simpleId?.trim() || simpleId || key,
@@ -282,22 +218,22 @@ export class SyncDataConvert implements ISynchronizedDataConvert {
     }
   }
 
+  /** False when neither side has a usable cover. */
   private downloadCover = async (simpleId: string, path: string) => {
-    if (!path) {
-      return
-    }
     const ownerId = await this.deps.account.getOwnerId()
-    const existing = await this.deps.storage.cover.get(ownerId, simpleId)
-    if (existing?.customCover || existing?.cover) {
-      return
+    if (await this.deps.storage.cover.getHash(ownerId, simpleId)) {
+      return true
     }
-    const blob = await readStorageBlob(this.deps.files, path)
-    if (!blob || blob.size === 0) {
-      return
+    const bytes = await readStorageBytes(this.deps.files, path)
+    const cover = bytes ? bytesToCoverDataUrl(bytes) : undefined
+    if (!cover) {
+      return false
     }
-    await this.deps.storage.cover.put(ownerId, {
-      simpleId,
-      cover: await blobToDataUrl(blob),
-    })
+    try {
+      await this.deps.storage.cover.put(ownerId, { simpleId, cover })
+    } catch {
+      return false
+    }
+    return true
   }
 }

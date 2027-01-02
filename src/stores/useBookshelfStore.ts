@@ -5,10 +5,10 @@ import { getExtension } from '@foxycape/core/kernal/common/path'
 import { asBookSyncScope, isBookInSyncSet } from '@/cloud'
 import { UserEventNames } from '@/user'
 import type { IBookshelfPorts } from '@/bookshelf/IBookshelfPorts'
-import type { StorageOrigin } from '@/storage/IStorage'
 import { TableNames } from '@/storage/TableNames'
+import type { StorageOrigin } from '@/storage/IStorage'
 import type { TableDataChangeAction, TableDataChangePayload } from '@/storage/tableChange'
-import { officialCloudFileSize } from '@/bookshelf/syncStatus'
+import { hasSyncedFile, syncedFileSize } from '@/bookshelf/syncStatus'
 import { migratePrefKey } from '@/lib/prefKeys'
 import { toErrorMessage } from '@/lib/toErrorMessage'
 import type { DirectoryHandle, FileHandle } from '@/fileVisitor'
@@ -19,6 +19,8 @@ import { chooseBookDirectories, chooseBookFiles, getBookFileName } from '@/books
 import { walkImportFolderTree } from '@/bookshelf/importFolderTree'
 import { CoverCache } from '@/bookshelf/cover/CoverCache'
 import { CoverExtractQueue } from '@/bookshelf/cover/CoverExtractQueue'
+import { isRemoteOnlyBook } from '@/bookshelf/remoteOnlyBook'
+import { markExtractPending, settleExtract } from '@/resource/pendingExtract'
 import {
   COVER_IMAGE_SIZE,
   displayCoverSrc,
@@ -567,11 +569,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (previous?.allowSync === true || previous?.allowSync === false) {
       next.allowSync = previous.allowSync
     }
-    if (
-      previous?.remoteResourceId &&
-      !Object.prototype.hasOwnProperty.call(item, 'remoteResourceId')
-    ) {
-      next.remoteResourceId = previous.remoteResourceId
+    if (previous?.filePath && !Object.prototype.hasOwnProperty.call(item, 'filePath')) {
+      next.filePath = previous.filePath
     }
     if (previous?.customFileId && !Object.prototype.hasOwnProperty.call(item, 'customFileId')) {
       next.customFileId = previous.customFileId
@@ -628,11 +627,16 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       if (!simpleId || coverQueue.isCancelled(simpleId) || !hasResource(latest)) {
         return
       }
+      if (result.resource === full) {
+        // Skipped. A sync may have filled this book in meanwhile.
+        return
+      }
       applyCoverExtractResult(result)
     },
     (key) => {
       extractingSimpleId.value = key ?? ''
     },
+    (key, isPending) => (isPending ? markExtractPending(key) : settleExtract(key)),
   )
 
   const enqueueCoverExtract = (ports: IBookshelfPorts, items: readonly BookshelfItem[]) => {
@@ -1446,21 +1450,13 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
   }
 
-  const persistResource = async (ports: IBookshelfPorts, next: BookshelfItem | Resource, from?: StorageOrigin) => {
+  const persistResource = async (ports: IBookshelfPorts, next: BookshelfItem | Resource) => {
     const store = getResourceStore(ports)
     if (!store || next.id == null) {
       return
     }
-    await store.update(await getOwnerId(ports), next as Resource, from)
+    await store.update(await getOwnerId(ports), next as Resource)
     commitListItem(next)
-  }
-
-  const revokeOfficialCloudFiles = async (ports: IBookshelfPorts, resources: readonly { remoteResourceId?: string }[]) => {
-    if (!ports) {
-      return false
-    }
-    await ports.cloudSynchronizer.revokeOfficialFiles(resources)
-    return true
   }
 
   const touchLastReadDate = async (ports: IBookshelfPorts, resource: BookshelfItem) => {
@@ -1610,50 +1606,29 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       await saveAllowSync(ports, full, true)
       await persistResource(ports, {
         ...withoutAllowSync(full),
-        revokedRemoteResourceId: undefined,
         updateDate: Date.now(),
       })
       stampAllowSync(resource, true)
       return { ok: true, freedBytes: 0 }
     }
-    const remoteResourceId = full.remoteResourceId?.trim()
-    let cloudRevoked = false
-    if (remoteResourceId) {
-      try {
-        const revoked = await revokeOfficialCloudFiles(ports, [full])
-        cloudRevoked = revoked
-      } catch {
-        return { ok: false, freedBytes: 0 }
-      }
-    }
-    await persistOptOut(ports, full, remoteResourceId, cloudRevoked)
+    await persistOptOut(ports, full)
     return {
       ok: true,
-      freedBytes: officialCloudFileSize(full),
+      freedBytes: syncedFileSize(full),
     }
   }
 
-  const persistOptOut = async (ports: IBookshelfPorts, full: BookshelfItem | Resource,
-    remoteResourceId?: string,
-    cloudRevoked = false,) => {
-    await saveAllowSync(ports, full, false)
-    const cleared = {
+  /** `filePath` stays until the next push removes the remote file. */
+  const markUnsynced = (ports: IBookshelfPorts, full: BookshelfItem | Resource) =>
+    persistResource(ports, {
       ...withoutAllowSync(full),
-      remoteResourceId: undefined as string | undefined,
       fileSynced: false,
       updateDate: Date.now(),
-    }
-    if (cloudRevoked) {
-      await persistResource(ports, 
-        { ...cleared, revokedRemoteResourceId: undefined },
-        'server',
-      )
-    } else {
-      await persistResource(ports, {
-        ...cleared,
-        revokedRemoteResourceId: remoteResourceId || (full as Resource).revokedRemoteResourceId,
-      })
-    }
+    })
+
+  const persistOptOut = async (ports: IBookshelfPorts, full: BookshelfItem | Resource) => {
+    await saveAllowSync(ports, full, false)
+    await markUnsynced(ports, full)
     stampAllowSync(full, false)
   }
 
@@ -1666,30 +1641,11 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const rows = await store.list(ownerId)
     const kv = ports.storage?.kv
     const flags = kv ? await indexAllowSync(kv) : new Map<string, boolean>()
-    const leaving = rows.filter((item) => {
-      if (!item.remoteResourceId?.trim()) {
-        return false
-      }
-      const allowSync = lookupAllowSync(flags, item.simpleId)
-      return !isBookInSyncSet(allowSync, 'selected')
-    })
-    if (leaving.length === 0) {
-      return
-    }
-    const revoked = await revokeOfficialCloudFiles(ports, leaving)
-    if (!revoked) {
-      return
-    }
+    const leaving = rows.filter(
+      (item) => hasSyncedFile(item) && !isBookInSyncSet(lookupAllowSync(flags, item.simpleId), 'selected'),
+    )
     for (const full of leaving) {
-      await persistResource(ports, 
-        {
-          ...withoutAllowSync(full),
-          remoteResourceId: undefined,
-          revokedRemoteResourceId: undefined,
-          updateDate: Date.now(),
-        },
-        'server',
-      )
+      await markUnsynced(ports, full)
     }
   }
 
@@ -1728,20 +1684,10 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     for (const resource of targets) {
       fulls.push((await loadFullResource(ports, resource)) ?? resource)
     }
-    const uploaded = fulls.filter((item) => item.remoteResourceId?.trim())
-    let cloudRevoked = false
-    if (uploaded.length > 0) {
-      try {
-        cloudRevoked = await revokeOfficialCloudFiles(ports, uploaded)
-      } catch {
-        return { count: 0, freedBytes: 0, failed: targets.length }
-      }
-    }
     let freedBytes = 0
     for (const full of fulls) {
-      const remoteResourceId = full.remoteResourceId?.trim()
-      freedBytes += officialCloudFileSize(full)
-      await persistOptOut(ports, full, remoteResourceId, cloudRevoked && !!remoteResourceId)
+      freedBytes += syncedFileSize(full)
+      await persistOptOut(ports, full)
     }
     if (fulls.length > 0) {
       setEditing(false)
@@ -1872,7 +1818,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
   }
 
   const applyResourceTableChange = async (ports: IBookshelfPorts, action: TableDataChangeAction,
-    payload: TableDataChangePayload,) => {
+    payload: TableDataChangePayload, from?: StorageOrigin,) => {
     if (action === 'delete') {
       const resource = asChangedResource(payload.resource)
       if (!resource) {
@@ -1890,6 +1836,9 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     if (hasResource(resource)) {
       patchShelfSyncFields(resource)
+      if (from === 'server') {
+        await patchShelfExtractFields(ports, resource)
+      }
       return
     }
     commitListItem(resource)
@@ -1901,22 +1850,22 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (index < 0) {
       return
     }
-    const hasRemoteResourceId = Object.prototype.hasOwnProperty.call(incoming, 'remoteResourceId')
+    const hasFilePath = Object.prototype.hasOwnProperty.call(incoming, 'filePath')
     const hasCustomFileId = Object.prototype.hasOwnProperty.call(incoming, 'customFileId')
     const hasFileSynced = Object.prototype.hasOwnProperty.call(incoming, 'fileSynced')
-    if (!hasRemoteResourceId && !hasCustomFileId && !hasFileSynced) {
+    if (!hasFilePath && !hasCustomFileId && !hasFileSynced) {
       return
     }
     const current = resources.value[index]
-    const remoteResourceId = hasRemoteResourceId
-      ? incoming.remoteResourceId?.trim() || undefined
-      : current.remoteResourceId
+    const filePath = hasFilePath
+      ? incoming.filePath?.trim() || undefined
+      : current.filePath
     const customFileId = hasCustomFileId
       ? incoming.customFileId?.trim() || undefined
       : current.customFileId
     const fileSynced = hasFileSynced ? incoming.fileSynced === true : current.fileSynced
     if (
-      (current.remoteResourceId?.trim() || undefined) === remoteResourceId &&
+      (current.filePath?.trim() || undefined) === filePath &&
       (current.customFileId?.trim() || undefined) === customFileId &&
       (current.fileSynced === true) === (fileSynced === true)
     ) {
@@ -1925,17 +1874,35 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     const next = resources.value.slice()
     next[index] = markRaw({
       ...current,
-      remoteResourceId,
+      filePath,
       customFileId,
       fileSynced,
     })
     resources.value = next
   }
 
+  /** Shows the cover and metadata that another device extracted after this book arrived. */
+  const patchShelfExtractFields = async (ports: IBookshelfPorts, incoming: Resource) => {
+    const index = resources.value.findIndex((item) => matchesShelfItem(item, incoming))
+    const current = resources.value[index]
+    if (!current || !needsResourceExtract(current)) {
+      return
+    }
+    const { title, author, publisher, issueDate, coverStatus, coverErrorCount } = toBookshelfItem(incoming)
+    const patched = markRaw({ ...current, title, author, publisher, issueDate, coverStatus, coverErrorCount })
+    const next = resources.value.slice()
+    next[index] = patched
+    resources.value = next
+    if (patched.simpleId && coverCache.has(patched.simpleId)) {
+      await ensureCoverLoaded(ports, patched)
+    }
+  }
+
   const onResourceTableChange = (
     tableName: string,
     action: TableDataChangeAction,
     payload: TableDataChangePayload,
+    from?: StorageOrigin,
   ) => {
     const ports = shelfEventPorts
     if (!ports) {
@@ -1949,7 +1916,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (name !== TableNames.ResourceTableName) {
       return
     }
-    void applyResourceTableChange(ports, action, payload)
+    void applyResourceTableChange(ports, action, payload, from)
   }
 
   const applySettingsAllowSync = (payload: TableDataChangePayload) => {
@@ -2156,6 +2123,12 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     options?: { ignoreErrorLimit?: boolean; force?: boolean },) => {
     const key = resourceKey(resource)
     const force = options?.force === true
+    if (!force && autoEnrichBookDetails.value && hasSyncedFile(resource)) {
+      // Only a manual request downloads a synced book for its synopsis.
+      if ((await isRemoteOnlyBook(resource, ports.fileVisitor)) || detailKey.value !== key) {
+        return
+      }
+    }
     const ignoreErrorLimit = force || options?.ignoreErrorLimit === true
     if (ignoreErrorLimit) {
       stoppedAiMetadataKeys.delete(key)

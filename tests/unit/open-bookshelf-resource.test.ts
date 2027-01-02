@@ -93,7 +93,7 @@ describe('resolveBookshelfSource', () => {
         {
           handle: 'content://com.android.fileexplorer.documents/document/primary:Download/book.azw3',
           fileName: 'book.azw3',
-          remoteResourceId: 'oss-9',
+          filePath: 'oss-9',
         },
         fileVisitor,
       ),

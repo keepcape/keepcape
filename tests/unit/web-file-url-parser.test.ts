@@ -17,10 +17,11 @@ import { setCurrentUser, type User } from '../testUserSession'
 const cacheBytesChanged = vi.hoisted(() => vi.fn())
 
 import { createRemoteDownloadResolvers } from '@/bookshelf/remoteDownloadResolvers'
-import { FilePackageProvider } from '@/reader/FilePackageProvider'
+import { materialize } from '@foxycape/core/kernal/io/IByteSource'
+import { createCacheVisitor, createSyncedBook, syncedFilePath } from '../testSyncFile'
 import type { IFilePackageProvider } from '@/reader/IFilePackageProvider'
 import { WebFileUrlParser } from '@/reader/WebFileUrlParser'
-import { resetRemoteDownloadSessions } from '@/cache/remoteDownloadSession'
+import { abortRemoteDownloads, resetRemoteDownloadSessions } from '@/cache/remoteDownloadSession'
 
 const createLocale = (): ILocale => ({
   onLanguageChange: () => () => undefined,
@@ -174,158 +175,121 @@ describe('WebFileUrlParser', () => {
     expect(new TextDecoder().decode(result.data)).toBe('epub-bytes')
   })
 
-  it('falls back to the official FilePackage when a native URI cannot be read', async () => {
-    const httpGet = vi.fn(async () => new TextEncoder().encode('cloud-bytes').buffer)
-    const apiGet = vi.fn(async () => ({
-      success: true,
-      data: { fileUrl: 'https://cdn.example/book.epub', extension: '.epub' },
-    }))
-    const fileVisitor = {
-      readFile: async () => new Blob(),
-      getFileLength: async () => 0,
-      supportFileSystem: () => false,
-    } as IFileVisitor
-    setHostContext({
-      account: { getOwnerId: async () => 'user-a' },
-      owner: { getOwnerId: async () => 'user-a' },
-      storage: {
-        kv: {
-          get: async () => null,
-          set: async () => undefined,
-        },
-        resource: {
-          getBySimpleId: async () => ({
-            simpleId: 'simple-1',
-            remoteResourceId: 'oss-9',
-          }),
-          getByResourceId: async () => undefined,
-          update: async () => undefined,
-        },
-      },
-      fileVisitor,
-    } as never)
+  it('falls back to the synced file when a native URI cannot be read', async () => {
+    const httpGet = vi.fn()
+    const book = await createSyncedBook()
+    const { visitor, stored } = createCacheVisitor()
 
-    const parser = createParser(
-      httpGet,
-      undefined,
-      undefined,
-      new FilePackageProvider({ apiClient: { get: apiGet } as never }),
-      fileVisitor,
-    )
+    const parser = createParser(httpGet, undefined, undefined, book.filePackages, visitor)
     const result = await parser.parse(
       'content://com.android.providers.downloads.documents/document/msf:12',
-      {
-        requireMaterializedFile: true,
-        extension: '.epub',
-        id: 'simple-1',
-      },
+      { requireMaterializedFile: true, extension: '.epub', id: 'simple-1' },
     )
 
-    expect(apiGet).toHaveBeenCalledWith('/reader/datafile/getfilepackage', { resourceId: 'oss-9' })
-    expect(httpGet).toHaveBeenCalledWith(
-      'https://cdn.example/book.epub',
-      expect.objectContaining({ responseType: 'arraybuffer' }),
-    )
+    expect(book.download).toHaveBeenCalledWith(syncedFilePath)
+    expect(stored.has('cache/books/simple-1.epub')).toBe(true)
+    expect(httpGet).not.toHaveBeenCalled()
     expect(new TextDecoder().decode(result.data)).toBe('cloud-bytes')
   })
 
-  it('downloads an official remote http file without rewriting handle', async () => {
-    const httpGet = vi.fn()
-    const downloadFile = vi.fn(async () => ({
-      filePath: 'cache/books/simple-1.epub',
-      data: new Blob(['cached-bytes']),
-    }))
-    const update = vi.fn(async () => undefined)
-    const exists = vi.fn(async () => false)
-    const fileVisitor = {
-      supportFileSystem: () => true,
-      getCacheDirectory: async () => 'cache/',
-      downloadFile,
-      exists,
-      readFile: vi.fn(),
-      getFileLength: async () => 0,
-    } as IFileVisitor
-    setHostContext({
-      account: { getOwnerId: async () => 'user-a' },
-      owner: { getOwnerId: async () => 'user-a' },
-      storage: {
-        resource: {
-          getBySimpleId: async () => ({
-            id: 1,
-            simpleId: 'simple-1',
-            remoteResourceId: 'oss-9',
-          }),
-          getByResourceId: async () => undefined,
-          update,
-        },
-      },
-      fileVisitor,
-    } as never)
+  it('keeps the local error when the book has no synced file', async () => {
+    const book = await createSyncedBook('cloud-bytes', { filePath: undefined })
+    const { visitor } = createCacheVisitor()
+    const parser = createParser(vi.fn(), undefined, undefined, book.filePackages, visitor)
 
-    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
-    const result = await parser.parse('https://cdn.example/book.epub', {
-      requireMaterializedFile: true,
-      extension: '.epub',
-      id: 'simple-1',
-    })
-
-    expect(downloadFile).toHaveBeenCalledWith(
-      'https://cdn.example/book.epub',
-      'cache/books/simple-1.epub',
-      expect.objectContaining({ id: 'simple-1' }),
-    )
-    expect(httpGet).not.toHaveBeenCalled()
-    expect(update).not.toHaveBeenCalled()
-    expect(cacheBytesChanged).toHaveBeenCalledTimes(1)
-    expect(cacheBytesChanged).toHaveBeenCalledWith(CacheEventNames.BytesChanged)
-    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+    await expect(
+      parser.parse('content://docs/missing', { requireMaterializedFile: true, id: 'simple-1' }),
+    ).rejects.toThrow('Unable to access the file')
+    expect(book.download).not.toHaveBeenCalled()
   })
 
-  it('reads an official remote file from the composed cache path without downloading', async () => {
+  it('downloads a synced file into the cache once and then reads the cache', async () => {
     const httpGet = vi.fn()
-    const downloadFile = vi.fn()
-    const exists = vi.fn(async () => true)
-    const readFile = vi.fn(async () => new Blob(['cached-bytes']))
-    const update = vi.fn(async () => undefined)
-    const fileVisitor = {
-      supportFileSystem: () => true,
-      getCacheDirectory: async () => 'cache/',
-      downloadFile,
-      exists,
-      readFile,
-      getFileLength: async () => 10,
-    } as IFileVisitor
-    setHostContext({
-      account: { getOwnerId: async () => 'user-a' },
-      owner: { getOwnerId: async () => 'user-a' },
-      storage: {
-        resource: {
-          getBySimpleId: async () => ({
-            id: 1,
-            simpleId: 'simple-1',
-            remoteResourceId: 'oss-9',
-          }),
-          getByResourceId: async () => undefined,
-          update,
-        },
-      },
-      fileVisitor,
-    } as never)
+    const book = await createSyncedBook()
+    const { visitor, saveFile } = createCacheVisitor()
+    const parser = createParser(httpGet, undefined, undefined, book.filePackages, visitor)
+    const filePackage = await book.filePackages.get('simple-1')
 
-    const parser = createParser(httpGet, undefined, undefined, undefined, fileVisitor)
-    const result = await parser.parse('https://cdn.example/book.epub', {
+    const first = await parser.parse(filePackage, { requireMaterializedFile: false })
+    const second = await parser.parse(filePackage, { requireMaterializedFile: true })
+
+    expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), 'books/simple-1.epub', { opfs: true })
+    expect(book.download).toHaveBeenCalledTimes(1)
+    expect(httpGet).not.toHaveBeenCalled()
+    expect(cacheBytesChanged).toHaveBeenCalledTimes(1)
+    expect(cacheBytesChanged).toHaveBeenCalledWith(CacheEventNames.BytesChanged)
+    expect(new TextDecoder().decode(await materialize(first.byteSource!))).toBe('cloud-bytes')
+    expect(new TextDecoder().decode(second.data)).toBe('cloud-bytes')
+  })
+
+  it('replaces an incomplete cached copy of a synced file', async () => {
+    const book = await createSyncedBook()
+    const { visitor, stored } = createCacheVisitor()
+    stored.set('cache/books/simple-1.epub', new Blob(['clo']))
+    const parser = createParser(vi.fn(), undefined, undefined, book.filePackages, visitor)
+
+    const result = await parser.parse(await book.filePackages.get('simple-1'), {
       requireMaterializedFile: true,
-      extension: '.epub',
-      id: 'simple-1',
     })
 
-    expect(exists).toHaveBeenCalledWith('cache/books/simple-1.epub')
-    expect(readFile).toHaveBeenCalledWith('cache/books/simple-1.epub')
-    expect(downloadFile).not.toHaveBeenCalled()
-    expect(update).not.toHaveBeenCalled()
+    expect(new TextDecoder().decode(result.data)).toBe('cloud-bytes')
+    expect(stored.get('cache/books/simple-1.epub')?.size).toBe(11)
+  })
+
+  it('shares one synced download between concurrent opens', async () => {
+    const book = await createSyncedBook()
+    const { visitor } = createCacheVisitor()
+    const parser = createParser(vi.fn(), undefined, undefined, book.filePackages, visitor)
+    const filePackage = await book.filePackages.get('simple-1')
+    const progress = vi.fn(async () => undefined)
+
+    await Promise.all([
+      parser.parse(filePackage, { requireMaterializedFile: true }),
+      parser.parse(filePackage, { requireMaterializedFile: true, fileDownloadingCallback: progress }),
+    ])
+
+    expect(book.download).toHaveBeenCalledTimes(1)
+    expect(progress).toHaveBeenCalledWith(11, 11, true)
+  })
+
+  it('aborts a synced download when the cache is cleared', async () => {
+    const book = await createSyncedBook()
+    book.download.mockReturnValueOnce(new Promise(() => undefined))
+    const { visitor, saveFile } = createCacheVisitor()
+    const parser = createParser(vi.fn(), undefined, undefined, book.filePackages, visitor)
+
+    const pending = parser.parse(await book.filePackages.get('simple-1'))
+    await vi.waitFor(() => expect(book.download).toHaveBeenCalled())
+    abortRemoteDownloads()
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    expect(saveFile).not.toHaveBeenCalled()
+  })
+
+  it('opens a synced file from memory when it cannot be cached', async () => {
+    const book = await createSyncedBook()
+    const filePackage = await book.filePackages.get('simple-1')
+    const failing = createCacheVisitor()
+    failing.saveFile.mockRejectedValueOnce(new Error('disk full'))
+
+    for (const visitor of [undefined, failing.visitor]) {
+      const parser = createParser(vi.fn(), undefined, undefined, book.filePackages, visitor)
+      const result = await parser.parse(filePackage, { requireMaterializedFile: false })
+      expect(new TextDecoder().decode(await materialize(result.byteSource!))).toBe('cloud-bytes')
+    }
     expect(cacheBytesChanged).not.toHaveBeenCalled()
-    expect(httpGet).not.toHaveBeenCalled()
-    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+  })
+
+  it('loads synced HTML bytes up front', async () => {
+    const book = await createSyncedBook('<p>hi</p>', { extension: '.html' })
+    const { visitor } = createCacheVisitor()
+    const parser = createParser(vi.fn(), undefined, undefined, book.filePackages, visitor)
+
+    const result = await parser.parse(await book.filePackages.get('simple-1'), {
+      requireMaterializedFile: false,
+    })
+
+    expect(new TextDecoder().decode(result.data)).toBe('<p>hi</p>')
   })
 
   it('reads an existing private-directory path without downloading the site url', async () => {
@@ -627,7 +591,6 @@ describe('WebFileUrlParser', () => {
           getBySimpleId: async () => ({
             id: 1,
             simpleId: 'simple-1',
-            remoteResourceId: 'oss-9',
             size: 100,
           }),
         },

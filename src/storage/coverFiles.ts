@@ -1,6 +1,6 @@
 import { digestStream } from '@/crypto/hash'
 import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
-import { COVERS_ROOT_DIR, isCoverPath } from '@/lib/cachePath'
+import { COVERS_ROOT_DIR, coverFileName, isCoverPath } from '@/lib/cachePath'
 
 export const coverPathForHash = (sha1: string) => `${COVERS_ROOT_DIR}/${sha1}`
 
@@ -108,6 +108,26 @@ export const persistCoverValue = async (visitor: IFileVisitor, value: string | u
     return trimmed
   }
   return persistCoverBytes(visitor, coverDataUrlToBytes(trimmed))
+}
+
+/** SHA-1 of a stored cover value. A cover file is named by its hash, so its bytes stay unread. */
+export const readCoverHash = async (value: string | undefined, visitor?: IFileVisitor) => {
+  const trimmed = value?.trim()
+  if (!trimmed) {
+    return undefined
+  }
+  try {
+    if (isCoverDataUrl(trimmed)) {
+      const bytes = coverDataUrlToBytes(trimmed)
+      return bytes.byteLength > 0 ? await digestStream(bytes, 'SHA-1') : undefined
+    }
+    if (visitor && isCoverPath(trimmed) && (await visitor.exists(trimmed))) {
+      return coverFileName(trimmed)
+    }
+  } catch {
+    // An unreadable cover counts as missing.
+  }
+  return undefined
 }
 
 export const readCoverValue = async (visitor: IFileVisitor, value: string | undefined) => {

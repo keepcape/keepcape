@@ -45,6 +45,8 @@ import { bindAiTranslatorReset } from "./services/translator";
 import type { INetdiskCredentials } from "./netdisk/INetdiskCredentials";
 import type { IAppServices } from "./IAppServices";
 import type { IGoogleDrive } from "./bookshelf/google-drive/IGoogleDrive";
+import type { IFilePackageProvider } from "./reader/IFilePackageProvider";
+import type { IFileStorage } from "./data-sync/sync-source/storage/IFileStorage";
 
 export type { IHostContext } from "./IHostContext";
 
@@ -89,6 +91,7 @@ export abstract class AppHost {
     private cloudAccountPrefs?: IHostContext["cloudAccountPrefs"];
     private cloudSynchronizer?: IHostContext["cloudSynchronizer"];
     private createCloudSynchronizer?: (context: IHostContext) => IHostContext["cloudSynchronizer"];
+    private getSyncFiles?: () => IFileStorage | undefined;
     private clipboard?: IClipboard;
     private urlOpener?: IUrlOpener;
     private oauthAuthorize?: IOauthAuthorize;
@@ -361,10 +364,24 @@ export abstract class AppHost {
         return this.fileVisitor;
     }
 
+    /** Book files from the current sync source. The synchronizer is created on first download. */
+    protected async getFilePackageProvider(): Promise<IFilePackageProvider> {
+        const { SyncFilePackageProvider } = await import("./reader/SyncFilePackageProvider");
+        return new SyncFilePackageProvider({
+            lookup: { storage: await this.getStorage(), owner: await this.getAccount() },
+            getFiles: () => {
+                const files = this.getSyncFiles?.();
+                if (!files) {
+                    throw new Error("Sync file storage is unavailable");
+                }
+                return files;
+            },
+        });
+    }
+
     protected async getFileUrlParser(): Promise<IFileUrlParser> {
         if (!this.fileUrlParser) {
             const { WebFileUrlParser } = await import("./reader/WebFileUrlParser");
-            const { FilePackageProvider } = await import("./reader/FilePackageProvider");
             const { createRemoteDownloadResolvers } = await import("./bookshelf/remoteDownloadResolvers");
             const httpClient = await this.getHttpClient();
             const device = await this.getDevice();
@@ -388,7 +405,7 @@ export abstract class AppHost {
                     baidu: services.baidu,
                     dropbox: services.dropbox,
                 }),
-                new FilePackageProvider({ apiClient: await this.getApiClient() }),
+                await this.getFilePackageProvider(),
                 await this.getFileVisitor(),
                 await this.getEvents(),
                 lookup,
@@ -701,23 +718,29 @@ export abstract class AppHost {
         const objectBackend = await this.getObjectBackend();
         const cloudSyncSettings = await this.getCloudSyncSettings();
         const cloudAccountPrefs = await this.getCloudAccountPrefs();
-        const { CloudDataSynchronizer } = await import("./cloud");
-        const { isPaidPlanTier, resolveUserPlanTier } = await import("./user-center/plans/planTypes");
-        this.bindCloudSynchronizerFactory(
-            (context) =>
-                new CloudDataSynchronizer({
-                    events: context.events,
-                    apiClient: context.apiClient,
-                    httpClient: context.httpClient,
-                    storage: context.storage,
-                    account: context.account,
-                    objectBackend,
-                    fileVisitor,
-                    globalWorker,
-                    settings: cloudSyncSettings,
-                    canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
-                }),
+        const { createAccountTokenReader, createDataSynchronizer } = await import(
+            "./data-sync/createDataSynchronizer"
         );
+        const { authorizeBearer } = await import("./data-sync/sync-source/authorize-http");
+        const { isPaidPlanTier, resolveUserPlanTier } = await import("./user-center/plans/planTypes");
+        let dataSynchronizer: ReturnType<typeof createDataSynchronizer> | undefined;
+        this.bindCloudSynchronizerFactory((context) => {
+            dataSynchronizer = createDataSynchronizer({
+                source: "official",
+                events: context.events,
+                apiClient: context.apiClient,
+                httpClient: context.httpClient,
+                apiBaseUrl: context.apiClient.apiSettings.endPoint,
+                authorizeOfficial: authorizeBearer(createAccountTokenReader(context.account)),
+                storage: context.storage,
+                account: context.account,
+                fileVisitor,
+                globalWorker,
+                settings: cloudSyncSettings,
+                canSync: (user) => isPaidPlanTier(resolveUserPlanTier(user as User | undefined)),
+            });
+            return dataSynchronizer;
+        });
         // eslint-disable-next-line @typescript-eslint/no-this-alias
         const host = this;
         const context: IHostContext = {
@@ -818,6 +841,10 @@ export abstract class AppHost {
         this.appServices = context.services;
         this.googleDrive = context.services.googleDrive;
         this.netdiskCredentials = context.services.netdiskCredentials;
+        this.getSyncFiles = () => {
+            this.getCloudSynchronizer(context);
+            return dataSynchronizer?.files;
+        };
         context.fileUrlParser = await this.getFileUrlParser();
         context.fileImporter = await this.getFileImporter();
         await this.applyAppearance(context);

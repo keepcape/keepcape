@@ -203,6 +203,55 @@ describe('extractResourceCover', () => {
     expect(options.preferRemoteRange).not.toBe(true)
   })
 
+  describe('synced book without a local file', () => {
+    const synced = (): Resource => ({ ...createResource(), handle: null, size: 4, filePath: 'files/aa/book' })
+    const installSyncedHost = (cachedLength: number) => {
+      const host = installHost(synced()) as unknown as {
+        storage: { resource: Record<string, unknown> }
+        fileVisitor: Record<string, unknown>
+      }
+      host.storage.resource.getBySimpleId = async () => storedResource
+      Object.assign(host.fileVisitor, {
+        supportFileSystem: () => true,
+        getCacheDirectory: async () => 'cache/',
+        exists: async () => cachedLength > 0,
+        getFileLength: async () => cachedLength,
+        deleteFile: vi.fn(async () => undefined),
+      })
+      getCover.mockResolvedValue(null)
+      getMetadata.mockResolvedValue({ title: 'Book', author: ['Jane'] })
+      return host
+    }
+
+    it.each([0, 2])('waits for the book to be opened (cached bytes: %i)', async (cachedLength) => {
+      const host = installSyncedHost(cachedLength)
+      const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
+      const resource = synced()
+      const result = await extractResourceCover(resource, undefined, host as never)
+      expect(result.resource).toBe(resource)
+      expect(load).not.toHaveBeenCalled()
+      expect(updateResource).not.toHaveBeenCalled()
+    })
+
+    it('extracts from a complete cache and keeps it', async () => {
+      const host = installSyncedHost(4)
+      const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
+      const result = await extractResourceCover(synced(), undefined, host as never)
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(result.resource).toMatchObject({ coverStatus: 'done', author: 'Jane' })
+      expect(host.fileVisitor.deleteFile).not.toHaveBeenCalled()
+    })
+
+    it('extracts from the opened reader', async () => {
+      const host = installSyncedHost(0)
+      const { persistOpenedResourceCover } = await import('@/bookshelf/cover/extractResourceCover')
+      const reader = { context: { id: 'simple-1' }, getFileParser: () => ({ getCover, getMetadata }) }
+      await persistOpenedResourceCover(reader as never, host as never)
+      expect(load).not.toHaveBeenCalled()
+      expect(storedResource).toMatchObject({ coverStatus: 'done', author: 'Jane' })
+    })
+  })
+
   it('stops retrying after three extract errors', async () => {
     getCover.mockRejectedValue(new Error('parse failed'))
     const { extractResourceCover } = await import('@/bookshelf/cover/extractResourceCover')

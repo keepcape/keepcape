@@ -9,18 +9,18 @@ import {
 
 describe('openRemoteFrom', () => {
   it('copies a non-empty official OSS id', () => {
-    expect(openRemoteFrom({ remoteResourceId: 'oss-9' })).toEqual({
-      remoteResourceId: 'oss-9',
+    expect(openRemoteFrom({ filePath: 'oss-9' })).toEqual({
+      filePath: 'oss-9',
     })
-    expect(openRemoteFrom({ remoteResourceId: '' })).toEqual({})
+    expect(openRemoteFrom({ filePath: '' })).toEqual({})
     expect(openRemoteFrom({})).toEqual({})
   })
 })
 
 describe('hasRemoteOpenIdentity', () => {
-  it('is true only when remoteResourceId is present', () => {
-    expect(hasRemoteOpenIdentity({ remoteResourceId: 'oss-9' })).toBe(true)
-    expect(hasRemoteOpenIdentity({ remoteResourceId: '' })).toBe(false)
+  it('is true only when filePath is present', () => {
+    expect(hasRemoteOpenIdentity({ filePath: 'oss-9' })).toBe(true)
+    expect(hasRemoteOpenIdentity({ filePath: '' })).toBe(false)
     expect(hasRemoteOpenIdentity({ simpleId: 'simple-1' })).toBe(false)
     expect(hasRemoteOpenIdentity({})).toBe(false)
   })
@@ -75,9 +75,9 @@ describe('createOpenOptions', () => {
       extension: '.epub',
     })
     expect(options.id).toBe('simple-1')
-    expect(options).not.toHaveProperty('remoteResourceId')
-    expect(openRemoteFrom({ remoteResourceId: 'oss-9' })).toEqual({
-      remoteResourceId: 'oss-9',
+    expect(options).not.toHaveProperty('filePath')
+    expect(openRemoteFrom({ filePath: 'oss-9' })).toEqual({
+      filePath: 'oss-9',
     })
   })
 })

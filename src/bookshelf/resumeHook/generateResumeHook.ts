@@ -12,6 +12,7 @@ import type { IStorage } from '@/storage/IStorage'
 import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
 import { getTextBuilder } from '@/services/texts/getTextBuilder'
 import { ResumeHookCacheStore } from '@/storage/ResumeHookCacheStore'
+import { isRemoteOnlyBook } from '../remoteOnlyBook'
 import { ReadingSessionStore } from '@/storage/ReadingSessionStore'
 import {
   HOOK_SOURCE_CHARS,
@@ -117,6 +118,12 @@ export const loadOrGenerateResumeHook = async (
   const cached = await cacheStore.get(id)
   if (cached?.locationKey === key && (cached.recap || cached.hook)) {
     return cached
+  }
+
+  const resource = await deps.storage.resource.getBySimpleId(await deps.owner.getOwnerId(), id)
+  if (await isRemoteOnlyBook(resource, deps.fileVisitor)) {
+    // Not cached, so the full recap can still be written once the book is downloaded.
+    return fallbackFromSession(session, deps.locale)
   }
 
   let texts: { recap: string; hookSource: string } | null = null

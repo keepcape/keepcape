@@ -2,7 +2,6 @@ import { JsonConvert } from '@foxycape/core/kernal'
 import type { HttpClientOptions } from '@foxycape/core/kernal/network/IHttpClient'
 import { asApiResult } from '@/api'
 import { ResponseCode } from '@/api/ApiConstants'
-import type { IAccount } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { BookSyncResolver } from '@/cloud/BookSyncResolver'
 import type { ICloudSyncSettings } from '@/cloud/ICloudSyncSettings'
@@ -11,10 +10,11 @@ import { resourceSyncKey } from '@/cloud/resourceSyncKey'
 import type { Resource } from '@/resource'
 import { TableNames } from '@/storage/TableNames'
 import type { ISyncChangeProcessor } from './ISyncChangeProcessor'
-import { readStorageText, writeStorageText } from './fileStorageBytes'
-import { itemPath } from './syncPaths'
+import { mapConcurrently, readStorageJson, writeStorageText } from './fileStorageBytes'
+import { asCoverPath, asFilePath, itemPath } from './syncPaths'
 import type { IFileStorage } from './sync-source'
 import type { SyncRecord } from './sync-source/types'
+import { isPlainObject } from './tables/syncTableHelpers'
 
 type SyncMetadata = {
   tableName?: string
@@ -42,13 +42,9 @@ export type SyncChangeProcessorDeps = {
   apiClient: IApiClient
   files: IFileStorage
   settings: ICloudSyncSettings
-  account: IAccount
   convert: ISynchronizedDataConvert
   bookResolver: BookSyncResolver
 }
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 const toIso = (value?: Date | string) => {
   if (value == null || value === '') {
@@ -92,46 +88,82 @@ const asUpdatedAt = (value?: Date | string) => {
 
 export const syncRequestTimeoutMs = 60_000
 
+/** Small enough that a failed round keeps the records already pushed. */
+const pushBatchSize = 200
+
 const withSyncTimeout = (options?: HttpClientOptions): HttpClientOptions => ({
   ...options,
   timeout: syncRequestTimeoutMs,
 })
 
-const stampPayload = (record: SyncRecord, serverTime: Date | string | undefined) => {
-  if (!serverTime || record.deleted) {
-    return
+const isResourceTable = (tableName: string) =>
+  tableName.toLowerCase() === TableNames.ResourceTableName
+
+/** Undefined when the key cannot be stored as one path segment. */
+const recordPath = (tableName: string, key: string) => {
+  try {
+    return itemPath(tableName, key)
+  } catch {
+    return undefined
   }
-  if (!isPlainObject(record.payload)) {
-    record.payload = { serverTime }
-    return
-  }
-  record.payload = { ...record.payload, serverTime }
 }
 
-/** Official metadata plus the selected {@link IFileStorage} for record bodies. */
+/** Marks a pushed record. Deleted records are stamped too, so the caller can drop their tombstones. */
+const stampPayload = ({ record, data, convertData }: PushWrapper, serverTime: Date | string) => {
+  const payload: Record<string, unknown> = {
+    ...(isPlainObject(record.payload) ? record.payload : {}),
+    serverTime,
+  }
+  if (!record.deleted && isResourceTable(record.tableName)) {
+    const stored = data.allowSync && isPlainObject(convertData) ? convertData : {}
+    payload.filePath = asFilePath(stored.filePath)
+    payload.coverPath = asCoverPath(stored.coverPath)
+    payload.fileSynced = data.allowSync === true
+  }
+  record.payload = payload
+}
+
+/**
+ * Official metadata plus the selected {@link IFileStorage} for record bodies.
+ * Only records that reached the server get `payload.serverTime`.
+ */
 export class SyncChangeProcessor implements ISyncChangeProcessor {
   constructor(private readonly deps: SyncChangeProcessorDeps) {}
 
   pull = async (): Promise<SyncRecord[]> => {
     const records: SyncRecord[] = []
-    await this.pullData(records, this.deps.settings.maxDataUpdateTime)
+    const initialTime = this.deps.settings.maxDataUpdateTime
+    let startTime = initialTime
+    let lockTime: Date | string | undefined
+    for (;;) {
+      const transferData = await this.pullPage(startTime, lockTime)
+      records.push(...(await this.toRecords(transferData.datas ?? [])))
+      const serverTime = transferData.serverTime
+      if (!serverTime || !isLaterTime(serverTime, startTime)) {
+        break
+      }
+      startTime = serverTime
+      lockTime = transferData.lockTime
+      if (!transferData.more) {
+        break
+      }
+    }
+    if (startTime && startTime !== initialTime) {
+      await this.deps.settings.setMaxDataUpdateTime(startTime)
+    }
+    await this.deps.settings.setLastCloudSynchronizationDate(new Date())
     return records
   }
 
   push = async (records: SyncRecord[]) => {
-    const skippedResourceKeys = new Set<string>()
-    await this.pushBatch(records, skippedResourceKeys)
+    await this.pushBatch(this.freeSpaceFirst(records))
   }
 
-  private pullData = async (
-    records: SyncRecord[],
-    startTime?: Date | string,
-    lockTime?: Date | string,
-  ) => {
+  private pullPage = async (startTime?: Date | string, lockTime?: Date | string) => {
     const startIso = toIso(startTime)
     const query: Record<string, string> = {
       lockTime: toIso(lockTime),
-      pullVersion: '2.0',
+      pullVersion: '3.0',
     }
     if (startIso) {
       query.startTime = startIso
@@ -145,89 +177,84 @@ export class SyncChangeProcessor implements ISyncChangeProcessor {
     if (!result?.success || !result.data) {
       throw new Error('pull failed')
     }
-    const transferData = result.data
-    records.push(...(await this.toRecords(transferData.datas ?? [])))
-    const serverTime = transferData.serverTime
-    const hasAdvanced = isLaterTime(serverTime, startTime)
-    if (hasAdvanced && serverTime) {
-      await this.deps.settings.setMaxDataUpdateTime(serverTime)
-    }
-    if (transferData.more && hasAdvanced) {
-      await this.pullData(records, serverTime, transferData.lockTime)
-    }
-    await this.deps.settings.setLastCloudSynchronizationDate(new Date())
+    return result.data
   }
 
   private toRecords = async (datas: SyncMetadata[]): Promise<SyncRecord[]> => {
-    const records: SyncRecord[] = []
-    for (const data of datas) {
-      const tableName = data.tableName?.trim() ?? ''
-      const key = data.key == null ? '' : String(data.key)
-      if (!tableName || !key) {
-        continue
-      }
-      const updatedAt = asUpdatedAt(data.updateTime)
-      if (data.isDeleted) {
-        records.push({ tableName, key, updatedAt, deleted: true })
-        continue
-      }
-      if (
-        data.allowSync === false &&
-        tableName.toLowerCase() === TableNames.ResourceTableName
-      ) {
-        records.push({
-          tableName,
-          key,
-          updatedAt,
-          deleted: false,
-          payload: { allowSync: false },
-        })
-        continue
-      }
-      try {
-        const text = await readStorageText(this.deps.files, itemPath(tableName, key))
-        if (!text) {
-          continue
-        }
-        const parsed = JsonConvert.parse(text)
-        const localData = await this.deps.convert.serverToLocalData(tableName, key, parsed)
-        if (!localData) {
-          continue
-        }
-        records.push({
-          tableName,
-          key: localData.key,
-          updatedAt,
-          deleted: false,
-          payload: localData.value,
-        })
-      } catch {
-        continue
-      }
-    }
-    return records
+    const records = await mapConcurrently(datas, this.toRecord)
+    return records.filter((record): record is SyncRecord => record !== undefined)
   }
 
-  private pushBatch = async (records: SyncRecord[], skippedResourceKeys: Set<string>) => {
-    const wrappers: PushWrapper[] = []
-    const batchSize = 1000
-    for (const record of records) {
+  private toRecord = async (data: SyncMetadata): Promise<SyncRecord | undefined> => {
+    const tableName = data.tableName?.trim() ?? ''
+    const key = data.key == null ? '' : String(data.key)
+    if (!tableName || !key) {
+      return undefined
+    }
+    const updatedAt = asUpdatedAt(data.updateTime)
+    if (data.isDeleted) {
+      return { tableName, key, updatedAt, deleted: true }
+    }
+    if (data.allowSync === false && isResourceTable(tableName)) {
+      return { tableName, key, updatedAt, deleted: false, payload: { allowSync: false } }
+    }
+    const path = recordPath(tableName, key)
+    const parsed = path ? await readStorageJson(this.deps.files, path) : undefined
+    if (parsed === undefined) {
+      return undefined
+    }
+    const localData = await this.deps.convert.serverToLocalData(tableName, key, parsed)
+    if (!localData) {
+      return undefined
+    }
+    return { tableName, key: localData.key, updatedAt, deleted: false, payload: localData.value }
+  }
+
+  private isIncluded = (resource: Resource) =>
+    this.deps.bookResolver.isIncluded(resource, this.deps.settings.bookSyncScope)
+
+  /** Deletes and opt-outs go first, so a full account can still free space. */
+  private freeSpaceFirst = (records: SyncRecord[]) => {
+    const idOf = (record: SyncRecord) => `${record.tableName}\n${record.key}`
+    const liveIds = new Set(records.filter((record) => !record.deleted).map(idOf))
+    const freesSpace = (record: SyncRecord) => {
       if (record.deleted) {
+        return !liveIds.has(idOf(record))
+      }
+      return (
+        isResourceTable(record.tableName) &&
+        isPlainObject(record.payload) &&
+        !this.isIncluded(record.payload as Resource)
+      )
+    }
+    return [...records.filter(freesSpace), ...records.filter((record) => !freesSpace(record))]
+  }
+
+  private pushBatch = async (records: SyncRecord[]) => {
+    const wrappers: PushWrapper[] = []
+    const flush = async () => {
+      await this.flushWrappers(wrappers)
+      wrappers.length = 0
+    }
+    for (const record of records) {
+      if (!recordPath(record.tableName, record.key)) {
+        continue
+      }
+      if (record.deleted) {
+        if (wrappers.some((item) => item.record.tableName === record.tableName && item.record.key === record.key)) {
+          await flush()
+        }
         wrappers.push({
           record,
           data: { tableName: record.tableName, key: record.key, isDeleted: 1 },
           convertData: null,
         })
-        if (wrappers.length >= batchSize) {
-          await this.flushWrappers(wrappers)
-          wrappers.length = 0
+        if (wrappers.length >= pushBatchSize) {
+          await flush()
         }
         continue
       }
-      const isResource = record.tableName.toLowerCase() === TableNames.ResourceTableName
-      if (isResource && skippedResourceKeys.has(record.key)) {
-        continue
-      }
+      const isResource = isResourceTable(record.tableName)
       let converted: unknown
       try {
         converted = await this.deps.convert.localToServerData(
@@ -239,7 +266,7 @@ export class SyncChangeProcessor implements ISyncChangeProcessor {
         if (!isResource) {
           throw error
         }
-        skippedResourceKeys.add(record.key)
+        console.log('skip resource sync', record.key, error)
         continue
       }
       if (!converted) {
@@ -251,35 +278,28 @@ export class SyncChangeProcessor implements ISyncChangeProcessor {
         isDeleted: 0,
       }
       if (isResource && isPlainObject(record.payload)) {
-        data.allowSync = this.deps.bookResolver.isIncluded(
-          record.payload as Resource,
-          this.deps.settings.bookSyncScope,
-        )
+        data.allowSync = this.isIncluded(record.payload as Resource)
         const syncedResource = isPlainObject(converted) ? (converted as Resource) : undefined
         data.resourceId = resourceSyncKey(syncedResource ?? (record.payload as Resource))
-        if (wrappers.length > 0) {
-          await this.flushWrappers(wrappers)
-          wrappers.length = 0
+        if (data.allowSync) {
+          await flush()
+          await this.flushWrappers([{ record, data, convertData: converted }])
+          continue
         }
-        await this.flushWrappers([{ record, data, convertData: converted }])
-        continue
       }
       wrappers.push({ record, data, convertData: converted })
-      if (wrappers.length >= batchSize) {
-        await this.flushWrappers(wrappers)
-        wrappers.length = 0
+      if (wrappers.length >= pushBatchSize) {
+        await flush()
       }
     }
-    if (wrappers.length > 0) {
-      await this.flushWrappers(wrappers)
-    }
+    await flush()
   }
 
   private flushWrappers = async (wrappers: PushWrapper[]) => {
     if (wrappers.length === 0) {
       return
     }
-    await this.writeBodies(wrappers)
+    await mapConcurrently(wrappers, this.writeBody)
     const datas = wrappers.map((item) => {
       const data = { ...item.data }
       if (data.resourceId != null) {
@@ -302,63 +322,38 @@ export class SyncChangeProcessor implements ISyncChangeProcessor {
     if (!result?.success) {
       throw new Error(result?.description ?? 'push failed')
     }
-    const serverTime = result.data?.serverTime
-    const deletedResource = wrappers.some(
-      (item) =>
-        item.record.deleted &&
-        item.record.tableName.toLowerCase() === TableNames.ResourceTableName,
-    )
+    const serverTime = result.data?.serverTime || new Date().toISOString()
     for (const item of wrappers) {
-      stampPayload(item.record, serverTime)
-      if (
-        !item.record.deleted &&
-        item.record.tableName.toLowerCase() === TableNames.ResourceTableName &&
-        isPlainObject(item.convertData) &&
-        isPlainObject(item.record.payload)
-      ) {
-        item.record.payload.fileSynced = true
-        delete item.record.payload.revokedRemoteResourceId
-      }
-    }
-    if (deletedResource) {
-      await this.deps.account.refreshUser(true)
+      stampPayload(item, serverTime)
     }
   }
 
-  private writeBodies = async (wrappers: PushWrapper[]) => {
-    for (const item of wrappers) {
-      const tableName = item.record.tableName
-      const key = item.record.key
-      const path = itemPath(tableName, key)
-      if (item.record.deleted) {
-        if (tableName.toLowerCase() === TableNames.ResourceTableName) {
-          await this.deleteResourceFiles(path)
-        }
-        await this.deps.files.deleteFile(path)
-        continue
-      }
-      await writeStorageText(this.deps.files, path, JsonConvert.stringify(item.convertData))
-    }
-  }
-
-  private deleteResourceFiles = async (path: string) => {
-    const text = await readStorageText(this.deps.files, path)
-    if (!text) {
+  private writeBody = async ({ record, data, convertData }: PushWrapper) => {
+    const path = itemPath(record.tableName, record.key)
+    const isOptOut = data.allowSync === false
+    if (!record.deleted && !isOptOut) {
+      await writeStorageText(this.deps.files, path, JsonConvert.stringify(convertData))
       return
     }
-    try {
-      const parsed = JsonConvert.parse(text)
-      if (!isPlainObject(parsed)) {
-        return
+    if (isResourceTable(record.tableName)) {
+      await this.deleteResourceFiles(path, convertData)
+    }
+    await this.deps.files.deleteFile(path)
+  }
+
+  /** Runs before the record JSON is removed, so a retry still finds the paths. */
+  private deleteResourceFiles = async (path: string, local: unknown) => {
+    const stored = await readStorageJson(this.deps.files, path)
+    const remote = isPlainObject(stored) ? stored : {}
+    const paths = new Set([
+      asFilePath(remote.filePath),
+      asCoverPath(remote.coverPath),
+      isPlainObject(local) ? asFilePath(local.filePath) : undefined,
+    ])
+    for (const target of paths) {
+      if (target) {
+        await this.deps.files.deleteFile(target)
       }
-      if (typeof parsed.filePath === 'string' && parsed.filePath.trim()) {
-        await this.deps.files.deleteFile(parsed.filePath.trim())
-      }
-      if (typeof parsed.coverPath === 'string' && parsed.coverPath.trim()) {
-        await this.deps.files.deleteFile(parsed.coverPath.trim())
-      }
-    } catch {
-      // Keep deleting the record JSON even if the stored paths cannot be read.
     }
   }
 }

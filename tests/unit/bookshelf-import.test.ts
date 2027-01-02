@@ -415,7 +415,7 @@ describe('bookshelf import', () => {
       simpleId: 'simple-1',
       resourceId: 'sha-1',
       extension: '.epub',
-      remoteResourceId: 'oss-9',
+      filePath: 'oss-9',
       fileName: 'book.epub',
     })
     setHostContext({

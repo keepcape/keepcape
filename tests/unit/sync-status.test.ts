@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasOfficialCloudFile, isUnsyncedResource, officialCloudFileSize } from '@/bookshelf/syncStatus'
+import { hasSyncedFile, isUnsyncedResource, syncedFileSize } from '@/bookshelf/syncStatus'
 import type { BookshelfItem } from '@/bookshelf/types'
 
 const book = (overrides: Partial<BookshelfItem> = {}): BookshelfItem => ({
@@ -15,8 +15,8 @@ describe('isUnsyncedResource', () => {
     expect(isUnsyncedResource(book({ from: 'onedrive' }), 'all')).toBe(true)
     expect(isUnsyncedResource(book({ customFileId: 'drive-1' }))).toBe(true)
     expect(isUnsyncedResource(book({ customFileId: '' }))).toBe(true)
-    expect(isUnsyncedResource(book({ remoteResourceId: 'oss-9' }))).toBe(true)
-    expect(isUnsyncedResource(book({ remoteResourceId: '  ' }))).toBe(true)
+    expect(isUnsyncedResource(book({ filePath: 'oss-9' }))).toBe(true)
+    expect(isUnsyncedResource(book({ filePath: '  ' }))).toBe(true)
     expect(isUnsyncedResource(book({ fileSynced: false }))).toBe(true)
   })
 
@@ -25,7 +25,7 @@ describe('isUnsyncedResource', () => {
     expect(isUnsyncedResource(book({ from: 'local', fileSynced: true }))).toBe(false)
     expect(
       isUnsyncedResource(
-        book({ from: 'googledrive', customFileId: 'drive-1', remoteResourceId: 'oss-9', fileSynced: true }),
+        book({ from: 'googledrive', customFileId: 'drive-1', filePath: 'oss-9', fileSynced: true }),
       ),
     ).toBe(false)
   })
@@ -46,15 +46,15 @@ describe('isUnsyncedResource', () => {
   })
 })
 
-describe('hasOfficialCloudFile', () => {
+describe('hasSyncedFile', () => {
   it('reads a non-empty official OSS id', () => {
-    expect(hasOfficialCloudFile({ remoteResourceId: 'oss-9' })).toBe(true)
-    expect(hasOfficialCloudFile({ remoteResourceId: '  ' })).toBe(false)
-    expect(hasOfficialCloudFile({})).toBe(false)
+    expect(hasSyncedFile({ filePath: 'oss-9' })).toBe(true)
+    expect(hasSyncedFile({ filePath: '  ' })).toBe(false)
+    expect(hasSyncedFile({})).toBe(false)
   })
 
   it('uses size only when the official file is present', () => {
-    expect(officialCloudFileSize({ remoteResourceId: 'oss-9', size: 250 })).toBe(250)
-    expect(officialCloudFileSize({ size: 250 })).toBe(0)
+    expect(syncedFileSize({ filePath: 'oss-9', size: 250 })).toBe(250)
+    expect(syncedFileSize({ size: 250 })).toBe(0)
   })
 })

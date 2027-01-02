@@ -1,6 +1,7 @@
 import type { Table } from 'dexie'
 import type { ResourceCover } from '@/resource'
 import type { ICoverStorage } from '../ICoverStorage'
+import { readCoverHash } from '../coverFiles'
 import { formatOwnerId, ownerIdsForQuery } from '../ownerQuery'
 import { omitEmpty } from '@/lib/stringFormatter'
 
@@ -26,6 +27,11 @@ export class DexieCoverStorage implements ICoverStorage {
       }
     }
     return undefined
+  }
+
+  getHash = async (ownerId: string, simpleId: string) => {
+    const row = await this.get(ownerId, simpleId)
+    return (await readCoverHash(row?.customCover)) ?? readCoverHash(row?.cover)
   }
 
   put = async (ownerId: string, record: ResourceCover): Promise<void> => {

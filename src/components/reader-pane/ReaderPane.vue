@@ -210,7 +210,7 @@ const extraOpenOptions = (): Partial<OpenOptions> => ({
   ...props.openOptions,
 })
 
-const payloadRemoteId = () => props.tab?.payload?.remoteResourceId?.trim() || ''
+const payloadRemoteId = () => props.tab?.payload?.filePath?.trim() || ''
 
 const resolveOpenKey = (source: unknown, extra?: Partial<OpenOptions>) => {
   const remoteId = payloadRemoteId()
@@ -414,7 +414,7 @@ onMounted(() => {
 
 watch(
   () =>
-    [props.source, props.tab?.payload?.remoteResourceId, props.tab?.payload?.bookshelfId] as const,
+    [props.source, props.tab?.payload?.filePath, props.tab?.payload?.bookshelfId] as const,
   async ([source, remoteId, bookshelfId], previous) => {
     const [previousSource, previousRemoteId, previousBookshelfId] = previous ?? []
     if (

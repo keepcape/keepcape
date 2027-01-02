@@ -5,7 +5,7 @@ import { X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { AppModal } from '@/components/ui/overlay'
 import { useLocale } from '@/i18n'
-import { officialCloudFileSize } from '@/bookshelf/syncStatus'
+import { syncedFileSize } from '@/bookshelf/syncStatus'
 import type { BookshelfItem } from '@/bookshelf/types'
 
 const props = defineProps<{
@@ -31,7 +31,7 @@ watch(
 )
 
 const sizeLabel = computed(() => formatFileSize(shown.value.reduce(
-  (sum, item) => sum + officialCloudFileSize(item),
+  (sum, item) => sum + syncedFileSize(item),
   0,
 )))
 

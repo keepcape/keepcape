@@ -48,7 +48,7 @@ describe('MarkAsMenuContent sync actions', () => {
   })
 
   it('asks the parent to confirm before stopping sync', async () => {
-    const wrapper = mountMenu(book({ allowSync: true, remoteResourceId: 'oss-9', size: 250 }))
+    const wrapper = mountMenu(book({ allowSync: true, filePath: 'oss-9', size: 250 }))
     await wrapper.get('[data-id="bookshelf-mark-no-sync"]').trigger('click')
     expect(wrapper.emitted('setAllowSync')).toBeUndefined()
     expect(wrapper.emitted('requestDisableSync')).toEqual([[]])

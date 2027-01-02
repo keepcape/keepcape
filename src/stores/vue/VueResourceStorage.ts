@@ -57,6 +57,9 @@ export class VueResourceStorage implements IResourceStorage {
     const payload = toStorageValue(resource)
     if (from !== 'server') {
       await stampLocalSyncMeta(payload, this.options.owner)
+      // Only sync writes these paths. A stale local copy must not restore or drop them.
+      delete payload.filePath
+      delete payload.coverPath
       await clearSyncingData(
         this.kv,
         TableNames.ResourceTableName,

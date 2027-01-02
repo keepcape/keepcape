@@ -92,7 +92,11 @@ export type Resource = DocumentMetadata & {
   aiExtractErrorCount?: number
   /** Cover CDN URL after a successful OSS upload. */
   remoteCover?: string
-  /** Official OSS resource id after a successful content upload. */
+  /** Book bytes in the current sync storage: `files/{sha1 prefix}/{sha1}`. */
+  filePath?: string
+  /** Cover bytes in the current sync storage: `covers/{sha1 prefix}/{sha1}`. */
+  coverPath?: string
+  /** Legacy official OSS resource id. New sync does not read it. */
   remoteResourceId?: string
   /**
    * The sync task confirmed this file is on the current sync backend.
@@ -117,3 +121,7 @@ export type ResourceCover = {
 }
 
 export const resourceKey = (resource: Pick<Resource, 'simpleId'>) => resource.simpleId ?? ''
+
+/** The book file is stored in the current sync storage. */
+export const hasSyncedFile = (resource: Pick<Resource, 'filePath'> | null | undefined) =>
+  Boolean(resource?.filePath?.trim())

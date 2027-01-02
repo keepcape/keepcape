@@ -5,6 +5,8 @@ import type { ILocale } from '@foxycape/core/kernal'
 import type { IFileVisitor } from '@/fileVisitor'
 import { getHostContext, hasHostContext, setHostContext } from '@/hostContext'
 import type { BookshelfResourceLookup } from '@/reader/lookupBookshelfResource'
+import { materialize } from '@foxycape/core/kernal/io/IByteSource'
+import { createCacheVisitor, createSyncedBook } from '../testSyncFile'
 import { resetRemoteDownloadSessions } from '@/cache/remoteDownloadSession'
 import { FileUrlParser, toArrayBuffer } from '../../src-capacitor/src/FileUrlParser'
 
@@ -131,52 +133,34 @@ describe('Capacitor FileUrlParser', () => {
     expect(httpGet).not.toHaveBeenCalled()
   })
 
-  it('persists an official remote http file through the inherited downloadFile path', async () => {
+  it('caches a synced file without a bookshelf lookup on the parser', async () => {
     const httpGet = vi.fn()
-    const downloadFile = vi.fn(async () => ({
-      filePath: '/data/cache/books/simple-1.epub',
-    }))
-    const readFile = vi.fn(async () => new Blob(['cached-bytes']))
-    const fileVisitor = {
-      supportFileSystem: () => true,
-      getCacheDirectory: async () => '/data/cache/',
-      downloadFile,
-      exists: async () => false,
-      readFile,
-      getFileLength: async () => 0,
-    } as IFileVisitor
-    setHostContext({
-      account: { getOwnerId: async () => 'user-a' },
-      owner: { getOwnerId: async () => 'user-a' },
-      storage: {
-        resource: {
-          getBySimpleId: async () => ({
-            id: 1,
-            simpleId: 'simple-1',
-            remoteResourceId: 'oss-9',
-          }),
-          getByResourceId: async () => undefined,
-          update: async () => undefined,
-        },
-      },
-      fileVisitor,
-    } as never)
+    const book = await createSyncedBook('cached-bytes')
+    const { visitor, saveFile, stored } = createCacheVisitor('file:///data/cache/')
+    const parser = new FileUrlParser(
+      { get: httpGet } as unknown as IHttpClient,
+      { getAbsoluteUrl: async (url: string) => url } as IInternalUrlBuilder,
+      createLocale(),
+      [],
+      book.filePackages,
+      visitor,
+    )
 
-    const parser = createParser(httpGet, fileVisitor)
-    const result = await parser.parse('https://cdn.example/book.epub', {
+    const opened = await parser.parse(await book.filePackages.get('simple-1'), {
+      requireMaterializedFile: false,
+    })
+    const fallback = await parser.parse('content://docs/missing', {
       requireMaterializedFile: true,
       extension: '.epub',
       id: 'simple-1',
     })
 
-    expect(downloadFile).toHaveBeenCalledWith(
-      'https://cdn.example/book.epub',
-      '/data/cache/books/simple-1.epub',
-      expect.objectContaining({ id: 'simple-1' }),
-    )
-    expect(readFile).toHaveBeenCalledWith('/data/cache/books/simple-1.epub')
+    expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), 'books/simple-1.epub', { opfs: true })
+    expect(stored.has('file:///data/cache/books/simple-1.epub')).toBe(true)
+    expect(book.download).toHaveBeenCalledTimes(1)
     expect(httpGet).not.toHaveBeenCalled()
-    expect(new TextDecoder().decode(result.data)).toBe('cached-bytes')
+    expect(new TextDecoder().decode(await materialize(opened.byteSource!))).toBe('cached-bytes')
+    expect(new TextDecoder().decode(fallback.data)).toBe('cached-bytes')
   })
 
   it('still fetches http URLs', async () => {

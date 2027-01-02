@@ -27,9 +27,9 @@ export const keepCoverCache = (simpleId: string | undefined) => {
   coverOnlyCaches.delete(id)
 }
 
-const hasUsableRemoteCache = async (
+export const hasUsableRemoteCache = async (
   resource: Pick<Resource, 'simpleId' | 'extension' | 'size'>,
-  visitor?: CoverCacheVisitor,
+  visitor?: Pick<CoverCacheVisitor, 'supportFileSystem' | 'exists' | 'getFileLength' | 'getCacheDirectory'>,
 ) => {
   if (!visitor?.supportFileSystem?.()) {
     return false

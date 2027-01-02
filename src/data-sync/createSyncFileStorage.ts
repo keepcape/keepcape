@@ -4,6 +4,7 @@ import { createDriveFileStorage } from './sync-source/create-drive-file-storage'
 import { createOfficialFileStorage } from './sync-source/create-official-file-storage'
 import { createWebdavFileStorage } from './sync-source/create-webdav-file-storage'
 import type { IFileStorage } from './sync-source/storage/IFileStorage'
+import type { OfficialStorageCallbacks } from './sync-source/storage/official/client'
 import type { DriveSourceId, SyncSourceId } from './sync-source/types'
 import { defaultSyncRoot } from './syncPaths'
 
@@ -12,6 +13,7 @@ export type CreateSyncFileStorageDeps = {
   httpClient: IHttpClient
   apiBaseUrl: string
   authorizeOfficial: AuthorizeHttpRequest
+  officialCallbacks?: OfficialStorageCallbacks
   authorizeDrive: (source: DriveSourceId) => AuthorizeHttpRequest
   webdav?: {
     baseUrl: string
@@ -32,7 +34,7 @@ export const createSyncFileStorage = (deps: CreateSyncFileStorageDeps): IFileSto
   const root = deps.root ?? defaultSyncRoot
   if (deps.source === 'official') {
     return createOfficialFileStorage(
-      { apiBaseUrl: deps.apiBaseUrl, root },
+      { ...deps.officialCallbacks, apiBaseUrl: deps.apiBaseUrl, root },
       deps.httpClient,
       deps.authorizeOfficial,
     )

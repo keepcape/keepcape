@@ -43,3 +43,14 @@ export const filePath = (sha1: string) => contentPath('files', sha1)
 export const coverPath = (sha1: string) => contentPath('covers', sha1)
 
 export const defaultSyncRoot = 'keepcape'
+
+const storedPath = (folder: string, value: unknown) => {
+  const path = typeof value === 'string' ? value.trim() : ''
+  return new RegExp(`^${folder}/[0-9a-f]{2}/[0-9a-f]{40}$`).test(path) ? path : undefined
+}
+
+/** A valid stored book path, or undefined. */
+export const asFilePath = (value: unknown) => storedPath('files', value)
+
+/** A valid stored cover path, or undefined. */
+export const asCoverPath = (value: unknown) => storedPath('covers', value)

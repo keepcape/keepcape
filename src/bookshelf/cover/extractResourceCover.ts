@@ -13,7 +13,8 @@ import {
 } from '@/resource'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
 import { resolveBookshelfSource } from '../openBookshelfResource'
-import { hasOfficialCloudFile } from '@/cloud/officialCloudFile'
+import { isRemoteOnlyBook } from '../remoteOnlyBook'
+import { hasSyncedFile } from '@/resource/types'
 import type { Resource, ResourceCover } from '../types'
 import { blobToDataUrl } from './blobToDataUrl'
 import { finishCoverOnlyCache, noteMissingCoverCache } from './coverOnlyCache'
@@ -40,8 +41,8 @@ const findOpenReader = (simpleId: string | undefined): Reader | undefined => {
   return ReaderHub.readers.find((reader) => reader.context?.id === id)
 }
 
-const resolveOpenParser = (resource: Resource): FileParserSession | undefined => {
-  const reader = findOpenReader(resource.simpleId)
+const resolveOpenParser = (resource: Resource, opened?: Reader): FileParserSession | undefined => {
+  const reader = opened ?? findOpenReader(resource.simpleId)
   const fileParser = reader?.getFileParser?.()
   if (!fileParser) {
     return undefined
@@ -63,7 +64,7 @@ const resolveHeadlessParser = async (
   host: CoverExtractPorts,
 ): Promise<FileParserSession> => {
   const source = await resolveBookshelfSource(resource, host.fileVisitor)
-  if (source == null && !hasOfficialCloudFile(resource)) {
+  if (source == null && !hasSyncedFile(resource)) {
     throw new Error('Missing file handle')
   }
   if (isFileSystemFileHandle(source)) {
@@ -152,7 +153,7 @@ const readBibliographicPatch = async (fileParser: IFileParser) => {
 
 export const extractResourceCover = async (
   resource: Resource,
-  options?: { preferOpenReader?: boolean },
+  options?: { preferOpenReader?: boolean; reader?: Reader },
   host?: CoverExtractPorts,
 ): Promise<CoverExtractResult> => {
   const simpleId = resource.simpleId?.trim()
@@ -165,10 +166,13 @@ export const extractResourceCover = async (
     return { resource }
   }
   const preferOpenReader = options?.preferOpenReader !== false
-  let session: FileParserSession | undefined
+  let session = preferOpenReader ? resolveOpenParser(resource, options?.reader) : undefined
   let bibliographic: Partial<Resource> = {}
+  // Background extraction never downloads a synced book. Opening it extracts later.
+  if (!session && host && (await isRemoteOnlyBook(resource, host.fileVisitor))) {
+    return { resource }
+  }
   try {
-    session = preferOpenReader ? resolveOpenParser(resource) : undefined
     if (!session) {
       if (!host) {
         return { resource }
@@ -256,6 +260,6 @@ export const persistOpenedResourceCover = async (
   if (!resource || (!needsCoverExtract(resource) && !needsMetadataExtract(resource))) {
     return
   }
-  const result = await extractResourceCover(resource, { preferOpenReader: true }, host)
+  const result = await extractResourceCover(resource, { preferOpenReader: true, reader }, host)
   onCoverExtracted?.(result)
 }

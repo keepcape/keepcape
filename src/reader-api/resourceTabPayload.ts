@@ -5,7 +5,7 @@ export type ResourceTabPayload = {
   simpleId?: string
   /** Bookshelf row id. Not the book identity. */
   bookshelfId?: number
-  remoteResourceId?: string
+  filePath?: string
   fileName?: string
   extension?: string
   fileSize?: number

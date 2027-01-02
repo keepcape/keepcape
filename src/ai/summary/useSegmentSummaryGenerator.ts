@@ -6,7 +6,7 @@ import type { IAccount, IAiQuota } from '@/account'
 import type { IApiClient } from '@/api/IApiClient'
 import type { IStorage } from '@/storage/IStorage'
 import { ensureFilePermission, isFileSystemFileHandle } from '@/fileVisitor'
-import { hasOfficialCloudFile } from '@/cloud/officialCloudFile'
+import { hasSyncedFile } from '@/resource/types'
 import type { CoverExtractPorts } from '@/reader/HeadlessBookPorts'
 import type { Resource } from '@/resource'
 import { createOpenOptions, openFileMetaFrom } from '@/reader/openSource'
@@ -129,7 +129,7 @@ export const resolveSummaryFileParser = async (
   }
 
   const located = await resolveResourceSource(ports, simpleId)
-  if (located.source == null && !hasOfficialCloudFile(stored ?? {})) {
+  if (located.source == null && !hasSyncedFile(stored)) {
     throw new CustomError('Not found file', 'file-not-found')
   }
 

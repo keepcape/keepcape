@@ -13,11 +13,21 @@ import { openVisitorByteSource } from '@/fileVisitor/ChunkByteSource'
 import { CacheEventNames } from '@/cache'
 import type { IFilePackageProvider } from './IFilePackageProvider'
 import { lookupBookshelfResource, type BookshelfResourceLookup } from './lookupBookshelfResource'
-import { composeRemoteCachePath } from '@/cache/remoteCachePath'
-import { joinRemoteDownload } from '@/cache/remoteDownloadSession'
+import { BOOKS_CACHE_DIR, composeRemoteCachePath, remoteCacheFileName } from '@/cache/remoteCachePath'
+import {
+  bindRemoteDownload,
+  joinRemoteDownload,
+  type RemoteCacheHit,
+} from '@/cache/remoteDownloadSession'
+import { HTML_EXTENSIONS } from '@/mediaTypes/html/catalog'
 import type { RemoteDownloadResolver, RemoteFetchTarget } from './RemoteDownloadResolver'
+import { readSyncFileUrl } from './SyncFilePackageProvider'
 
 const isFetchableHttpUrl = (url: string) => checkIsHttpUrl(url)
+
+/** The HTML parser fetches a url again unless the bytes are already loaded. */
+const isHtmlExtension = (extension?: string) =>
+  (HTML_EXTENSIONS as readonly string[]).includes(extension?.toLowerCase() ?? '')
 
 const positiveByteSize = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
@@ -31,7 +41,7 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     internalUrlBuilder: IInternalUrlBuilder,
     locale: ILocale,
     private readonly resolvers: readonly RemoteDownloadResolver[] = [],
-    private readonly filePackages?: IFilePackageProvider,
+    readonly filePackages?: IFilePackageProvider,
     protected readonly fileVisitor?: IFileVisitor,
     private readonly events?: Pick<IEventEmitter, 'emit'>,
     private readonly bookshelfLookup?: BookshelfResourceLookup,
@@ -48,6 +58,10 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
    * Resolving it against the page origin fetches the site shell instead of the book.
    */
   protected override async parseBasicUrl(url: any, options?: FileUrlParserOptions) {
+    const syncId = readSyncFileUrl(url)
+    if (syncId) {
+      return this.parseSyncFile(url, syncId, options)
+    }
     if (
       typeof url === 'string' &&
       !isFetchableHttpUrl(url) &&
@@ -249,6 +263,9 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
     options?: FileUrlParserOptions,
     failedUrl?: string,
   ): Promise<ArrayBuffer | undefined> {
+    if (this.filePackages?.download) {
+      return this.tryFetchSyncFile(options)
+    }
     const resource = await this.lookupShelfResource(options?.id)
     const remoteId = resource?.remoteResourceId?.trim()
     if (!remoteId || !this.filePackages) {
@@ -267,6 +284,100 @@ export class WebFileUrlParser extends DefaultFileUrlParser {
       }
       return undefined
     }
+  }
+
+  private async tryFetchSyncFile(options?: FileUrlParserOptions) {
+    const id = options?.id
+    if (!id) {
+      return undefined
+    }
+    try {
+      const filePackage = await this.filePackages?.get(id)
+      if (!filePackage) {
+        return undefined
+      }
+      const cached = await this.ensureSyncFileCached(id, {
+        ...options,
+        extension: options?.extension || filePackage.extension,
+        fileSize: filePackage.fileSize ?? options?.fileSize,
+      })
+      return await this.readCachedBytes(cached, options)
+    } catch (error) {
+      if (isFileNotFoundError(error)) {
+        throw error
+      }
+      return undefined
+    }
+  }
+
+  private async parseSyncFile(url: string, id: string, options?: FileUrlParserOptions) {
+    const cached = await this.ensureSyncFileCached(id, options)
+    const result = { mainUrl: url, base: '', requireCalculateFileSymbolCount: true }
+    if (!options?.requireMaterializedFile && !isHtmlExtension(options?.extension)) {
+      if (cached.cachePath && this.fileVisitor) {
+        const byteSource = await openVisitorByteSource(cached.cachePath, this.fileVisitor)
+        if (byteSource) {
+          return { ...result, byteSource }
+        }
+      }
+      return { ...result, byteSource: new MemoryByteSource(await this.readCachedBytes(cached)) }
+    }
+    const data = await this.readCachedBytes(cached, options)
+    return { ...result, data, byteSource: new MemoryByteSource(data) }
+  }
+
+  /** Downloads a synced book into the reading cache. Without a usable cache the bytes stay in memory. */
+  private async ensureSyncFileCached(
+    id: string,
+    options?: FileUrlParserOptions,
+  ): Promise<RemoteCacheHit> {
+    const filePackages = this.filePackages
+    if (!filePackages?.download) {
+      throw new Error('Unable to access the file')
+    }
+    const download = async (progress: FileUrlParserOptions['fileDownloadingCallback']) => {
+      const bound = bindRemoteDownload({ ...options, fileDownloadingCallback: progress })
+      try {
+        return await filePackages.download!(id, bound.options)
+      } finally {
+        bound.stop()
+      }
+    }
+    const visitor = this.fileVisitor
+    const name = { simpleId: id, extension: options?.extension }
+    const cachePath = visitor?.supportFileSystem?.() ? await composeRemoteCachePath(visitor, name) : ''
+    if (!visitor || !cachePath) {
+      return joinRemoteDownload(`sync:${id}`, options, async (progress) => ({
+        cachePath: '',
+        data: await download(progress),
+      }))
+    }
+    const expectedSize = await this.expectedRemoteSize({ ...options, id })
+    return joinRemoteDownload(cachePath, options, async (progress) => {
+      if (await this.isUsableCache(visitor, cachePath, expectedSize)) {
+        return { cachePath }
+      }
+      const data = await download(progress)
+      try {
+        if (await visitor.exists(cachePath)) {
+          await visitor.deleteFile(cachePath)
+        }
+        // Relative, because native visitors only accept cache-relative names here.
+        const saved = await visitor.saveFile(
+          data,
+          `${BOOKS_CACHE_DIR}/${remoteCacheFileName(name)}`,
+          { opfs: true },
+        )
+        if (!saved) {
+          return { cachePath: '', data }
+        }
+      } catch {
+        await visitor.deleteFile(cachePath).catch(() => undefined)
+        return { cachePath: '', data }
+      }
+      this.events?.emit(CacheEventNames.BytesChanged)
+      return { cachePath, data }
+    })
   }
 
   protected async downloadRemotePackage(downloadUrl: string, options?: FileUrlParserOptions) {

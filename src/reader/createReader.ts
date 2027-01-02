@@ -10,11 +10,9 @@ import { ReaderHub } from '@foxycape/core/ReaderHub'
 import { SimpleIdProvider } from '@/fileVisitor/SimpleIdProvider'
 import { bindFormatSettings } from '@/storage/bindFormatSettings'
 import { bindReadingProgress, type IReadingProgressPort } from '@/storage/bindReadingProgress'
-import type { IApiClient } from '@/api/IApiClient'
 import type { IOwner } from '@/identity/IOwner'
 import type { IStorage } from '@/storage/IStorage'
 import type { IGlobalWorker } from '@/workers/IGlobalWorker'
-import { FilePackageProvider } from './FilePackageProvider'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
 
 export type CreateReaderPorts = {
@@ -26,8 +24,7 @@ export type CreateReaderPorts = {
   internalUrlBuilder: IInternalUrlBuilder
   fileUrlParser: IFileUrlParser
   globalWorker: IGlobalWorker
-  apiClient: IApiClient
-  storage: Pick<IStorage, 'readingProgress' | 'kv' | 'resource'>
+  storage: Pick<IStorage, 'readingProgress' | 'kv'>
   owner: IOwner
   settings: ReaderThemePorts['settings']
   readingProgress: IReadingProgressPort
@@ -72,10 +69,7 @@ export const createReaderInstance = async (options?: Options, ports?: CreateRead
         internalUrlBuilder: ports.internalUrlBuilder,
         fileUrlParser,
         simpleIdProvider: new SimpleIdProvider(fileUrlParser, ports.globalWorker),
-        fileUrlProvider: createRemoteFileUrlProvider(
-            new FilePackageProvider({ apiClient: ports.apiClient }),
-            { storage: ports.storage, owner: ports.owner },
-        ),
+        fileUrlProvider: createRemoteFileUrlProvider(fileUrlParser),
         notifier: new DomNotifier(),
     })
     bindReadingProgress(

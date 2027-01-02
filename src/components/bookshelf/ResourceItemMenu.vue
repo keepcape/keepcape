@@ -8,7 +8,7 @@ import { DomNotifier } from '@/notifier/DomNotifier'
 import { useLocale } from '@/i18n'
 import MarkAsMenuContent from './MarkAsMenuContent.vue'
 import type { BookshelfItem, ManualReadStatus } from '@/bookshelf/types'
-import { hasOfficialCloudFile } from '@/bookshelf/syncStatus'
+import { hasSyncedFile } from '@/bookshelf/syncStatus'
 import { useBookshelfStore } from '@/stores/useBookshelfStore'
 
 const props = withDefaults(
@@ -136,7 +136,7 @@ const onCoverFile = async (event: Event) => {
 
 const onRequestDisableSync = async () => {
   const full = (await bookshelf.loadFullResource(shelfPorts(), props.resource)) ?? props.resource
-  if (hasOfficialCloudFile(full)) {
+  if (hasSyncedFile(full)) {
     emit('confirmNoSync')
     return
   }

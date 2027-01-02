@@ -1,7 +1,10 @@
 import 'fake-indexeddb/auto'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { digestStream } from '@/crypto/hash'
 import type { IFileVisitor } from '@/fileVisitor'
-import { isCoverPath } from '@/lib/cachePath'
+import { coverFileName, isCoverPath } from '@/lib/cachePath'
+import { coverDataUrlToBytes } from '@/storage/coverFiles'
+import { DexieCoverStorage } from '@/storage/dexie/DexieCoverStorage'
 import { KeepcapeDatabase } from '@/storage/KeepcapeDatabase'
 import { WebStorage } from '@/storage/WebStorage'
 
@@ -100,6 +103,41 @@ describe('FileCoverStorage', () => {
     await expect(storage.cover.get(USER, 'simple-1')).resolves.toMatchObject({
       cover: COVER,
     })
+  })
+
+  it('reads the hash of the displayed cover without reading its file', async () => {
+    const { storage, dbName } = create()
+    const { files, visitor } = createVisitor()
+    storage.bindFileVisitor(visitor)
+    await expect(storage.cover.getHash(USER, 'simple-1')).resolves.toBeUndefined()
+
+    await storage.cover.put(USER, {
+      simpleId: 'simple-1',
+      cover: COVER,
+      customCover: 'data:image/jpeg;base64,/9j/4A==',
+    })
+    const raw = await readRawCover(dbName)
+    const readFile = vi.spyOn(visitor, 'readFile')
+    await expect(storage.cover.getHash(USER, 'simple-1')).resolves.toBe(coverFileName(raw!.customCover!))
+
+    files.delete(raw!.customCover!)
+    await expect(storage.cover.getHash(USER, 'simple-1')).resolves.toBe(coverFileName(raw!.cover!))
+
+    files.clear()
+    await expect(storage.cover.getHash(USER, 'simple-1')).resolves.toBeUndefined()
+    expect(readFile).not.toHaveBeenCalled()
+  })
+
+  it('hashes the content of a data URL cover', async () => {
+    const { storage, dbName } = create()
+    const expected = await digestStream(coverDataUrlToBytes(COVER), 'SHA-1')
+    await storage.cover.put(USER, { simpleId: 'simple-1', cover: COVER })
+    const db = new KeepcapeDatabase(dbName)
+    await expect(new DexieCoverStorage(() => db.covers).getHash(USER, 'simple-1')).resolves.toBe(expected)
+    db.close()
+
+    storage.bindFileVisitor(createVisitor().visitor)
+    await expect(storage.cover.getHash(USER, 'simple-1')).resolves.toBe(expected)
   })
 
   it('deletes an unreferenced cover file', async () => {

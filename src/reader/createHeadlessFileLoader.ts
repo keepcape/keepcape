@@ -4,10 +4,6 @@ import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
 import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import type { IApiClient } from '@/api/IApiClient'
-import type { IOwner } from '@/identity/IOwner'
-import type { IStorage } from '@/storage/IStorage'
-import { FilePackageProvider } from './FilePackageProvider'
 import { createRemoteFileUrlProvider } from './RemoteFileUrlProvider'
 
 export type HeadlessFileLoaderPorts = {
@@ -19,9 +15,6 @@ export type HeadlessFileLoaderPorts = {
   internalUrlBuilder: IInternalUrlBuilder
   crypto: ICrypto
   fileUrlParser: IFileUrlParser
-  apiClient: IApiClient
-  storage: IStorage
-  owner: IOwner
 }
 
 export const createHeadlessFileLoader = async (ports: HeadlessFileLoaderPorts): Promise<FileLoader> => {
@@ -42,10 +35,7 @@ export const createHeadlessFileLoader = async (ports: HeadlessFileLoaderPorts): 
     internalUrlBuilder: ports.internalUrlBuilder,
     crypto: ports.crypto,
     fileUrlParser: ports.fileUrlParser,
-    fileUrlProvider: createRemoteFileUrlProvider(
-      new FilePackageProvider({ apiClient: ports.apiClient }),
-      { storage: ports.storage, owner: ports.owner },
-    ),
+    fileUrlProvider: createRemoteFileUrlProvider(ports.fileUrlParser),
   })
   return loader
 }

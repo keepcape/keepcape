@@ -167,7 +167,7 @@ describe('bookshelf sync list', () => {
     await Promise.resolve()
     expect(bookshelf.resources).toHaveLength(1)
     expect(bookshelf.resources[0]?.title).toBe('Local')
-    expect(bookshelf.resources[0]?.remoteResourceId).toBeUndefined()
+    expect(bookshelf.resources[0]?.filePath).toBeUndefined()
   })
 
   it('patches sync ids onto a book already on the shelf', async () => {
@@ -180,27 +180,27 @@ describe('bookshelf sync list', () => {
       content: {
         ...existing,
         title: 'From server',
-        remoteResourceId: 'oss-1',
+        filePath: 'oss-1',
       },
     })
 
     await Promise.resolve()
     expect(bookshelf.resources).toHaveLength(1)
     expect(bookshelf.resources[0]?.title).toBe('Local')
-    expect(bookshelf.resources[0]?.remoteResourceId).toBe('oss-1')
+    expect(bookshelf.resources[0]?.filePath).toBe('oss-1')
 
     events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
       key: 'sha-1',
       content: {
         ...existing,
-        remoteResourceId: '',
+        filePath: '',
         customFileId: 'drive-1',
       },
     })
 
     await Promise.resolve()
     expect(bookshelf.resources[0]?.title).toBe('Local')
-    expect(bookshelf.resources[0]?.remoteResourceId).toBeUndefined()
+    expect(bookshelf.resources[0]?.filePath).toBeUndefined()
     expect(bookshelf.resources[0]?.customFileId).toBe('drive-1')
   })
 
@@ -213,13 +213,13 @@ describe('bookshelf sync list', () => {
       key: 'sha-1',
       content: {
         ...existing,
-        remoteResourceId: 'oss-1',
+        filePath: 'oss-1',
         customFileId: 'drive-1',
       },
     })
     await Promise.resolve()
 
-    const { remoteResourceId: _remoteResourceId, customFileId: _customFileId, ...withoutCloudIds } =
+    const { filePath: _filePath, customFileId: _customFileId, ...withoutCloudIds } =
       existing
     events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
       key: 'sha-1',
@@ -227,8 +227,27 @@ describe('bookshelf sync list', () => {
     })
 
     await Promise.resolve()
-    expect(bookshelf.resources[0]?.remoteResourceId).toBe('oss-1')
+    expect(bookshelf.resources[0]?.filePath).toBe('oss-1')
     expect(bookshelf.resources[0]?.customFileId).toBe('drive-1')
+  })
+
+  it('shows the cover and metadata that a later sync brings', async () => {
+    extractResourceCover.mockImplementationOnce(async (resource: Resource) => ({ resource }) as never)
+    const existing = await seedBook({ title: 'book.epub', coverStatus: 'pending', filePath: 'files/aa/book' })
+    const bookshelf = useBookshelfStore()
+    await bookshelf.loadResources(shelfPorts())
+    bookshelf.prepareCover(shelfPorts(), bookshelf.resources[0]!)
+    await vi.waitFor(() => expect(extractResourceCover).toHaveBeenCalled())
+
+    const cover = 'data:image/jpeg;base64,/9j/4A=='
+    vi.spyOn(getHostContext().storage.cover, 'get').mockResolvedValue({ simpleId: 'simple-1', cover })
+    events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
+      key: 'simple-1',
+      content: { ...existing, title: 'Real title', author: 'Jane', coverStatus: 'done' },
+    }, 'server')
+
+    await vi.waitFor(() => expect(bookshelf.coverSrc(bookshelf.resources[0]!)).toBe(cover))
+    expect(bookshelf.resources[0]).toMatchObject({ title: 'Real title', author: 'Jane', coverStatus: 'done' })
   })
 
   it('removes a synced book and clears local-only caches without touching summaries', async () => {

@@ -7,13 +7,15 @@ import type { ICloudSyncSettings } from '@/cloud/ICloudSyncSettings'
 import { DeletedDataStorage } from '@/cloud/DeletedDataStorage'
 import type { IFileVisitor } from '@/fileVisitor'
 import type { IStorage } from '@/storage/IStorage'
+import { requestStorageFullNotice } from '@/user/UserEventNames'
+import type { IGlobalWorker } from '@/workers/IGlobalWorker'
 import { DataSynchronizer } from './DataSynchronizer'
 import { OfficialSyncScheduler } from './OfficialSyncScheduler'
 import { SyncChangeProcessor } from './SyncChangeProcessor'
 import { SyncDataConvert } from './SyncDataConvert'
 import { SyncSourceStore } from './SyncSourceStore'
 import { createSyncFileStorage } from './createSyncFileStorage'
-import type { AuthorizeHttpRequest } from './sync-source/authorize-http'
+import type { AuthorizeHttpRequest, ReadAccessToken } from './sync-source/authorize-http'
 import type { IFileStorage } from './sync-source'
 import type { DriveSourceId, SyncSourceId } from './sync-source/types'
 import type { ISyncTableRegistry } from './ISyncTableRegistry'
@@ -28,6 +30,7 @@ export type CreateDataSynchronizerDeps = {
   storage: IStorage
   apiClient: IApiClient
   fileVisitor: IFileVisitor
+  globalWorker?: Pick<IGlobalWorker, 'computeFileHash'>
   httpClient?: IHttpClient
   apiBaseUrl?: string
   authorizeOfficial?: AuthorizeHttpRequest
@@ -46,7 +49,32 @@ const missingAuthorize: AuthorizeHttpRequest = () => {
   throw new Error('Sync authorize callback is missing')
 }
 
-/** Builds a synchronizer. Official and drive sources share metadata scheduling and differ only by file storage. */
+/** Stores the usage the server reported. The access token stays, so the listen stream is kept. */
+const saveUsage = async (account: IAccount, currentFileLength: number) => {
+  const user = await account.getUser()
+  if (user) {
+    await account.saveUser({ ...user, currentFileLength }, true)
+  }
+}
+
+/** Account token for official storage. Concurrent requests share one refresh. */
+export const createAccountTokenReader = (
+  account: Pick<IAccount, 'getUser' | 'refreshUser'>,
+): ReadAccessToken => {
+  let refreshing: Promise<void> | undefined
+  return async (forceRefresh) => {
+    refreshing ??= account.refreshUser(forceRefresh).finally(() => {
+      refreshing = undefined
+    })
+    await refreshing
+    return (await account.getUser())?.accessToken ?? ''
+  }
+}
+
+/**
+ * Builds a synchronizer. Official and drive sources share metadata scheduling and differ only by file storage.
+ * `synchronizer.files` is the storage of the current source and follows `switchSource`.
+ */
 export const createDataSynchronizer = (deps: CreateDataSynchronizerDeps) => {
   const deletedDataStorage =
     deps.deletedDataStorage ??
@@ -65,6 +93,12 @@ export const createDataSynchronizer = (deps: CreateDataSynchronizerDeps) => {
       }),
     )
   const sourceStore = new SyncSourceStore(deps.storage.kv)
+  const officialCallbacks = {
+    onStorageFull: () => requestStorageFullNotice(deps.events),
+    onUsageChange: (currentFileLength: number) => {
+      void saveUsage(deps.account, currentFileLength).catch(() => undefined)
+    },
+  }
   const createFiles = (source: SyncSourceId) => {
     if (deps.files && source === (deps.source ?? 'official')) {
       return deps.files
@@ -77,6 +111,7 @@ export const createDataSynchronizer = (deps: CreateDataSynchronizerDeps) => {
       httpClient: deps.httpClient,
       apiBaseUrl: deps.apiBaseUrl,
       authorizeOfficial: deps.authorizeOfficial ?? missingAuthorize,
+      officialCallbacks,
       authorizeDrive: deps.authorizeDrive ?? (() => missingAuthorize),
       webdav: deps.webdav,
     })
@@ -86,10 +121,10 @@ export const createDataSynchronizer = (deps: CreateDataSynchronizerDeps) => {
       apiClient: deps.apiClient,
       files,
       settings: deps.settings,
-      account: deps.account,
       convert: new SyncDataConvert({
         files,
         fileVisitor: deps.fileVisitor,
+        globalWorker: deps.globalWorker,
         storage: deps.storage,
         account: deps.account,
         bookResolver,
@@ -119,6 +154,7 @@ export const createDataSynchronizer = (deps: CreateDataSynchronizerDeps) => {
     settings: deps.settings,
     canSync: deps.canSync,
     processor,
+    files,
     scheduler,
     registry,
     deletedDataStorage,

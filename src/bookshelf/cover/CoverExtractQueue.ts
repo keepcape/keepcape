@@ -9,6 +9,7 @@ export class CoverExtractQueue<T> {
     private readonly shouldRun: (item: T) => boolean,
     private readonly run: (item: T) => Promise<void>,
     private readonly onCurrentKeyChange?: (key: string | undefined) => void,
+    private readonly onPendingChange?: (key: string, isPending: boolean) => void,
   ) {}
 
   getCurrentKey = () => this.currentKey
@@ -27,7 +28,14 @@ export class CoverExtractQueue<T> {
     if (drop.size === 0) {
       return
     }
-    this.pending = this.pending.filter((item) => !drop.has(this.getKey(item)))
+    this.pending = this.pending.filter((item) => {
+      const key = this.getKey(item)
+      if (!drop.has(key)) {
+        return true
+      }
+      this.onPendingChange?.(key, false)
+      return false
+    })
     if (this.currentKey && drop.has(this.currentKey)) {
       this.cancelled.add(this.currentKey)
     }
@@ -40,6 +48,7 @@ export class CoverExtractQueue<T> {
         continue
       }
       this.pending = this.pending.filter((queued) => this.getKey(queued) !== key)
+      this.onPendingChange?.(key, true)
       if (front) {
         this.pending.unshift(item)
       } else {
@@ -63,6 +72,7 @@ export class CoverExtractQueue<T> {
         const item = this.pending.shift()
         const key = item ? this.getKey(item) : ''
         if (!item || !key || this.cancelled.has(key) || !this.shouldRun(item)) {
+          this.onPendingChange?.(key, false)
           continue
         }
         this.setCurrentKey(key)
@@ -73,6 +83,7 @@ export class CoverExtractQueue<T> {
         } finally {
           this.cancelled.delete(key)
           this.setCurrentKey(undefined)
+          this.onPendingChange?.(key, false)
         }
       }
     } finally {

@@ -43,8 +43,8 @@ export type BookshelfItem = {
   coverErrorCount?: number
   /** Cover CDN URL after a successful OSS upload. */
   remoteCover?: string
-  /** Official OSS resource id after a successful content upload. */
-  remoteResourceId?: string
+  /** Book bytes in the current sync storage. */
+  filePath?: string
   /**
    * The sync task confirmed this file is on the current sync backend.
    * Not an official package id and not an import source id.

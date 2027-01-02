@@ -61,16 +61,16 @@ const nonEmpty = (value?: string) => {
   return trimmed || undefined
 }
 
-/** Copy the official OSS id onto a tab payload. Not part of core OpenOptions. */
+/** Copy the synced file path onto a tab payload. Not part of core OpenOptions. */
 export const openRemoteFrom = (
   source?: ResourceTabPayload | null,
-): Pick<ResourceTabPayload, 'remoteResourceId'> => {
-  const remoteResourceId = nonEmpty(source?.remoteResourceId)
-  return remoteResourceId ? { remoteResourceId } : {}
+): Pick<ResourceTabPayload, 'filePath'> => {
+  const filePath = nonEmpty(source?.filePath)
+  return filePath ? { filePath } : {}
 }
 
 export const hasRemoteOpenIdentity = (source?: ResourceTabPayload | null) =>
-  Boolean(nonEmpty(source?.remoteResourceId))
+  Boolean(nonEmpty(source?.filePath))
 
 /** Copy bookshelf metadata overlay onto OpenOptions for FileLoadPipeline merge. */
 export const openMetadataFrom = (

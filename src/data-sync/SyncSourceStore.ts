@@ -3,6 +3,7 @@ import type { SyncSourceId } from './sync-source/types'
 
 const SETTINGS_TABLE = 'data-sync-settings'
 const SOURCE_KEY = 'source'
+const resetKey = (ownerId: string) => `legacy-reset:${ownerId}`
 
 const SOURCE_IDS: readonly SyncSourceId[] = [
   'official',
@@ -30,5 +31,12 @@ export class SyncSourceStore {
   setSource = async (source: SyncSourceId) => {
     this.source = source
     await this.kv.set(SETTINGS_TABLE, SOURCE_KEY, source, 'server')
+  }
+
+  hasResetLegacySync = async (ownerId: string) =>
+    (await this.kv.get(SETTINGS_TABLE, resetKey(ownerId))) === true
+
+  markLegacySyncReset = async (ownerId: string) => {
+    await this.kv.set(SETTINGS_TABLE, resetKey(ownerId), true, 'server')
   }
 }

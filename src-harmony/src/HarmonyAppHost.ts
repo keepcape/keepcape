@@ -194,14 +194,13 @@ export class HarmonyAppHost extends AppHost {
   protected override async getFileUrlParser(): Promise<IFileUrlParser> {
     if (!this.harmonyParser) {
       const { FileUrlParser } = await import('./FileUrlParser')
-      const { FilePackageProvider } = await import('@/reader/FilePackageProvider')
       const httpClient = await this.getHttpClient()
       this.harmonyParser = new FileUrlParser(
         httpClient,
         await this.getInternalUrlBuilder(await this.getBaseUrl(), this.getPreventCacheHash()),
         await this.getLocale(await this.getDevice(), httpClient),
         [],
-        new FilePackageProvider({ apiClient: await this.getApiClient() }),
+        await this.getFilePackageProvider(),
         await this.getFileVisitor(),
       )
     }

@@ -1,41 +1,25 @@
 import type { OpenOptions } from '@foxycape/core/kernal'
 import type { IFileUrlProvider } from '@foxycape/core/kernal/services/file/IFileUrlProvider'
-import type { Resource } from '@/resource'
+import type { IFileUrlParser } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
 import type { IFilePackageProvider } from './IFilePackageProvider'
-import { lookupBookshelfResource, type BookshelfResourceLookup } from './lookupBookshelfResource'
-
-export type RemoteFileUrlProviderDeps = {
-  getResource: (ids: { simpleId?: string }) => Promise<Resource | undefined>
-  filePackages: IFilePackageProvider
-}
 
 /**
  * Resolves a remote {@link FilePackage} when the open url is empty
- * but the bookshelf row has an official OSS id.
+ * but the bookshelf row has a synced `filePath`.
  */
 export class RemoteFileUrlProvider implements IFileUrlProvider {
-  constructor(private readonly deps: RemoteFileUrlProviderDeps) {}
+  constructor(private readonly filePackages?: IFilePackageProvider) {}
 
   getUrl = async (openOptions: OpenOptions) => {
-    if (!openOptions?.id) {
+    if (!openOptions?.id || !this.filePackages) {
       return undefined
     }
-    const resource = await this.deps.getResource({
-      simpleId: openOptions.id,
-    })
-    const packageId = resource?.remoteResourceId?.trim()
-    if (!packageId) {
-      return undefined
-    }
-    return this.deps.filePackages.get(packageId)
+    return this.filePackages.get(openOptions.id)
   }
 }
 
-export const createRemoteFileUrlProvider = (
-  filePackages: IFilePackageProvider,
-  lookup?: BookshelfResourceLookup,
-) =>
-  new RemoteFileUrlProvider({
-    getResource: (ids) => lookupBookshelfResource(ids, lookup),
-    filePackages,
-  })
+/** Shares the package provider that the parser downloads with. */
+export const createRemoteFileUrlProvider = (fileUrlParser: IFileUrlParser) =>
+  new RemoteFileUrlProvider(
+    (fileUrlParser as IFileUrlParser & { filePackages?: IFilePackageProvider }).filePackages,
+  )

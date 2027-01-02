@@ -29,7 +29,6 @@ export const toCreateReaderPorts = (host: IHostContext): CreateReaderPorts => ({
   internalUrlBuilder: host.internalUrlBuilder,
   fileUrlParser: host.fileUrlParser,
   globalWorker: host.globalWorker,
-  apiClient: host.apiClient,
   storage: host.storage,
   owner: host.owner,
   settings: host.settings,

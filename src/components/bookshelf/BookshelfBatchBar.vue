@@ -10,7 +10,7 @@ import { useLocale } from '@/i18n'
 import { DomNotifier } from '@/notifier/DomNotifier'
 import MarkAsMenuContent from './MarkAsMenuContent.vue'
 import StopSyncDialog from './StopSyncDialog.vue'
-import { collectOfficialCloudTargets } from '@/bookshelf/syncStatus'
+import { collectSyncedFileTargets } from '@/bookshelf/syncStatus'
 import { resourceKey, type BookshelfItem, type ManualReadStatus } from '@/bookshelf/types'
 import { useBookshelfStore } from '@/stores/useBookshelfStore'
 
@@ -63,7 +63,7 @@ const onMarkSelectedReadStatus = async (status: ManualReadStatus) => {
 }
 
 const onRequestDisableSync = async () => {
-  const targets = await collectOfficialCloudTargets(
+  const targets = await collectSyncedFileTargets(
     selectedResources.value,
     (item) => bookshelf.loadFullResource(shelfPorts(), item),
   )

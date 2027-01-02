@@ -31,12 +31,15 @@ describe('resource payload', () => {
       getScope: () => 'all',
     })
     const resource = drivers.find((driver) => driver.name === TableNames.ResourceTableName)
-    const payload = await resource?.toPayload('book-1', { simpleId: 'book-1', title: 'Netdisk book' }, 'google-drive')
-    expect(payload).toMatchObject({ simpleId: 'book-1', title: 'Netdisk book' })
-    expect(await resource?.toPayload('book-1', { simpleId: 'book-1', title: 'Netdisk book' }, 'official')).toMatchObject({
+    const book = { simpleId: 'book-1', title: 'Netdisk book', filePath: 'files/ab/abc', remoteResourceId: 'old' }
+    const payload = await resource?.toPayload('book-1', book, 'google-drive')
+    expect(payload).toMatchObject({ simpleId: 'book-1', title: 'Netdisk book', filePath: 'files/ab/abc' })
+    expect(payload).not.toHaveProperty('remoteResourceId')
+    expect(await resource?.toPayload('book-1', book, 'official')).toMatchObject({
       simpleId: 'book-1',
       title: 'Netdisk book',
     })
+    expect(await resource?.toPayload('book-1', { simpleId: 'book-1' }, 'official')).toBeNull()
   })
 })
 

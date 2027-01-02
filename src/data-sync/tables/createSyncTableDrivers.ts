@@ -20,11 +20,12 @@ import type { BookSyncResolver } from '@/cloud/BookSyncResolver'
 import type { BookSyncScope } from '@/cloud/bookSyncScope'
 import type { ISyncTableDriver } from '../ISyncTableDriver'
 import {
-  asIssueDateText,
   cloneRecord,
   isPlainObject,
   stripLocalSyncFields,
+  toLocalResource,
   toMap,
+  toRemoteResource,
 } from './syncTableHelpers'
 
 export type SyncTableDriverDeps = {
@@ -115,73 +116,32 @@ const resourcePayload = async (deps: SyncTableDriverDeps, value: unknown, _chann
     return null
   }
   const resource = value as Resource
-  const revokedId = resource.revokedRemoteResourceId?.trim()
-  const included = deps.bookResolver.isIncluded(resource, deps.getScope())
-  if (!included && !revokedId) {
-    return null
-  }
   if (!resourceSyncKey(resource)) {
     return null
   }
-  const serverData = stripLocalSyncFields(cloneRecord(resource)) as Resource & {
-    handle?: unknown
-    opfs?: boolean
-    sourceUrl?: string
-  }
-  delete serverData.id
-  delete serverData.revokedRemoteResourceId
-  delete serverData.sourceUrl
+  const included = deps.bookResolver.isIncluded(resource, deps.getScope())
   if (!included) {
-    delete serverData.remoteResourceId
-    serverData.handle = null
-    delete serverData.opfs
-    return serverData
+    // The path tells the push which remote file to remove.
+    return resource.filePath ? { ...toRemoteResource(resource), handle: null } : null
   }
-  if (resource.customFileId && typeof resource.handle === 'string') {
-    serverData.handle = resource.handle
-  } else {
-    serverData.handle = null
+  if (!resource.filePath?.trim() && !resource.customFileId?.trim()) {
+    return null
   }
-  delete serverData.opfs
-  return serverData
+  return stripLocalSyncFields(toRemoteResource(resource))
 }
 
 const resourceFromPayload = async (deps: SyncTableDriverDeps, key: string, payload: unknown) => {
   if (!isPlainObject(payload)) {
     return undefined
   }
-  const resource = { ...(payload as Resource) }
-  delete resource.id
-  const issueDate = asIssueDateText(resource.issueDate)
-  if (issueDate) {
-    resource.issueDate = issueDate
-  }
-  const aiIssueDate = asIssueDateText(resource.aiMetadata?.issueDate)
-  if (resource.aiMetadata && aiIssueDate) {
-    resource.aiMetadata = { ...resource.aiMetadata, issueDate: aiIssueDate }
-  }
-  const simpleId = resource.simpleId?.trim() ?? ''
+  const simpleId = (payload as Resource).simpleId?.trim() ?? ''
   if (!simpleId) {
     return undefined
   }
   const existing = deps.bookResolver.findSyncedResource(simpleId)
-  if (existing) {
-    resource.handle = existing.handle
-    resource.simpleId = existing.simpleId
-    resource.id = existing.id
-    resource.opfs = existing.opfs
-    if (existing.sourceUrl) {
-      resource.sourceUrl = existing.sourceUrl
-    } else {
-      delete resource.sourceUrl
-    }
-    if (!resource.remoteResourceId?.trim() && existing.remoteResourceId?.trim()) {
-      resource.remoteResourceId = existing.remoteResourceId
-    }
-  }
   return {
     key: existing?.simpleId?.trim() || simpleId || key,
-    value: resource,
+    value: toLocalResource(payload as Resource, existing),
   }
 }
 

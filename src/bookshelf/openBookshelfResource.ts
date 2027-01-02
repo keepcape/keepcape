@@ -1,4 +1,5 @@
 import { hasRemoteOpenIdentity, openRemoteFrom } from '@/reader/openSource'
+import { needsMetadataExtract } from '@/resource/bibliographicMetadata'
 import type { Resource } from './types'
 import { metadataFromResource, type ResourceMetadataOverlay } from './resourceListMeta'
 import { isLocalFilePath, type IFileVisitor } from '@/fileVisitor'
@@ -8,7 +9,7 @@ export type BookshelfSourceVisitor = Pick<IFileVisitor, 'exists'>
 export type BookshelfTabPayload = {
   simpleId?: string
   bookshelfId?: number
-  remoteResourceId?: string
+  filePath?: string
   fileName?: string
   extension?: string
   fileSize?: number
@@ -147,9 +148,14 @@ export const openBookshelfResource = async (
   workspace: BookshelfWorkspacePort,
 ) => {
   const metadata = metadataFromResource(resource)
+  const title = metadata?.title || resource.fileName
+  if (metadata && needsMetadataExtract(resource) && metadata.title === resource.fileName?.trim()) {
+    // The file name is a placeholder. The reader should report the title inside the file.
+    delete metadata.title
+  }
   applyTab(workspace, {
     type: 'resource',
-    title: metadata?.title || resource.fileName,
+    title,
     url: resource.handle ?? undefined,
     payload: {
       bookshelfId: resource.id,

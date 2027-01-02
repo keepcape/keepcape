@@ -55,10 +55,10 @@ describe('toBookshelfItem', () => {
     expect(toBookshelfItem({})).not.toHaveProperty('allowSync')
   })
 
-  it('maps a remoteResourceId onto the list row', () => {
-    expect(toBookshelfItem({ remoteResourceId: 'oss-9' }).remoteResourceId).toBe('oss-9')
-    expect(toBookshelfItem({ remoteResourceId: '  ' })).not.toHaveProperty('remoteResourceId')
-    expect(toBookshelfItem({})).not.toHaveProperty('remoteResourceId')
+  it('maps a filePath onto the list row', () => {
+    expect(toBookshelfItem({ filePath: 'oss-9' }).filePath).toBe('oss-9')
+    expect(toBookshelfItem({ filePath: '  ' })).not.toHaveProperty('filePath')
+    expect(toBookshelfItem({})).not.toHaveProperty('filePath')
   })
 
   it('treats a resource that already finished metadata sync as synced', () => {
@@ -67,7 +67,7 @@ describe('toBookshelfItem', () => {
     expect(
       toBookshelfItem({ serverTime: '2026-02-01T00:00:00.000Z', fileSynced: false }).fileSynced,
     ).toBe(false)
-    expect(toBookshelfItem({ remoteResourceId: 'oss-9' }).fileSynced).toBeUndefined()
+    expect(toBookshelfItem({ filePath: 'oss-9' }).fileSynced).toBeUndefined()
     expect(toBookshelfItem({ customFileId: 'drive-1', from: 'googledrive' }).fileSynced).toBeUndefined()
   })
 

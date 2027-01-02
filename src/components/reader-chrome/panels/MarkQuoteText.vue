@@ -52,29 +52,45 @@ const blockStyle = computed(() =>
     : undefined,
 )
 
-const textBoxClass =
-  'm-0 h-auto min-h-0 w-full max-w-full cursor-pointer whitespace-normal break-words  border-0 bg-transparent p-0 text-start shadow-none'
+const textBoxClass = computed(() =>
+  cn(
+    'm-0 h-auto min-h-0 w-full max-w-full cursor-pointer whitespace-normal break-words  border-0 bg-transparent p-0 text-start shadow-none',
+    'text-sm font-normal leading-[1.55]',
+    props.muted ? 'text-muted-foreground' : 'text-foreground/80',
+  ),
+)
 </script>
 
 <template>
+  <div
+    v-if="previewUrl"
+    class="flex items-start gap-2"
+  >
+    <!-- Outside ExpandableText, whose line clamp clips anything taller than the text. -->
+    <img
+      class="mb-1 block max-h-[72px] max-w-[72px] shrink-0 cursor-pointer rounded object-contain"
+      :src="previewUrl"
+      alt=""
+      @click="emit('click')"
+    >
+    <ExpandableText
+      v-if="displayText"
+      :persist-id="`mark-source:${mark.markId}`"
+      :text="displayText"
+      :class="cn(textBoxClass, 'min-w-0 flex-1')"
+      @click="emit('click')"
+      @expanded-change="emit('resized')"
+    />
+  </div>
   <ExpandableText
+    v-else
     :persist-id="`mark-source:${mark.markId}`"
     :text="displayText"
-    :class="cn(
-      textBoxClass,
-      'text-sm font-normal leading-[1.55]',
-      props.muted ? 'text-muted-foreground' : 'text-foreground/80',
-    )"
+    :class="textBoxClass"
     :style="blockStyle"
     @click="emit('click')"
     @expanded-change="emit('resized')"
   >
-    <img
-      v-if="previewUrl"
-      class="float-start mb-1 me-2 block max-h-[72px] max-w-[72px] rounded object-contain"
-      :src="previewUrl"
-      alt=""
-    >
     <span
       v-if="displayText"
       :class="isMarkPen

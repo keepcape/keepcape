@@ -26,7 +26,7 @@ import {
   resourceSourceLabel,
 } from '@/bookshelf/resourceListMeta'
 import MarkAsMenuContent from './MarkAsMenuContent.vue'
-import { hasOfficialCloudFile, isUnsyncedResource } from '@/bookshelf/syncStatus'
+import { hasSyncedFile, isUnsyncedResource } from '@/bookshelf/syncStatus'
 import {
   hasUsefulAiMetadata,
   resolveAiMetadataFailNotice,
@@ -398,7 +398,7 @@ const onSetAllowSync = async (allowSync: boolean) => {
 
 const onRequestDisableSync = async () => {
   const full = (await bookshelf.loadFullResource(shelfPorts(), props.resource)) ?? props.resource
-  if (hasOfficialCloudFile(full)) {
+  if (hasSyncedFile(full)) {
     isMarkOpen.value = false
     emit('confirmNoSync')
     return

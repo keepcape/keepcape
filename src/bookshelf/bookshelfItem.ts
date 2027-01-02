@@ -35,9 +35,9 @@ export const toBookshelfItem = (resource: Resource): BookshelfItem => {
   if (customFileId) {
     item.customFileId = customFileId
   }
-  const remoteResourceId = omitEmpty(resource.remoteResourceId)
-  if (remoteResourceId) {
-    item.remoteResourceId = remoteResourceId
+  const filePath = omitEmpty(resource.filePath)
+  if (filePath) {
+    item.filePath = filePath
   }
   const metadataSynced = resource.serverTime != null && resource.serverTime !== ''
   if (resource.fileSynced === true || (resource.fileSynced == null && metadataSynced)) {
