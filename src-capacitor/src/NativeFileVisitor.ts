@@ -30,7 +30,7 @@ import { isImageFileName, numberedFileName } from '@/fileVisitor/visibleSave'
 import { nextCacheSegment, toStableCacheRelativePath } from '@/fileVisitor/stableCachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { bindTrackedDownload } from '@/fileVisitor/trackDownload'
-import { CACHE_ROOT_DIR, LIBRARY_ROOT_DIR } from '@/lib/cachePath'
+import { CACHE_ROOT_DIR, COVERS_ROOT_DIR, coverFileName, isCoverPath, LIBRARY_ROOT_DIR } from '@/lib/cachePath'
 import { copyFileNatively } from './nativeFileCopy'
 import { FileChunkManagerHelper } from './file-chunk-manager/file-chunk.manager.helper'
 import { decodePercentEncodedFileName, decodePercentEncodedFileUrlIfNeeded, toFileChunkPath } from './fileNames'
@@ -130,6 +130,9 @@ export class NativeFileVisitor implements IFileVisitor {
 
   private resolveNativePath = async (path: string) => {
     const normalized = this.normalizeNativePath(path)
+    if (isCoverPath(normalized) && !normalized.includes('://') && !normalized.startsWith('/')) {
+      return this.getNativePath('covers', coverFileName(normalized))
+    }
     if (Capacitor.getPlatform() !== 'ios' || !iosApplicationContainerPrefix(normalized)) {
       return normalized
     }
@@ -159,6 +162,9 @@ export class NativeFileVisitor implements IFileVisitor {
   private cacheRelativePath = (path: string): string | null | undefined => {
     const normalized = this.normalizeNativePath(path).trim()
     if (!normalized || normalized.includes('://') || normalized.startsWith('/')) {
+      return undefined
+    }
+    if (isCoverPath(normalized)) {
       return undefined
     }
     return toStableCacheRelativePath(normalized) ?? null
@@ -664,7 +670,9 @@ export class NativeFileVisitor implements IFileVisitor {
       if (!relative) {
         return ''
       }
-      const path = await this.getNativePath(options.root === 'library' ? 'library' : 'cache', relative)
+      const root = options.root === 'library' ? 'library' : options.root === 'covers' ? 'covers' : 'cache'
+      const storedName = root === 'covers' ? coverFileName(relative) : relative
+      const path = await this.getNativePath(root, storedName)
       return this.executeSaveFile(await blob.arrayBuffer(), path)
     }
     const saveFileName = sanitizeFileName(formatSaveFileName(fileName, options?.allowAppendRandomSuffix))
@@ -885,13 +893,14 @@ export class NativeFileVisitor implements IFileVisitor {
     )
   }
 
-  private getNativePath = async (dirName: 'cache' | 'download' | 'library', fileName?: string) => {
+  private getNativePath = async (dirName: 'cache' | 'download' | 'library' | 'covers', fileName?: string) => {
     if (dirName === 'download') {
       const appName = (await App.getInfo())?.name ?? 'keepcape'
       const path = `${appName}/download/${fileName ?? ''}`
       return (await Filesystem.getUri({ path, directory: Directory.Documents })).uri
     }
-    const folder = dirName === 'library' ? LIBRARY_ROOT_DIR : CACHE_ROOT_DIR
+    const folder =
+      dirName === 'library' ? LIBRARY_ROOT_DIR : dirName === 'covers' ? COVERS_ROOT_DIR : CACHE_ROOT_DIR
     const path = `${folder}/${fileName ?? ''}`
     return (await Filesystem.getUri({ path, directory: Directory.Data })).uri
   }

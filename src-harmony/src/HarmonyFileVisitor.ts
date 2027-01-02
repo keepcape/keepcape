@@ -2,7 +2,7 @@ import { convertArrayBufferToBase64 } from '@foxycape/core/kernal/common/buffer'
 import { formatSaveFileName } from '@foxycape/core/kernal/common/path'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { FileUrlParserOptions } from '@foxycape/core/kernal/services/fileUrlParser/IFileUrlParser'
-import { isLibraryBookPath, placeInCache } from '@/lib/cachePath'
+import { coverFileName, isCoverPath, isLibraryBookPath, placeInCache } from '@/lib/cachePath'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { sanitizeFileName } from '@/fileVisitor/sanitizeFileName'
 import { isImageFileName } from '@/fileVisitor/visibleSave'
@@ -93,6 +93,7 @@ const abortError = () => new DOMException('The operation was aborted.', 'AbortEr
 export class HarmonyFileVisitor extends WebFileVisitor {
   private nativeCacheDirectory: string | undefined
   private nativeLibraryDirectory: string | undefined
+  private nativeCoversDirectory: string | undefined
   private stagedShare: Blob | undefined
 
   constructor(
@@ -126,6 +127,9 @@ export class HarmonyFileVisitor extends WebFileVisitor {
   }
 
   private cachePath = async (path: string) => {
+    if (isCoverPath(path)) {
+      return this.coversPath(path)
+    }
     if (isLibraryBookPath(path)) {
       return path.trim()
     }
@@ -134,6 +138,23 @@ export class HarmonyFileVisitor extends WebFileVisitor {
   }
 
   private libraryPath = async (path: string) => placeInCache((await this.getLibraryDirectory()).trim(), path)
+
+  private coversPath = async (path: string) =>
+    placeInCache((await this.getCoversDirectory()).trim(), coverFileName(path))
+
+  private getCoversDirectory = async () => {
+    if (this.nativeCoversDirectory !== undefined) {
+      return this.nativeCoversDirectory
+    }
+    const library = (await this.getLibraryDirectory()).replace(/\\/g, '/')
+    const covers = library.replace(/\/books\/?$/i, '/covers/')
+    if (!covers || covers === library) {
+      throw new Error('Unable to access the file')
+    }
+    this.nativeCoversDirectory = covers.endsWith('/') ? covers : `${covers}/`
+    await mkdirHarmony(this.nativeCoversDirectory)
+    return this.nativeCoversDirectory
+  }
 
   private getLibraryDirectory = async () => {
     if (this.nativeLibraryDirectory !== undefined) {
@@ -275,7 +296,7 @@ export class HarmonyFileVisitor extends WebFileVisitor {
   private savePrivateFile = async (
     data: Blob | FileSystemFileHandle | string,
     fileName: string,
-    root: 'cache' | 'library' = 'cache',
+    root: 'cache' | 'library' | 'covers' = 'cache',
   ) => {
     if (!fileName.trim()) {
       return ''
@@ -284,7 +305,12 @@ export class HarmonyFileVisitor extends WebFileVisitor {
       throw new Error('Unable to copy the file into the app')
     }
     const blob = data instanceof Blob ? data : await data.getFile()
-    const path = root === 'library' ? await this.libraryPath(fileName) : await this.cachePath(fileName)
+    const path =
+      root === 'library'
+        ? await this.libraryPath(fileName)
+        : root === 'covers'
+          ? await this.coversPath(fileName)
+          : await this.cachePath(fileName)
     try {
       let offset = 0
       let truncate = true
@@ -312,7 +338,11 @@ export class HarmonyFileVisitor extends WebFileVisitor {
     options?: SaveFileOptions,
   ): Promise<string> {
     if (options?.opfs) {
-      return this.savePrivateFile(data, fileName, options.root === 'library' ? 'library' : 'cache')
+      return this.savePrivateFile(
+        data,
+        fileName,
+        options.root === 'library' ? 'library' : options.root === 'covers' ? 'covers' : 'cache',
+      )
     }
     if (typeof data === 'string') {
       throw new Error('Unable to copy the file into the app')

@@ -56,4 +56,13 @@ export class DexieCoverStorage implements ICoverStorage {
     }
     await table.delete([formatOwnerId(ownerId), id])
   }
+
+  /** Raw rows for cover file cleanup. Not part of {@link ICoverStorage}. */
+  listAll = async (): Promise<CoverRow[]> => {
+    const table = this.getTable()
+    if (!table) {
+      return []
+    }
+    return table.toArray()
+  }
 }

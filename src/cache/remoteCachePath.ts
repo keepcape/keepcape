@@ -1,6 +1,8 @@
 import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 import {
   CACHE_ROOT_DIR,
+  COVERS_ROOT_DIR,
+  isCoverPath,
   isLibraryBookPath,
   joinCachePath,
   LIBRARY_ROOT_DIR,
@@ -11,6 +13,8 @@ import { BOOKS_CACHE_DIR } from './booksCache'
 export { BOOKS_CACHE_DIR } from './booksCache'
 export {
   CACHE_ROOT_DIR,
+  COVERS_ROOT_DIR,
+  isCoverPath,
   isLibraryBookPath,
   LIBRARY_ROOT_DIR,
   placeInCache,

@@ -8,6 +8,7 @@ export type { IResourceStorage } from './IResourceStorage'
 export type { IFolderStorage } from './IFolderStorage'
 export type { IImageSizeStorage, StoredImageSizes } from './IImageSizeStorage'
 export type { ICoverStorage, ResourceCover } from './ICoverStorage'
+export { FileCoverStorage } from './FileCoverStorage'
 export type { DeletedItemRow, IDeletedItemStorage } from './IDeletedItemStorage'
 export type {
   ITranslateStorage,

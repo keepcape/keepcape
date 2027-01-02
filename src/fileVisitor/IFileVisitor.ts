@@ -6,14 +6,14 @@ export const CACHE_FOLDER_KEY = 'fileVisitor.cacheFolder'
 export type FileHandle = string | File | FileSystemFileHandle
 export type DirectoryHandle = string | FileSystemDirectoryHandle
 
-export type PrivateFileRoot = 'cache' | 'library'
+export type PrivateFileRoot = 'cache' | 'library' | 'covers'
 
 export type SaveFileOptions = {
   /** Whether to save with OPFS when supported. Defaults to false. */
   opfs?: boolean
   /**
    * Private directory used when `opfs` is set.
-   * `cache` is keepcape/cache. `library` is keepcape/books. Defaults to cache.
+   * `cache` is keepcape/cache. `library` is keepcape/books. `covers` is keepcape/covers. Defaults to cache.
    */
   root?: PrivateFileRoot
   /**

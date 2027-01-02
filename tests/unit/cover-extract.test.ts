@@ -51,6 +51,7 @@ describe('cover extract status', () => {
   it('prefers a custom cover', () => {
     expect(displayCoverSrc({ cover: 'data:a', customCover: 'data:b' })).toBe('data:b')
     expect(displayCoverSrc({ cover: 'data:a' })).toBe('data:a')
+    expect(displayCoverSrc({ cover: 'keepcape/covers/abc' })).toBe('')
     expect(displayCoverSrc(undefined)).toBe('')
   })
 

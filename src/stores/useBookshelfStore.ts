@@ -2053,7 +2053,8 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     notifyCacheBytesChanged(ports)
   }
 
-  const ensureCoverLoaded = async (ports: IBookshelfPorts, simpleId: string) => {
+  const ensureCoverLoaded = async (ports: IBookshelfPorts, resource: BookshelfItem) => {
+    const simpleId = resource.simpleId
     if (!simpleId) {
       return
     }
@@ -2065,13 +2066,30 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     if (!store) {
       return
     }
-    const row = await store.get(await getOwnerId(ports), simpleId)
+    const ownerId = await getOwnerId(ports)
+    const row = await store.get(ownerId, simpleId)
     const src = displayCoverSrc(row)
-    if (!src) {
+    if (src) {
+      coverCache.set(simpleId, src)
+      bumpCoverEpoch()
       return
     }
-    coverCache.set(simpleId, src)
-    bumpCoverEpoch()
+    if (!row || resource.coverStatus !== 'done' || resource.id == null) {
+      return
+    }
+    const resourceStore = getResourceStore(ports)
+    if (!resourceStore) {
+      return
+    }
+    const full = await resourceStore.get(ownerId, resource.id)
+    if (!full) {
+      return
+    }
+    await store.delete(ownerId, simpleId)
+    const next = { ...full, coverStatus: 'pending' as const }
+    await resourceStore.update(ownerId, next)
+    commitListItem(next)
+    coverQueue.prioritize(markRaw(toBookshelfItem(next)))
   }
 
   const prepareCover = (ports: IBookshelfPorts, resource: BookshelfItem) => {
@@ -2079,7 +2097,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     bindUserSession(ports)
     if (resource.simpleId) {
       coverCache.reserve(resource.simpleId)
-      void ensureCoverLoaded(ports, resource.simpleId)
+      void ensureCoverLoaded(ports, resource)
     }
     if (needsResourceExtract(resource)) {
       coverQueue.prioritize(resource)

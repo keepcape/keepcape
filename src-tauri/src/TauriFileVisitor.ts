@@ -25,7 +25,7 @@ import {
 import { shareImageBlob } from '@/fileVisitor/shareImageBlob'
 import { pullRemoteFile } from '@/fileVisitor/rangedDownload'
 import { bindTrackedDownload } from '@/fileVisitor/trackDownload'
-import { isLibraryBookPath, placeInCache } from '@/lib/cachePath'
+import { coverFileName, isCoverPath, isLibraryBookPath, placeInCache } from '@/lib/cachePath'
 import type { IKVStorage } from '@/storage/IKVStorage'
 import { SETTINGS_TABLE } from '@/settings/types'
 import { ensureBookmark, grantBookmark, isAppSandboxed } from './scopedBookmarks'
@@ -102,6 +102,9 @@ export class TauriFileVisitor implements IFileVisitor {
   }
 
   private place = async (path: string) => {
+    if (isCoverPath(path)) {
+      return this.placeCover(path)
+    }
     if (isLibraryBookPath(path)) {
       return path.trim()
     }
@@ -120,6 +123,21 @@ export class TauriFileVisitor implements IFileVisitor {
 
   private placeLibrary = async (path: string) => {
     const placed = placeInCache((await this.libraryRoot()).trim(), path)
+    await ensureBookmark(placed)
+    return placed
+  }
+
+  private coversRoot = async () => {
+    const separator = await this.pathSep()
+    const base = await appDataDir()
+    const root = base.endsWith('/') || base.endsWith('\\') ? base.slice(0, -1) : base
+    const covers = `${root}${separator}keepcape${separator}covers${separator}`
+    await makeDirectory(covers)
+    return covers
+  }
+
+  private placeCover = async (path: string) => {
+    const placed = placeInCache((await this.coversRoot()).trim(), coverFileName(path))
     await ensureBookmark(placed)
     return placed
   }
@@ -433,7 +451,12 @@ export class TauriFileVisitor implements IFileVisitor {
       if (isNullOrWhiteSpace(fileName)) {
         throw new Error('file name is empty')
       }
-      const path = options.root === 'library' ? await this.placeLibrary(fileName) : await this.allow(fileName)
+      const path =
+        options.root === 'library'
+          ? await this.placeLibrary(fileName)
+          : options.root === 'covers'
+            ? await this.placeCover(fileName)
+            : await this.allow(fileName)
       await writeFileBytes(path, new Uint8Array(await this.toArrayBuffer(data)))
       return path
     }

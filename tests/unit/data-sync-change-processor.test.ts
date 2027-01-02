@@ -648,8 +648,10 @@ describe('SyncDataConvert covers', () => {
     expect(await files.hasFile(coverPath(coverSha1))).toBe(true)
 
     covers.clear()
-    await convert.serverToLocalData(TableNames.ResourceTableName, 'book-1', pushed)
+    const pulled = await convert.serverToLocalData(TableNames.ResourceTableName, 'book-1', pushed)
     expect(covers.get('book-1')?.cover).toContain('data:image/jpeg;base64,')
+    expect(pulled?.value).not.toHaveProperty('coverPath')
+    expect(pulled?.value).not.toHaveProperty('filePath')
     vi.unstubAllGlobals()
   })
 })

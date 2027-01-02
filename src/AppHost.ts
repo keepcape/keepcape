@@ -135,6 +135,7 @@ export abstract class AppHost {
             const { WebStorage } = await import("@/storage/WebStorage");
             const { VueStorage } = await import("./stores/VueStorage");
             const rawStorage = new WebStorage({ dbName: AppConstants.dbName });
+            rawStorage.bindFileVisitorLoader(() => this.getFileVisitor());
             this.rawStorage = rawStorage;
             this.storageOptions.events = await this.getEvents();
             this.storage = new VueStorage(rawStorage, this.storageOptions);
@@ -351,6 +352,11 @@ export abstract class AppHost {
                 await this.getOpfsWorker(),
                 { trackDownload: bindRemoteDownload },
             );
+            if (this.rawStorage && "bindFileVisitor" in this.rawStorage) {
+                (this.rawStorage as { bindFileVisitor: (visitor: IFileVisitor) => void }).bindFileVisitor(
+                    this.fileVisitor,
+                );
+            }
         }
         return this.fileVisitor;
     }

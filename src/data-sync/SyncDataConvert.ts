@@ -272,10 +272,13 @@ export class SyncDataConvert implements ISynchronizedDataConvert {
     }
     const storedCoverPath = typeof value.coverPath === 'string' ? value.coverPath.trim() : ''
     await this.downloadCover(simpleId, storedCoverPath)
+    const local = resource as Resource & { filePath?: string; coverPath?: string }
+    delete local.filePath
+    delete local.coverPath
     return {
       tableName: TableNames.ResourceTableName,
       key: existing?.simpleId?.trim() || simpleId || key,
-      value: resource,
+      value: local,
     }
   }
 

@@ -2,6 +2,8 @@ import Dexie from 'dexie'
 import { DexieBookGlossaryStorage } from './dexie/DexieBookGlossaryStorage'
 import { DexieDeviceSignKeyStorage } from './dexie/DexieDeviceSignKeyStorage'
 import { DexieCoverStorage } from './dexie/DexieCoverStorage'
+import { FileCoverStorage } from './FileCoverStorage'
+import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 import { DexieReadingBackgroundStorage } from './dexie/DexieReadingBackgroundStorage'
 import { DexieDeletedItemStorage } from './dexie/DexieDeletedItemStorage'
 import { DexieExternalOpenOfferStorage } from './dexie/DexieExternalOpenOfferStorage'
@@ -17,7 +19,6 @@ import { DexieLookupStorage } from './dexie/DexieLookupStorage'
 import { DexieFulltextTranslationStorage } from './dexie/DexieFulltextTranslationStorage'
 import { DexieTranslateStorage } from './dexie/DexieTranslateStorage'
 import { KVStorage } from './dexie/KVStorage'
-import type { ICoverStorage } from './ICoverStorage'
 import type { IDeletedItemStorage } from './IDeletedItemStorage'
 import type { BookGlossaryRow } from './dexie/DexieBookGlossaryStorage'
 import type { ReadingBackgroundRow } from './dexie/DexieReadingBackgroundStorage'
@@ -59,7 +60,7 @@ export class WebStorage implements IStorage {
   readonly segmentSummary: ISegmentSummaryStorage
   readonly resource: IResourceStorage
   readonly imageSize: IImageSizeStorage
-  readonly cover: ICoverStorage
+  readonly cover: FileCoverStorage
   readonly readingProgress: IReadingProgressStore
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
@@ -94,8 +95,8 @@ export class WebStorage implements IStorage {
     this.imageSize = new DexieImageSizeStorage(() =>
       this.disposed ? undefined : this.db.imageSizes,
     )
-    this.cover = new DexieCoverStorage(() =>
-      this.disposed ? undefined : this.db.covers,
+    this.cover = new FileCoverStorage(
+      new DexieCoverStorage(() => (this.disposed ? undefined : this.db.covers)),
     )
     this.readingProgress = new DexieReadingProgressStorage(() =>
       this.disposed ? undefined : this.db.readingprogress,
@@ -128,6 +129,14 @@ export class WebStorage implements IStorage {
 
   get dbName(): string {
     return this.defaultDbName
+  }
+
+  bindFileVisitor = (fileVisitor: IFileVisitor) => {
+    this.cover.bindFileVisitor(fileVisitor)
+  }
+
+  bindFileVisitorLoader = (loader: () => Promise<IFileVisitor>) => {
+    this.cover.bindFileVisitorLoader(loader)
   }
 
   async dropDb(): Promise<void> {

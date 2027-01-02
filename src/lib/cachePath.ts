@@ -1,5 +1,6 @@
 export const CACHE_ROOT_DIR = 'keepcape/cache'
 export const LIBRARY_ROOT_DIR = 'keepcape/books'
+export const COVERS_ROOT_DIR = 'keepcape/covers'
 
 export const joinCachePath = (cacheDir: string, fileName: string) => {
   if (!cacheDir) {
@@ -30,6 +31,16 @@ const storagePath = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '
 /** App-owned imported books. Not the download cache under keepcape/cache/books. */
 export const isLibraryBookPath = (path: string) =>
   /(^|\/)keepcape\/books(\/|$)/i.test(storagePath(path))
+
+/** App-owned cover files. Not cache, and not the imported-book library. */
+export const isCoverPath = (path: string) =>
+  /(^|\/)keepcape\/covers(\/|$)/i.test(storagePath(path))
+
+export const coverFileName = (path: string) => {
+  const normalized = storagePath(path)
+  const index = normalized.lastIndexOf('/')
+  return index >= 0 ? normalized.slice(index + 1) : normalized
+}
 
 /** Relative feature paths live under the cache root. Absolute paths and an empty root stay as given. */
 export const placeInCache = (cacheDir: string, path: string) => {

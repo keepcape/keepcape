@@ -27,8 +27,13 @@ export const applyCoverExtractError = (errorCount = 0) => {
   return { coverErrorCount, coverStatus }
 }
 
-export const displayCoverSrc = (cover: { cover?: string; customCover?: string } | undefined) =>
-  cover?.customCover || cover?.cover || ''
+const isDisplayableCoverSrc = (src: string) =>
+  src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('http://') || src.startsWith('https://')
+
+export const displayCoverSrc = (cover: { cover?: string; customCover?: string } | undefined) => {
+  const src = cover?.customCover || cover?.cover || ''
+  return isDisplayableCoverSrc(src) ? src : ''
+}
 
 export const isExtractingCover = (
   resource: Pick<Resource, 'simpleId'>,

@@ -22,7 +22,7 @@ import { saveBlob } from './saveBlob'
 import { shareImageBlob } from './shareImageBlob'
 import { pullRemoteFile } from './rangedDownload'
 import { bindTrackedDownload } from './trackDownload'
-import { CACHE_ROOT_DIR, isLibraryBookPath, LIBRARY_ROOT_DIR, placeInCache } from '@/lib/cachePath'
+import { CACHE_ROOT_DIR, COVERS_ROOT_DIR, isCoverPath, isLibraryBookPath, LIBRARY_ROOT_DIR, placeInCache } from '@/lib/cachePath'
 
 const SETTINGS_TABLE = 'settings'
 
@@ -56,7 +56,7 @@ export class WebFileVisitor implements IFileVisitor {
   supportFileSystem = () => supportOPFS()
 
   private place = async (path: string) => {
-    if (isLibraryBookPath(path)) {
+    if (isLibraryBookPath(path) || isCoverPath(path)) {
       return path.trim()
     }
     const cacheDir = (await this.getCacheDirectory())?.trim() ?? ''
@@ -64,6 +64,9 @@ export class WebFileVisitor implements IFileVisitor {
   }
 
   private placeLibrary = async (path: string) => placeInCache(LIBRARY_ROOT_DIR, path)
+
+  private placeCover = async (path: string) =>
+    isCoverPath(path) ? path.trim() : placeInCache(COVERS_ROOT_DIR, path)
 
   moveFile = async (from: string, to: string) => {
     if (!supportOPFS()) {
@@ -372,7 +375,12 @@ export class WebFileVisitor implements IFileVisitor {
         typeof data === 'string' ? await this.readFile(data) : data instanceof Blob ? data : await data.getFile()
       const buffer = await raw.arrayBuffer()
       const mimetype = raw.type
-      const path = options.root === 'library' ? await this.placeLibrary(fileName) : await this.place(fileName)
+      const path =
+        options.root === 'library'
+          ? await this.placeLibrary(fileName)
+          : options.root === 'covers'
+            ? await this.placeCover(fileName)
+            : await this.place(fileName)
       const result = await this.opfsWorker.saveFile(path, buffer, mimetype)
       return result.filePath
     }

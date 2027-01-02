@@ -7,9 +7,11 @@ export type { CacheFeatureContext, CacheFeatureId, ICacheFeature } from './ICach
 export { BOOKS_CACHE_DIR, booksCacheFeature } from './booksCache'
 export {
   CACHE_ROOT_DIR,
+  COVERS_ROOT_DIR,
   LIBRARY_ROOT_DIR,
   composeRemoteCachePath,
   isCacheBookPath,
+  isCoverPath,
   isLibraryBookPath,
   joinRemoteCachePath,
   remoteCacheFileName,
