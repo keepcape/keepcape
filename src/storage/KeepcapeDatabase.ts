@@ -7,7 +7,6 @@ import type { LookupMark } from './models/lookupMark'
 import type { Mark } from './models/mark'
 import { TableNames } from './TableNames'
 import type { TranslateMark } from './models/translateMark'
-import type { ReadingProgressRow } from './dexie/DexieReadingProgressStorage'
 import type { SegmentSummaryRow } from './dexie/DexieSegmentSummaryStorage'
 import type { FulltextTranslationRow } from './dexie/DexieFulltextTranslationStorage'
 import type { StoredImageSizes } from './IImageSizeStorage'
@@ -46,7 +45,6 @@ export class KeepcapeDatabase extends Dexie {
   resources!: Table<Resource & { ownerId: string; id: number }, number>
   imageSizes!: Table<StoredImageSizes, [string, string, string]>
   covers!: Table<ResourceCover & { ownerId: string; simpleId: string }, [string, string]>
-  readingprogress!: Table<ReadingProgressRow, [string, string]>
   folders!: Table<BookshelfFolder & { ownerId: string; id: string; parentId: string }, [string, string]>
   fulltextTranslations!: Table<FulltextTranslationRow, [string, string]>
   deviceSignKeys!: Table<SignKeyRow, string>
@@ -94,6 +92,10 @@ export class KeepcapeDatabase extends Dexie {
     this.version(7).stores({
       [TableNames.ReadingContextsTableName]: '[ownerId+simpleId]',
       [TableNames.BookGlossaryTableName]: '[ownerId+simpleId+to], [ownerId+simpleId]',
+    })
+    // Reading progress lives on the resource row.
+    this.version(8).stores({
+      readingprogress: null,
     })
   }
 }

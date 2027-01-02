@@ -1,3 +1,4 @@
+import type { Progress } from '@foxycape/core/kernal'
 import type { FileHandle } from '@/fileVisitor/IFileVisitor'
 
 export type ResourceSource = 'local' | 'googledrive' | 'onedrive' | 'dropbox' | 'baidu' | 'opds'
@@ -65,6 +66,8 @@ export type Resource = DocumentMetadata & {
   /** Last time this book was opened or progress changed. */
   lastReadDate?: number
   progress?: number
+  /** Full reader progress. Its `location` restores the reading position on open. */
+  readingProgress?: Progress
   /**
    * Manual read-status override. Does not change reading location or progress.
    * When set, {@link deriveReadStatus} uses this instead of progress / lastReadDate.

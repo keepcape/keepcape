@@ -38,9 +38,7 @@ import { TableNames } from '@/storage/TableNames'
 import { VueKVStorage } from '@/stores/vue/VueKVStorage'
 import { VueLlmChatStorage } from '@/stores/vue/VueLlmChatStorage'
 import { VueMarkStorage } from '@/stores/vue/VueMarkStorage'
-import { VueReadingProgressStorage } from '@/stores/vue/VueReadingProgressStorage'
 import { VueTranslateStorage } from '@/stores/vue/VueTranslateStorage'
-import type { IReadingProgressStore, StoredReadingProgress } from '@/storage/IReadingProgressStore'
 import { toStorageValue, VueStorage } from '@/stores/VueStorage'
 import type { IAccount } from '@/account'
 import type { User } from '@/user/types'
@@ -459,12 +457,6 @@ class MemoryStorage implements IStorage {
     put: async () => undefined,
     delete: async () => undefined,
   }
-  readonly readingProgress = {
-    get: async () => undefined,
-    save: async () => undefined,
-    delete: async () => undefined,
-    listByOwner: async () => [],
-  }
   readonly folder = {
     add: async () => ({ id: '', parentId: null, name: '', sortOrder: 0 }),
     get: async () => undefined,
@@ -692,53 +684,6 @@ describe('VueKVStorage', () => {
       key: 'book-1',
     })
     expect(onChange).not.toHaveBeenCalled()
-  })
-})
-
-describe('VueReadingProgressStorage', () => {
-  const createProgress = () => {
-    const rows = new Map<string, StoredReadingProgress>()
-    const storage = {
-      get: async (ownerId: string, simpleId: string) => rows.get(`${ownerId}\0${simpleId}`),
-      save: async (ownerId: string, simpleId: string, progress: StoredReadingProgress) => {
-        rows.set(`${ownerId}\0${simpleId}`, { ...progress, simpleId })
-      },
-      delete: async (ownerId: string, simpleId: string) => {
-        rows.delete(`${ownerId}\0${simpleId}`)
-      },
-      listByOwner: async () => [],
-    } satisfies IReadingProgressStore
-    return { rows, storage }
-  }
-
-  it('does not emit delete when progress is missing', async () => {
-    const { storage: inner } = createProgress()
-    const events = new EventEmitter()
-    const onChange = vi.fn()
-    events.on(EventNames.TableDataChange, onChange)
-    const storage = new VueReadingProgressStorage(inner, new MemoryKVStorage(), { events })
-
-    await storage.delete('user-1', 'book-1', 'local')
-
-    expect(onChange).not.toHaveBeenCalled()
-  })
-
-  it('emits delete when progress exists', async () => {
-    const { storage: inner } = createProgress()
-    await inner.save('user-1', 'book-1', { simpleId: 'book-1' } as StoredReadingProgress)
-    const events = new EventEmitter()
-    const onChange = vi.fn()
-    events.on(EventNames.TableDataChange, onChange)
-    const storage = new VueReadingProgressStorage(inner, new MemoryKVStorage(), { events })
-
-    await storage.delete('user-1', 'book-1', 'local')
-
-    expect(onChange).toHaveBeenCalledWith(
-      TableNames.ReadingProgressTableName,
-      'delete',
-      { key: 'book-1' },
-      'local',
-    )
   })
 })
 

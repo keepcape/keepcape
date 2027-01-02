@@ -92,7 +92,6 @@ export const SYNC_TABLES = [
   TableNames.LlmChatsTableName,
   TableNames.LlmMessagesTableName,
   TableNames.LlmLastChatsTableName,
-  TableNames.ReadingProgressTableName,
   TableNames.SegmentSummariesTableName,
   TableNames.ResourceQuestionsTableName,
   TableNames.BookGlossaryTableName,
@@ -377,11 +376,7 @@ export class DataSynchronizer implements IDataSynchronizer {
           await this.deps.deletedDataStorage.setItems(tableName, [value.key])
         }
       }
-      if (
-        tableName !== TableNames.ReadingProgressTableName &&
-        this.currentState !== 'syncing' &&
-        this.syncHoldCount === 0
-      ) {
+      if (this.currentState !== 'syncing' && this.syncHoldCount === 0) {
         await this.deps.scheduler.runNow()
       }
     } catch {

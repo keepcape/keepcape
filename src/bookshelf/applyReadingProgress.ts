@@ -1,3 +1,4 @@
+import type { Progress } from '@foxycape/core/kernal'
 import type { IOwner } from '@/identity/IOwner'
 import type { IStorage } from '@/storage/IStorage'
 import { ColdStartReadingStore } from './coldStartReading'
@@ -6,6 +7,7 @@ export type ReadingProgressTouch = {
   simpleId: string
   durationSeconds: number
   progress?: number
+  readingProgress?: Progress
 }
 
 /** Update the shelf row and the cold-start index after a reading tick. */
@@ -24,6 +26,7 @@ export const applyReadingProgress = async (
     lastReadDate: Date.now(),
     duration: (existing.duration ?? 0) + Math.max(0, input.durationSeconds),
     ...(input.progress != null ? { progress: input.progress } : {}),
+    ...(input.readingProgress ? { readingProgress: input.readingProgress } : {}),
   }
   await storage.resource.update(ownerId, next)
   try {

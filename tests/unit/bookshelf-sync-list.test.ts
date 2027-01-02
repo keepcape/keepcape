@@ -170,6 +170,23 @@ describe('bookshelf sync list', () => {
     expect(bookshelf.resources[0]?.filePath).toBeUndefined()
   })
 
+  it('shows newer reading progress saved for a book already on the shelf', async () => {
+    const existing = await seedBook({ progress: 0.1, lastReadDate: 100, duration: 5 })
+    const bookshelf = useBookshelfStore()
+    await bookshelf.loadResources(shelfPorts())
+    const emit = (content: Resource) =>
+      events.emit(EventNames.TableDataChange, TableNames.ResourceTableName, 'set', {
+        key: 'simple-1',
+        content,
+      })
+
+    emit({ ...existing, progress: 0.3, lastReadDate: 200, duration: 15 })
+    emit({ ...existing, progress: 0.1, lastReadDate: 100, duration: 5 })
+
+    await Promise.resolve()
+    expect(bookshelf.resources[0]).toMatchObject({ progress: 0.3, lastReadDate: 200, duration: 15 })
+  })
+
   it('patches sync ids onto a book already on the shelf', async () => {
     const existing = await seedBook({ title: 'Local' })
     const bookshelf = useBookshelfStore()

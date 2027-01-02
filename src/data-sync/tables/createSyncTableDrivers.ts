@@ -10,7 +10,6 @@ import type { StoredLlmChat, StoredLlmLastChat, StoredLlmMessage } from '@/stora
 import type { StoredSegmentSummary } from '@/storage/ISegmentSummaryStorage'
 import type { BookshelfFolder } from '@/storage/Folder'
 import type { ResourceSettings } from '@/storage/resourceSettings'
-import type { StoredReadingProgress } from '@/storage/IReadingProgressStore'
 import type { StoredReadingBackground } from '@/storage/IReadingBackgroundStorage'
 import type { StoredBookGlossary } from '@/storage/IBookGlossaryStorage'
 import { glossaryStorageKey, parseGlossarySyncKey } from '@/storage/glossarySyncKey'
@@ -148,20 +147,6 @@ const resourceFromPayload = async (deps: SyncTableDriverDeps, key: string, paylo
 export const createSyncTableDrivers = (deps: SyncTableDriverDeps): ISyncTableDriver[] => {
   const { storage } = deps
   return [
-    createDriver(deps, {
-      name: TableNames.ReadingProgressTableName,
-      autoSyncOnChange: false,
-      simpleIdOf: (key) => key,
-      list: async (ownerId) =>
-        toMap(await storage.readingProgress.listByOwner(ownerId), (item: StoredReadingProgress) => item.simpleId),
-      get: async (ownerId, key) => storage.readingProgress.get(ownerId, key),
-      set: async (ownerId, key, value, from) => {
-        await storage.readingProgress.save(ownerId, key, value as StoredReadingProgress, from)
-      },
-      delete: async (ownerId, key, from) => {
-        await storage.readingProgress.delete(ownerId, key, from)
-      },
-    }),
     kvDriver(deps, TableNames.TranslateHintsTableName, (key) => key.split(':')[0]),
     kvDriver(deps, TableNames.ResourceQuestionsTableName, (key) => key),
     createDriver(deps, {

@@ -88,7 +88,6 @@ const SYNC_TABLES = [
   TableNames.LlmChatsTableName,
   TableNames.LlmMessagesTableName,
   TableNames.LlmLastChatsTableName,
-  TableNames.ReadingProgressTableName,
   TableNames.SegmentSummariesTableName,
   TableNames.ResourceQuestionsTableName,
   TableNames.BookGlossaryTableName,
@@ -314,11 +313,7 @@ export class CloudDataSynchronizer implements IDataSynchronizer {
         }
         await this.adjustOfficialUsageOnLocalDelete(tableName, value.resource)
       }
-      if (
-        tableName !== TableNames.ReadingProgressTableName &&
-        this.currentState !== 'syncing' &&
-        this.syncHoldCount === 0
-      ) {
+      if (this.currentState !== 'syncing' && this.syncHoldCount === 0) {
         await this.autoSync()
       }
     } catch {

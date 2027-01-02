@@ -1,4 +1,4 @@
-import type { IDevice, IEventEmitter, IFontLoader, ILocale } from '@foxycape/core/kernal'
+import type { IDevice, IEventEmitter, IFontLoader, ILocale, Progress } from '@foxycape/core/kernal'
 import type { ICrypto } from '@foxycape/core/kernal/crypto/ICrypto'
 import type { IHttpClient } from '@foxycape/core/kernal/network/IHttpClient'
 import type { IInternalUrlBuilder } from '@foxycape/core/kernal/services/internalUrlBuilder/IInternalUrlBuilder'
@@ -105,13 +105,14 @@ export interface IHostContext extends IHostCoreServices {
   cloudAccountPrefs: ICloudAccountPrefs
   cloudSynchronizer: IDataSynchronizer
   /**
-   * Shelf update after a reading tick. Absent when this host has no bookshelf.
-   * The reader records progress either way.
+   * Shelf update after a reading tick. Absent when this host has no bookshelf,
+   * and then the reading position is not stored.
    */
   touchReadingProgress?: (input: {
     simpleId: string
     durationSeconds: number
     progress?: number
+    readingProgress?: Progress
   }) => Promise<void>
   /** Book-detail extraction. Absent when this host has no AI metadata. */
   aiMetadata?: AiMetadataPort

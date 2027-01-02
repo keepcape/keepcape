@@ -10,15 +10,19 @@ import {
 } from './readingSession'
 import type { SerializedLocation } from './readingSession'
 import type { IKVStorage } from './IKVStorage'
-import type { IReadingProgressStore } from './IReadingProgressStore'
+import type { IResourceStorage } from './IResourceStorage'
 import { ReadingSessionStore } from './ReadingSessionStore'
 
 const LAST_READ_DEBOUNCE_MS = 10_000
+
+/** Writes still in flight per book. Reopening a book waits for the write its last reader started. */
+const pendingWrites = new Map<string, Promise<void>>()
 
 export type TouchLastReadInput = {
   simpleId: string
   durationSeconds: number
   progress?: number
+  readingProgress?: Progress
 }
 
 export type IReadingProgressPort = {
@@ -43,7 +47,7 @@ const toProgressRatio = (progress: Progress) => {
 
 export const bindReadingProgress = (
   reader: Reader,
-  progressStore: IReadingProgressStore,
+  resourceStore: Pick<IResourceStorage, 'getBySimpleId'>,
   getOwnerId: () => Promise<string>,
   kv: IKVStorage,
   progressPort: IReadingProgressPort,
@@ -53,7 +57,7 @@ export const bindReadingProgress = (
   let lastTick = Date.now()
   let pendingSeconds = 0
   let lastProgressSimpleId = ''
-  let lastProgressRatio: number | undefined
+  let pendingProgress: Progress | undefined
   let lastLocation: SerializedLocation | undefined
   let openSimpleId = ''
   let sessionStartedAt = 0
@@ -70,16 +74,48 @@ export const bindReadingProgress = (
     return pendingSeconds
   }
 
+  const clearTimer = () => {
+    if (timer != null) {
+      clearTimeout(timer)
+      timer = undefined
+    }
+  }
+
+  const writeProgress = (input: TouchLastReadInput) => {
+    const { simpleId } = input
+    const previous = pendingWrites.get(simpleId)
+    const write = async () => {
+      await progressPort.touchLastRead(input)
+    }
+    const task = (previous ? previous.then(write) : write()).catch(() => undefined)
+    pendingWrites.set(simpleId, task)
+    void task.then(() => {
+      if (pendingWrites.get(simpleId) === task) {
+        pendingWrites.delete(simpleId)
+      }
+    })
+  }
+
   const flushSession = (simpleId: string) => {
+    clearTimer()
     lastWrite = Date.now()
     takeTick()
     const seconds = pendingSeconds
     pendingSeconds = 0
-    void progressPort.touchLastRead({
+    const readingProgress = lastProgressSimpleId === simpleId ? pendingProgress : undefined
+    pendingProgress = undefined
+    writeProgress({
       simpleId,
       durationSeconds: seconds,
-      progress: lastProgressSimpleId === simpleId ? lastProgressRatio : undefined,
+      progress: readingProgress ? toProgressRatio(readingProgress) : undefined,
+      readingProgress,
     })
+  }
+
+  const flushPending = () => {
+    if (pendingProgress && lastProgressSimpleId) {
+      flushSession(lastProgressSimpleId)
+    }
   }
 
   const scheduleLastRead = (simpleId: string) => {
@@ -88,9 +124,7 @@ export const bindReadingProgress = (
       flushSession(simpleId)
       return
     }
-    if (timer != null) {
-      clearTimeout(timer)
-    }
+    clearTimer()
     timer = setTimeout(() => flushSession(simpleId), LAST_READ_DEBOUNCE_MS - elapsed)
   }
 
@@ -146,29 +180,32 @@ export const bindReadingProgress = (
   }
 
   reader.onLocationRequest = async (id) => {
-    const progress = await progressStore.get(await getOwnerId(), id)
+    flushPending()
+    await pendingWrites.get(id)
+    const resource = await resourceStore.getBySimpleId(await getOwnerId(), id)
+    const progress = resource?.readingProgress
     applyStoredReadingProgress(reader, progress)
     const start = serializeLocation(progress?.location)
     lastLocation = start
     await beginReadingSession(id, start)
     return progress?.location
   }
-  const onProgress = async (progress: Progress) => {
+  const onProgress = (progress: Progress) => {
     const id = reader.context?.id
     if (!id) {
       return
     }
+    if (lastProgressSimpleId !== id) {
+      flushPending()
+    }
     lastProgressSimpleId = id
-    lastProgressRatio = toProgressRatio(progress)
+    pendingProgress = progress
     lastLocation = serializeLocation(progress.location)
-    await progressStore.save(await getOwnerId(), id, progress)
     scheduleLastRead(id)
     scheduleIdleCommit(id)
   }
   const onDisposed = () => {
-    if (timer != null) {
-      clearTimeout(timer)
-    }
+    clearTimer()
     if (idleTimer != null) {
       clearTimeout(idleTimer)
     }
@@ -176,6 +213,9 @@ export const bindReadingProgress = (
     if (id) {
       flushSession(id)
       void commitReadingSession(id)
+    } else {
+      // The reader clears its context before it reports disposal.
+      flushPending()
     }
     reader.events.off(EventNames.ProgressChange, onProgress)
     reader.events.off(EventNames.ReaderDisposed, onDisposed)

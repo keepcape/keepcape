@@ -91,14 +91,6 @@ const deleteMarks = async (storage: IStorage, ownerId: string, simpleId: string)
   }
 }
 
-const moveProgress = async (storage: IStorage, ownerId: string, fromId: string, toId: string) => {
-  const row = await storage.readingProgress.get(ownerId, fromId)
-  if (row) {
-    await storage.readingProgress.save(ownerId, toId, row)
-  }
-  await storage.readingProgress.delete(ownerId, fromId)
-}
-
 export const moveProvisionalCover = async (
   storage: IStorage,
   ownerId: string,
@@ -124,20 +116,18 @@ export const adoptProvisionalBookData = async (
   fromId: string,
   toId: string,
 ) => {
-  await moveProgress(storage, ownerId, fromId, toId)
   await moveMarks(storage, ownerId, fromId, toId)
   await moveAllowSync(storage, fromId, toId, true)
   return moveProvisionalCover(storage, ownerId, fromId, toId, false)
 }
 
-/** Drop placeholder progress, marks, settings, and cover. Real-id rows stay. */
+/** Drop placeholder marks, settings, and cover. Real-id rows stay. */
 export const discardProvisionalBookData = async (
   storage: IStorage,
   ownerId: string,
   fromId: string,
   coverTargetId?: string,
 ) => {
-  await storage.readingProgress.delete(ownerId, fromId)
   await deleteMarks(storage, ownerId, fromId)
   await moveAllowSync(storage, fromId, coverTargetId ?? '', false)
   return moveProvisionalCover(storage, ownerId, fromId, coverTargetId ?? '', true)

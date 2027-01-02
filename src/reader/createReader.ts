@@ -24,7 +24,7 @@ export type CreateReaderPorts = {
   internalUrlBuilder: IInternalUrlBuilder
   fileUrlParser: IFileUrlParser
   globalWorker: IGlobalWorker
-  storage: Pick<IStorage, 'readingProgress' | 'kv'>
+  storage: Pick<IStorage, 'resource' | 'kv'>
   owner: IOwner
   settings: ReaderThemePorts['settings']
   readingProgress: IReadingProgressPort
@@ -74,7 +74,7 @@ export const createReaderInstance = async (options?: Options, ports?: CreateRead
     })
     bindReadingProgress(
       reader,
-      ports.storage.readingProgress,
+      ports.storage.resource,
       () => ports.owner.getOwnerId(),
       ports.storage.kv,
       ports.readingProgress,

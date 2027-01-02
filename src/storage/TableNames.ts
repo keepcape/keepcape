@@ -8,7 +8,6 @@ export const TableNames = {
   LlmChatsTableName: 'llm-chats',
   LlmMessagesTableName: 'llm-messages',
   LlmLastChatsTableName: 'llm-lastchats',
-  ReadingProgressTableName: 'readingprogress',
   SegmentSummariesTableName: 'segment-summaries',
   ResourceQuestionsTableName: 'resource-questions',
   BookGlossaryTableName: 'book-glossary',

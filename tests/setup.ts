@@ -113,10 +113,6 @@ const testHost = {
       list: async () => [],
       getBySimpleId: async () => undefined,
     },
-    readingProgress: {
-      get: async () => undefined,
-      set: async () => undefined,
-    },
   },
   fileVisitor: {
     supportFileSystem: () => false,

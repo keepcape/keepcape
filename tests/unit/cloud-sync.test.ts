@@ -197,12 +197,6 @@ const createStorage = (
     cover: {
       get: async () => undefined,
     },
-    readingProgress: {
-      get: async () => undefined,
-      save: async () => undefined,
-      delete: async () => undefined,
-      listByOwner: emptyList,
-    },
     readingBackground: {
       get: async () => undefined,
       save: async () => undefined,

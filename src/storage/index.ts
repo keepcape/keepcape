@@ -34,7 +34,6 @@ export type {
   StoredSegmentSummary,
 } from './ISegmentSummaryStorage'
 export { WebStorage } from './WebStorage'
-export type { IReadingProgressStore, StoredReadingProgress } from './IReadingProgressStore'
 export type { IReadingBackgroundStorage, ReadingBackground, StoredReadingBackground } from './IReadingBackgroundStorage'
 export type { IBookGlossaryStorage, StoredBookGlossary } from './IBookGlossaryStorage'
 export { bindReadingProgress } from './bindReadingProgress'

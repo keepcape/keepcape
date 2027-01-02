@@ -45,10 +45,6 @@ const createStorage = () => {
   ]
   const chats = [chat('only-a', ['simple-a']), chat('shared', ['simple-a', 'simple-b'])]
   const messages = [{ id: 'msg-1', chatId: 'only-a' }]
-  const progress = new Map<string, unknown>([
-    ['simple-a', { current: 0.2 }],
-    ['simple-b', { current: 0.4 }],
-  ])
   const kv = new Map<string, Map<string, unknown>>([
     ['readingsession', new Map([['simple-a', { lastSession: {} }]])],
     ['resumehook', new Map([['simple-a', { text: 'hook' }]])],
@@ -153,11 +149,6 @@ const createStorage = () => {
       },
       deleteLastChat: async () => undefined,
     },
-    readingProgress: {
-      delete: async (_ownerId: string, simpleId: string) => {
-        progress.delete(simpleId)
-      },
-    },
     readingBackground: {
       delete: async (_ownerId: string, simpleId: string) => {
         backgrounds.delete(simpleId)
@@ -190,7 +181,6 @@ const createStorage = () => {
     summaries,
     fulltext,
     chats,
-    progress,
     backgrounds,
     glossaries,
     kv,
@@ -203,7 +193,7 @@ const createStorage = () => {
 }
 
 describe('purgeBookData', () => {
-  it('removes this book’s marks, translations, progress, and glossary', async () => {
+  it('removes this book’s marks, translations, and glossary', async () => {
     const state = createStorage()
     await purgeBookData(
       { simpleId: 'simple-a' },
@@ -227,8 +217,6 @@ describe('purgeBookData', () => {
     expect(state.lookups).toEqual([])
     expect(state.summaries.map((row) => row.segmentId)).toEqual(['seg-2'])
     expect(state.fulltext.map((row) => row.cacheKey)).toEqual(['cache-b'])
-    expect(state.progress.has('simple-a')).toBe(false)
-    expect(state.progress.has('simple-b')).toBe(true)
     expect(state.backgrounds.has('simple-a')).toBe(false)
     expect(state.backgrounds.has('simple-b')).toBe(true)
     expect(state.glossaries.map((row) => row.simpleId)).toEqual(['simple-b'])

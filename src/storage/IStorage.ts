@@ -1,7 +1,6 @@
 import type { IDisposable } from '@foxycape/core/kernal'
 import type { ICoverStorage } from './ICoverStorage'
 import type { IDeletedItemStorage } from './IDeletedItemStorage'
-import type { IReadingProgressStore } from './IReadingProgressStore'
 import type { IFolderStorage } from './IFolderStorage'
 import type { IImageSizeStorage } from './IImageSizeStorage'
 import type { IKVStorage } from './IKVStorage'
@@ -33,7 +32,6 @@ export interface IStorage extends IDisposable {
   readonly resource: IResourceStorage
   readonly imageSize: IImageSizeStorage
   readonly cover: ICoverStorage
-  readonly readingProgress: IReadingProgressStore
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
   readonly externalOpenOffer: IExternalOpenOfferStorage

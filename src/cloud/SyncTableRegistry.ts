@@ -11,7 +11,6 @@ import type { StoredLlmChat, StoredLlmLastChat, StoredLlmMessage } from '@/stora
 import type { StoredSegmentSummary } from '@/storage/ISegmentSummaryStorage'
 import type { BookshelfFolder } from '@/storage/Folder'
 import type { ResourceSettings } from '@/storage/resourceSettings'
-import type { StoredReadingProgress } from '@/storage/IReadingProgressStore'
 import type { StoredReadingBackground } from '@/storage/IReadingBackgroundStorage'
 import type { StoredBookGlossary } from '@/storage/IBookGlossaryStorage'
 import { glossaryStorageKey, parseGlossarySyncKey } from '@/storage/glossarySyncKey'
@@ -58,21 +57,6 @@ export class SyncTableRegistry {
     private readonly storage: IStorage,
     private readonly account: IAccount,
   ) {
-    this.register({
-      name: TableNames.ReadingProgressTableName,
-      list: async (ownerId) =>
-        toMap(
-          await storage.readingProgress.listByOwner(ownerId),
-          (item: StoredReadingProgress) => item.simpleId,
-        ),
-      get: async (ownerId, key) => storage.readingProgress.get(ownerId, key),
-      set: async (ownerId, key, value, from) => {
-        await storage.readingProgress.save(ownerId, key, value as StoredReadingProgress, from)
-      },
-      delete: async (ownerId, key, from) => {
-        await storage.readingProgress.delete(ownerId, key, from)
-      },
-    })
     this.register(kvTable(storage, TableNames.TranslateHintsTableName))
     this.register(kvTable(storage, TableNames.ResourceQuestionsTableName))
     this.register({

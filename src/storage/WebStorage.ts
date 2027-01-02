@@ -7,7 +7,6 @@ import type { IFileVisitor } from '@/fileVisitor/IFileVisitor'
 import { DexieReadingBackgroundStorage } from './dexie/DexieReadingBackgroundStorage'
 import { DexieDeletedItemStorage } from './dexie/DexieDeletedItemStorage'
 import { DexieExternalOpenOfferStorage } from './dexie/DexieExternalOpenOfferStorage'
-import { DexieReadingProgressStorage } from './dexie/DexieReadingProgressStorage'
 import { DexieFolderStorage } from './dexie/DexieFolderStorage'
 import { DexieImageSizeStorage } from './dexie/DexieImageSizeStorage'
 import { DexieLlmChatStorage } from './dexie/DexieLlmChatStorage'
@@ -26,7 +25,6 @@ import type { ExternalOpenOffer, IExternalOpenOfferStorage } from './IExternalOp
 import type { IBookGlossaryStorage } from './IBookGlossaryStorage'
 import type { IDeviceSignKeyStorage } from './IDeviceSignKeyStorage'
 import type { IReadingBackgroundStorage } from './IReadingBackgroundStorage'
-import type { IReadingProgressStore } from './IReadingProgressStore'
 import type { IFolderStorage } from './IFolderStorage'
 import type { IImageSizeStorage } from './IImageSizeStorage'
 import type { IKVStorage } from './IKVStorage'
@@ -61,7 +59,6 @@ export class WebStorage implements IStorage {
   readonly resource: IResourceStorage
   readonly imageSize: IImageSizeStorage
   readonly cover: FileCoverStorage
-  readonly readingProgress: IReadingProgressStore
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
   readonly externalOpenOffer: IExternalOpenOfferStorage
@@ -97,9 +94,6 @@ export class WebStorage implements IStorage {
     )
     this.cover = new FileCoverStorage(
       new DexieCoverStorage(() => (this.disposed ? undefined : this.db.covers)),
-    )
-    this.readingProgress = new DexieReadingProgressStorage(() =>
-      this.disposed ? undefined : this.db.readingprogress,
     )
     this.folder = new DexieFolderStorage(() =>
       this.disposed ? undefined : this.db.folders,

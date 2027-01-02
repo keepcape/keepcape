@@ -178,12 +178,6 @@ const createStorage = (kv: MemoryKVStorage, marks: Map<string, StoredMark>): ISt
       put: async () => undefined,
       delete: async () => undefined,
     },
-    readingProgress: {
-      get: async () => undefined,
-      save: async () => undefined,
-      delete: async () => undefined,
-      listByOwner: emptyList,
-    },
     readingBackground: {
       get: async () => undefined,
       save: async () => undefined,

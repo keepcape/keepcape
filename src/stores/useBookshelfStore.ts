@@ -1035,7 +1035,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
         item.simpleId === realId ? markRaw(toBookshelfItem(updated)) : item,
       )
       await store.update(ownerId, updated)
-      const stored = await host.storage.readingProgress.get(ownerId, realId)
+      const stored = existing.readingProgress
       let retarget = reader.context?.id === provisionalId
       if (retarget && stored?.location) {
         try {
@@ -1836,6 +1836,7 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
     }
     if (hasResource(resource)) {
       patchShelfSyncFields(resource)
+      patchShelfReadingFields(resource)
       if (from === 'server') {
         await patchShelfExtractFields(ports, resource)
       }
@@ -1877,6 +1878,27 @@ export const useBookshelfStore = defineStore('bookshelf', () => {
       filePath,
       customFileId,
       fileSynced,
+    })
+    resources.value = next
+  }
+
+  /** Shows reading progress saved after the shelf loaded, such as the last write of a closing reader. */
+  const patchShelfReadingFields = (incoming: Resource) => {
+    const index = resources.value.findIndex((item) => matchesShelfItem(item, incoming))
+    const current = resources.value[index]
+    if (!current || incoming.lastReadDate == null) {
+      return
+    }
+    if (current.lastReadDate != null && incoming.lastReadDate <= current.lastReadDate) {
+      return
+    }
+    const { progress, lastReadDate, duration } = toBookshelfItem(incoming)
+    const next = resources.value.slice()
+    next[index] = markRaw({
+      ...current,
+      progress: progress ?? current.progress,
+      lastReadDate,
+      duration: duration ?? current.duration,
     })
     resources.value = next
   }

@@ -1,6 +1,5 @@
 import type { ICoverStorage } from '@/storage/ICoverStorage'
 import type { IDeletedItemStorage } from '@/storage/IDeletedItemStorage'
-import type { IReadingProgressStore } from '@/storage/IReadingProgressStore'
 import type { IFolderStorage } from '@/storage/IFolderStorage'
 import type { IImageSizeStorage } from '@/storage/IImageSizeStorage'
 import type { IKVStorage } from '@/storage/IKVStorage'
@@ -27,7 +26,6 @@ import { VueSegmentSummaryStorage } from './vue/VueSegmentSummaryStorage'
 import { VueExplainStorage } from './vue/VueExplainStorage'
 import { VueLookupStorage } from './vue/VueLookupStorage'
 import { VueFulltextTranslationStorage } from './vue/VueFulltextTranslationStorage'
-import { VueReadingProgressStorage } from './vue/VueReadingProgressStorage'
 import { VueReadingBackgroundStorage } from './vue/VueReadingBackgroundStorage'
 import { VueBookGlossaryStorage } from './vue/VueBookGlossaryStorage'
 import { VueTranslateStorage } from './vue/VueTranslateStorage'
@@ -60,7 +58,6 @@ export class VueStorage implements IStorage {
   readonly resource: IResourceStorage
   readonly imageSize: IImageSizeStorage
   readonly cover: ICoverStorage
-  readonly readingProgress: IReadingProgressStore
   readonly folder: IFolderStorage
   readonly deletedItem: IDeletedItemStorage
   readonly externalOpenOffer: IExternalOpenOfferStorage
@@ -87,7 +84,6 @@ export class VueStorage implements IStorage {
     this.resource = new VueResourceStorage(storage.resource, this.kv, options)
     this.imageSize = storage.imageSize
     this.cover = storage.cover
-    this.readingProgress = new VueReadingProgressStorage(storage.readingProgress, this.kv, options)
     this.folder = new VueFolderStorage(storage.folder, this.kv, options)
     this.deletedItem = storage.deletedItem
     this.externalOpenOffer = storage.externalOpenOffer
